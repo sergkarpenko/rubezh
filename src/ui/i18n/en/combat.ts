@@ -33,7 +33,6 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'tile.evacCell': ' — the operative is not on a blue landing cell',
   'tile.onlyPoint': 'point only',
   'tile.outZone': 'outside the zone',
-  'ctx.frozen': '{clock} · frozen',
   'ctx.alienTurn': 'Rift demons’ turn',
   'ctx.turn': 'turn {n} · {side}',
   'ctx.squad': 'squad',

@@ -137,9 +137,9 @@
           <h2>Тактичний бій</h2>
           <!-- ADR-0027 (П6.3): контекст-стрічка бою -->
           <div id="bctx">
-            <span class="chip">Місія: <b id="bctx-kind">—</b></span>
-            <span class="chip">Час: <b id="bctx-time">—</b></span>
-            <span class="chip">Хід: <b id="bctx-turn">—</b></span>
+            <!-- ADR-0335 п. 7 (#1158): мініатюра місії (src/ui/battle.ts) замість слів «Місія» і «Хід» — вони в aria-label -->
+            <span class="chip" id="bctx-mission" role="group" aria-label="Місія" title="Місія"><b id="bctx-kind">—</b></span>
+            <span class="chip" id="bctx-move" role="group" aria-label="Хід" title="Хід"><b id="bctx-turn">—</b></span>
             <!-- п70.3 (ADR-0333 п. 6): лічильник зв'язку «Ретранслятора» (src/ui/battle.ts renderRelayChip) -->
             <span class="chip hidden" id="bctx-relay"></span>
             <!-- Т.575 (ADR-0309 п. 2): журнал у бою — вікно поверх гри (src/ui/battle-log.ts); у колонці журналу — схована -->

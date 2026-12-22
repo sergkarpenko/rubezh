@@ -36,7 +36,6 @@ export const COMBAT_UK = {
   'tile.onlyPoint': 'лише точка',
   'tile.outZone': 'поза зоною',
   // контекст-стрічка (battle.ts, battle-op.ts)
-  'ctx.frozen': '{clock} · заморожено',
   'ctx.alienTurn': 'хід демонів Розриву',
   'ctx.turn': 'хід {n} · {side}',
   'ctx.squad': 'загін',

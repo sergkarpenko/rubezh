@@ -345,6 +345,11 @@
     flex-direction: column;
     align-items: stretch;
   }
+  #layout.in-battle .bctx-scene {
+    width: 64px;
+    height: 36px;
+    margin: 0;
+  }
   #layout.in-battle #bsquad {
     grid-column: 2;
     grid-row: 2; /* Т.130: картки загону — під стрічкою бою, на місці плашки «Юніт» */

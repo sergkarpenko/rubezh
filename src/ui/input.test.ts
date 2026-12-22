@@ -38,7 +38,6 @@ function setupDom(): void {
   document.body.innerHTML = `
     <div id="bctx">
       <span><b id="bctx-kind">—</b></span>
-      <span><b id="bctx-time">—</b></span>
       <span><b id="bctx-turn">—</b></span>
       <span id="bctx-relay" class="hidden"></span>
     </div>

@@ -95,9 +95,11 @@ export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   ['#ictx-status', 'shell.ictxStatus', 'label'],
   ['#ictx-fighter', 'shell.ictxFighter', 'label'],
   ['#battle-panel > h2', 'shell.battle', 'text'],
-  ['#bctx-kind', 'shell.bctxKind', 'label'],
-  ['#bctx-time', 'shell.bctxTime', 'label'],
-  ['#bctx-turn', 'shell.bctxTurn', 'label'],
+  // ADR-0335 п. 7 (#1158): слів «Місія» і «Хід» на екрані немає — у назві для зчитувача й підказці
+  ['#bctx-mission', 'shell.bctxKind', 'title'],
+  ['#bctx-mission', 'shell.bctxKind', 'aria'],
+  ['#bctx-move', 'shell.bctxTurn', 'title'],
+  ['#bctx-move', 'shell.bctxTurn', 'aria'],
   // Т.577: «Журнал» стрічки бою — значок, назва в aria-label і title
   ['#btn-blog', 'shell.journal', 'title'],
   ['#btn-blog', 'shell.journal', 'aria'],

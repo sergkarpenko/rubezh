@@ -326,19 +326,35 @@ body.log-modal #layout.in-battle > #journal.expanded {
     grid-template-areas: 'focus';
   }
 }
-/* п58.3: низький альбом телефона (бій «поле на всю висоту», п24.2 / п34.4) — права колонка ≈ 106 px на 568 × 320:
-   «Журнал» — квадрат 44 px значком у правому верхньому куті стрічки бою (перша плашка звужується, рядка кнопка не додає —
-   загін 5 і 15 плиток лишаються у вікні, гейт п38.4) */
+/* п58.3, #1152, ADR-0335 п. 7 (#1158): низький альбом телефона (бій «поле на всю висоту», п24.2 / п34.4) — права колонка бою
+   від ≈ 100 px (568 × 320), 170 px на 800 × 480: «Журнал» — квадрат 44 px значком у правому верхньому куті стрічки, поруч із
+   ним — чий хід, назва місії — під ними на всю ширину. Рядка кнопка не додає — загін 5 і 15 плиток лишаються у вікні
+   (гейт п38.4) */
 @media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
   body.blog-btn #layout.in-battle #bctx {
     position: relative;
     gap: 2px;
+    container: bctx / inline-size;
   }
-  /* перша плашка з проміжком — не нижча за кнопку 44 px: друга плашка під нею не ховається */
-  body.blog-btn #layout.in-battle #bctx > .chip:first-child {
+  /* плашка ходу з проміжком — не нижча за кнопку 44 px: назва місії під нею не ховається */
+  body.blog-btn #layout.in-battle #bctx-move {
+    display: flex;
+    align-items: center;
+    flex: 1 0 calc(100% - 48px);
     box-sizing: border-box;
     min-height: 41px;
     margin-right: 48px;
+    line-height: 12px;
+    overflow-wrap: anywhere; /* «Zug der Dämonen des Risses» — вужче за найдовше слово */
+  }
+  body.blog-btn #layout.in-battle #bctx-mission {
+    order: 1;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  body.blog-btn #layout.in-battle #bctx-relay {
+    order: 2;
   }
   body.blog-btn #layout.in-battle #btn-blog {
     position: absolute;
@@ -348,30 +364,17 @@ body.log-modal #layout.in-battle > #journal.expanded {
     height: 44px;
     padding: 0;
   }
-}
-/* #1152: на 568 – 740 px права колонка бою — 100 – 180 px: довга назва місії («оборона генератора», «Generatorverteidigung»)
-   не вміщувалась біля «Журналу» і ховалась під ним. Тут поруч із кнопкою — «Хід», назва місії — під ним на всю ширину,
-   а «Часу» немає (у бою він стоїть; як у «Ретрансляторі», battle-phone.css) — стрічка не вища, ніж була */
-@media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
-  body.blog-btn #layout.in-battle #bctx > .chip:first-child {
-    order: 1;
-    min-height: 0;
-    margin-right: 0;
-    flex: 1 0 100%;
-    box-sizing: border-box;
-    overflow-wrap: anywhere;
+  /* у вузькій колонці довга назва — у два рядки, мініатюра — на обидва; вужче за 150 px (568 × 320) — лише назва */
+  @container bctx (max-width: 199px) {
+    #layout.in-battle .bctx-scene {
+      width: 32px;
+      height: 32px;
+      margin: 0;
+    }
   }
-  body.blog-btn #layout.in-battle #bctx > .chip:nth-child(2) {
-    display: none;
-  }
-  body.blog-btn #layout.in-battle #bctx > .chip:nth-child(3) {
-    box-sizing: border-box;
-    min-height: 41px;
-    margin-right: 48px;
-    line-height: 12px;
-    overflow-wrap: anywhere; /* «Zug der Dämonen des Risses» — вужче за найдовше слово */
-  }
-  body.blog-btn #layout.in-battle #bctx > #bctx-relay {
-    order: 2;
+  @container bctx (max-width: 149px) {
+    #layout.in-battle .bctx-scene {
+      display: none;
+    }
   }
 }

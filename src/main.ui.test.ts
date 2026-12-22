@@ -34,6 +34,7 @@ import { SORTIES, completeFinale, completeSortie, enterHoldCity, enterThirdGoal 
 import { REGION_IDS } from './core/regions';
 import { createParty, serializeParty } from './core/save';
 import type { AnimEngine } from './core/render-core';
+import { missionSceneUrl } from './ui/mission-scene';
 
 // п26.4 (ADR-0216): флоу сторінки — на класичних кутах висадки (2, 2) → (17, 2) без засідки: тести перевіряють
 // елементи сторінки на клітинках зони висадки; висадку за сідом перевіряють тести ядра (src/core/situations.test.ts)
@@ -1161,7 +1162,7 @@ describeScenario('бойова фокусна зона (П6.3, ADR-0027)', (step
     expect(cv.width).toBe(960); // buffer 960×960: BCELL 48 × 20 клітинок (П14.3, ADR-0068)
   });
 
-  step('контекст-стрічка: тип місії, заморожений час, чий хід; колонка стану dimmed; збереження вимкнене', () => {
+  step('контекст-стрічка: мініатюра й назва місії, чий хід; колонка стану dimmed; збереження вимкнене', () => {
     startParty();
     let found = false;
     for (let i = 0; i < 1500 && !found; i++) {
@@ -1174,7 +1175,11 @@ describeScenario('бойова фокусна зона (П6.3, ADR-0027)', (step
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
     // сід 42: перша місія — «розвідник» на 22-му тіку (детерміновано)
     expect($('bctx-kind').textContent).toBe('розвідник');
-    expect($('bctx-time').textContent).toBe($('clock').textContent + ' · заморожено');
+    // ADR-0335 п. 7 (#1158): слова «Місія» й «Хід» — лише в aria-label, замість них мініатюра; «Часу» немає
+    expect($('bctx').textContent).not.toMatch(/Місія|Хід:|Час|заморожено/);
+    expect($('bctx-mission').getAttribute('aria-label')).toBe('Місія');
+    expect($('bctx-move').getAttribute('aria-label')).toBe('Хід');
+    expect($('bctx-mission').querySelector('img.bctx-scene')!.getAttribute('src')).toBe(missionSceneUrl('probe-scout'));
     expect($('bctx-turn').textContent).toBe('хід 1 · загін');
     expect(unitLabel()).toBe('не вибраний');
     // ADR-0027: у бою колонка стану приглушена й неактивна

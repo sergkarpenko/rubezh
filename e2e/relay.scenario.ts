@@ -8,7 +8,7 @@
 // Стан готує ядро Node (нова партія + інцидент + загроза 24) і кладе в слот 1; ходи веде Node-оракул тими самими викликами
 // ядра, що й сторінка: розбіжність HP чи AP на смузі загону — дефект проводки або порушений детермінізм (ADR-0003).
 // Тексти й числа — літералами: зміна правил чи текстів валить гейт. Аркуші бюстів і кадрів Ткача — e2e/shard.scenario.ts.
-// - Назви всіх місій трьома мовами в альбомі телефона — у своїй плашці, не під кнопкою «Журнал» (#1152, journal.css).
+// - Назви всіх місій трьома мовами в альбомі телефона — у своїй плашці, не під кнопкою «Журнал» (#1152, #1158, journal.css).
 import { expect, test, type BrowserContextOptions, type Page } from '@playwright/test';
 import { DemoSteps, aliensTurn } from '../src/core/ai-bot';
 import { endTurn, moveUnit, type GameEvent, type GameState, type Unit, type Vec2 } from '../src/core/combat';
@@ -278,7 +278,7 @@ for (const { win, lang, theme } of WALKS) {
     await expect(chip).toBeVisible();
     await expect(chip).toHaveText(L.chip);
     await expectFits(page, 'плашка зв’язку', '#bctx-relay');
-    // назва місії — вся в своїй плашці (в альбомі телефона «Журнал» — біля «Ходу»; усі назви — тест #1152 нижче)
+    // назва місії — вся в своїй плашці (в альбомі телефона «Журнал» — біля «Ходу»; усі назви — тест #1158 нижче)
     const over = await page.evaluate(() => {
       const kind = document.getElementById('bctx-kind')!;
       const text = document.createRange();
@@ -291,7 +291,7 @@ for (const { win, lang, theme } of WALKS) {
     // і стрічка від переносу не росте: у низькому альбомі під нею загін, запас < 1 px (гейт п38.4 іде на іншій місії)
     if (win.height === 320) {
       const strip = await page.evaluate(() => ({
-        turn: document.querySelector('#bctx > .chip:nth-child(3)')!.getBoundingClientRect().height,
+        turn: document.getElementById('bctx-move')!.getBoundingClientRect().height,
         squad: document.getElementById('bsquad')!.getBoundingClientRect().bottom,
       }));
       expect(strip.turn, 'плашка ходу — у висоті кнопки «Журнал»').toBeLessThanOrEqual(41.5);
@@ -340,8 +340,9 @@ for (const { win, lang, theme } of WALKS) {
   });
 }
 
-// #1152: назви всіх місій — у плашці, «Журнал» нічого не накриває, стрічка не вища, ніж була з «Часом» (105 px на 568 × 320 і
-// 92 на 640 – 740: під нею загін 5, гейт п38.4). Плашка — копія стрічки бою з кожною назвою: гра перемальовує свою щокадру.
+// #1152, #1158 (ADR-0335 п. 7): назви всіх місій — у плашці, «Журнал» нічого не накриває, стрічка не вища, ніж у макеті власника
+// (75 px на 568 × 320, 85 — на 780 – 812; під нею загін 5, гейт п38.4). Мініатюра — від 150 px колонки. Плашка — копія
+// стрічки бою з кожною назвою: гра перемальовує свою щокадру.
 const KIND_DICTS = { uk: [ukCombat, ukGeo], en: [enCombat, enGeo], de: [deCombat, deGeo] } as const;
 const kindNames = (lang: Lang): string[] =>
   KIND_DICTS[lang].flatMap((d) =>
@@ -349,24 +350,26 @@ const kindNames = (lang: Lang): string[] =>
       /^(op\.[a-z]+|incidentWord\..+|probe\.(scout|harvester))$/.test(k) && typeof v === 'string' ? [v] : []
     )
   );
-for (const [width, height, limit] of [
-  [568, 320, 105],
-  [640, 360, 92],
-  [740, 360, 92],
+for (const [width, height, limit, thumb] of [
+  [568, 320, 75, false],
+  [640, 360, 75, false],
+  [740, 360, 75, true],
+  [780, 460, 86, true],
+  [800, 480, 86, true],
 ] as const)
   for (const lang of Object.keys(TEXT) as Lang[])
-    test(`#1152: назви місій у плашці — ${width} × ${height}, ${lang}`, async ({ browser }) => {
+    test(`#1158: назви місій у плашці — ${width} × ${height}, ${lang}`, async ({ browser }) => {
       const context = await browser.newContext(touchContext({ width, height, touch: true, mobile: true } as unknown as Win));
       const page = await context.newPage();
       await open(page, WEB_BATTLE, { 'rubezh.settings.lang': lang });
       await deploy(page, WEB_BATTLE);
+      await expect(page.locator('#bctx .bctx-scene')).toBeVisible({ visible: thumb });
       const names = kindNames(lang);
       expect(names.length, 'бої кампанії, інциденти й зонди').toBeGreaterThanOrEqual(21);
       const bad = await page.evaluate(
         ([list, max, foeTurn]) => {
           const strip = document.getElementById('bctx')!;
           const copy = strip.cloneNode(true) as HTMLElement;
-          copy.classList.remove('relay');
           copy.querySelector('#bctx-relay')!.classList.add('hidden');
           strip.replaceWith(copy);
           const kind = copy.querySelector('#bctx-kind')!;
@@ -380,7 +383,7 @@ for (const [width, height, limit] of [
             const text = document.createRange();
             text.selectNodeContents(node);
             const r = text.getBoundingClientRect();
-            const c = node.parentElement!.getBoundingClientRect();
+            const c = node.closest('.chip')!.getBoundingClientRect();
             const b = copy.querySelector('#btn-blog')!.getBoundingClientRect();
             if (r.right > c.right || r.bottom > c.bottom || r.left < c.left || r.top < c.top) out.push(name + ': за плашкою');
             for (const chip of copy.querySelectorAll('.chip')) {

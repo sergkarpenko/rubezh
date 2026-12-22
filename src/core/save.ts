@@ -1178,7 +1178,7 @@ function checkWorkshop(ws: unknown, fighters: number): void {
   if (
     !Array.isArray(queue) ||
     !queue.every(validQueueOrder) ||
-    !isObj(at(ws, 'store')) ||
+    !validStore(at(ws, 'store')) ||
     !records(at(ws, 'log')) ||
     (equipped !== undefined && !isObj(equipped)) ||
     (brew !== undefined && !validBrew(brew)) ||
@@ -1198,6 +1198,11 @@ function loadSave(json: string): SaveData {
   const current = migrateSave(data);
   checkCurrent(current.state, version >= SINCE.current);
   return current;
+}
+
+// #1162: склад «Кузні» — лічильники, цілі числа ≥ 0; ключі — чинні чи старі українські (migrateItemKey), предмета без запису — 0.
+function validStore(store: unknown): boolean {
+  return isObj(store) && !Array.isArray(store) && Object.values(store).every((n) => isInt(n) && n >= 0);
 }
 
 // п29.8 (ADR-0242): зброя з модулем на складі — зброя «Кузні» → модуль, що пасує, → ціле число > 0; хоч один запис.

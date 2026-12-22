@@ -333,12 +333,32 @@
 #btoolbar button.armed .tb-cap {
   color: rgb(var(--accent));
 }
-/* ADR-0027 (П6.3): контекст-стрічка бою — тип місії, заморожений час, чий хід, активний юніт */
+/* ADR-0027 (П6.3), ADR-0335 п. 7: контекст-стрічка бою — мініатюра й назва місії, чий хід */
 #bctx {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin: 0 0 10px;
+}
+/* ADR-0335 п. 7 (#1158): мініатюра — та сама сцена, що у «Спорядженні»; у висоту рядка, щоб стрічка
+   над полем не росла (у стовпчику праворуч від поля — більша, responsive.css); довга назва переноситься в плашці */
+#bctx-mission {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: normal;
+}
+#bctx-mission b {
+  min-width: 0;
+}
+.bctx-scene {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: -2px 0;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #05080d;
 }
 /* п70.3 (Т.668, ADR-0333 п. 6): лічильник зв'язку «Ретранслятора» */
 #bctx-relay {

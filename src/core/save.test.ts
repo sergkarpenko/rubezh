@@ -620,6 +620,12 @@ describe('save: Т.12 — кожне поле сейву перевіряєть�
       ['queue', {}],
       ['store', null],
       ['store', 5],
+      ['store', []],
+      ['store', { medkit: 'x' }], // #1162: лічильник складу — ціле число ≥ 0
+      ['store', { medkit: -1 }],
+      ['store', { medkit: 1.5 }],
+      ['store', { medkit: null }],
+      ['store', { medkit: 1, аптечка: '1' }],
       ['log', {}],
       ['equipped', null],
     ].map(([f, v]) => ['state.workshop.' + f, v, 'Кузня']),
@@ -632,6 +638,9 @@ describe('save: Т.12 — кожне поле сейву перевіряєть�
     expect(deserializeParty(corrupt('state.campaign.status', 'перемога')).campaign.status).toBe('перемога');
     expect(deserializeParty(corrupt('state.campaign.preset', 'легкий')).campaign.preset).toBe('легкий');
     expect(deserializeParty(corrupt('state.campaign.threat', 99)).campaign.threat).toBe(99);
+    // #1162: склад — нуль, старий український ключ і предмети без запису
+    const store = deserializeParty(corrupt('state.workshop.store', { аптечка: 2, grenade: 0 })).workshop.store;
+    expect([store.medkit, store.grenade, store.armor]).toEqual([2, 0, 0]);
   });
 
   it('п18.3 (аудит PR #514): загроза, статус і доба поразки узгоджені — «поразка» рівно на 100 з добою', () => {

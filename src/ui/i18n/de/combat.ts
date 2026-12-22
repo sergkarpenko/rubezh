@@ -33,7 +33,6 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'tile.evacCell': ' — der Agent steht nicht auf einem blauen Landefeld',
   'tile.onlyPoint': 'nur Punkt',
   'tile.outZone': 'außerhalb',
-  'ctx.frozen': '{clock} · angehalten',
   'ctx.alienTurn': 'Zug der Dämonen des Risses',
   'ctx.turn': 'Zug {n} · {side}',
   'ctx.squad': 'Trupp',
