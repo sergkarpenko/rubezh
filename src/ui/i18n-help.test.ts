@@ -18,6 +18,7 @@ import {
   siegeScheme,
 } from './help-schemes';
 import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS } from '../core/siege';
+import { FINALE_ESCORT_BY_PRESET } from '../core/third-goal';
 import { THEMES as MUSIC_THEMES } from './music';
 
 const CYR = /[Ѐ-ӿ]/;
@@ -103,6 +104,19 @@ describe('п55.6а: словник «Як грати» uk / en', () => {
 });
 
 // п60.2 (Т.588, ADR-0316 EARS 1, 3): кнопки-значки шапки й бою — значком у рамці кнопки поруч зі словом, трьома мовами
+// п70.5 (Т.670, ADR-0334): супровід Аватара на «складному» — окреме число трьома мовами
+describe('п70.5: «Джерело Голосу» — число «складного»', () => {
+  it.each([
+    ['uk', `, на «складному» — ${FINALE_ESCORT_BY_PRESET.складний}`],
+    ['en', `, on “Hard” — ${FINALE_ESCORT_BY_PRESET.складний}`],
+    ['de', `, „Schwer“ — ${FINALE_ESCORT_BY_PRESET.складний}`],
+  ] as const)('%s', (lang, text) => {
+    setLang(lang);
+    createHelp({ storageOk: () => true, slotsEmpty: () => true });
+    expect(document.getElementById('help-story')!.textContent).toContain(text);
+  });
+});
+
 describe('п60.2: значки кнопок у «Як грати»', () => {
   const icons = (id: string): number => document.getElementById('help-' + id)!.querySelectorAll('svg.btn-word-icon').length;
   it.each(['uk', 'en', 'de'] as const)('%s: «Час і старт» — 3, «Бій» — 1, «Місто» — 2; без {параметрів}', (lang) => {

@@ -230,9 +230,14 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   // п37.5 (Т.382; аудит PR #734): супровід Аватара й ходи фіналу «Зради» за пресетом — літерали README = ядро
   it('«Джерело Голосу» й «Зірвати ритуал»: числа за пресетом', () => {
     expect(readme).toContain(
-      ' і ' + FINALE_ESCORT + ' ворогів (на «легкому» — ' + FINALE_ESCORT_BY_PRESET.легкий + '; плюс один, коли бійців п' // Т.493 (ADR-0292): «складний» = «норма»
+      ' і ' +
+        FINALE_ESCORT +
+        ' ворогів (на «легкому» — ' +
+        FINALE_ESCORT_BY_PRESET.легкий +
+        ', на «складному» — ' +
+        FINALE_ESCORT_BY_PRESET.складний +
+        '; плюс один, коли бійців п' // п70.5 (ADR-0334)
     );
-    expect(FINALE_ESCORT_BY_PRESET.складний).toBe(FINALE_ESCORT);
     expect(BETRAYAL_FINALE_TURNS).toBe(4); // «4 ходи» — відмінок у README
     expect(readme).toContain('за ' + BETRAYAL_FINALE_TURNS + ' ходи (на «легкому» — ' + BETRAYAL_FINALE_TURNS_EASY + ')');
   });
