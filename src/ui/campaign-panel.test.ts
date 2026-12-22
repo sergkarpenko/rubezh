@@ -28,7 +28,7 @@ import {
   victoryScore,
   victoryText,
 } from './campaign-panel';
-import { storySceneUrl } from './story-card';
+import { sceneFileUrl, storySceneUrl } from './story-card';
 
 function dom(): void {
   document.body.innerHTML = `
@@ -384,7 +384,7 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
 
 // п71.2 (Т.675, ADR-0335 п. 6): сцена екрана кінця — за перемогою, яку показує текст
 describe('п71.2: сцени екранів кінця', () => {
-  it('перша, друга, третя перемога, «Зрада», облога; поразка — `finale-lost`', () => {
+  it('перша, друга, третя перемога, «Зрада», облога; поразка — своя сцена `defeat`', () => {
     const src = (id: string): string | null => $(id).getAttribute('src');
     p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
     completeGate(p, 'перемога');
@@ -405,6 +405,7 @@ describe('п71.2: сцени екранів кінця', () => {
     c.siege = { day: 5, victoryDay: 9 } as NonNullable<typeof c.siege>;
     shown('victory-5');
     renderEndScreens(createParty(42), false, true);
-    expect(src('campaign-defeat-scene')).toContain('finale-lost');
+    expect(sceneFileUrl('defeat')).not.toBeNull();
+    expect(src('campaign-defeat-scene')).toBe(sceneFileUrl('defeat'));
   });
 });

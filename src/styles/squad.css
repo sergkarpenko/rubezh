@@ -571,9 +571,9 @@
   border-radius: 6px;
   background: rgb(var(--nk-14) / 0.8);
 }
-.career-pic-icon {
-  width: 44px;
-  height: 44px;
+.career-pic > i {
+  width: 58px;
+  height: 58px;
 }
 @media (max-height: 480px) {
   #role-dialog .screen-dialog {
@@ -593,6 +593,10 @@
   .role-pick .career-pic {
     width: 56px;
     height: 56px;
+  }
+  .role-pick .career-pic > i {
+    width: 50px;
+    height: 50px;
   }
 }
 .role-pick .meta {

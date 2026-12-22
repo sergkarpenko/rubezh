@@ -79,7 +79,7 @@ describe('п16.4: шеврон, ростер і вікно вибору ролі
     ]);
     // п71.2 (ADR-0335 п. 3): великий малюнок у кожної кнопки
     expect(picks.map((b) => b.querySelector<HTMLElement>('.career-pic')!.dataset.career)).toEqual(['assault', 'sniper', 'medic']);
-    expect(picks.every((b) => b.querySelector('.career-pic svg') !== null)).toBe(true);
+    expect(picks.every((b) => b.querySelector('.career-pic > i') !== null)).toBe(true);
   });
 });
 

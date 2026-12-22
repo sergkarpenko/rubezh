@@ -85,10 +85,14 @@ export const STORY_SCENE_CARDS: readonly string[] = [
 export const SCENE_W = 688;
 export const SCENE_H = 384;
 
+/** Адреса файла сцени або null — файла немає; і сцени поза картками (екран поразки, п71.3). */
+export function sceneFileUrl(id: string): string | null {
+  return SCENE_FILES['../../assets/scenes/' + id + '.webp'] ?? null;
+}
+
 /** Адреса сцени картки або null — картка без сцени. */
 export function storySceneUrl(card: string): string | null {
-  if (!STORY_SCENE_CARDS.includes(card)) return null;
-  return SCENE_FILES['../../assets/scenes/' + card + '.webp'] ?? null;
+  return STORY_SCENE_CARDS.includes(card) ? sceneFileUrl(card) : null;
 }
 
 const SPEAKER_CELL = 160;

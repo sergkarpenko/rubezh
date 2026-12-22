@@ -4,18 +4,21 @@ import { describe, expect, it } from 'vitest';
 import { makeUnit, type GameState, type Unit } from '../core/combat';
 import { fighterLook } from '../core/render-core';
 import { helmetSvg } from './avatar';
+import { PORTRAIT_INSET } from './portrait';
 import {
   CIVILIAN_CARD,
   civilianAvatarHtml,
+  NPC_PORTRAIT_IDS,
   rgba,
   squadCardLabel,
   squadCards,
   squadOrder,
   squadStripHtml,
+  SQUAD_AVATAR,
   SQUAD_CLIP_PREFIX,
   turretNo,
 } from './squad-strip';
-import { makeCivilian } from '../core/mission';
+import { TECH_ID, makeCivilian, makeTechnomancer } from '../core/mission';
 import { makeTurret } from '../core/assault';
 
 const unit = (id: string, side: 'player' | 'alien', name = id): Unit => makeUnit({ id, side, name, pos: { x: 0, y: 0 } });
@@ -187,7 +190,22 @@ describe('п23.6: цивільні в смузі загону', () => {
     expect(civ.querySelector('.wpn-icon')).toBeNull();
     expect(box.querySelector('[data-unit="c2"]')!.getAttribute('aria-label')).toBe('Цивільний 2: евакуйовано');
     expect(box.querySelector('[data-unit="s1"] svg.sq-civ')).toBeNull();
-    expect(civilianAvatarHtml(32)).toContain('width="32"');
+    expect(civilianAvatarHtml('c1', 32)).toContain('width="32"');
+  });
+
+  // п71.3 (Т.676): мальовані портрети — двоє різних цивільних і техномант «Ескорту»; силует лишається запасним під ними
+  it('портрети: своя клітинка аркуша в кожного з цивільних і в техноманта; невідомий id — лише силует', () => {
+    const units = [makeCivilian(0), makeCivilian(1), makeTechnomancer()];
+    expect(NPC_PORTRAIT_IDS).toEqual(units.map((u) => u.id));
+    const st = state(units);
+    const box = dom(squadStripHtml(squadCards(st, squadOrder(st), null)));
+    const pics = [...box.querySelectorAll<HTMLElement>('.sq-card .pt[data-npc]')];
+    expect(pics.map((p) => p.dataset.npc)).toEqual(['c1', 'c2', TECH_ID]);
+    const art = pics.map((p) => p.querySelector<HTMLElement>('svg.sq-civ + i')!.style);
+    const inner = SQUAD_AVATAR - 2 * PORTRAIT_INSET;
+    expect(art.map((s) => s.backgroundPosition)).toEqual(['0px 0px', -inner + 'px 0px', -2 * inner + 'px 0px']);
+    expect(art.every((s) => s.backgroundSize === 3 * inner + 'px ' + inner + 'px')).toBe(true);
+    expect(civilianAvatarHtml('c9', 32)).toMatch(/^<svg class="sq-civ"/);
   });
 });
 
