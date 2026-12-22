@@ -340,12 +340,6 @@ body.log-modal #layout.in-battle > #journal.expanded {
     min-height: 41px;
     margin-right: 48px;
   }
-  /* п70.6 (Т.671): «ретранслятор» не вміщувався в плашку на 568 – 640 px і ховався під кнопкою — слово переноситься; без
-     hyphens: зі словником браузера вийшло б три рядки, а «Місія:» і два рядки слова — у ті самі 41 px */
-  body.blog-btn #layout.in-battle #bctx.relay > .chip:first-child {
-    line-height: 12px;
-    overflow-wrap: anywhere;
-  }
   body.blog-btn #layout.in-battle #btn-blog {
     position: absolute;
     top: -1px; /* 44 px = плашка 41 + проміжок 2 + 1: гейт п38.4 (загін 5 і 15 плиток) має запас < 1 px */
@@ -353,5 +347,30 @@ body.log-modal #layout.in-battle > #journal.expanded {
     width: 44px;
     height: 44px;
     padding: 0;
+  }
+}
+/* #1152: на 568 – 740 px права колонка бою — 100 – 180 px: довга назва місії («оборона генератора», «Generatorverteidigung»)
+   не вміщувалась біля «Журналу» і ховалась під ним. Тут поруч із кнопкою — «Хід», назва місії — під ним на всю ширину,
+   а «Часу» немає (у бою він стоїть; як у «Ретрансляторі», battle-phone.css) — стрічка не вища, ніж була */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  body.blog-btn #layout.in-battle #bctx > .chip:first-child {
+    order: 1;
+    min-height: 0;
+    margin-right: 0;
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  body.blog-btn #layout.in-battle #bctx > .chip:nth-child(2) {
+    display: none;
+  }
+  body.blog-btn #layout.in-battle #bctx > .chip:nth-child(3) {
+    box-sizing: border-box;
+    min-height: 41px;
+    margin-right: 48px;
+    line-height: 12px;
+  }
+  body.blog-btn #layout.in-battle #bctx > #bctx-relay {
+    order: 2;
   }
 }

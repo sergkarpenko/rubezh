@@ -950,12 +950,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       box.classList.add('hidden');
       return;
     }
-    box.classList.remove('compact');
+    box.classList.remove('compact', 'bare');
     let at = enemyMenuPlace(cell, field, box.offsetWidth, box.offsetHeight);
     // мале поле, демон у центрі: повна картка ніде не вміщується — компактна (без рядків
-    // характеристик; вони в #binfo) стає під чи над демоном (аудит PR #444)
-    if (at.covers) {
-      box.classList.add('compact');
+    // характеристик; вони в #binfo) стає під чи над демоном (аудит PR #444); #1153: з рядком особливого правила
+    // ворога, а не вміщується й так — без нього
+    for (const cls of ['compact', 'bare']) {
+      if (!at.covers) break;
+      box.classList.add(cls);
       at = enemyMenuPlace(cell, field, box.offsetWidth, box.offsetHeight);
     }
     box.style.left = at.left + 'px';

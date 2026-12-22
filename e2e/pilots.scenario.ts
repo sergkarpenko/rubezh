@@ -178,7 +178,7 @@ test.describe('п68.3: кнопки вибору на дотику', () => {
       expect(b.x + b.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
       expect(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // текст не вилазить
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   };
   test('320×568 de: «Wucht» / «Schnellreparatur» (★★★) — у межах кнопок', async ({ browser }) => {
     const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
@@ -227,7 +227,10 @@ async function expectTouchButtons(page: Page, label: string, ids: readonly strin
     expect(b.x + b.width, `${label}: ${id} у картці`).toBeLessThanOrEqual(card.x + card.width + 0.5);
     expect(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth), `${label}: ${id} — текст у кнопці`).toBe(true);
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    label + ': без прокрутки вбік'
+  ).toBe(0);
 }
 
 for (const win of [
@@ -273,7 +276,10 @@ for (const win of [
           .locator('#fighter-card-1 .fc-hp')
           .evaluate((h) => h.querySelectorAll('s.on').length + '/' + h.children.length);
         expect(hp, label + ': «Живучість» — HP 5/5').toBe('5/5');
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          label + ': без прокрутки вбік'
+        ).toBe(0);
         expect(errors).toEqual([]);
       });
     }

@@ -38,6 +38,7 @@ import {
   type HoldMode,
   jetDirection,
   PATROL_QUIET_TURNS,
+  ESCORT_JAM_TURNS,
   RESCUE_STANDOFF,
   scoutEnemyTurn,
 } from './ai-bot';
@@ -809,6 +810,68 @@ describe('Розвідка бота «Авто» і порятунок без т
       const drv = new DemoSteps(240, 'cover');
       for (let r = drv.step(b); !r.over; r = drv.step(b));
       expect(JSON.stringify(b.log)).toBe(JSON.stringify(a.log));
+    });
+  });
+
+  describe('#1151: затор в «Ескорті» — бійці звільняють прохід, техномант іде сам', () => {
+    // тупик завширшки 1 (x = 6, y 0–3) з точкою (6, 0) у кінці, техномант — перед ним; уже `turns` повних своїх ходів поспіль
+    // ніхто не стріляв і техномант не рухався
+    const wall = Array.from({ length: 40 * 4 }, (_, i) => (i % 40) + ',' + Math.floor(i / 40)).filter((k) => !k.startsWith('6,'));
+    const jam = (turns: number, units: Unit[] = [soldier('s1', 6, 1)]) => {
+      const st = rescue([...units, civ('tech', 6, 5)], wall);
+      st.objective = { kind: 'escort', id: 'tech', zone: [{ x: 6, y: 0 }] };
+      st.enemyZone = [{ x: 6, y: 0 }]; // як у місії «Ескорту»: без ворога боєць іде до точки
+      for (let i = 0; i <= turns; i++) st.log.push({ type: 'turn', turn: i + 2, side: 'player' });
+      return st;
+    };
+    const tech = (st: GameState) => st.units.find((u) => u.id === 'tech')!;
+
+    it('боєць біля точки замкнув тупик — сходить зі шляху, і техномант іде; без ESCORT_JAM_TURNS тихих ходів — стоїть', () => {
+      const st = jam(ESCORT_JAM_TURNS);
+      botTurn(st, undefined, 'cover', true);
+      expect(st.units.find((u) => u.id === 's1')!.pos.x).not.toBe(6);
+      expect(tech(st).pos.y).toBeLessThan(5);
+
+      const early = jam(ESCORT_JAM_TURNS - 1);
+      botTurn(early, undefined, 'cover', true);
+      expect(early.units.find((u) => u.id === 's1')!.pos).toEqual({ x: 6, y: 1 });
+      expect(tech(early).pos).toEqual({ x: 6, y: 5 });
+    });
+
+    it('у заторі техномант іде без бійця поруч, боєць поза його шляхом — у дозорі; постріл затор знімає', () => {
+      const far = () => jam(ESCORT_JAM_TURNS, [soldier('s1', 20, 20)]);
+      const st = far();
+      botTurn(st, undefined, 'cover', true);
+      expect(st.units.find((u) => u.id === 's1')!.pos).toEqual({ x: 20, y: 20 });
+      expect(st.units.find((u) => u.id === 's1')!.overwatch).toBe(true);
+      expect(tech(st).pos).not.toEqual({ x: 6, y: 5 });
+
+      const shot = far();
+      shot.log.push({ type: 'shot', shooterId: 's1', targetId: 'a1' } as unknown as GameState['log'][number]);
+      botTurn(shot, undefined, 'cover', true);
+      expect(shot.units.find((u) => u.id === 's1')!.pos).not.toEqual({ x: 20, y: 20 }); // звичайна логіка: до техноманта
+    });
+
+    // голий бій, що до #1151 стояв до межі 240 півходів — і в бота партії, і в «Авто» гравця з «Позицією»
+    it('сід 17, «Захід»: результат до межі — бот партії й «Авто» з «Позицією»', () => {
+      const naked = () => {
+        const geo = createGeoGame({ seed: 17 });
+        geo.minute = 17 * 30;
+        const region: RegionId = 'west';
+        const incidents = {
+          list: [{ id: 'incident17', type: 'ескорт' as const, region, pos: { x: 0, y: 0 }, spawnedAt: 0, expiresAt: 720 }],
+          nextId: 18,
+          day: 1,
+        };
+        const squad = [1, 2, 3, 4, 5].map((i) => makeSoldier('s' + i, 'Боєць ' + i));
+        return createIncidentMission(geo, incidents, 'incident17', { squad, threat: 5, preset: 'норма' }).state;
+      };
+      const p = CAMPAIGN_POLICY;
+      expect(autoBattle(naked(), 240, p.evac, 'cover', true, p.tactics).halfTurns).toBeLessThan(240);
+      const st = naked();
+      const drv = new DemoSteps(240, 'cover');
+      for (let r = drv.step(st); !r.over; r = drv.step(st));
+      expect(missionOutcome(st)).not.toBe('триває');
     });
   });
 

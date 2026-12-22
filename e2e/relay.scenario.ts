@@ -8,7 +8,7 @@
 // Стан готує ядро Node (нова партія + інцидент + загроза 24) і кладе в слот 1; ходи веде Node-оракул тими самими викликами
 // ядра, що й сторінка: розбіжність HP чи AP на смузі загону — дефект проводки або порушений детермінізм (ADR-0003).
 // Тексти й числа — літералами: зміна правил чи текстів валить гейт. Аркуші бюстів і кадрів Ткача — e2e/shard.scenario.ts.
-// Знайдена вада (назва місії під кнопкою «Журнал» в альбомі телефона, uk) — journal.css.
+// - Назви всіх місій трьома мовами в альбомі телефона — у своїй плашці, не під кнопкою «Журнал» (#1152, journal.css).
 import { expect, test, type BrowserContextOptions, type Page } from '@playwright/test';
 import { DemoSteps, aliensTurn } from '../src/core/ai-bot';
 import { endTurn, moveUnit, type GameEvent, type GameState, type Unit, type Vec2 } from '../src/core/combat';
@@ -22,6 +22,12 @@ import { squadSize } from '../src/core/research';
 import { createParty, serializeParty, type Party } from '../src/core/save';
 import { chosenSquad, deployRoles } from '../src/core/squad';
 import { deployConsumables } from '../src/core/workshop';
+import { COMBAT_UK as ukCombat } from '../src/ui/i18n/uk/combat';
+import { GEO_UK as ukGeo } from '../src/ui/i18n/uk/geo';
+import { COMBAT_EN as enCombat } from '../src/ui/i18n/en/combat';
+import { GEO_EN as enGeo } from '../src/ui/i18n/en/geo';
+import { COMBAT_DE as deCombat } from '../src/ui/i18n/de/combat';
+import { GEO_DE as deGeo } from '../src/ui/i18n/de/geo';
 import { WINDOWS, watchErrors, type Lang, type Win } from './lang-gates';
 
 const THREAT = 24; // поріг Ткача (ADR-0333 п. 4); «Ретранслятор» — із 22
@@ -105,8 +111,8 @@ const TEXT = {
   },
 } as const satisfies Record<Lang, unknown>;
 
-// Мале поле, довгий німецький рядок: повна картка закрила б ворога, тож гра ставить стислу без рядків характеристик
-// (`enemyMenuPlace` у src/ui/battle.ts, аудит PR #444). Перелік точний: нове вікно чи мова тут — погіршення.
+// Мале поле, довгий німецький рядок: повна картка закрила б ворога, тож гра ставить стислу — без характеристик, але з рядком
+// тенет (#1153; `renderEnemyMenu` у src/ui/battle.ts, аудит PR #444). Перелік точний: нове вікно чи мова тут — погіршення.
 const COMPACT_CARD: readonly string[] = ['320 de', '568 de'];
 
 const SHOTS = process.env.RELAY_SHOTS; // тека для знімків огляду (не в CI)
@@ -272,7 +278,7 @@ for (const { win, lang, theme } of WALKS) {
     await expect(chip).toBeVisible();
     await expect(chip).toHaveText(L.chip);
     await expectFits(page, 'плашка зв’язку', '#bctx-relay');
-    // назва місії — вся в своїй плашці: в альбомі телефона праворуч від неї кнопка «Журнал»
+    // назва місії — вся в своїй плашці (в альбомі телефона «Журнал» — біля «Ходу»; усі назви — тест #1152 нижче)
     const over = await page.evaluate(() => {
       const kind = document.getElementById('bctx-kind')!;
       const text = document.createRange();
@@ -285,10 +291,10 @@ for (const { win, lang, theme } of WALKS) {
     // і стрічка від переносу не росте: у низькому альбомі під нею загін, запас < 1 px (гейт п38.4 іде на іншій місії)
     if (win.height === 320) {
       const strip = await page.evaluate(() => ({
-        first: document.querySelector('#bctx > .chip')!.getBoundingClientRect().height,
+        turn: document.querySelector('#bctx > .chip:nth-child(3)')!.getBoundingClientRect().height,
         squad: document.getElementById('bsquad')!.getBoundingClientRect().bottom,
       }));
-      expect(strip.first, 'плашка місії — у висоті кнопки «Журнал»').toBeLessThanOrEqual(41.5);
+      expect(strip.turn, 'плашка ходу — у висоті кнопки «Журнал»').toBeLessThanOrEqual(41.5);
       expect(strip.squad, 'загін — у вікні').toBeLessThanOrEqual(win.height);
     }
     await expect.poll(() => colorHits(page, zone, ZONE, 30), { message: 'зона на полі' }).toBeGreaterThan(100);
@@ -315,16 +321,79 @@ for (const { win, lang, theme } of WALKS) {
     await expect(card.locator('.em-name')).toBeVisible();
     await expect(card.locator('.em-hpn')).toHaveText('HP 8/8');
     const line = card.locator('.em-line', { hasText: L.menu });
+    await expect(line, 'рядок тенет на картці').toBeVisible();
     if (COMPACT_CARD.includes(`${win.width} ${lang}`)) {
-      await expect(card, 'картка стисла: HP — у #binfo, рядка про тенета немає (відома вада, запис Т.671)').toHaveClass(/\bcompact\b/);
+      await expect(card, 'картка стисла: решта характеристик — у #binfo').toHaveClass('compact');
+      await expect(card.locator('.em-line:visible')).toHaveCount(1);
       await expect(page.locator('#binfo')).toContainText('HP 8/8');
-    } else await expect(line, 'рядок тенет на картці').toBeVisible();
+    } else await expect(card).not.toHaveClass(/compact/);
+    // картка не накриває самого Ткача
+    const [cardBox, field] = [(await card.boundingBox())!, (await page.locator('#battle').boundingBox())!];
+    const cx = field.x + ((weaver.pos.x + 0.5) * field.width) / MISSION_MAP_W;
+    const cy = field.y + ((weaver.pos.y + 0.5) * field.height) / MISSION_MAP_H;
+    const covers = cx > cardBox.x && cx < cardBox.x + cardBox.width && cy > cardBox.y && cy < cardBox.y + cardBox.height;
+    expect(covers, 'картка накриває Ткача').toBe(false);
     await expectFits(page, 'картка Ткача', '#benemy');
     await shot('card');
     expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     await context.close();
   });
 }
+
+// #1152: назви всіх місій — у плашці, «Журнал» нічого не накриває, стрічка не вища, ніж була з «Часом» (105 px на 568 × 320 і
+// 92 на 640 – 740: під нею загін 5, гейт п38.4). Плашка — копія стрічки бою з кожною назвою: гра перемальовує свою щокадру.
+const KIND_DICTS = { uk: [ukCombat, ukGeo], en: [enCombat, enGeo], de: [deCombat, deGeo] } as const;
+const kindNames = (lang: Lang): string[] =>
+  KIND_DICTS[lang].flatMap((d) =>
+    Object.entries(d).flatMap(([k, v]) =>
+      /^(op\.[a-z]+|incidentWord\..+|probe\.(scout|harvester))$/.test(k) && typeof v === 'string' ? [v] : []
+    )
+  );
+for (const [width, height, limit] of [
+  [568, 320, 105],
+  [640, 360, 92],
+  [740, 360, 92],
+] as const)
+  for (const lang of Object.keys(TEXT) as Lang[])
+    test(`#1152: назви місій у плашці — ${width} × ${height}, ${lang}`, async ({ browser }) => {
+      const context = await browser.newContext(touchContext({ width, height, touch: true, mobile: true } as unknown as Win));
+      const page = await context.newPage();
+      await open(page, WEB_BATTLE, { 'rubezh.settings.lang': lang });
+      await deploy(page, WEB_BATTLE);
+      const names = kindNames(lang);
+      expect(names.length, 'бої кампанії, інциденти й зонди').toBeGreaterThanOrEqual(21);
+      const bad = await page.evaluate(
+        ([list, max]) => {
+          const strip = document.getElementById('bctx')!;
+          const copy = strip.cloneNode(true) as HTMLElement;
+          copy.classList.remove('relay');
+          copy.querySelector('#bctx-relay')!.classList.add('hidden');
+          strip.replaceWith(copy);
+          const kind = copy.querySelector('#bctx-kind')!;
+          const out: string[] = [];
+          for (const name of list) {
+            kind.textContent = name;
+            const text = document.createRange();
+            text.selectNodeContents(kind);
+            const r = text.getBoundingClientRect();
+            const c = kind.parentElement!.getBoundingClientRect();
+            const b = copy.querySelector('#btn-blog')!.getBoundingClientRect();
+            if (r.right > c.right || r.bottom > c.bottom || r.left < c.left || r.top < c.top) out.push(name + ': за плашкою');
+            for (const chip of copy.querySelectorAll('.chip')) {
+              const q = chip.getBoundingClientRect();
+              if (q.width > 0 && q.right > b.left && q.left < b.right && q.top < b.bottom - 0.5 && q.bottom > b.top)
+                out.push(name + ': плашка під «Журналом»');
+            }
+            if (copy.getBoundingClientRect().height > max) out.push(name + ': стрічка ' + copy.getBoundingClientRect().height);
+          }
+          copy.replaceWith(strip);
+          return out;
+        },
+        [names, limit] as const
+      );
+      expect(bad).toEqual([]);
+      await context.close();
+    });
 
 for (const reduce of [false, true]) {
   test(`п70.6: тенета — кидок, два ходи з −4 AP, зникли; нитка — лише від видимого Ткача${reduce ? ' («менше руху» — без неї)' : ''}`, async ({

@@ -218,7 +218,7 @@ for (const win of [
         const [pl, pt, pr, pb] = g.portrait!;
         expect(pl >= l && pt >= t && pr <= r && pb <= b, `${label}: портрет у картці`).toBe(true);
         expect(
-          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+          await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
           `${label}: сторінка не гортається вбік`
         ).toBe(true);
       };

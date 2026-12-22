@@ -72,9 +72,11 @@
     transform: translateY(4px);
   }
 }
-/* аудит PR #444: мале поле, демон у центрі — без рядків характеристик (вони в #binfo) */
+/* аудит PR #444: мале поле, демон у центрі — без рядків характеристик (вони в #binfo); #1153: рядок особливого правила
+   ворога (тенета, стрибок, чари, промінь — .em-rule) лишається, крім .bare — коли й з ним картка накрила б демона */
 #benemy.compact .em-hp,
-#benemy.compact .em-line {
+#benemy.compact .em-line:not(.em-rule),
+#benemy.bare .em-line {
   display: none;
 }
 #benemy.compact .em-acts {

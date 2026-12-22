@@ -247,7 +247,8 @@ function civilianStep(state: GameState, u: Unit): boolean {
 
 // п29.4 (ADR-0238): техномант «Ескорту» — найкоротшим шляхом до вільної клітинки точки евакуації (рівна довжина —
 // порядок зони), але не відриваючись від загону: іде до найдальшої клітинки шляху, від якої до найближчого живого
-// бійця не більше ESCORT_RANGE (клітинка точки — завжди можна); такої немає — чекає.
+// бійця не більше ESCORT_RANGE (клітинка точки — завжди можна); такої немає — чекає. #1151: у заторі без видимого
+// ворога (`escortJammed`) — і без бійця поруч.
 function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
   let best: Vec2[] | null = null;
   const seen = fog(state);
@@ -260,7 +261,8 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
   const fighters = state.units.filter((x) => x.side === 'player' && x.alive && !x.civilian && !x.objective);
   const path = best.slice(0, u.ap);
   const inZone = (c: Vec2) => zone.some((z) => z.x === c.x && z.y === c.y);
-  const near = (c: Vec2) => fighters.some((f) => distance(f.pos, c) <= ESCORT_RANGE);
+  const alone = visibleEnemies(state, 'player').length === 0 && escortJammed(state, u.id);
+  const near = (c: Vec2) => alone || fighters.some((f) => distance(f.pos, c) <= ESCORT_RANGE);
   let n = path.length;
   while (n > 0 && !inZone(path[n - 1]) && !near(path[n - 1])) n--;
   if (n === 0) return false;
@@ -399,6 +401,56 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
   return state.enemyZone ?? ALIEN_SPAWN;
 }
 
+// Клітинки найкоротших шляхів цивільних до точки евакуації, якщо бійців (рухомих) не рахувати («x,y»).
+function civilianLane(state: GameState, civ: Unit[], zone: Vec2[], seen: SeenCells): Set<string> {
+  const key = (c: Vec2) => c.x + ',' + c.y;
+  const fighters = new Set(
+    state.units.filter((x) => x.alive && x.side === 'player' && !x.civilian && !x.objective && !x.turret).map((x) => key(x.pos))
+  );
+  const mask = { has: (k: string) => !fighters.has(k) && seen.has(k) };
+  const lane = new Set<string>();
+  for (const c of civ) {
+    let best: Vec2[] | null = null;
+    for (const z of zone) {
+      const p = findPath(state, c.pos, z, undefined, mask);
+      if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
+    }
+    for (const q of best ?? []) lane.add(key(q));
+  }
+  return lane;
+}
+
+// #1151: «Ескорт» без видимого ворога — бійці замикали вузький прохід техномантові (або той не мав бійця поруч) і бій
+// стояв до ліміту півходів. Затор — ESCORT_JAM_TURNS повних своїх ходів поспіль без пострілів і без кроку техноманта (за
+// журналом бою): бійці на його шляху сходять з нього, решта стоїть у дозорі, а техномант іде сам, без бійця поруч
+// (`escortStep`); перший його крок затор знімає. Лише тоді: супровід «Порятунку» (rescueStandoff) у кожному бою
+// «Ескорту» давав 34,8 % перемог голих боїв проти 56,2 %.
+export const ESCORT_JAM_TURNS = 3;
+function escortJammed(state: GameState, id: string): boolean {
+  let turns = 0;
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i];
+    if (e.type === 'shot' || (e.type === 'move' && e.unitId === id)) return false;
+    if (e.type === 'turn' && e.side === 'player' && ++turns > ESCORT_JAM_TURNS) return true;
+  }
+  return false;
+}
+
+// Крок бійця в заторі «Ескорту»; null — затору немає або зійти зі шляху нікуди (звичайна логіка).
+function escortUnjam(state: GameState, u: Unit): boolean | null {
+  const e = objectiveOf(state, 'escort');
+  const t = e ? state.units.find((x) => x.id === e.id && x.alive) : undefined;
+  if (!e || !t || !escortJammed(state, t.id)) return null;
+  const seen = fog(state);
+  const lane = civilianLane(state, [t], e.zone, seen);
+  const inWay = (c: Vec2) => lane.has(c.x + ',' + c.y);
+  if (!inWay(u.pos)) return holdStep(state, u);
+  for (const r of reachable(state, u.pos, Math.floor(u.ap / MOVE_AP_PER_CELL), undefined, seen)) {
+    if (!inWay(r.pos)) return botMove(state, u, r.path) || holdStep(state, u);
+  }
+  return null;
+}
+
 // п37.2 (ADR-0273, 251 (б)): «Порятунок» без видимого ворога — супровід веде бійця до сусідів точки евакуації, а
 // сусідами в ній є і її ж клітинки: бійці ставали на клітинки точки чи замикали вузький прохід до неї, і цивільний
 // лишався без шляху до кінця бою (межа півходів). Тепер, поки на полі є цивільні, шлях цивільного — найкоротший до
@@ -417,20 +469,12 @@ function rescueStandoff(state: GameState, u: Unit): boolean | null {
   const seen = fog(state);
   const key = (c: Vec2) => c.x + ',' + c.y;
   const inZone = (c: Vec2) => zone.some((z) => z.x === c.x && z.y === c.y);
-  const fighters = new Set(
-    state.units.filter((x) => x.alive && x.side === 'player' && !x.civilian && !x.objective && !x.turret).map((x) => key(x.pos))
+  const lane = civilianLane(
+    state,
+    civ.filter((c) => !inZone(c.pos)),
+    zone,
+    seen
   );
-  const mask = { has: (k: string) => !fighters.has(k) && seen.has(k) };
-  const lane = new Set<string>();
-  for (const c of civ) {
-    if (inZone(c.pos)) continue;
-    let best: Vec2[] | null = null;
-    for (const z of zone) {
-      const p = findPath(state, c.pos, z, undefined, mask);
-      if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
-    }
-    for (const q of best ?? []) lane.add(key(q));
-  }
   const inWay = (c: Vec2) => inZone(c) || lane.has(key(c));
   if (inWay(u.pos)) {
     for (const r of reachable(state, u.pos, Math.floor(u.ap / MOVE_AP_PER_CELL), undefined, seen)) {
@@ -730,6 +774,8 @@ function soldierStep(
     // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
     if (hunkered(state, u, tactics)) return holdStep(state, u);
     if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
+    const unjam = escortUnjam(state, u); // #1151
+    if (unjam !== null) return unjam;
     const standoff = rescueStandoff(state, u); // п37.2 (251 (б)): клітинки евакуації — цивільним
     if (standoff !== null) return standoff;
     // п25.6 (ADR-0212; рішення власника «Тримати позицію в дозорі»): у штурмі бази (зона загону `homeZone`)

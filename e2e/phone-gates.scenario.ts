@@ -32,7 +32,7 @@ async function header(page: Page, advice: boolean) {
     const out = {
       head: head.height,
       headBottom: head.bottom,
-      vw: window.innerWidth,
+      vw: document.documentElement.clientWidth,
       progress: getComputedStyle(document.getElementById('campaign-progress')!).display,
       slot: getComputedStyle(document.getElementById('next-step-slot')!).display,
       tickBottom: Math.max(r('btn-tick').bottom, r('btn-event').bottom, r('btn-day').bottom),

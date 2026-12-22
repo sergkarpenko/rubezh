@@ -252,7 +252,7 @@ describe('п23.6: меню на якорі Розриву', () => {
     const v = enemyMenuView(m.state, a, undefined);
     expect(v.anchor).toEqual({ every: 3, max: 2, called: 0 });
     const html = enemyMenuHtml(v);
-    expect(html).toContain('<div class="em-line em-anchor">Нерухомий, не стріляє · кличе демона кожні 3 ходи (0 з 2)</div>');
+    expect(html).toContain('<div class="em-line em-rule em-anchor">Нерухомий, не стріляє · кличе демона кожні 3 ходи (0 з 2)</div>');
     expect(html).toContain('Броня 1: −1 від влучання');
     expect(html).not.toContain('Шкода');
     expect(html).toContain(ANCHOR_FACE_STYLE);
@@ -312,5 +312,27 @@ describe('п29.3: меню на ворогові — «Оберіг» і зак�
     const h = enemyMenuHtml(enemyMenuView(st, c, undefined));
     expect(h).toContain('Не стріляє · «Оберіг» 4 і лікування +3 своїм на 6 клітинок');
     expect(h).not.toContain('Шкода');
+  });
+});
+
+// #1153 (рішення власника «Усі вороги»): на стислій картці (battle.css) лишається рядок особливого правила — em-rule
+describe('#1153: рядок особливого правила ворога — em-rule', () => {
+  const card = (kind: Parameters<typeof makeEnemy>[0]): string[] => {
+    const foe = makeEnemy(kind, 'e', 0, { x: 5, y: 5 });
+    const st = createGame({ map: { width: 20, height: 20, blocked: new Set() }, units: [foe] });
+    return [...enemyMenuHtml(enemyMenuView(st, foe, undefined)).matchAll(/class="em-line em-rule[^>]*>([^<]*)/g)].map((m) => m[1]);
+  };
+  it.each([
+    ['weaver', /^Тенета 3 × 3/],
+    ['blinker', /^Стриб/],
+    ['caster', /^Не стріляє/],
+    ['queen', /^Нерухома/],
+    ['warden', /^Промінь/],
+    ['avatar', /^Промінь/],
+  ] as const)('%s — один рядок правила', (kind, text) => {
+    expect(card(kind)).toEqual([expect.stringMatching(text)]);
+  });
+  it('звичайний ворог — без рядка правила (шкода — не правило)', () => {
+    expect(card('demon')).toEqual([]);
   });
 });
