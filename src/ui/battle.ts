@@ -79,10 +79,10 @@ import { objectiveOf } from '../core/objective';
 import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
 import {
-  BETRAYAL_FINALE_LOST,
   betrayalFinaleTurns,
   RITE_THREAT,
   RITUAL_CIRCLES,
+  betrayalFinaleLost,
   completeBetrayalFinale,
   completeRite,
 } from '../core/betrayal';
@@ -367,13 +367,14 @@ export interface BattleUI {
 }
 
 // п18.4 (ADR-0156): банер результату штурму чи брами.
-// п33.6 (Т.348): ng — щабель «Нової гри+»: загроза в тексті — з множником (ngThreatShown)
-export function campaignBanner(op: MissionOp, outcome: BattleOutcome, ng: Pick<CampaignState, 'ngPlus'> = {}): string {
+// п33.6 (Т.348): c — кампанія: щабель «Нової гри+» (загроза в тексті — з множником, ngThreatShown) і пресет — число
+// програного фіналу «Зради» (Т.677)
+export function campaignBanner(op: MissionOp, outcome: BattleOutcome, c: Partial<Pick<CampaignState, 'ngPlus' | 'preset'>> = {}): string {
   const slug = OP_SLUG[op];
   if (outcome === 'перемога') return t(`res.${slug}.win`);
-  const loss = LOSS_THREAT[op];
+  const loss = op === 'ритуал' ? betrayalFinaleLost(c.preset) : LOSS_THREAT[op];
   // п40.3: банер «Штурму району» називає і втрату довіри району
-  return t(`res.${slug}.lose`, { n: loss === undefined ? 0 : ngThreatShown(ng, loss), trust: -SIEGE_STORM_TRUST });
+  return t(`res.${slug}.lose`, { n: loss === undefined ? 0 : ngThreatShown(c, loss), trust: -SIEGE_STORM_TRUST });
 }
 
 // Загроза поразки бою кампанії, що її називає банер (без числа — банер без загрози):
@@ -383,7 +384,6 @@ const LOSS_THREAT: Partial<Record<MissionOp, number>> = {
   вилазка: THREAT_BATTLE_LOST,
   джерело: THREAT_HEART_LOST,
   обряд: RITE_THREAT,
-  ритуал: BETRAYAL_FINALE_LOST,
   'штурм району': SIEGE_STORM_THREAT,
   'остання оборона': LAST_STAND_LOST,
 };

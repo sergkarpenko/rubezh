@@ -579,6 +579,11 @@ describe('operations-panel: betrayal-p36-7', () => {
         '✗ Хибне звинувачення: радниця Ілона — довіра Шпилів −20, загроза +10'
       );
       expect(t({ type: 'betrayal_finale_lost', minute: 0 })).toBe('✗ Ритуал не зірвано — загроза +20, повтор через добу');
+      // Т.677 (ADR-0335 п. 9): число несе подія «складного»; запис без числа (старий сейв) — +20
+      expect(t({ type: 'betrayal_finale_lost', threat: 10, minute: 0 })).toBe('✗ Ритуал не зірвано — загроза +10, повтор через добу');
+      expect(geoEventText({ type: 'betrayal_finale_lost', threat: 10, minute: 0 }, new Set(), [], { ngPlus: 1 })?.text).toContain(
+        'загроза +11,'
+      );
       expect(t({ type: 'betrayal_victory', day: 52, score: 1, minute: 0 })).toBe('★ Зраду викрито на 52-й добі');
     });
     it('банери бою й евакуація останнього в «Обряді»', () => {
@@ -586,6 +591,14 @@ describe('operations-panel: betrayal-p36-7', () => {
       expect(campaignBanner('обряд', 'поразка')).toBe('ОБРЯД НЕ ЗІРВАНО ✗ — загроза +5');
       expect(campaignBanner('ритуал', 'перемога')).toBe('РИТУАЛ ЗІРВАНО ✓ — ЗРАДУ ВИКРИТО');
       expect(campaignBanner('ритуал', 'поразка')).toBe('РИТУАЛ НЕ ЗІРВАНО ✗ — повтор через добу, загроза +20');
+      // Т.677: банер — число пресета партії, з множником «Нової гри+»
+      for (const [preset, n] of [
+        ['легкий', 20],
+        ['норма', 20],
+        ['складний', 10],
+      ] as const)
+        expect(campaignBanner('ритуал', 'поразка', { preset })).toBe('РИТУАЛ НЕ ЗІРВАНО ✗ — повтор через добу, загроза +' + n);
+      expect(campaignBanner('ритуал', 'поразка', { preset: 'складний', ngPlus: 1 })).toContain('загроза +11');
       const st = createRitualMission(createParty(1).geo, 'west', 10).state;
       expect(evacConfirmText(st, undefined, 'Іван', 'обряд')).toBe(
         'Іван — останній оперативник на полі. Місію буде завершено: обряд не зірвано — загроза +5.'

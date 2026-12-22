@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
-import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
+import { BETRAYAL_FINALE_LOST, BETRAYAL_FINALE_LOST_BY_PRESET, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
 import {
   LAST_STAND_LOST,
   LAST_STAND_RETRY_MINUTES,
@@ -271,6 +271,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     );
     expect(BETRAYAL_FINALE_TURNS).toBe(4); // «4 ходи» — відмінок у README
     expect(readme).toContain('за ' + BETRAYAL_FINALE_TURNS + ' ходи (на «легкому» — ' + BETRAYAL_FINALE_TURNS_EASY + ')');
+    expect(readme).toContain('+' + BETRAYAL_FINALE_LOST + ' загрози (на «складному» — +' + BETRAYAL_FINALE_LOST_BY_PRESET.складний + ')'); // Т.677
   });
 
   // п40.6 (Т.405, ADR-0277): «Облога міста» в README — числа ядра

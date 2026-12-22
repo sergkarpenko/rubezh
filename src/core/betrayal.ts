@@ -6,7 +6,8 @@
 // програний чи пропущений — +5 загрози. Поки зрадника не викрито, кожні 2 доби ритуал — +5 загрози. Після сліду —
 // звинувачення: влучне — викрито; хибне — довіра його району −20, загроза +10, його знято з підозри. Три сліди чи один
 // підозрюваний — викрито і так. Тоді фінал «Зірвати ритуал» у районі зрадника: перемога — четвертий рядок рахунку
-// («Зраду викрито»), поразка — +20 загрози, повтор через добу. Числа — кандидати (ADR-0270 п. 10), підбирає п36.9.
+// («Зраду викрито»), поразка — +20 загрози (на «складному» — +10, Т.677), повтор через добу. Числа —
+// кандидати (ADR-0270 п. 10), підбирає п36.9.
 // Місії «Обряду» й фіналу, «Культист», картки й тексти — п36.7; тут — стан, правила й події журналу.
 // ADR-0002: чисте ядро; ADR-0003: кидки — власний генератор від сіду партії (як incidentSeed), geo.rng не витягається.
 
@@ -37,7 +38,19 @@ export const BETRAYAL_FINALE_TURNS_EASY = 10;
 export function betrayalFinaleTurns(preset: DifficultyPreset): number {
   return preset === 'легкий' ? BETRAYAL_FINALE_TURNS_EASY : BETRAYAL_FINALE_TURNS;
 }
-export const BETRAYAL_FINALE_LOST = 20;
+export const BETRAYAL_FINALE_LOST = 20; // програний фінал: загроза («легкий» і «норма»; подія без поля threat)
+// Т.677 (п71.4, ADR-0335 п. 9; рішення власника «Як радиш · фаза»): «складний» — +10: бот викривав «Зраду» в 62,0 %
+// партій за допуску 65–75, з +10 — 72,9 % (сіди 1–400).
+export const BETRAYAL_FINALE_LOST_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = {
+  легкий: BETRAYAL_FINALE_LOST,
+  норма: BETRAYAL_FINALE_LOST,
+  складний: 10,
+};
+
+/** Загроза за програний фінал «Зірвати ритуал» за пресетом партії (до множника «Нової гри+»). */
+export function betrayalFinaleLost(preset?: DifficultyPreset): number {
+  return preset === undefined ? BETRAYAL_FINALE_LOST : BETRAYAL_FINALE_LOST_BY_PRESET[preset];
+}
 export const BETRAYAL_RETRY_MINUTES = 1440; // повтор фіналу через добу (як SEAL_RETRY_MINUTES)
 
 export interface Rite {
@@ -194,7 +207,8 @@ export function betrayalFinaleOpen(party: Pick<Party, 'campaign' | 'geo'>): bool
 }
 
 /** Наслідки фіналу. Перемога — «перемога», четвертий рядок рахунку, 'betrayal_victory'; поразка (і евакуація) —
- *  'betrayal_finale_lost' (+20 загрози) і повтор через добу. */
+ *  'betrayal_finale_lost' (+20 загрози; «складний» — +10, число несе подія, тож старі сейви й журнал не міняються)
+ *  і повтор через добу. */
 export function completeBetrayalFinale(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано'): void {
   if (!betrayalFinaleOpen(party)) throw new Error('Фінал «Зірвати ритуал» зараз недоступний');
   const c = party.campaign;
@@ -202,7 +216,8 @@ export function completeBetrayalFinale(party: Party, outcome: 'перемога'
   const minute = party.geo.minute;
   if (outcome !== 'перемога') {
     b.finaleReadyAt = minute + BETRAYAL_RETRY_MINUTES;
-    party.geo.log.push({ type: 'betrayal_finale_lost', minute });
+    const threat = betrayalFinaleLost(c.preset);
+    party.geo.log.push({ type: 'betrayal_finale_lost', ...(threat !== BETRAYAL_FINALE_LOST ? { threat } : {}), minute });
     return;
   }
   const score = campaignScore(party.geo, party.roster, party.econ);
@@ -218,7 +233,7 @@ export function betrayalThreat(e: GeoEvent): number {
   if (e.type === 'rite_lost' || e.type === 'rite_missed') return RITE_THREAT;
   if (e.type === 'betrayal_ritual') return RITUAL_THREAT;
   if (e.type === 'betrayal_accused') return e.right ? 0 : ACCUSE_THREAT;
-  if (e.type === 'betrayal_finale_lost') return BETRAYAL_FINALE_LOST;
+  if (e.type === 'betrayal_finale_lost') return e.threat ?? BETRAYAL_FINALE_LOST;
   return 0;
 }
 
