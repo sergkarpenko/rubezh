@@ -59,7 +59,7 @@ describe('п17.2: меню на ворогові — типи ворогів (р
         expect(enemyPortraitCell(kind, name)).toEqual({ col: i % ENEMY_FACES, row });
         const st = enemyFaceStyle(kind, name);
         expect(st).toMatch(/^background-image:url\([^)]*enemy-portraits[^)]*\),url\([^)]*units-atlas/);
-        expect(st).toContain('background-size:160px 520px,448px 1024px;'); // п30.9 (ADR-0254): 11 рядів бюстів; п31.5 (Т.330): 13 рядів атласа; п31.6 (Т.331): 14; п36.8 (Т.374): 12 і 15; п63.4 (Т.617): 13 і 16
+        expect(st).toContain('background-size:160px 560px,448px 1088px;'); // п30.9 (ADR-0254): 11 рядів бюстів; п31.5 (Т.330): 13 рядів атласа; п31.6 (Т.331): 14; п36.8 (Т.374): 12 і 15; п63.4 (Т.617): 13 і 16; п70.4 (Т.669): 14 і 17
         expect(st).toContain('background-position:' + -(i % 4) * ENEMY_PORTRAIT_SIZE + 'px ' + -row * ENEMY_PORTRAIT_SIZE + 'px,');
       });
       expect(enemyPortraitCell(kind, ENEMY_KINDS[kind].name + ' Хтось')).toEqual({ col: 0, row }); // поза пулом

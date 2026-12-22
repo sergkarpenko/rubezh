@@ -1370,7 +1370,8 @@ describe('render-core: render-core', () => {
       const looks = Object.values(ENEMY_LOOK);
       expect(ENEMY_LOOK.cultist).toEqual({ ring: '#9b5cff' }); // п36.7 (ADR-0270 п. 8): фіолет культу
       expect(ENEMY_LOOK.blinker).toEqual({ ring: '#3ec5ff' }); // п63.4 (Т.617): блакить розряду Мерехтуна
-      expect(new Set(looks.map((l) => l.ring)).size).toBe(11);
+      expect(ENEMY_LOOK.weaver).toEqual({ ring: '#ede4ff' }); // п70.4 (Т.669): колір тенет (до п70.4 — орхідея заклинача)
+      expect(new Set(looks.map((l) => l.ring)).size).toBe(12);
       for (const l of looks) {
         expect(l.ring).toMatch(/^#[0-9a-f]{6}$/);
         expect(FIGHTER_COLORS as readonly string[]).not.toContain(l.ring);

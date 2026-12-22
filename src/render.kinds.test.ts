@@ -70,6 +70,7 @@ import {
   unitFrameOrigin,
 } from './core/render-core';
 import { makeAnchor, makeCivilian, makeGenerator, TECH_ID, makeTechnomancer } from './core/mission';
+import { WEB_COLOR } from './render-units';
 import { makeEnemy, BOSS_KINDS, ENEMY_ORDER, type EnemyKind } from './core/enemies';
 import { createGame, makeUnit, type GameEvent, type GameState, type Unit } from './core/combat';
 import { enemyMenuHtml, enemyMenuView } from './ui/enemy-menu';
@@ -638,12 +639,13 @@ describe('render.kinds: render.p29-6', () => {
   afterEach(noObjects);
 
   describe('п29.6: свої кадри й бюсти нових типів', () => {
-    it('кожен тип — свій ряд атласа (5–11 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1536', () => {
+    it('кожен тип — свій ряд атласа (5–11 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1632', () => {
       // п30.9 (ADR-0254): Аватар Голосу — свій ряд 11 (до п30.9 — вигляд Вартового)
       // п63.4 (Т.617, ADR-0323 п. 7): «Мерехтун» — свій ряд 15 і свій вигляд (до п63.4 — кадри привида)
       expect([LOOK_AS.blinker, atlasRowOf('blinker')]).toEqual(['blinker', 15]);
-      // п70.2 (ADR-0333 п. 19): «Ткач» до п70.4 — вигляд заклинача (LOOK_AS), свого ряду ще немає
-      expect([LOOK_AS.weaver, atlasRowOf('weaver')]).toEqual(['caster', ATLAS_ROW.caster]);
+      // п70.4 (Т.669, ADR-0333 п. 7): «Ткач» — свій ряд 16 і свій вигляд (до п70.4 — кадри заклинача); кільце — колір тенет
+      expect([LOOK_AS.weaver, atlasRowOf('weaver')]).toEqual(['weaver', 16]);
+      expect(ENEMY_LOOK.weaver.ring).toBe(WEB_COLOR.toLowerCase());
       const kinds: EnemyKind[] = [...ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'), 'queen', 'warden', 'avatar'];
       expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']);
       expect([LOOK_AS.avatar, atlasRowOf('avatar')]).toEqual(['avatar', 11]);
@@ -652,7 +654,7 @@ describe('render.kinds: render.p29-6', () => {
       expect(kinds.map((k) => LOOK_AS[k])).toEqual(kinds);
       expect(kinds.map((k) => atlasRowOf(k))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
       expect(atlasRowOf(undefined)).toBe(ATLAS_ROW.demon);
-      expect([UNIT_ATLAS_W, UNIT_ATLAS_H]).toEqual([672, 1536]); // п31.5 (Т.330): ряд 12 — цивільний; п31.6 (Т.331): ряд 13 — техномант; п36.8: ряд 14 — культист; п63.4: ряд 15 — Мерехтун
+      expect([UNIT_ATLAS_W, UNIT_ATLAS_H]).toEqual([672, 1632]); // п31.5 (Т.330): ряд 12 — цивільний; п31.6 (Т.331): ряд 13 — техномант; п36.8: ряд 14 — культист; п63.4: ряд 15 — Мерехтун; п70.4: ряд 16 — Ткач
     });
 
     it('ряди бюстів — ENEMY_ORDER, далі боси; якір дула є в кожного нового типу', () => {
@@ -664,8 +666,9 @@ describe('render.kinds: render.p29-6', () => {
         'avatar',
         'cultist',
         'blinker',
-      ]); // п30.9: бюст Аватара — ряд 10; п36.8: культиста — 11
-      for (const k of ['swarm', 'bomber', 'shadow', 'caster', 'queen', 'warden', 'avatar', 'cultist', 'blinker'] as const) {
+        'weaver',
+      ]); // п30.9: бюст Аватара — ряд 10; п36.8: культиста — 11; п70.4: Ткача — 13
+      for (const k of ['swarm', 'bomber', 'shadow', 'caster', 'queen', 'warden', 'avatar', 'cultist', 'blinker', 'weaver'] as const) {
         const m = MUZZLE_ANCHOR[k];
         expect(m.x).toBeGreaterThanOrEqual(0);
         expect(m.x).toBeLessThan(48); // натив ворога — ліворуч: дуло в лівій половині кадру

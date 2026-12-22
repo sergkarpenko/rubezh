@@ -24,6 +24,7 @@ import {
 import { TRACER_MS, UNIT_DRAW, UNIT_TORSO_DY, animT, makeTracerAnim, recoilPx, tracerShare, unitFrameOrigin } from './core/render-core';
 import report from '../scripts/assets/aim-t224-report.json';
 import p63 from '../scripts/assets/p63-t617-report.json';
+import p70 from '../scripts/assets/p70-t669-report.json';
 
 type Call = { m: string; args: unknown[] };
 const atlasImg = { width: 672, height: 480 } as unknown as CanvasImageSource;
@@ -92,6 +93,9 @@ describe('п21.6: напрям кадру пострілу і вигляди з 
     // п63.4 (Т.617, аудит PR #1068): Мерехтун — якорі зі звіту `p63-t617-report.json`
     expect(MUZZLE_AIM.blinker).toEqual({ up: p63.blinker.aim.up.muzzle, down: p63.blinker.aim.down.muzzle });
     expect(MUZZLE_ANCHOR.blinker).toEqual(p63.blinker.muzzle);
+    // п70.4 (Т.669): Ткач — якорі зі звіту `p70-t669-report.json`
+    expect(MUZZLE_AIM.weaver).toEqual({ up: p70.weaver.aim.up.muzzle, down: p70.weaver.aim.down.muzzle });
+    expect(MUZZLE_ANCHOR.weaver).toEqual(p70.weaver.muzzle);
     // голем у «стій» тримає гармату перед собою — дуло кадру попереду колонки ступнів на чверть ширини «стій» (Т.226, FRONT_FROM_FEET конвертера)
     const golemFront = Math.round(report.golem!.anchorX - (report.golem!.idleBox[2]! - report.golem!.idleBox[0]!) / 4);
     expect(MUZZLE_AIM.golem!.up.x).toBeLessThan(golemFront);

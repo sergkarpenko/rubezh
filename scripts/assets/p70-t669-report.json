@@ -1,0 +1,5 @@
+{
+ "weaver": {"scale": 0.171, "deathScale": 0.171, "anchorX": 48, "centred": false, "bbox": [[30, 34, 66, 93], [31, 34, 69, 93], [25, 33, 63, 93], [4, 36, 65, 93], [20, 67, 76, 93]], "muzzle": {"x": 6, "y": 50}, "walkIoU": [0.441, 0.363, 0.444], "aim": {"row": 16, "scale": 0.1667, "anchorX": 48.4, "idleBox": [30, 34, 66, 93], "up": {"scale": 0.1667, "bbox": [10, 26, 70, 93], "muzzle": {"x": 10, "y": 26}, "greenMax": 0}, "down": {"scale": 0.1667, "bbox": [10, 37, 67, 93], "muzzle": {"x": 10, "y": 84}, "greenMax": 0}}},
+ "weaverBust": [{"split": [0, 330], "headTop": 226, "bustH": 345, "centerX": 174, "side": 282, "greenMax": 0}, {"split": [330, 656], "headTop": 227, "bustH": 344, "centerX": 169, "side": 282, "greenMax": 0}, {"split": [656, 982], "headTop": 182, "bustH": 389, "centerX": 159, "side": 318, "greenMax": 0}, {"split": [982, 1344], "headTop": 214, "bustH": 357, "centerX": 166, "side": 292, "greenMax": 0}],
+ "scene": {"target": 67.24, "size": [1344, 756], "crop": [0, 3, 1344, 753], "lum": 66.4, "gamma": 1.0}
+}
