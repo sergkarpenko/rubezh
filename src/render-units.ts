@@ -1225,6 +1225,104 @@ export function drawCourierRift(ctx: CanvasRenderingContext2D, cells: readonly {
   ctx.stroke();
   ctx.restore();
 }
+
+// п70.3 (Т.668, ADR-0333 п. 7, 14; картка власника п70.3): зона «Ретранслятора» — синій пунктир по краю клітинок, тло
+// густішає з рахунком (share — held / need), посередині (перша клітинка зони) — щогла з хвилями.
+export const RELAY_COLOR = '#5C9DFF';
+export function drawRelayMast(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number): void {
+  ctx.beginPath(); // щогла з розпірками
+  ctx.moveTo(cx, cy - h * 0.3);
+  ctx.lineTo(cx - h * 0.26, cy + h * 0.5);
+  ctx.moveTo(cx, cy - h * 0.3);
+  ctx.lineTo(cx + h * 0.26, cy + h * 0.5);
+  ctx.moveTo(cx - h * 0.16, cy + h * 0.2);
+  ctx.lineTo(cx + h * 0.16, cy + h * 0.2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy - h * 0.34, h * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+  for (const r of [0.24, 0.4])
+    for (const side of [0, Math.PI]) {
+      ctx.beginPath(); // хвилі обабіч
+      ctx.arc(cx, cy - h * 0.34, h * r, side - 0.7, side + 0.7);
+      ctx.stroke();
+    }
+}
+export function drawRelayZone(ctx: CanvasRenderingContext2D, cells: readonly { x: number; y: number }[], cell: number, share = 0): void {
+  if (cells.length === 0) return;
+  const inZone = new Set(cells.map((c) => c.x + ',' + c.y));
+  ctx.save();
+  ctx.fillStyle = RELAY_COLOR;
+  ctx.strokeStyle = RELAY_COLOR;
+  ctx.globalAlpha = 0.12 + 0.2 * Math.min(1, share);
+  for (const c of cells) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([7, 4]);
+  ctx.beginPath();
+  for (const c of cells)
+    for (const [dx, dy] of [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ] as const) {
+      if (inZone.has(c.x + dx + ',' + (c.y + dy))) continue; // лише зовнішній край
+      const x = (c.x + (dx === 1 ? 1 : 0)) * cell - dx * 2;
+      const y = (c.y + (dy === 1 ? 1 : 0)) * cell - dy * 2;
+      ctx.moveTo(x, y);
+      ctx.lineTo(dx === 0 ? x + cell : x, dy === 0 ? y + cell : y);
+    }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineWidth = 2;
+  drawRelayMast(ctx, (cells[0].x + 0.5) * cell, (cells[0].y + 0.5) * cell, cell * 0.8);
+  ctx.restore();
+}
+
+// п70.3 (Т.668, ADR-0333 п. 7, 10; картка власника п70.3): тенета Ткача — світлі нитки з темним обводом на кожній клітинці
+// `cells` (центр тенет може бути стіною). alpha і scale — для кадрів кидка й зникання.
+export const WEB_COLOR = '#EDE4FF';
+export function drawWeb(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly { x: number; y: number }[],
+  cell: number,
+  alpha = 1,
+  scale = 1
+): void {
+  if (cells.length === 0) return;
+  const h = (cell / 2) * scale;
+  ctx.save();
+  ctx.globalAlpha = 0.16 * alpha;
+  ctx.fillStyle = WEB_COLOR;
+  for (const c of cells) ctx.fillRect((c.x + 0.5) * cell - h, (c.y + 0.5) * cell - h, h * 2, h * 2);
+  ctx.beginPath();
+  for (const c of cells) {
+    const x = (c.x + 0.5) * cell;
+    const y = (c.y + 0.5) * cell;
+    ctx.moveTo(x - h, y - h);
+    ctx.lineTo(x + h, y + h);
+    ctx.moveTo(x + h, y - h);
+    ctx.lineTo(x - h, y + h);
+    for (const r of [h, h * 0.5]) {
+      ctx.moveTo(x, y - r); // кільця сітки — ромби
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.lineTo(x, y - r);
+    }
+  }
+  for (const [style, width, a] of [
+    ['#1a1030', 3, 0.45],
+    [WEB_COLOR, 1.3, 0.85],
+  ] as const) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = a * alpha;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 export const JAM_COLOR = '#7df9ff';
 export const JAM_ALT = '#b48cff';
 

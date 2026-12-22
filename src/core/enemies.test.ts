@@ -184,18 +184,21 @@ describe('enemies: enemies', () => {
       expect(kindsForThreat(17)).toEqual(['demon', 'hound', 'golem', 'swarm']);
       expect(kindsForThreat(21)).toEqual(['demon', 'hound', 'golem', 'swarm']);
       expect(kindsForThreat(22)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
-      expect(kindsForThreat(26)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
-      expect(kindsForThreat(27)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber']);
-      expect(kindsForThreat(29)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber']);
-      expect(kindsForThreat(30)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow']);
-      expect(kindsForThreat(33)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow']);
-      // п70.2 (ADR-0333): Ткач — лише з WEAVER_IN_PLAY (вимкнено до п70.3; з прапорцем — weaver-relay.test.ts)
+      expect(kindsForThreat(23)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
+      // п70.3 (Т.668, ADR-0333): з 24 — Ткач, у кінці переліку
+      expect(kindsForThreat(24)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber', 'weaver']);
+      expect(kindsForThreat(26)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber', 'weaver']);
+      expect(kindsForThreat(27)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'weaver']);
+      expect(kindsForThreat(29)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'weaver']);
+      expect(kindsForThreat(30)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'weaver']);
+      expect(kindsForThreat(33)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'weaver']);
       const pre = ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'); // п63.2: Мерехтун — лише з прапорцем (BLINKER_IN_PLAY)
-      expect(kindsForThreat(34)).toEqual(pre);
-      expect(kindsForThreat(100, false)).toEqual(pre);
-      expect(kindsForThreat(35, true)).toEqual(pre);
-      expect(kindsForThreat(36, true)).toEqual([...pre, 'blinker']);
-      expect(kindsForThreat(36, true, true)).toEqual([...ENEMY_ORDER]);
+      expect(kindsForThreat(34)).toEqual([...pre, 'weaver']);
+      expect(kindsForThreat(100, false)).toEqual([...pre, 'weaver']);
+      expect(kindsForThreat(100, false, false)).toEqual(pre);
+      expect(kindsForThreat(35, true)).toEqual([...pre, 'weaver']);
+      expect(kindsForThreat(36, true, false)).toEqual([...pre, 'blinker']);
+      expect(kindsForThreat(36)).toEqual([...ENEMY_ORDER]);
     });
 
     it('лише демони — без витягання чисел; n ≤ 0 — порожньо', () => {
@@ -275,8 +278,8 @@ describe('enemies: enemies', () => {
         for (const u of createMission(geoOnDay(d), 'u1', { threat: 34 }).state.units) if (u.side === 'alien') names.add(u.name);
       }
       const kinds = new Set([...names].map((n) => n.split(' ')[0]));
-      // п29.2: трутень, підривник; п29.3: привид, заклинач
-      expect([...kinds].sort()).toEqual(['Голем', 'Гончак', 'Демон', 'Заклинач', 'Око', 'Привид', 'Підривник', 'Трутень']);
+      // п29.2: трутень, підривник; п29.3: привид, заклинач; п70.3: Ткач
+      expect([...kinds].sort()).toEqual(['Голем', 'Гончак', 'Демон', 'Заклинач', 'Око', 'Привид', 'Підривник', 'Ткач', 'Трутень']);
       for (const n of names) {
         const [type, name, round] = n.split(' ');
         const kind = ENEMY_ORDER.find((k) => ENEMY_KINDS[k].name === type)!;
@@ -302,7 +305,7 @@ describe('enemies: enemies', () => {
         avatar: ['Голосу'], // п30.8 (ADR-0253): «Аватар Голосу»
         cultist: ['Попіл', 'Дим', 'Чад', 'Згар', 'Тлін', 'Морок', 'Пил', 'Смог'], // п36.7 (ADR-0270 п. 7)
         blinker: ['Стриб', 'Миг', 'Морг', 'Шуг', 'Скок', 'Зблиск', 'Прочерк', 'Перескок'], // п63.3 (Т.616): картка власника
-        weaver: ['Човник'], // п70.2: тимчасово, один на бій; 8 імен — картка п70.3 (ADR-0333)
+        weaver: ['Джгут', 'Човник', 'Моток', 'Клубок', 'Кокон', 'Стібок', 'Петляр', 'Сукач'], // п70.3 (Т.668): картка власника
       });
       const all = ENEMY_ORDER.flatMap((k) => ENEMY_NAMES[k]);
       expect(new Set(all).size).toBe(all.length);
@@ -310,8 +313,7 @@ describe('enemies: enemies', () => {
     });
 
     it('enemyName: «<Тип> <ім’я>», за сідом — зсув пулу, за індексом — по колу без повторів, далі — номер кола', () => {
-      for (const kind of ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver')) {
-        // п63.2: пул Мерехтуна — п63.3
+      for (const kind of ENEMY_ORDER) {
         for (const seed of [0, 1, 7, 123456, -5, 0xffffffff]) {
           const start = enemyNameStart(kind, seed);
           expect(start).toBeGreaterThanOrEqual(0);
@@ -503,18 +505,19 @@ describe('enemies: enemies-p29-3', () => {
       expect(ENEMY_KINDS.shadow).toMatchObject({ name: 'Привид', hp: 7, ap: 12, accuracy: [0.6], fromThreat: 30 });
       expect(ENEMY_KINDS.caster).toMatchObject({ name: 'Заклинач', hp: 8, ap: 10, fromThreat: 34 });
       expect(kindsForThreat(29)).not.toContain('shadow');
-      expect(kindsForThreat(30).slice(-1)).toEqual(['shadow']);
+      expect(kindsForThreat(30, true, false).slice(-1)).toEqual(['shadow']); // п70.3: Ткач — після них
       expect(kindsForThreat(33)).not.toContain('caster');
-      expect(kindsForThreat(34).slice(-2)).toEqual(['shadow', 'caster']);
+      expect(kindsForThreat(34, true, false).slice(-2)).toEqual(['shadow', 'caster']);
       expect(CHAMPION_ORDER).not.toContain('shadow');
       expect(CHAMPION_ORDER).not.toContain('caster');
     });
 
     // еталон — FNV-1a складу (юніти, наступне число RNG, брифінг) і Брами, виміряний на `main` `dc296d6` до п29.3
-    it('нижче 30 — склад місії й Брами байт у байт як на `main` `dc296d6`', () => {
+    // п70.3 (Т.668, ADR-0333 п. 13): загрози 27 і 29 — з Ткачем, їхні відбитки (третій і четвертий кожної доби) нові; 12 і 22 — ті самі
+    it('нижче 24 — склад місії, а без Ткача й до 30 — Брами байт у байт як на `main` `dc296d6`', () => {
       const MAIN = [
-        1719504888, 1677438227, 1719504888, 1719504888, 3906283053, 2855813546, 3816660507, 3816660507, 2357258019, 2568967884, 2906298549,
-        2906298549, 1182850482, 2814247640, 2814247640, 2814247640, 2362913635, 550676095, 1938072587, 1938072587,
+        1719504888, 1677438227, 1592087523, 1592087523, 3906283053, 2855813546, 2161487901, 2161487901, 2357258019, 2568967884, 2568967884,
+        2568967884, 1182850482, 2814247640, 1171610776, 1171610776, 2362913635, 550676095, 550676095, 550676095,
       ];
       const got: number[] = [];
       for (const day of [1, 3, 7, 12, 20])
@@ -524,7 +527,7 @@ describe('enemies: enemies-p29-3', () => {
           got.push(textSeed(s));
         }
       expect(got).toEqual(MAIN);
-      const gates = Array.from({ length: 40 }, (_, seed) => gateMix(kindsForThreat(29), seed, 8).join(','));
+      const gates = Array.from({ length: 40 }, (_, seed) => gateMix(kindsForThreat(29, true, false), seed, 8).join(','));
       expect(textSeed(gates.join(';'))).toBe(1898603205);
     });
 

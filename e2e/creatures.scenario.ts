@@ -76,12 +76,11 @@ const aliensOf = (mirror: CoreMirror, kind: EnemyKind): Unit[] => mirror.state.u
 // Перепіновано сід сценарію чи змінено склад місій / ШІ — перепідібрати рядок (скан: склад `mirror.launch`, події
 // `mirror.endPlayerTurn` по ціля сценаріїв «kinds», «edge»).
 const CREATURES = {
-  swarm: { scenario: 'kinds', ticks: 6, index: 1, kinds: ['demon', 'golem', 'swarm', 'swarm', 'swarm'], turn: 1 },
-  bomber: { scenario: 'kinds', ticks: 3, index: 1, kinds: ['bomber', 'bomber', 'demon'], turn: 2 },
-  // п63.3 (Т.616, ADR-0323): Мерехтун у пулі з 36 змінив склад — привид «edge» 0/0 → «kinds» 14/0, заклинач «kinds» 27/0 →
-  // «edge» 0/0 (п59.2: сід «edge» 329)
-  shadow: { scenario: 'kinds', ticks: 14, index: 0, kinds: ['demon', 'demon', 'shadow'], turn: 1 },
-  caster: { scenario: 'edge', ticks: 0, index: 0, kinds: ['caster', 'demon', 'demon'], turn: 1 },
+  // п70.3 (Т.668, Ткач у складі; нові сіди «kinds» 13 і «edge» 651): усі рядки перепідібрано
+  swarm: { scenario: 'edge', ticks: 0, index: 1, kinds: ['demon', 'swarm', 'swarm', 'swarm'], turn: 1 },
+  bomber: { scenario: 'edge', ticks: 0, index: 3, kinds: ['bomber', 'demon'], turn: 2 },
+  shadow: { scenario: 'edge', ticks: 0, index: 8, kinds: ['demon', 'shadow'], turn: 1 },
+  caster: { scenario: 'kinds', ticks: 56, index: 1, kinds: ['bomber', 'caster', 'demon', 'hound'], turn: 1 },
 } as const satisfies Record<string, { scenario: ScenarioId; ticks: number; index: number; kinds: readonly EnemyKind[]; turn: number }>;
 
 async function launch(page: Page, kind: keyof typeof CREATURES): Promise<{ mirror: CoreMirror; errors: string[] }> {

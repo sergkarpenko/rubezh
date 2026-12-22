@@ -153,6 +153,10 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'brief.shard':
     '◇ Ein Splitter des Risses liegt mitten auf der Karte. Heb ihn auf ({ap} AP) und trag ihn zur Landezone; der Träger hat in jedem Zug −{carry} AP.',
   'brief.blinker': '⇝ Flimmerer — springt durch Wände in die Flanke; Lauerstellung schießt nicht auf den Sprung',
+  'brief.relay':
+    '⇄ Das Relais steht mitten auf der Karte. Halte die 3 × 3-Zone drei Züge in Folge: ein eigener Kämpfer darin, keine Feinde darin.',
+  'brief.weaver': '⌗ Weber — wirft ein Netz von 3 × 3: Wer seinen Zug darin beginnt, hat −{ap} AP',
+  'ctx.relay': 'Verbindung {n} / {need}',
   'tile.pick': 'Splitter aufheben',
   'tile.pickHint': '{ap} AP · Splitter aufheben: Kämpfer auf dem Feld des Splitters · Taste C',
   'tile.pickCap': 'Aufheben',

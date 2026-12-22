@@ -100,11 +100,12 @@ const BATTLES = {
   // перший постріл загону — промах, другий — влучання; обидва пологі (|dx| ≥ 2 і ≥ 1,5·|dy|), бій — перемога.
   // п59.2 (ADR-0314, пілоти бота змінили партії сценаріїв): пострілу з першого ходу немає в жодному сценарії (скан 0–100
   // тіків) — загін спершу передає `waitTurns` ходів демонам (до п59.2 — «source», 27 тіків, постріл з першого ходу)
-  shots: { scenario: 'kinds', ticks: 1, waitTurns: 1 },
+  // п70.3 (Т.668): сід «kinds» 13 — 1 → 12 тіків, «left» 9 → 5
+  shots: { scenario: 'kinds', ticks: 12, waitTurns: 1 },
   // підкріплення з'являється на видимій клітинці на початку 4-го ходу загону (постріли — як у скані)
   appear: { scenario: 'gate', ticks: 84, appearTurn: 4 },
   // перший постріл — на 2-му ході, ціль ліворуч від бійця (типово боєць дивиться праворуч — гейт повороту)
-  left: { scenario: 'kinds', ticks: 9 },
+  left: { scenario: 'kinds', ticks: 5 },
 } as const satisfies Record<string, { scenario: ScenarioId; ticks: number; appearTurn?: number; waitTurns?: number }>;
 
 async function launch(page: Page, battle: keyof typeof BATTLES) {

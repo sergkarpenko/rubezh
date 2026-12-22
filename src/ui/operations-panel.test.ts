@@ -223,6 +223,11 @@ describe('operations-panel: operations-panel', () => {
       expect(document.querySelector('#ops .op-air button.intercept')!.textContent).toBe('✦ Перехопити');
     });
 
+    it('п70.3 (Т.668): «Ретранслятор» — мета в рядку інциденту', () => {
+      renderOperations(withIncidents([incident({ type: 'ретранслятор' })]), deps());
+      expect(document.querySelector('#ops .op-incident')!.textContent).toContain('втримайте ретранслятор 3 ходи поспіль');
+    });
+
     it('аудит PR #602: Брама — вище за інцидент (фінали першими)', () => {
       const party = withIncidents([incident()]);
       party.research.completed.push('gate-key');

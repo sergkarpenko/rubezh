@@ -22,7 +22,7 @@ import type { ResearchEvent } from '../core/research';
 import { equipKeyItem, type WorkshopEvent } from '../core/workshop';
 import type { WeaponModId } from '../core/weapons';
 import { moduleMaxLevel, roomMaxLevel } from '../core/base';
-import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
+import { EVAC_AP_COST, WEB_AP, type GameEvent, type ShotMode, type Unit } from '../core/combat';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { soundOrder } from './audio';
 import { BROOD_IDS, broodCarrier, type BroodId } from '../core/broods';
@@ -723,6 +723,12 @@ export function battleEventText(
   // п63.3 (Т.616, ADR-0323 п. 19; картка власника п63.3): стрибок Мерехтуна — лише видимий (звідки чи куди), туман його не видає
   if (e.type === 'blink') return seen(e.from) || seen(e.to) ? { text: tr('jl.blink', { name: name(e.unitId) }), cls: 'lose' } : null;
   if (e.type === 'shard_pick') return { text: tr('jl.shardPick', { name: name(e.unitId) }), cls: 'win' };
+  // п70.3 (Т.668, ADR-0333 п. 6): тенета видно обом сторонам, а Ткача в тумані не названо; зв'язок «Ретранслятора»
+  if (e.type === 'web') return { text: tr('jl.web', { name: unitSeen(e.unitId) ? name(e.unitId) : tr('jl.foe') }), cls: 'lose' };
+  if (e.type === 'web_caught') return { text: tr('jl.webCaught', { name: name(e.unitId), ap: WEB_AP }), cls: 'lose' };
+  if (e.type === 'web_end') return { text: tr('jl.webEnd'), cls: '' };
+  if (e.type === 'relay_link') return { text: tr('jl.relayLink', { n: e.held, need: e.need }), cls: 'win' };
+  if (e.type === 'relay_lost') return { text: tr('jl.relayLost'), cls: 'lose' };
   if (e.type === 'stim') return { text: tr('jl.stim', { name: name(e.unitId), n: e.bonus }), cls: '' };
   if (e.type === 'shield') return { text: tr('jl.shieldItem', { name: name(e.unitId) }), cls: 'win' };
   // п29.3 (ADR-0237 п. 4–5): привид розкрився пострілом; «Оберіг» і лікування заклинача

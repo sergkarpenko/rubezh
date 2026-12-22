@@ -40,6 +40,7 @@ function setupDom(): void {
       <span><b id="bctx-kind">—</b></span>
       <span><b id="bctx-time">—</b></span>
       <span><b id="bctx-turn">—</b></span>
+      <span id="bctx-relay" class="hidden"></span>
     </div>
     <div id="bsquad"></div>
     <div id="benemy" class="hidden"></div>

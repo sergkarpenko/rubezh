@@ -219,17 +219,21 @@ test.describe('п42.5: 1366 × 768', () => {
   test('п42.5: вогні вночі, межа «дихає», удень вогнів немає, тумблер «Анімація» гасить обидва', async ({ page }) => {
     const errors = watchErrors(page);
     await installLiveLog(page);
-    // 19:00 — остання хвилина повного дня (dayLevel = 1; з 19:01 смеркає й вогні проступають), e2e/sky.scenario.ts
     await openScenario(page, 'kinds');
     const mirror = new CoreMirror(0, 'норма', scenarioParty('kinds'));
+    // сценарій — о 21:00 (п70.3, сід 13); 20 тіків — 07:00, повний день (dayLevel = 1), e2e/sky.scenario.ts
+    for (let i = 0; i < 20; i++) {
+      await page.locator('#btn-tick').click();
+      mirror.tick();
+    }
     const weak = Object.values(mirror.party.campaign.regions).filter((r) => !r.out && r.trust < 70).length; // panels.ts: межа «дихає» лише в району, що не вийшов
     expect(weak, '«kinds»: є район з довірою нижче 70').toBeGreaterThan(0);
     await expect(page.locator('#clock')).toHaveText(mirror.clock());
     let log = await sample(page, 1500);
     expect(log.lights, 'удень вогнів немає').toEqual([]);
     expect(log.breath.length, 'межа «дихає» і вдень').toBeGreaterThan(0);
-    // 12 тіків — 01:00, ніч
-    for (let i = 0; i < 12; i++) {
+    // ще 32 тіки — 23:00, ніч
+    for (let i = 0; i < 32; i++) {
       await page.locator('#btn-tick').click();
       mirror.tick();
     }
@@ -271,7 +275,7 @@ test.describe('п42.5: 1366 × 768', () => {
       await page.locator('#btn-tick').click();
       mirror.tick();
     }
-    await expect(page.locator('#clock')).toHaveText(mirror.clock()); // ніч, 01:00
+    await expect(page.locator('#clock')).toHaveText(mirror.clock()); // ніч, 03:00
     const log = await sample(page, 1500, true);
     expect(log.frames, 'мапу перемальовано').toBeGreaterThan(0);
     expect(log.lights).toEqual([]);

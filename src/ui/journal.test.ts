@@ -1660,7 +1660,7 @@ describe('journal: sabotage-p33-5', () => {
 
   function setupDom(): void {
     document.body.innerHTML = `
-    <div id="bctx"><b id="bctx-kind">—</b><b id="bctx-time">—</b><b id="bctx-turn">—</b></div>
+    <div id="bctx"><b id="bctx-kind">—</b><b id="bctx-time">—</b><b id="bctx-turn">—</b><b id="bctx-relay" class="hidden"></b></div>
     <div id="bsquad"></div><div id="benemy" class="hidden"></div><div id="bresult"></div>
     <canvas id="battle" width="960" height="960"></canvas>
     <div id="binfo">—</div><div id="bturn" class="hidden"></div>

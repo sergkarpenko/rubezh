@@ -174,7 +174,11 @@ describe('incidents-panel: courier-p51-3', () => {
 
     it('брифінг — останнім рядком журналу на старті бою кур’єра; в інших боях його немає', () => {
       const m = courierMission();
-      expect(briefingLines(m).at(-1)).toBe(COURIER_BRIEF);
+      expect(
+        briefingLines(m)
+          .filter((l) => !l.startsWith('⌗'))
+          .at(-1)
+      ).toBe(COURIER_BRIEF); // п70.3: рядок Ткача — після нього
       expect(COURIER_BRIEF).toBe('Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.');
       const geo = createGeoGame({ seed: 5 });
       const incidents: IncidentsState = {

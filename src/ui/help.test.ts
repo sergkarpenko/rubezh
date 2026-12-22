@@ -733,10 +733,21 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
     const lists = [...$('help-foes').querySelectorAll<HTMLElement>('ul.help-faces')];
     expect(lists.map((u) => u.previousElementSibling?.textContent)).toEqual(['Нові істоти', 'Боси']);
     const rows = lists.flatMap((u) => [...u.querySelectorAll<HTMLElement>(':scope > li')]);
-    expect(rows).toHaveLength(9); // п63.3 (Т.616): + Мерехтун
-    const kinds: EnemyKind[] = ['swarm', 'bomber', 'shadow', 'caster', 'blinker', 'avatar', 'queen', 'warden', 'avatar'];
+    expect(rows).toHaveLength(10); // п63.3 (Т.616): + Мерехтун; п70.3 (Т.668): + Ткач
+    const kinds: EnemyKind[] = ['swarm', 'bomber', 'shadow', 'caster', 'blinker', 'weaver', 'avatar', 'queen', 'warden', 'avatar'];
     const k = ENEMY_KINDS;
-    const titles = ['Трутні', 'Підривник', 'Привид', 'Заклинач', 'Мерехтун', 'Друга стадія', k.queen.name, k.warden.name, k.avatar.name];
+    const titles = [
+      'Трутні',
+      'Підривник',
+      'Привид',
+      'Заклинач',
+      'Мерехтун',
+      'Ткач',
+      'Друга стадія',
+      k.queen.name,
+      k.warden.name,
+      k.avatar.name,
+    ];
     rows.forEach((li, i) => {
       const face = li.firstElementChild as HTMLElement;
       expect(face.classList.contains('help-face')).toBe(true);
@@ -749,12 +760,15 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
           .body.firstElementChild!.getAttribute('style')
       );
     });
+    // п70.3 (аудит PR #1147): числа Ткача — на своїх місцях (ADR-0333: 2 ходи, −4 AP)
+    expect(rows[5]!.textContent).toContain('на 2 ваші ходи; хто починає хід у них, має −4 AP');
     expect(rows.map((li) => li.querySelector('b')?.textContent)).toEqual([
       'Трутні',
       'Підривник',
       'Привид',
       'Заклинач',
       'Мерехтун',
+      'Ткач',
       'Друга стадія',
       ENEMY_KINDS.queen.name + ' ' + ENEMY_NAMES.queen[0],
       ENEMY_KINDS.warden.name + ' ' + ENEMY_NAMES.warden[0],
@@ -840,7 +854,7 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
 
 // п49.4 (Т.476, ADR-0289 C, D): сцени місій і значки спорядження у «Ворогах і спорядженні», обличчя мовців у «Сюжеті»
 describe('п49.4: картинки у «Ворогах і спорядженні» й «Сюжеті»', () => {
-  it("«Нові місії»: сцени «Оборони», «Ескорту», «Гнізда», «Диверсії», «Кур'єра Розриву» (п51.4) перед назвами", () => {
+  it("«Нові місії»: сцени «Оборони», «Ескорту», «Гнізда», «Диверсії», «Кур'єра Розриву» (п51.4), «Ретранслятора» (п70.3) перед назвами", () => {
     freshHelp();
     const scenes = [...$('help-foes').querySelectorAll<HTMLElement>('.help-scene')];
     expect(scenes.map((s) => [s.dataset.scene, s.title, s.nextElementSibling?.textContent])).toEqual([
@@ -850,6 +864,7 @@ describe('п49.4: картинки у «Ворогах і спорядженні
       ['inc-sabotage', 'Диверсія', 'Диверсія'],
       ['inc-courier', "Кур'єр Розриву", "Кур'єр Розриву"],
       ['inc-shard', 'Уламок Розриву', 'Уламок Розриву'], // п63.4 (Т.617): своя сцена Gemini
+      ['inc-defense', 'Ретранслятор', 'Ретранслятор'], // п70.3 (Т.668): тимчасово сцена «Оборони», своя — п70.4
     ]);
     scenes.forEach((s) => {
       expect(s.getAttribute('aria-hidden')).toBe('true');

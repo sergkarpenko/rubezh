@@ -21,7 +21,7 @@ import { squadSize } from '../core/research';
 import { chosenSquadSize, missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
 import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
-import { DEFENSE_TURNS, INCIDENT_ALIENS, extraEnemies, sabotageCharges } from '../core/mission';
+import { DEFENSE_TURNS, INCIDENT_ALIENS, RELAY_NEED, extraEnemies, sabotageCharges } from '../core/mission';
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, lastStandOpen, siegeActive, siegeEnemies } from '../core/siege';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
@@ -128,6 +128,7 @@ function incidentGoal(type: IncidentType): string {
   const slug = INCIDENT_SLUG[type];
   if (slug === 'defense') return t('ops.goal.defense', { n: DEFENSE_TURNS });
   if (slug === 'sabotage') return t('ops.goal.sabotage', { n: sabotageCharges().length });
+  if (slug === 'relay') return t('ops.goal.relay', { n: RELAY_NEED }); // п70.3 (Т.668, ADR-0333)
   // п63.3 (Т.616, ADR-0323): «Уламок Розриву»
   return slug === 'escort' || slug === 'nest' || slug === 'courier' || slug === 'shard' ? t(`ops.goal.${slug}`) : '';
 }

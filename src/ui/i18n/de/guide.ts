@@ -63,10 +63,10 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'ns.heart': 'das Herz des Risses ist offen — greif es über „Operationen“ an',
   'scenario.kinds.title': 'Neue Feindtypen',
   'scenario.kinds.desc':
-    'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge; alle vier zusammen — in „Vor dem Tor“ (Tag 13)',
+    'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge; alle vier zusammen — in „Vor dem Tor“ (Tag 30)',
   'scenario.kinds.short': 'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge',
   'scenario.shard.title': 'Splitter und Flimmerer',
-  'scenario.shard.desc': 'Zwischenfall „Splitter des Risses“ in den Operationen: Im Kampf ist ein Flimmerer sicher (Tag 34)',
+  'scenario.shard.desc': 'Zwischenfall „Splitter des Risses“ in den Operationen: Im Kampf ist ein Flimmerer sicher (Tag 33)',
   'scenario.shard.short': 'Zwischenfall „Splitter des Risses“ in den Operationen',
   'scenario.arsenal.title': 'Volles Arsenal',
   'scenario.arsenal.desc':
@@ -81,21 +81,21 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.gate.short': 'Der Schlüssel zum Tor ist fertig',
   'scenario.edge.title': 'Am Rand der Niederlage',
   'scenario.edge.desc':
-    'Vorgabe „Schwer“. Bedrohung 90+: Der dritte Sturm auf die Basis beginnt, sobald die Zeit läuft; bei 100 — Niederlage (Tag 15)',
+    'Vorgabe „Schwer“. Bedrohung 90+: Der dritte Sturm auf die Basis beginnt, sobald die Zeit läuft; bei 100 — Niederlage (Tag 21)',
   'scenario.edge.short': 'Vorgabe „Schwer“. Bedrohung 90+: der dritte Sturm auf die Basis — sobald die Zeit läuft',
   'scenario.ace.title': 'Ein Ass in der Luft',
   'scenario.ace.desc': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft — „Abfangen“ öffnet den Luftkampf (Tag 8)',
   'scenario.ace.short': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft',
   'scenario.heart.title': 'Nach dem „Herzen“',
-  'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 37)',
+  'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 41)',
   'scenario.heart.short': 'Das Herz des Risses ist zerstört',
   'scenario.source.title': 'Vor der Quelle',
   'scenario.source.desc':
-    'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 43)',
+    'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 44)',
   'scenario.source.short': 'Drei Vorstöße ins Jenseits sind gewonnen',
   'scenario.avatar.title': 'Verrat oder Belagerung',
   'scenario.avatar.desc':
-    'Der Avatar der Stimme ist besiegt — auf dem Siegesbildschirm die Wahl: „Verrat in der Stadt“ oder „Belagerung der Stadt“ (Tag 42)',
+    'Der Avatar der Stimme ist besiegt — auf dem Siegesbildschirm die Wahl: „Verrat in der Stadt“ oder „Belagerung der Stadt“ (Tag 43)',
   'scenario.avatar.short': 'Der Avatar der Stimme ist besiegt',
   'tut.advice': 'Tipp',
   'tut.skip': 'Tutorial überspringen',

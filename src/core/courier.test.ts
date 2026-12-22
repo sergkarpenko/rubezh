@@ -312,12 +312,13 @@ describe('courier: courier-p51-5', () => {
     }, 30_000);
 
     it('приклад: без прапора загін б’ється з охороною й кур’єр утікає, з прапором — кур’єра вбито', () => {
-      const off = mission("кур'єр", 'east', 5);
+      // п70.3 (Т.668, Ткач у складі, ADR-0333): на сіді 5 — перемога й без прапора; скан 1–14 — «Порт»: лише сід 4
+      const off = mission("кур'єр", 'east', 4);
       expect(fight(off, false).outcome).toBe('поразка');
       const k = off.state.units.find((u) => u.courier)!;
       expect(k.alive).toBe(true); // поразка — не загибель загону: кур'єр живий на клітинці розлому
       expect(objectiveOf(off.state, 'courier')?.zone.some((c) => c.x === k.pos.x && c.y === k.pos.y)).toBe(true);
-      expect(fight(mission("кур'єр", 'east', 5), true).outcome).toBe('перемога');
+      expect(fight(mission("кур'єр", 'east', 4), true).outcome).toBe('перемога');
     }, 30_000);
 
     it('поза «Кур’єром» прапор нічого не змінює — журнал бою той самий', () => {
