@@ -341,7 +341,8 @@ for (const { win, lang, theme } of WALKS) {
 }
 
 // #1152, #1158 (ADR-0335 п. 7): назви всіх місій — у плашці, «Журнал» нічого не накриває, стрічка не вища, ніж у макеті власника
-// (75 px на 568 × 320, 85 — на 780 – 812; під нею загін 5, гейт п38.4). Мініатюра — від 150 px колонки. Плашка — копія
+// (75 px на 568 × 320, 85 — на 780 – 812; під нею загін 5, гейт п38.4). Мініатюра — від 150 px колонки. У портреті телефона
+// «Журнал», «Меню» і «?» — одним рядом, стрічка не вища, ніж була з «Часом» (115 px). Плашка — копія
 // стрічки бою з кожною назвою: гра перемальовує свою щокадру.
 const KIND_DICTS = { uk: [ukCombat, ukGeo], en: [enCombat, enGeo], de: [deCombat, deGeo] } as const;
 const kindNames = (lang: Lang): string[] =>
@@ -351,11 +352,16 @@ const kindNames = (lang: Lang): string[] =>
     )
   );
 for (const [width, height, limit, thumb] of [
-  [568, 320, 75, false],
-  [640, 360, 75, false],
-  [740, 360, 75, true],
-  [780, 460, 86, true],
-  [800, 480, 86, true],
+  [320, 568, 115, 36],
+  [375, 667, 115, 36],
+  [440, 956, 115, 36],
+  [568, 320, 75, 0],
+  [640, 360, 75, 0],
+  [740, 360, 75, 36],
+  [780, 460, 86, 32],
+  [800, 480, 86, 32],
+  [812, 480, 86, 32],
+  [1366, 768, 85, 60],
 ] as const)
   for (const lang of Object.keys(TEXT) as Lang[])
     test(`#1158: назви місій у плашці — ${width} × ${height}, ${lang}`, async ({ browser }) => {
@@ -363,7 +369,9 @@ for (const [width, height, limit, thumb] of [
       const page = await context.newPage();
       await open(page, WEB_BATTLE, { 'rubezh.settings.lang': lang });
       await deploy(page, WEB_BATTLE);
-      await expect(page.locator('#bctx .bctx-scene')).toBeVisible({ visible: thumb });
+      const pic = page.locator('#bctx .bctx-scene');
+      await expect(pic).toBeVisible({ visible: thumb > 0 });
+      expect((await pic.boundingBox())?.width ?? 0, 'ширина мініатюри').toBe(thumb);
       const names = kindNames(lang);
       expect(names.length, 'бої кампанії, інциденти й зонди').toBeGreaterThanOrEqual(21);
       const bad = await page.evaluate(
@@ -386,8 +394,11 @@ for (const [width, height, limit, thumb] of [
             const c = node.closest('.chip')!.getBoundingClientRect();
             const b = copy.querySelector('#btn-blog')!.getBoundingClientRect();
             if (r.right > c.right || r.bottom > c.bottom || r.left < c.left || r.top < c.top) out.push(name + ': за плашкою');
+            const tops = [...copy.querySelectorAll('button')].map((x) => x.getBoundingClientRect()).filter((q) => q.width > 0);
+            if (tops.some((q) => q.top !== tops[0]!.top)) out.push(name + ': кнопки в різних рядах');
             for (const chip of copy.querySelectorAll('.chip')) {
               const q = chip.getBoundingClientRect();
+              if (q.right > copy.getBoundingClientRect().right + 0.5) out.push(name + ': плашка ширша за стрічку'); // без переносу `\u00AD`
               if (q.width > 0 && q.right > b.left && q.left < b.right && q.top < b.bottom - 0.5 && q.bottom > b.top)
                 out.push(name + ': плашка під «Журналом»');
             }

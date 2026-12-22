@@ -346,8 +346,8 @@
     align-items: stretch;
   }
   #layout.in-battle .bctx-scene {
-    width: 64px;
-    height: 36px;
+    width: 60px; /* «Technomanten-Eskorte» — у колонці 200 px (1366 × 768) */
+    height: 34px;
     margin: 0;
   }
   #layout.in-battle #bsquad {

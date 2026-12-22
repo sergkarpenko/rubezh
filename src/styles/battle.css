@@ -341,11 +341,14 @@
   margin: 0 0 10px;
 }
 /* ADR-0335 п. 7 (#1158): мініатюра — та сама сцена, що у «Спорядженні»; у висоту рядка, щоб стрічка
-   над полем не росла (у стовпчику праворуч від поля — більша, responsive.css); довга назва переноситься в плашці */
+   над полем не росла (у стовпчику праворуч від поля — більша, responsive.css); довга назва й «Zug der Dämonen
+   des Risses» переносяться в плашці */
 #bctx-mission {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+#bctx .chip {
   white-space: normal;
 }
 #bctx-mission b {

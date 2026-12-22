@@ -179,7 +179,7 @@
 | Українською | English |
 | --- | --- |
 | хід демонів Розриву · ХІД ДЕМОНІВ · підсумок | Rift demons’ turn · DEMONS’ TURN · summary |
-| заморожено · загін · демони Розриву | frozen · squad · Rift demons |
+| загін · демони Розриву | squad · Rift demons |
 | штурм бази · вилазка по той бік · джерело Голосу | base assault · Sortie Beyond · Source of the Voice |
 | ЗАЧИЩЕНО · ВІДБИТО · ЗНИЩЕНО · ВСТОЯЛО · ЕВАКУЙОВАНО | CLEARED · REPELLED · DESTROYED · STANDS · EVACUATED |
 | повтор через добу · загроза +N · довіра −N · кредити | retry in a day · threat +N · trust −N · credits |

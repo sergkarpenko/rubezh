@@ -475,3 +475,19 @@ button.research.step-target {
     padding-top: calc(8px + var(--safe-top, 0px)); /* під смугою body::after з повітрям #1083 */
   }
 }
+
+/* ADR-0335 п. 7 (#1158): телефон у портреті — «Журнал», «Меню» і «?» стрічки бою окремим рядом під плашками: поруч із коротшими
+   плашками (без «Часу») ряд розривався б залежно від назви місії й чийого ходу */
+@media (max-width: 599px) and (orientation: portrait) {
+  #layout.in-battle #bctx {
+    row-gap: 4px;
+  }
+  #layout.in-battle #bctx::after {
+    content: '';
+    order: 1;
+    flex: 0 0 100%;
+  }
+  #layout.in-battle #bctx > button {
+    order: 2;
+  }
+}
