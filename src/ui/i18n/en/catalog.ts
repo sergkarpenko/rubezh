@@ -70,6 +70,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'enemy.avatar': 'Avatar',
   'enemy.cultist': 'Cultist',
   'enemy.blinker': 'Blinker', // п63.2 (ADR-0323 п. 6)
+  'enemy.weaver': 'Weaver', // п70.2 (ADR-0333 п. 6)
   'spec.researcher': 'Researcher',
   'spec.alchemist': 'Alchemist',
   'spec.mechanic': 'Mechanic',
@@ -106,6 +107,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'eweapon.avatar': 'Voice Beam',
   'eweapon.cultist': 'Rod',
   'eweapon.blinker': 'Arc', // п63.3 (Т.616): «Розряд»
+  'eweapon.weaver': 'Thread',
   'boss.queen': 'Brood Queen',
   'boss.warden': 'Heart Warden',
   'boss.avatar': 'Avatar of the Voice',

@@ -32,6 +32,7 @@ import {
   ENEMY_ORDER,
   VOICE_DAMAGE,
   VOICE_EVERY,
+  WEAVER_IN_PLAY,
   makeEnemies,
   makeEnemy,
   type EnemyKind,
@@ -45,8 +46,10 @@ import type { Party } from './save';
 
 // п63.2 (ADR-0323 п. 12; supersedes ADR-0252 п. 2 частково): бестіарій «того боку» — увесь ENEMY_ORDER, хоч яка загроза,
 // крім «Мерехтуна», що лише із загрози 36 (on — BLINKER_IN_PLAY). Нижче 36 перелік — як до п63.2, тож склад той самий.
-export function beyondKinds(threat: number, on = BLINKER_IN_PLAY): readonly EnemyKind[] {
-  return ENEMY_ORDER.filter((kind) => kind !== 'blinker' || (on && ENEMY_KINDS.blinker.fromThreat <= threat));
+// п70.2 (ADR-0333 п. 13): «Ткач» — так само лише зі свого порога (24; weaver — WEAVER_IN_PLAY).
+export function beyondKinds(threat: number, blinker = BLINKER_IN_PLAY, weaver = WEAVER_IN_PLAY): readonly EnemyKind[] {
+  const on: Partial<Record<EnemyKind, boolean>> = { blinker, weaver };
+  return ENEMY_ORDER.filter((kind) => on[kind] === undefined || (on[kind] && ENEMY_KINDS[kind].fromThreat <= threat));
 }
 
 export const BEYOND_SIZE = 20;

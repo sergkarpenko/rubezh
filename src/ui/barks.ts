@@ -205,12 +205,33 @@ export function outcomeBark(
   return { speakerId: speaker.id, key: squadKey(event, barkRoll(seed, turn, -1, speaker.id, event)) };
 }
 
+// Події без діяча (`actorOf`); нова подія без рядка тут чи в `actorOf` не компілюється
+const NO_ACTOR = [
+  'turn',
+  'reinforce_warn',
+  'reinforce',
+  'shield',
+  'ward_hit',
+  'boss_stage',
+  'boss_shield',
+  'blast',
+  'jammed',
+  'smoke_end',
+  'web_caught',
+  'web_end',
+  'relay_link',
+  'relay_lost',
+] as const satisfies readonly GameEvent['type'][];
+type NoActorEvent = Extract<GameEvent, { type: (typeof NO_ACTOR)[number] }>;
+const noActor = (e: GameEvent): e is NoActorEvent => (NO_ACTOR as readonly string[]).includes(e.type);
+
 /** Хто діє в події (п61.3): межа дії в журналі бою — зміна діяча. Смерть належить тому, хто вбив (ядро пише `death`
  *  перед `shot`); події без діяча (`turn`, `reinforce`, щити, `boss_stage`, `blast`…), смерть без вбивці (вибух
  *  «Диверсії» пише `killerId === unitId`) і вибух підривника — наслідок дії, що його спричинила, — до поточної дії. */
 function actorOf(e: GameEvent): string | null {
   if (e.type === 'death' && e.killerId === e.unitId) return null;
   if (e.type === 'grenade' && e.bomb === true) return null;
+  if (noActor(e)) return null;
   switch (e.type) {
     case 'shot':
     case 'precise_shot':
@@ -240,18 +261,8 @@ function actorOf(e: GameEvent): string | null {
     case 'jam':
     case 'blink':
     case 'shard_pick':
+    case 'web':
       return e.unitId;
-    case 'turn':
-    case 'reinforce_warn':
-    case 'reinforce':
-    case 'shield':
-    case 'ward_hit':
-    case 'boss_stage':
-    case 'boss_shield':
-    case 'blast':
-    case 'jammed':
-    case 'smoke_end':
-      return null;
   }
 }
 

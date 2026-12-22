@@ -27,7 +27,7 @@
 import type { EnemyKind } from './enemies';
 import type { BroodId } from './broods';
 import type { WeaponModId } from './weapons';
-import { objectiveOf, objectiveWaves, type BattleObjective } from './objective';
+import { objectiveOf, objectiveWaves, type BattleObjective, type ObjectiveOf } from './objective';
 import { RuleError, ruleRef, ruleText, type RuleRef } from './rules';
 
 export type RNG = () => number; // [0, 1)
@@ -223,7 +223,21 @@ export type GameEvent =
   | { type: 'smoke_end'; cells: Vec2[] }
   // п63.2 (ADR-0323 п. 2, 9): стрибок Мерехтуна — перенесення, не рух клітинками: дозор не стріляє (from — клітинка до)
   | { type: 'blink'; unitId: string; from: Vec2; to: Vec2 }
-  | { type: 'shard_pick'; unitId: string; pos: Vec2 }; // п63.2 (ADR-0323 п. 5, 14): боєць підібрав уламок
+  | { type: 'shard_pick'; unitId: string; pos: Vec2 } // п63.2 (ADR-0323 п. 5, 14): боєць підібрав уламок
+  // п70.2 (ADR-0333 п. 2, 9–10): тенета Ткача — кидок, юніт почав хід у них (−WEB_AP), зникли
+  | { type: 'web'; unitId: string; center: Vec2; cells: Vec2[] }
+  | { type: 'web_caught'; unitId: string }
+  | { type: 'web_end'; cells: Vec2[] }
+  // п70.2 (ADR-0333 п. 5, 14): рахунок «Ретранслятора» — виріс до held або зірвано (був більший за 0)
+  | { type: 'relay_link'; held: number; need: number }
+  | { type: 'relay_lost' };
+
+// п70.2 (ADR-0333 п. 2, 10): тенета — клітинки, хто кинув і скільки ще ходів загону вони простоять.
+export interface Web {
+  cells: Vec2[];
+  left: number;
+  by: string; // id Ткача
+}
 
 // п29.9 (ADR-0243): хмара «Димової шашки» — клітинки й скільки ще початків ходу сторони кидача вона простоїть.
 export interface SmokeCloud {
@@ -358,6 +372,7 @@ export interface GameState {
   landing?: Vec2[];
   // п29.9 (ADR-0243): хмари «Димової шашки» (огляд — `hasLineOfSight`); без поля — огляд як до п29.9
   smoke?: SmokeCloud[];
+  webs?: Web[]; // п70.2 (ADR-0333): тенета Ткача на полі; без поля — бій як до п70.2
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -414,6 +429,12 @@ export const EVAC_AP_COST = 2; // П15.2 (ADR-0075): «Евакуація» — 
 // п63.2 (ADR-0323 п. 5, 14): «Підібрати уламок» — 2 AP; носій має −2 AP на кожен свій хід після підбору (кандидати п63.5)
 export const SHARD_PICK_AP = 2;
 export const SHARD_CARRY_AP = 2;
+// п70.2 (ADR-0333 п. 2, 9–10): «Тенета» Ткача — кидок WEB_CAST_AP, центр не далі WEB_RANGE; квадрат 3 × 3 на WEB_TURNS
+// ходів загону; хто починає хід у них, має −WEB_AP.
+export const WEB_CAST_AP = 4;
+export const WEB_RANGE = 8;
+export const WEB_TURNS = 2;
+export const WEB_AP = 4;
 export const PLANT_AP_COST = 2; // п33.4 (ADR-0265 п. 5): «Закласти заряд» — дія бійця, ціна як в евакуації (кандидат п33.6)
 
 // п17.2: назви режимів у повідомленнях ядра (як підписи плиток UI)
@@ -811,6 +832,8 @@ export function endTurn(state: GameState): void {
   if (next === 'player' && obj?.kind === 'nest') nestCall(state, obj); // п29.5: кінець ходу ворогів
   if (next === 'player' && obj?.kind === 'voice') voiceWave(state, obj); // п30.8: кінець ходу ворогів
   if (next === 'player' && obj?.kind === 'sabotage') sabotageBlast(state, obj); // п33.4: вибух — на початку ходу загону
+  if (next === 'player' && obj?.kind === 'relay') relayCount(state, obj); // п70.2: кінець ходу ворогів
+  if (next === 'alien' && state.webs) webExpire(state, state.webs); // п70.2: кінець ходу загону
   state.activeSide = next;
   if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
@@ -823,6 +846,7 @@ export function endTurn(state: GameState): void {
   const carrier = shard?.carrier === undefined ? undefined : state.units.find((u) => u.id === shard.carrier);
   if (carrier?.alive && carrier.side === next) carrier.ap = Math.max(0, carrier.ap - SHARD_CARRY_AP);
   state.log.push({ type: 'turn', turn: state.turn, side: next });
+  if (next === 'player' && state.webs) webCatch(state, state.webs); // п70.2: початок ходу загону
   // п29.9 (ADR-0243): заглушений «Глушником» пропускає цей хід — AP 0
   for (const u of state.units)
     if (u.side === next && u.jammed) {
@@ -833,6 +857,39 @@ export function endTurn(state: GameState): void {
       if (voice?.id === u.id) voice.jammed = true; // п32.2 (ADR-0263, правило 2)
       state.log.push({ type: 'jammed', unitId: u.id });
     }
+}
+
+// п70.2 (ADR-0333 п. 10): початок ходу загону — кожен його живий юніт у тенетах (і цивільний; крім генератора — він не
+// діє) має −WEB_AP, не менше 0, раз на хід, хоч би тенета перекрились; тенетам лишилось на хід менше.
+function webCatch(state: GameState, webs: Web[]): void {
+  for (const u of state.units) {
+    if (u.side !== 'player' || !u.alive || u.objective || !webs.some((w) => inCells(u.pos, w.cells))) continue;
+    u.ap = Math.max(0, u.ap - WEB_AP);
+    state.log.push({ type: 'web_caught', unitId: u.id });
+  }
+  for (const w of webs) w.left -= 1;
+}
+
+// п70.2 (ADR-0333 п. 9–10): кінець ходу загону — тенета, що простояли WEB_TURNS його ходів, зникають (і коли Ткача
+// вбито — стоять свій строк); далі Ткач може кинути нові.
+function webExpire(state: GameState, webs: Web[]): void {
+  for (const w of webs) if (w.left <= 0) state.log.push({ type: 'web_end', cells: w.cells.map((c) => ({ ...c })) });
+  const rest = webs.filter((w) => w.left > 0);
+  if (rest.length > 0) state.webs = rest;
+  else delete state.webs;
+}
+
+// п70.2 (ADR-0333 п. 5, 14): рахунок «Ретранслятора» наприкінці ходу ворогів — у зоні живий боєць загону й жодного живого
+// ворога (і невидимого) → +1, інакше — з нуля.
+function relayCount(state: GameState, r: ObjectiveOf<'relay'>): void {
+  const inside = state.units.filter((u) => u.alive && inCells(u.pos, r.zone));
+  if (inside.some((u) => u.side === 'player' && !u.civilian && !u.objective) && !inside.some((u) => u.side === 'alien')) {
+    r.held += 1;
+    state.log.push({ type: 'relay_link', held: r.held, need: r.need });
+    return;
+  }
+  if (r.held > 0) state.log.push({ type: 'relay_lost' });
+  r.held = 0;
 }
 
 // п33.4 (ADR-0265 п. 5): вибух «Диверсії» — раз, коли хід загону дійшов до `blastTurn`: живі юніти загону поза зоною
@@ -1382,6 +1439,30 @@ export function castWard(state: GameState, casterId: string, targetId: string): 
   t.ward = WARD_AMOUNT;
   t.wardBy = c.id;
   state.log.push({ type: 'ward', unitId: c.id, targetId: t.id, amount: WARD_AMOUNT });
+}
+
+// п70.2 (ADR-0333 п. 9): чи може Ткач кинути тенета з центром center — мапа, WEB_RANGE, лінія вогню. Клітинки — квадрат
+// 3 × 3 без стін і клітинок поза мапою (як хмара шашки); центр може бути стіною, як у гранати, — малювати за `cells`.
+export function canWeb(state: GameState, u: Unit, center: Vec2): boolean {
+  return isInside(state.map, center) && distance(u.pos, center) <= WEB_RANGE && hasLineOfSight(state, u.pos, center, u.side);
+}
+
+export function webCells(map: GameMap, center: Vec2): Vec2[] {
+  return [{ ...center }, ...NEIGHBORS8.map(([dx, dy]) => ({ x: center.x + dx, y: center.y + dy }))].filter(
+    (c) => isInside(map, c) && !isBlocked(map, c)
+  );
+}
+
+// «Тенета»: WEB_CAST_AP; нові — лише коли попередніх цього Ткача немає. Не постріл: RNG не витягається, дозор не стріляє.
+export function castWeb(state: GameState, casterId: string, center: Vec2): void {
+  const u = getUnit(state, casterId);
+  requireActive(state, u);
+  const free = !(state.webs ?? []).some((w) => w.by === u.id);
+  if (u.kind !== 'weaver' || u.ap < WEB_CAST_AP || !free || !canWeb(state, u, center)) throw new Error('Тенета кинути не можна');
+  const cells = webCells(state.map, center);
+  u.ap -= WEB_CAST_AP;
+  state.webs = [...(state.webs ?? []), { cells, left: WEB_TURNS, by: u.id }];
+  state.log.push({ type: 'web', unitId: u.id, center: { ...center }, cells: cells.map((c) => ({ ...c })) });
 }
 
 // Лікування іншого свого в радіусі: +MEND_AMOUNT HP, не вище maxHp; раз на хід.

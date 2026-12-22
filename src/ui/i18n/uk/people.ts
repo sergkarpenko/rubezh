@@ -25,5 +25,6 @@ export const PEOPLE_UK = {
   'enemy.caster': ENEMY_NAMES.caster,
   'enemy.cultist': ENEMY_NAMES.cultist,
   'enemy.blinker': ENEMY_NAMES.blinker,
+  'enemy.weaver': ENEMY_NAMES.weaver,
   champion: CHAMPION_NAMES,
 } as const satisfies Readonly<Record<string, readonly string[]>>;

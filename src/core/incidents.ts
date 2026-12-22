@@ -25,8 +25,20 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId, typ
 // елемент переліку типів першого кидка, нових викликів rng() немає).
 // п63.2 (ADR-0323 п. 5, 13; рішення власника «Як радиш · фаза»): «Уламок Розриву» — восьмий тип, від загрози SHARD_THREAT,
 // у кінці переліку, за shardAllowed; парним не буває. Без «Уламка» кидки й типи — байт-у-байт як до п63.2.
-export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія' | "кур'єр" | 'уламок';
-export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр", 'уламок'];
+// п70.2 (ADR-0333 п. 5, 16; рішення власника «Як радиш · фаза»): «Ретранслятор» — дев'ятий тип, від загрози RELAY_THREAT,
+// у кінці переліку, за relayAllowed; парним не буває. Без нього кидки й типи — байт-у-байт як до п70.2.
+export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія' | "кур'єр" | 'уламок' | 'ретранслятор';
+export const INCIDENT_TYPES: readonly IncidentType[] = [
+  'порятунок',
+  'якір',
+  'оборона',
+  'ескорт',
+  'гніздо',
+  'диверсія',
+  "кур'єр",
+  'уламок',
+  'ретранслятор',
+];
 export const NEST_THREAT = 17;
 export const NEST_GAP_DAYS = 3;
 export const SABOTAGE_THREAT = 20;
@@ -39,6 +51,9 @@ export const COURIER_IN_PLAY = true;
 export const SHARD_THREAT = 28; // п63.2 (ADR-0323 п. 5)
 // п63.2: прапорець «Уламка» в кампанії; п63.3 (Т.616): назва, брифінг, уламок на полі й плитка «Підібрати» є — увімкнено.
 export const SHARD_IN_PLAY = true;
+export const RELAY_THREAT = 22; // п70.2 (ADR-0333 п. 5)
+// п70.2 (ADR-0333 п. 19): прапорець «Ретранслятора» в кампанії — вимкнено до п70.3 (назва, брифінг, лічильник, зона на полі).
+export const RELAY_IN_PLAY = false;
 const BASE_TYPES = 4; // «Порятунок», «Якір», «Оборона», «Ескорт» — завжди
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
@@ -162,6 +177,11 @@ export function shardAllowed(threat: number, on = SHARD_IN_PLAY): boolean {
   return on && threat >= SHARD_THREAT;
 }
 
+// Чи може доба дати «Ретранслятор» (п70.2): загроза з порога; on — прапорець кампанії (RELAY_IN_PLAY).
+export function relayAllowed(threat: number, on = RELAY_IN_PLAY): boolean {
+  return on && threat >= RELAY_THREAT;
+}
+
 // Розіграш доби: null — інциденту немає. Порядок кидків фіксований: шанс → район → клітинка → тип;
 // райони — з тих, що не вийшли (порядок REGION_IDS). п29.5: nest — «Гніздо» дозволено (п'ять типів замість чотирьох).
 // п30.4 (ADR-0249): pair — пара дозволена (активних немає); кидки пари — після кидків першого (перший інцидент доби той
@@ -169,6 +189,7 @@ export function shardAllowed(threat: number, on = SHARD_IN_PLAY): boolean {
 // п33.4: sabotage — «Диверсія» дозволена; парний інцидент «Диверсією» не буває (як і «Гніздом»).
 // п51.2: courier — «Кур'єр Розриву» дозволений; парним теж не буває.
 // п63.2: shard — «Уламок Розриву» дозволений; парним теж не буває.
+// п70.2: relay — «Ретранслятор» дозволений; у парі не буває ні другим, ні першим (ADR-0333, EARS 17).
 export function rollIncident(
   seed: number,
   day: number,
@@ -177,7 +198,8 @@ export function rollIncident(
   pair = false,
   sabotage = false,
   courier = false,
-  shard = false
+  shard = false,
+  relay = false
 ): (IncidentRoll & { second?: IncidentRoll }) | null {
   const rng = mulberry32(incidentSeed(seed, day));
   if (rng() >= INCIDENT_CHANCE) return null;
@@ -190,8 +212,10 @@ export function rollIncident(
     ...(sabotage ? (['диверсія'] as const) : []),
     ...(courier ? (["кур'єр"] as const) : []),
     ...(shard ? (['уламок'] as const) : []),
+    ...(relay ? (['ретранслятор'] as const) : []),
   ];
   const first = rollOne(rng, open, types);
+  if (first.type === 'ретранслятор') return first; // ADR-0333, EARS 17: лише одиночним (кидки пари — останні, інших не зсунуть)
   const rest = open.filter((id) => id !== first.region);
   if (!pair || rest.length === 0 || rng() >= PAIR_CHANCE) return first;
   return { ...first, second: rollOne(rng, rest, base) };
@@ -212,6 +236,7 @@ function rollOne(rng: () => number, open: RegionId[], types: readonly IncidentTy
 // п33.4: sabotageOn — «Диверсія» в грі (типово SABOTAGE_IN_PLAY; тести вмикають явно).
 // п51.2: courierOn — «Кур'єр Розриву» в грі (типово COURIER_IN_PLAY; тести вмикають явно).
 // п63.2: shardOn — «Уламок Розриву» в грі (типово SHARD_IN_PLAY; тести вмикають явно).
+// п70.2: relayOn — «Ретранслятор» у грі (типово RELAY_IN_PLAY; тести вмикають явно).
 export function incidentsTick(
   state: IncidentsState,
   log: GeoEvent[],
@@ -222,7 +247,8 @@ export function incidentsTick(
   threat = 0,
   sabotageOn = SABOTAGE_IN_PLAY,
   courierOn = COURIER_IN_PLAY,
-  shardOn = SHARD_IN_PLAY
+  shardOn = SHARD_IN_PLAY,
+  relayOn = RELAY_IN_PLAY
 ): void {
   for (const inc of [...state.list]) {
     if (minute < inc.expiresAt) continue;
@@ -240,7 +266,8 @@ export function incidentsTick(
       state.list.length === 0,
       sabotageAllowed(threat, sabotageOn),
       courierAllowed(threat, courierOn),
-      shardAllowed(threat, shardOn)
+      shardAllowed(threat, shardOn),
+      relayAllowed(threat, relayOn)
     );
     if (roll === null) continue;
     if (roll.type === 'гніздо') state.nestDay = state.day;

@@ -83,6 +83,7 @@ export const GEO_UK = {
   'incident.sabotage': 'Диверсія',
   'incident.courier': "Кур'єр Розриву",
   'incident.shard': 'Уламок Розриву', // п63.2 (ADR-0323 п. 6)
+  'incident.relay': 'Ретранслятор', // п70.2 (ADR-0333 п. 6)
   'incidentWord.rescue': 'порятунок цивільних',
   'incidentWord.anchor': 'якір Розриву',
   'incidentWord.defense': 'оборона генератора',
@@ -91,6 +92,7 @@ export const GEO_UK = {
   'incidentWord.sabotage': 'диверсія',
   'incidentWord.courier': "кур'єр Розриву",
   'incidentWord.shard': 'уламок Розриву',
+  'incidentWord.relay': 'ретранслятор',
   'probe.scout': 'розвідник',
   'probe.harvester': 'збирач',
   'ops.lost': 'Партію програно',
