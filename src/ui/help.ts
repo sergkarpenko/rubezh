@@ -904,7 +904,7 @@ function thirdGoalHtml(retry: string): string {
         armor: av.armor,
         escort: FINALE_ESCORT,
         easy: FINALE_ESCORT_BY_PRESET.легкий, // п37.5 (Т.382): супровід Аватара за пресетом
-        // Т.493 (ADR-0292): «складний» = «норма» — без окремого числа
+        // Т.493 (ADR-0292): коли «складний» = «норма» — без окремого числа; п70.5 (ADR-0334): 7 — число є
         hard: FINALE_ESCORT_BY_PRESET.складний === FINALE_ESCORT ? '' : t('help.sourceHard', { n: FINALE_ESCORT_BY_PRESET.складний }),
         extra: ord(EXTRA_ENEMY_FROM),
         every: ord(VOICE_EVERY),

@@ -33,7 +33,7 @@ export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор прог
 // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід за пресетом — FINALE_ESCORT_BY_PRESET 5 / 6 / 7; «норма» — 6.
 export const FINALE_ESCORT = 6;
 // Т.493 (ADR-0292; «Пакет · схвалюю»): «складний» 7 → 6 — третя мета на «складному» 65,9 → 75,0 %.
-// п70.5 (Т.670, ADR-0334): «складний» 6 → 7 — з «Ткачем» у вилазках і фіналі 83,1 → 75,2 % (сіди 1–400).
+// п70.5 (Т.670, ADR-0334): «складний» 6 → 7 — з «Ткачем» у вилазках і фіналі 83,1 → 75,2 % (сіди 1–400; ціль 70 ± 5).
 export const FINALE_ESCORT_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = { легкий: 5, норма: FINALE_ESCORT, складний: 7 };
 /** Супровідників Аватара за пресетом партії (без надбавки за п'ятого й щабля НГ+). */
 export function finaleEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
