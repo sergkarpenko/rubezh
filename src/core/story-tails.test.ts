@@ -1,6 +1,6 @@
 // Хвости ядра сюжету й сейва (ADR-0278): #762 — доктрина й покровитель сейва звіряються з показаними картками;
 // #764 — картка з вибором на порозі загрози — іменованою константою.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { DOCTRINE_IDS } from './doctrine';
 import { REGION_IDS } from './regions';
@@ -8,8 +8,8 @@ import { createParty, deserializeParty, serializeParty } from './save';
 import { STORY_THREATS, THREAT_TRADE_THREAT, storyCard } from './story';
 
 describe('#762: доктрина й покровитель сейва — з показаною карткою', () => {
-  it('рішення без картки в seen — картка стає показаною; save → load → save стабільний', () => {
-    fc.assert(
+  it('рішення без картки в seen — картка стає показаною; save → load → save стабільний', async () => {
+    await fc.assert(
       fc.property(
         fc.option(fc.constantFrom(...DOCTRINE_IDS), { nil: undefined }),
         fc.option(fc.constantFrom(...REGION_IDS), { nil: undefined }),

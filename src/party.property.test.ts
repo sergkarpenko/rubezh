@@ -8,7 +8,7 @@ import { REGION_IDS, TRUST_MAX, type RegionId } from './core/regions';
 import { SEAL_RETURN_TRUST } from './core/second-goal';
 import { RuleError } from './core/rules';
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { Vec2 } from './core/combat';
 import { WORLD_H, WORLD_W, advanceTime, geoDay, missionTargets, type Probe } from './core/geo';
 import { createEconomy, creditIncidentBonus, creditMissionBonus, economyTick } from './core/economy';
@@ -1137,8 +1137,8 @@ const PARTY_TIMEOUT = 90_000;
 describe('property: партія під випадковими командами', () => {
   it(
     'жодна послідовність команд не ламає стан партії; відмова нічого не змінює',
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(partyArb, ([seed, preset, cmds]) => void play(seed, preset, cmds, true)),
         RUN
       );
@@ -1148,8 +1148,8 @@ describe('property: партія під випадковими командам�
 
   it(
     'сейв і лоад у будь-який момент не змінюють подальшої партії (ADR-0003/0026)',
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(partyArb, ([seed, preset, cmds]) => {
           const json = serializeParty(play(seed, preset, cmds, false));
           const straight = cmds.filter((c) => c.t !== 'reload');
@@ -1168,12 +1168,12 @@ describe('property: партія під випадковими командам�
 describe('property: покриття генератора партій', () => {
   it(
     'до сюжетного вибору, «Грати далі» й закриття печаті з довірою району ≥ 25 доходить помітна частка партій',
-    () => {
+    async () => {
       let choice = 0;
       let second = 0;
       let returned = 0;
       let games = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(partyArb, ([seed, preset, cmds]) => {
           const p = play(seed, preset, cmds, false);
           games++;

@@ -1,6 +1,6 @@
 // п53.8 (Т.509): перевірка сейва — поля старих форматів до міграцій (checkSource) на межах таблиці версій і одна
 // перевірка чинного формату після міграцій (checkCurrent). Кожен випадок — сейв, що завантажується, і одне псування.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { INCIDENT_WINDOW_MINUTES } from './incidents';
 import { createRegions, REGION_OF, type RegionId } from './regions';
@@ -332,8 +332,8 @@ describe('контракт К6: пошкоджений сейв — лише в�
     expect(() => load(d)).not.toThrow();
   });
 
-  it('1–3 зіпсовані поля: партія або Error з кирилицею', () => {
-    fc.assert(
+  it('1–3 зіпсовані поля: партія або Error з кирилицею', async () => {
+    await fc.assert(
       fc.property(fc.nat(bases.length - 1), fc.array(fc.tuple(fc.nat(), junk), { minLength: 1, maxLength: 3 }), (b, muts) => {
         const { d: base, paths } = bases[b]!;
         const d = structuredClone(base);
