@@ -1,0 +1,564 @@
+// e2e/phase71.scenario.ts — п71.5 (Т.678, ADR-0335): гейти «Менше тексту, більше картинок» (п. 1–6) у справжньому браузері.
+// Критерії ADR-0335: (1) «Меню», «Збереження», вікна підвищення й «Мета кампанії» без горизонтальної прокрутки на вікнах
+// 320 × 568 … 1366 × 768 трьома мовами; (2) кнопка чи крок без слова зберігає його в aria-label; (3) тап по портрету в
+// ростері показує й ховає біографію; (5) екрани перемоги й поразки: кнопки, що вміщались без сцени, вміщаються і з нею.
+// Плюс видимий розмір значків підвищення й портретів смуги загону (п71.3, Т.676: юніт-тест його не бачить).
+// Відомі стани: на вузькому телефоні до 620 px заввишки й у низькому альбомі сцени кінця немає навмисно; на 375 × 667
+// після третьої перемоги шість кнопок потребують прокрутки.
+// Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Слова й числа — літералами (зміна валить гейт).
+import { expect, test, type Page } from '@playwright/test';
+import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
+import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
+import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
+import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
+
+type Lang = 'uk' | 'en' | 'de';
+const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
+const THEMES = ['neon', 'dawn', 'brass'] as const;
+
+const WINDOWS = [
+  { width: 320, height: 568, touch: true, mobile: true },
+  { width: 375, height: 553, touch: true, mobile: true },
+  { width: 375, height: 667, touch: true, mobile: true },
+  { width: 568, height: 320, touch: true, mobile: true },
+  { width: 780, height: 460, touch: true, mobile: true },
+  { width: 800, height: 480, touch: true, mobile: true },
+  { width: 834, height: 1194, touch: true, mobile: false },
+  { width: 1366, height: 768, touch: false, mobile: false },
+] as const;
+type Win = (typeof WINDOWS)[number];
+
+const WORDS = {
+  uk: { close: 'Закрити', load: 'Завантажити', save: 'Зберегти', del: 'Видалити', exp: 'Експорт', imp: 'Імпорт', chain: 'Ланцюжок:' },
+  en: { close: 'Close', load: 'Load', save: 'Save', del: 'Delete', exp: 'Export', imp: 'Import', chain: 'Chain:' },
+  de: { close: 'Schließen', load: 'Laden', save: 'Speichern', del: 'Löschen', exp: 'Exportieren', imp: 'Importieren', chain: 'Kette:' },
+} as const;
+
+// Відомі вади гри, знайдені цими гейтами: Issue відкрито, тут не правиться; після виправлення гейт впаде — прибрати рядок.
+// #1174: англійською на 375 × 667 після третьої перемоги сцена виштовхує дві нижні кнопки за край.
+const KNOWN_END: readonly string[] = ['375 × 667, en, третя перемога'];
+
+// Низьке вікно: картинка ланцюжка 22 px замість 34, плитки ролей у ряд з меншими значками
+const low = (w: Win): boolean => w.height <= 480;
+// Сцени на екранах кінця немає: альбом телефона (до 500 px) і вузький телефон до 620 px заввишки (ADR-0335, Т.675)
+const sceneHidden = (w: Win): boolean => w.height <= 500 || (w.width <= 479 && w.height <= 620);
+
+let base = '';
+let promo = '';
+let won1 = '';
+let won3 = '';
+let lost = '';
+test.beforeAll(() => {
+  base = serializeParty(createParty(42, 'норма'));
+
+  const p = deserializeParty(base);
+  for (const s of p.roster.soldiers.slice(0, 3)) p.roster.careers[s.id]!.xp = 9; // «Ветеран»: роль → спеціалізація → навичка
+  promo = serializeParty(p);
+
+  const v = deserializeParty(base);
+  v.campaign.status = 'перемога';
+  won1 = serializeParty(v);
+
+  const d = deserializeParty(base);
+  Object.assign(d.campaign, { status: 'поразка', threat: 100, defeatDay: 1 });
+  lost = serializeParty(d);
+
+  const t = createParty(2, 'легкий');
+  simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: t });
+  expect(t.campaign.status).toBe('перемога');
+  won3 = serializeParty(t);
+});
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text() + ' ' + m.location().url);
+  });
+  return errors;
+}
+
+function ui(page: Page, win: Win) {
+  const tap = (sel: string) => (win.touch ? page.locator(sel).first().tap() : page.locator(sel).first().click());
+  // Свіжа сторінка з партією в слоті 1 (сховище очищене — «Продовжити» бере саме її)
+  const open = async (lang: Lang, theme: string, save: string): Promise<void> => {
+    await page.goto(`./?lang=${lang}`);
+    await page.evaluate(
+      ([s, th]) => {
+        localStorage.clear();
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+        localStorage.setItem('rubezh.settings.story', 'off');
+        localStorage.setItem('rubezh.settings.sound', '0');
+        localStorage.setItem('rubezh.settings.theme', th);
+        localStorage.setItem('rubezh.save.1', s);
+      },
+      [save, theme] as const
+    );
+    await page.reload();
+    const help = page.locator('#btn-help-close');
+    if (await help.isVisible()) await tap('#btn-help-close');
+    await tap('#btn-start-continue');
+    await expect(page.locator('#geo-panel')).toBeAttached();
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme), 'тема').toBe(theme);
+  };
+  return { tap, open };
+}
+
+// Прокрутки вбік немає ні в сторінки, ні в самому вікні; видимі кнопки й картинки — у межах вікна по ширині.
+async function noSideScroll(page: Page, root: string, label: string): Promise<void> {
+  const bad = await page.locator(root).evaluate((r) => {
+    const vw = document.documentElement.clientWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > vw) out.push(`сторінка ${document.documentElement.scrollWidth} > ${vw}`);
+    for (const e of [r, ...r.querySelectorAll<HTMLElement>('.screen-dialog, .panel')]) {
+      if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.id || e.className}: scrollWidth ${e.scrollWidth} > ${e.clientWidth}`);
+    }
+    for (const e of r.querySelectorAll<HTMLElement>('button, img, .career-pic')) {
+      const b = e.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) continue;
+      if (b.left < -0.5 || b.right > vw + 0.5) out.push(`${e.id || e.className} за краєм: ${b.left}…${b.right} з ${vw}`);
+    }
+    return out;
+  });
+  expect(bad, `${label}: прокрутка вбік`).toEqual([]);
+}
+
+async function checkGoalPanel(page: Page, win: Win, lang: Lang, label: string, steps: number, named: number): Promise<void> {
+  const { tap } = ui(page, win);
+  const chain = page.locator('#campaign-goal .goal-chain');
+  await expect(chain.locator('.chain-step')).toHaveCount(steps);
+  for (const open of [false, true]) {
+    if (open) await tap('#goal-panel h2');
+    const state = `${label}, «Мета» ${open ? 'розгорнута' : 'згорнута'}`;
+    await noSideScroll(page, '#goal-panel', state);
+    const m = await chain.evaluate(async (c) => {
+      const stepEls = [...c.querySelectorAll<HTMLElement>('.chain-step')];
+      const sr = c.querySelector<HTMLElement>('.sr-only')!;
+      const chainBox = c.getBoundingClientRect();
+      const out = [];
+      for (const s of stepEls) {
+        const pic = s.querySelector<HTMLElement>('.chain-pic')!;
+        const img = pic.querySelector('img');
+        if (img !== null) await img.decode();
+        const r = pic.getBoundingClientRect();
+        out.push({
+          cls: s.className,
+          label: s.getAttribute('aria-label') ?? '',
+          title: s.getAttribute('title') ?? '',
+          name: s.querySelector('.chain-name')?.textContent ?? null,
+          pic: [r.width, r.height],
+          natural: img === null ? null : img.naturalWidth,
+          sheet: img !== null || getComputedStyle(pic.querySelector('.itm-icon')!).backgroundImage !== 'none',
+          // картинку видно: вона в межах ряду (решту згорнута смуга переносить за висоту)
+          shown: r.top >= chainBox.top - 1 && r.bottom <= chainBox.bottom + 1,
+        });
+      }
+      return { steps: out, srText: sr.textContent ?? '', srWidth: sr.getBoundingClientRect().width };
+    });
+    expect(m.srText.trim(), `${state}: слово «Ланцюжок» — лише зчитувачу`).toBe(WORDS[lang].chain);
+    expect(m.srWidth, `${state}: слово «Ланцюжок» не видно`).toBeLessThanOrEqual(1);
+    const px = low(win) ? 22 : 34;
+    for (const s of m.steps) {
+      expect(s.label, `${state}: крок без слова має назву в aria-label`).toContain(s.title);
+      expect(s.title, `${state}: назва кроку`).not.toBe('');
+      expect(s.pic, `${state}: картинка кроку «${s.title}»`).toEqual([px, px]);
+      expect(s.sheet, `${state}: картинка «${s.title}» є`).toBe(true);
+      if (s.natural !== null) expect(s.natural, `${state}: картинка «${s.title}» декодується`).toBeGreaterThan(0);
+      const word = s.cls.includes(' now') || s.cls.includes(' seal');
+      expect(s.name, `${state}: словом — лише поточний крок і печаті («${s.title}», ${s.cls})`).toBe(word ? s.title : null);
+      if (s.cls.includes(' now')) expect(s.shown, `${state}: поточний крок видно`).toBe(true);
+    }
+    expect(m.steps.filter((s) => s.name !== null).length, `${state}: кроків словом`).toBe(named);
+    if (open) await tap('#goal-panel h2');
+  }
+}
+
+async function checkMenu(page: Page, win: Win, lang: Lang, label: string): Promise<void> {
+  const { tap } = ui(page, win);
+  await tap('#btn-menu');
+  await expect(page.locator('#game-menu')).toBeVisible();
+  await noSideScroll(page, '#game-menu', `${label}, «Меню»`);
+  const tiles = page.locator('#game-menu .menu-tiles button');
+  await expect(tiles).toHaveCount(4);
+  const m = await tiles.evaluateAll((bs) =>
+    bs.map((b) => {
+      const r = b.getBoundingClientRect();
+      const i = b.querySelector('svg.btn-icon')!.getBoundingClientRect();
+      return {
+        id: b.id,
+        text: b.textContent!.trim(),
+        icon: [i.width, i.height],
+        x: Math.round(r.left),
+        y: Math.round(r.top),
+        h: r.height,
+        onScreen: r.top >= 0 && r.bottom <= innerHeight,
+      };
+    })
+  );
+  expect(m.map((t) => t.id)).toEqual(['btn-menu-save', 'btn-menu-settings', 'btn-menu-help', 'btn-menu-exit']);
+  expect(new Set(m.map((t) => t.x)).size, `${label}: плитки 2 × 2 — два стовпчики`).toBe(2);
+  expect(new Set(m.map((t) => t.y)).size, `${label}: плитки 2 × 2 — два ряди`).toBe(2);
+  for (const t of m) {
+    expect(t.text, `${label}: плитка ${t.id} підписана`).not.toBe('');
+    expect(t.icon, `${label}: великий значок плитки ${t.id}`).toEqual([36, 36]);
+    expect(t.h, `${label}: плитка ${t.id} — ціль`).toBeGreaterThanOrEqual(44);
+    expect(t.onScreen, `${label}: плитка ${t.id} у вікні`).toBe(true);
+  }
+  const close = page.locator('#btn-menu-close');
+  await expect(close, `${label}: «Закрити» — без слова`).toHaveText('');
+  await expect(close).toHaveAttribute('aria-label', WORDS[lang].close);
+  await expect(close).toHaveAttribute('title', WORDS[lang].close);
+  const c = await close.boundingBox();
+  const box = await page.locator('#game-menu .screen-dialog').boundingBox();
+  expect(c!.width >= 44 && c!.height >= 44, `${label}: хрестик — ціль 44 px (${c!.width} × ${c!.height})`).toBe(true);
+  expect(box!.x + box!.width - (c!.x + c!.width), `${label}: хрестик у куті`).toBeLessThanOrEqual(24);
+  expect(c!.y - box!.y, `${label}: хрестик у куті`).toBeLessThanOrEqual(24);
+  expect(c!.y + c!.height, `${label}: хрестик над плитками`).toBeLessThanOrEqual(Math.min(...m.map((t) => t.y)) + 1);
+}
+
+interface SlotButton {
+  id: string;
+  main: boolean;
+  label: string | null;
+  title: string | null;
+  text: string;
+  shown: boolean;
+  size: number[];
+  disabled: boolean;
+  visible: boolean;
+}
+
+// Вікно «Збереження» з «Меню» (вже відкритого). Слот 1 зайнятий (сейв «Продовжити»), 2 і 3 порожні.
+async function checkSave(page: Page, win: Win, lang: Lang, label: string): Promise<void> {
+  const { tap } = ui(page, win);
+  const w = WORDS[lang];
+  await tap('#btn-menu-save');
+  await expect(page.locator('#save-dialog')).toBeVisible();
+  await noSideScroll(page, '#save-dialog', `${label}, «Збереження»`);
+  const rows = await page.locator('#save-panel .save-row').evaluateAll((rs) =>
+    rs.map((r) => ({
+      full: r.classList.contains('slot-full'),
+      buttons: [...r.querySelectorAll<HTMLButtonElement>('button')].map((b) => {
+        const box = b.getBoundingClientRect();
+        const span = b.querySelector('span');
+        return {
+          id: b.id,
+          main: b.classList.contains('slot-main'),
+          label: b.getAttribute('aria-label'),
+          title: b.getAttribute('title'),
+          text: b.textContent!.trim(),
+          shown: span !== null && span.getBoundingClientRect().width > 0,
+          size: [box.width, box.height],
+          disabled: b.disabled,
+          visible: box.width > 0 && box.height > 0,
+        };
+      }),
+    }))
+  );
+  const word: Record<string, string> = { load: w.load, save: w.save, del: w.del, export: w.exp, import: w.imp };
+  const ids = (buttons: readonly SlotButton[]) => buttons.filter((b) => b.visible).map((b) => b.id);
+  expect(ids(rows[0]!.buttons), `${label}: зайнятий слот — порядок кнопок`).toEqual([
+    'btn-load-1',
+    'btn-save-1',
+    'btn-export-1',
+    'btn-import-1',
+    'btn-del-1',
+  ]);
+  expect(ids(rows[1]!.buttons), `${label}: порожній слот`).toEqual(['btn-save-2', 'btn-import-2']);
+  // ряд «Авто»: порожній — без кнопок, зі збереженням — три
+  const auto = ids(rows[3]!.buttons);
+  if (auto.length > 0) expect(auto, `${label}: «Авто»`).toEqual(['btn-load-auto', 'btn-export-auto', 'btn-del-auto']);
+  // слово «Завантажити» ховається лише в зайнятого слота на вузькому телефоні, де ряд із ним не вміщається
+  const hiddenWord = (lang === 'uk' && win.width <= 374) || (lang === 'de' && win.width <= 330);
+  for (const row of rows) {
+    for (const b of row.buttons) {
+      const what = `${label}: ${b.id}`;
+      expect(b.visible, `${what}: видно лише доступні кнопки`).toBe(!b.disabled);
+      const kind = /^btn-([a-z]+)-/.exec(b.id)![1]!;
+      expect(b.label, `${what}: слово в aria-label`).toBe(word[kind]);
+      expect(b.title, `${what}: слово в title`).toBe(word[kind]);
+      if (!b.visible) continue;
+      expect(b.text, `${what}: словом підписано лише головну`).toBe(b.main ? word[kind] : '');
+      if (b.main) {
+        expect(b.id, `${what}: головна — «Завантажити» в зайнятого, «Зберегти» в порожнього`).toMatch(
+          row.full || b.id.endsWith('-auto') ? /^btn-load-/ : /^btn-save-/
+        );
+        expect(b.shown, `${what}: слово головної кнопки видно`).toBe(!(row.full && hiddenWord));
+      }
+      if (win.touch) expect(Math.min(...b.size), `${what}: ціль 44 px`).toBeGreaterThanOrEqual(43.5);
+    }
+  }
+  await tap('#btn-save-close');
+}
+
+async function checkRoster(page: Page, win: Win, label: string): Promise<void> {
+  const { tap } = ui(page, win);
+  const squadTab = page.locator('#geo-tab-squad');
+  if (await squadTab.isVisible()) await tap('#geo-tab-squad');
+  const rows = page.locator('#roster .soldier');
+  const n = await rows.count();
+  expect(n, `${label}: оперативники в ростері`).toBeGreaterThan(1);
+  const ids = await rows.locator('.s-face').evaluateAll((b) => b.map((x) => x.id));
+  expect(ids.length, `${label}: портрет кожного — кнопка біографії`).toBe(n);
+  await expect(rows.locator('.s-bio'), `${label}: біографії сховані`).toHaveCount(0);
+  const face = page.locator('#' + ids[0]!);
+  const box = await face.boundingBox();
+  expect(Math.min(box!.width, box!.height), `${label}: портрет — ціль 44 px`).toBeGreaterThanOrEqual(44);
+  await expect(face).toHaveAttribute('aria-expanded', 'false');
+  const closedLabel = (await face.getAttribute('aria-label'))!;
+  await tap('#' + ids[0]!);
+  await expect(face, `${label}: тап — біографія відкрита`).toHaveAttribute('aria-expanded', 'true');
+  const bio = rows.nth(0).locator('.s-bio');
+  await expect(bio, `${label}: біографія видна`).toBeVisible();
+  const text = (await bio.textContent())!.trim();
+  expect(text, `${label}: біографія не порожня`).not.toBe('');
+  expect(closedLabel, `${label}: схована біографія — в aria-label портрета`).toContain(text);
+  await expect(page.locator('#roster .s-bio'), `${label}: лише в одного бійця`).toHaveCount(1);
+  await noSideScroll(page, '#roster', `${label}, ростер з біографією`);
+  await tap('#' + ids[1]!);
+  await expect(page.locator('#roster .s-bio'), `${label}: біографії незалежні`).toHaveCount(2);
+  await tap('#' + ids[0]!);
+  await expect(face, `${label}: другий тап — сховано`).toHaveAttribute('aria-expanded', 'false');
+  await expect(rows.nth(0).locator('.s-bio')).toHaveCount(0);
+  await expect(page.locator('#roster .s-bio'), `${label}: біографія другого лишається`).toHaveCount(1);
+}
+
+// Значки вікна підвищення: видимий розмір рамки й самої картинки (`.career-pic > i`) та декодований аркуш.
+async function checkPromotion(page: Page, win: Win, label: string): Promise<void> {
+  const { tap } = ui(page, win);
+  const dialog = page.locator('#role-dialog');
+  const seen = new Set<string>();
+  const roles = ['assault', 'sniper', 'medic'];
+  for (let soldier = 0; soldier < roles.length; soldier++) {
+    for (let step = 0; step < 3; step++) {
+      await expect(dialog).toBeVisible();
+      await noSideScroll(page, '#role-dialog', `${label}, підвищення ${soldier + 1}.${step + 1}`);
+      const picks = dialog.locator('.role-pick');
+      await expect(picks).toHaveCount(step === 0 ? 3 : 2);
+      const m = await picks.evaluateAll(async (bs) => {
+        const out = [];
+        for (const b of bs) {
+          const pic = b.querySelector<HTMLElement>('.career-pic')!;
+          const i = pic.querySelector<HTMLElement>('i')!;
+          const cs = getComputedStyle(i);
+          const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)![1]!;
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          const pr = pic.getBoundingClientRect();
+          const ir = i.getBoundingClientRect();
+          out.push({
+            id: pic.dataset.career!,
+            pic: [pr.width, pr.height],
+            i: [ir.width, ir.height],
+            visible: cs.visibility === 'visible' && cs.opacity !== '0',
+            inside: ir.left >= pr.left && ir.right <= pr.right && ir.top >= pr.top && ir.bottom <= pr.bottom,
+            atlas: [img.naturalWidth, img.naturalHeight],
+            words: [b.querySelector('b')!.textContent!.trim(), b.querySelector('.meta')!.textContent!.trim()],
+          });
+        }
+        return out;
+      });
+      const [picPx, iPx] = low(win) ? [56, 50] : [64, 58];
+      for (const p of m) {
+        const what = `${label}: значок «${p.id}»`;
+        expect(p.atlas, `${what}: аркуш 11 клітинок`).toEqual([1408, 128]);
+        expect(p.pic, `${what}: рамка`).toEqual([picPx, picPx]);
+        expect(p.i, `${what}: видимий розмір картинки`).toEqual([iPx, iPx]);
+        expect(p.visible && p.inside, `${what}: картинка видна в рамці`).toBe(true);
+        for (const word of p.words) expect(word, `${what}: назва й опис лишаються`).not.toBe('');
+        seen.add(p.id);
+      }
+      const first = step === 0 ? `#btn-role-${roles[soldier]!}` : '#role-dialog .role-pick';
+      await tap(first);
+    }
+  }
+  await expect(dialog, `${label}: усі вибори зроблено`).toBeHidden();
+  expect(seen.size, `${label}: усі 11 значків`).toBe(11);
+}
+
+// Екран перемоги чи поразки: сцена — де її показує ADR; кнопки, що вміщались без сцени, вміщаються і з нею.
+async function checkEndScreen(page: Page, win: Win, root: string, scene: string, label: string): Promise<boolean> {
+  const screen = page.locator(root);
+  await expect(screen).toBeVisible();
+  await noSideScroll(page, root, label);
+  const m = await screen.evaluate(async (d) => {
+    const img = d.querySelector<HTMLImageElement>('.end-scene')!;
+    if (getComputedStyle(img).display !== 'none') await img.decode();
+    const buttons = (): HTMLElement[] => [...d.querySelectorAll<HTMLElement>('button')].filter((b) => b.getBoundingClientRect().height > 0);
+    const fits = (): boolean => {
+      d.scrollTop = 0;
+      return buttons().every((b) => {
+        const r = b.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      });
+    };
+    const withScene = fits();
+    const r = img.getBoundingClientRect();
+    const out = {
+      count: buttons().length,
+      withScene,
+      shown: getComputedStyle(img).display !== 'none',
+      natural: img.naturalWidth,
+      src: img.getAttribute('src') ?? '',
+      h: r.height,
+      top: d.querySelector('h2')!.getBoundingClientRect().top,
+    };
+    img.style.display = 'none';
+    const without = fits();
+    img.style.display = '';
+    d.scrollTop = d.scrollHeight;
+    const last = buttons().at(-1)!.getBoundingClientRect();
+    d.scrollTop = 0;
+    return { ...out, without, reachable: last.bottom <= innerHeight };
+  });
+  expect(m.shown, `${label}: сцену видно лише там, де її передбачено`).toBe(!sceneHidden(win));
+  if (m.shown) {
+    expect(m.src, `${label}: сцена`).toContain(scene);
+    expect(m.natural, `${label}: сцена декодується`).toBeGreaterThan(0);
+    expect(m.h, `${label}: сцена не нижча за 72 px`).toBeGreaterThanOrEqual(72);
+  }
+  expect(m.top, `${label}: верх екрана не зрізано`).toBeGreaterThanOrEqual(0);
+  expect(m.reachable, `${label}: остання кнопка досяжна`).toBe(true);
+  if (KNOWN_END.includes(label)) {
+    expect([m.without, m.withScene], `${label}: відома вада #1174 — виправлено? Прибрати з KNOWN_END`).toEqual([true, false]);
+  } else if (m.without) {
+    expect(m.withScene, `${label}: кнопки, що вміщались без сцени, вміщаються з нею (${m.count})`).toBe(true);
+  }
+  return m.without;
+}
+
+for (const [wi, win] of WINDOWS.entries()) {
+  test.describe(`п71.5: картинки замість тексту — ${win.width} × ${win.height}`, () => {
+    test.use({
+      viewport: { width: win.width, height: win.height },
+      hasTouch: win.touch,
+      isMobile: win.mobile,
+      contextOptions: { reducedMotion: 'reduce' },
+      actionTimeout: 15_000,
+    });
+
+    for (const [li, lang] of LANGS.entries()) {
+      // теми чергуються: кожна мова й кожне вікно бачать усі три
+      const theme = THEMES[(wi + li) % THEMES.length]!;
+
+      test(`меню, збереження, «Мета», ростер, підвищення, кінець — ${lang}, ${theme}`, async ({ page }) => {
+        const errors = watchErrors(page);
+        const label = `${win.width} × ${win.height}, ${lang}`;
+        const { tap, open } = ui(page, win);
+
+        await open(lang, theme, base);
+        await checkGoalPanel(page, win, lang, label, 4, 1); // три проєкти й Брама
+        await checkMenu(page, win, lang, label);
+        await checkSave(page, win, lang, label);
+        await checkRoster(page, win, label);
+
+        await open(lang, theme, promo);
+        await checkPromotion(page, win, label);
+
+        // третя перемога: шість кнопок, ланцюжок із 13 кроків (печаті — словом)
+        await open(lang, theme, won3);
+        await checkEndScreen(page, win, '#campaign-victory', 'victory-3', `${label}, третя перемога`);
+        await expect(page.locator('#campaign-victory button:visible')).toHaveCount(6);
+        await tap('#btn-hold-city'); // «Тримати місто» — «Грати далі» після третьої перемоги немає
+        await expect(page.locator('#campaign-victory')).toBeHidden();
+        const mapTab = page.locator('#geo-tab-map');
+        if (await mapTab.isVisible()) await tap('#geo-tab-map');
+        await checkGoalPanel(page, win, lang, `${label}, третя мета`, 13, 4);
+
+        await open(lang, theme, won1);
+        const winFits = await checkEndScreen(page, win, '#campaign-victory', 'victory', `${label}, перша перемога`);
+        await open(lang, theme, lost);
+        const lossFits = await checkEndScreen(page, win, '#campaign-defeat', 'defeat', `${label}, поразка`);
+        if (win.width === 375 && win.height === 667) {
+          // гейт критерію 5 не порожній: без сцени кнопки тут вміщаються
+          expect([winFits, lossFits], `${label}: без сцени кнопки вміщаються`).toEqual([true, true]);
+        }
+        expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+      });
+    }
+  });
+}
+
+// Партія з одним інцидентом району (порятунок чи ескорт) — щоб у бою були цивільні чи техномант.
+function withIncident(type: IncidentType): string {
+  const p: Party = deserializeParty(base);
+  let pos = { x: 0, y: 0 };
+  for (let y = 0; y < REGION_GRID_H; y++) for (let x = REGION_GRID_W - 1; x >= 0; x--) if (regionOf({ x, y }) === 'west') pos = { x, y };
+  const inc = p.campaign.incidents;
+  inc.list = [
+    { id: 'incident' + inc.nextId, type, region: 'west', pos, spawnedAt: p.geo.minute, expiresAt: p.geo.minute + INCIDENT_WINDOW_MINUTES },
+  ];
+  inc.nextId += 1;
+  return serializeParty(p);
+}
+
+const NPC_CASES = [
+  { type: 'порятунок', ids: ['c1', 'c2'] },
+  { type: 'ескорт', ids: ['tech'] },
+] as const;
+
+for (const win of WINDOWS) {
+  test.describe(`п71.3: портрети в смузі загону — ${win.width} × ${win.height}`, () => {
+    test.use({
+      viewport: { width: win.width, height: win.height },
+      hasTouch: win.touch,
+      isMobile: win.mobile,
+      contextOptions: { reducedMotion: 'reduce' },
+      actionTimeout: 15_000,
+    });
+    // телефон (до 599 px завширшки чи низький альбом) — бюст 24 px, інакше 32
+    const size = win.width <= 599 || low(win) ? 24 : 32;
+
+    for (const npc of NPC_CASES) {
+      test(`портрети — ${npc.type}`, async ({ page }) => {
+        const errors = watchErrors(page);
+        const { tap, open } = ui(page, win);
+        await open('uk', 'neon', withIncident(npc.type));
+        const mapTab = page.locator('#geo-tab-map');
+        if (await mapTab.isVisible()) await tap('#geo-tab-map');
+        await tap('#ops button[id^="btn-incident-"]');
+        await tap('#btn-deploy');
+        await expect(page.locator('#battle')).toBeVisible();
+        await expect(page.locator('#bsquad .pt[data-npc]')).toHaveCount(npc.ids.length);
+        const fighter = await page.locator('#bsquad .pt[data-portrait]').first().boundingBox();
+        expect([fighter!.width, fighter!.height], 'бюст бійця — еталон').toEqual([size, size]);
+        const m = await page.locator('#bsquad .pt[data-npc]').evaluateAll(async (els) => {
+          const out = [];
+          for (const el of els) {
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const i = el.querySelector<HTMLElement>('i')!;
+            const cs = getComputedStyle(i);
+            const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)![1]!;
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const r = el.getBoundingClientRect();
+            const ir = i.getBoundingClientRect();
+            const hit = document.elementFromPoint(ir.left + ir.width / 2, ir.top + ir.height / 2);
+            out.push({
+              id: (el as HTMLElement).dataset.npc!,
+              pt: [r.width, r.height],
+              i: [ir.width, ir.height],
+              onTop: hit === i,
+              atlas: [img.naturalWidth, img.naturalHeight],
+            });
+          }
+          return out;
+        });
+        expect(m.map((x) => x.id).sort()).toEqual([...npc.ids]);
+        for (const x of m) {
+          const what = `портрет «${x.id}» на ${win.width} × ${win.height}`;
+          expect(x.atlas, `${what}: аркуш трьох портретів`).toEqual([288, 96]);
+          expect(x.pt, `${what}: як бюсти бійців`).toEqual([size, size]);
+          // картинка — менша за рамку на кільце (2 px з боку, на телефоні в тому ж масштабі 0,75)
+          const ring = size === 24 ? 3 : 4;
+          expect(x.i, `${what}: видимий розмір картинки`).toEqual([size - ring, size - ring]);
+          expect(x.onTop, `${what}: картинку видно (не накрита силуетом)`).toBe(true);
+        }
+        expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+      });
+    }
+  });
+}
