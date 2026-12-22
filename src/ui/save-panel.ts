@@ -266,7 +266,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       note = null;
     }
     if (busy) {
-      // Т.128: вікно з «Меню» відкривається і в бою — кнопок немає (п71.2; до того — вимкнені), причина видна й на тачі (без title)
+      // Т.128: вікно з «Меню» відкривається і в бою — лишаються тільки «Експорт» зайнятих слотів (п71.2; до того решта — вимкнені), причина видна й на тачі (без title)
       const why = document.createElement('div');
       why.id = 'save-busy';
       why.className = 'meta';

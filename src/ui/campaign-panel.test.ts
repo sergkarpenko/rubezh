@@ -28,6 +28,7 @@ import {
   victoryScore,
   victoryText,
 } from './campaign-panel';
+import { storySceneUrl } from './story-card';
 
 function dom(): void {
   document.body.innerHTML = `
@@ -387,19 +388,22 @@ describe('п71.2: сцени екранів кінця', () => {
     const src = (id: string): string | null => $(id).getAttribute('src');
     p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
     completeGate(p, 'перемога');
-    renderEndScreens(p, true, false);
-    expect(src('campaign-victory-scene')).toMatch(/victory(-[\w-]+)?\.webp/);
+    const shown = (id: string): void => {
+      expect(victorySceneId(p)).toBe(id);
+      renderEndScreens(p, true, false);
+      expect(src('campaign-victory-scene')).toBe(storySceneUrl(id));
+    };
+    shown('victory');
     expect(src('campaign-defeat-scene')).toBeNull(); // адресу ставить лише показаний екран
     const c = p.campaign;
-    expect(victorySceneId(p)).toBe('victory');
     c.second = { victoryDay: 2 } as NonNullable<typeof c.second>;
-    expect(victorySceneId(p)).toBe('victory-2');
+    shown('victory-2');
     c.third = { victoryDay: 3 } as NonNullable<typeof c.third>;
-    expect(victorySceneId(p)).toBe('victory-3');
-    c.betrayal = { day: 3, victoryDay: 4 } as NonNullable<typeof c.betrayal>;
-    expect(victorySceneId(p)).toBe('victory-4');
+    shown('victory-3');
+    c.betrayal = { day: 3, victoryDay: 4, traitor: 'west' } as NonNullable<typeof c.betrayal>;
+    shown('victory-4');
     c.siege = { day: 5, victoryDay: 9 } as NonNullable<typeof c.siege>;
-    expect(victorySceneId(p)).toBe('victory-5');
+    shown('victory-5');
     renderEndScreens(createParty(42), false, true);
     expect(src('campaign-defeat-scene')).toContain('finale-lost');
   });

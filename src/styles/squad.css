@@ -575,7 +575,7 @@
   width: 44px;
   height: 44px;
 }
-@media (max-height: 420px) {
+@media (max-height: 480px) {
   #role-dialog .screen-dialog {
     max-width: 536px;
   }
@@ -1009,8 +1009,8 @@ button.itm-tile {
   align-items: center;
   gap: 6px;
 }
-/* телефон: п'ять кнопок зайнятого слота — в один ряд (375 px — зі словом «Завантажити», вужче — самі значки: ряд зі
-   словом не вміщується) */
+/* телефон: п'ять кнопок зайнятого слота — в один ряд. Слово головної кнопки лишається, де ряд із ним вміщується:
+   «Завантажити» — від 375 px, «Laden» — від 331, «Load» — всюди */
 @media (max-width: 479px) {
   .save-row,
   .save-file {
@@ -1026,12 +1026,17 @@ button.itm-tile {
   }
 }
 @media (max-width: 374px) {
-  .save-row.slot-full .slot-main > span {
+  .save-row.slot-full .slot-main:lang(uk) > span {
     display: none;
   }
   .save-row.slot-full .slot-main {
     min-width: 44px;
     justify-content: center;
+  }
+}
+@media (max-width: 330px) {
+  .save-row.slot-full .slot-main:lang(de) > span {
+    display: none;
   }
 }
 .kills {
