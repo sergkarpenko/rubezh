@@ -1053,7 +1053,7 @@ function foesHtml(): string {
     ) +
     // п63.3 (Т.616, ADR-0323; картка власника п63.3): Мерехтун; обличчя — бюст типу (п63.4 — свій, з аркуша Gemini)
     li(foeFace('blinker', t('help.face.blinker')) + t('help.blinker', { from: k.blinker.fromThreat, n: BLINK_RANGE })) +
-    // п70.3 (Т.668, ADR-0333 п. 6, 21): Ткач; бюст — тимчасово заклинача (LOOK_AS), свій — п70.4
+    // п70.3 (Т.668, ADR-0333 п. 6, 21): Ткач; бюст — свій, з аркуша Gemini (п70.4)
     li(foeFace('weaver', t('help.face.weaver')) + t('help.weaver', { from: k.weaver.fromThreat, n: WEB_TURNS, ap: WEB_AP })) +
     '</ul></div>' +
     // п49.4 (Т.476, ADR-0289 C): сцена місії (assets/missions/inc-*.webp, як у вікні спорядження) ліворуч від рядка
@@ -1087,7 +1087,7 @@ function foesHtml(): string {
       'help.scene.shard',
       t('help.shard', { threat: SHARD_THREAT, ap: SHARD_PICK_AP, carry: SHARD_CARRY_AP })
     ) +
-    // п70.3 (Т.668, ADR-0333 п. 6, 21): «Ретранслятор» — сцена з MISSION_SCENE (своя, Gemini, — п70.4)
+    // п70.3 (Т.668, ADR-0333 п. 6, 21): «Ретранслятор» — сцена з MISSION_SCENE (п70.4 — inc-relay, Gemini)
     scene(INCIDENT_SCENE['ретранслятор'], 'help.scene.relay', t('help.relay', { threat: RELAY_THREAT, n: RELAY_NEED })) +
     '</ul></div>' +
     '<div><h3>' +

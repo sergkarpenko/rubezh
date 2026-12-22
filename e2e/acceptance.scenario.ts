@@ -426,7 +426,7 @@ async function expectEnemyMenu(
   });
   expect(bust.url).toContain('enemy-portraits');
   // п29.6 (ADR-0240): атлас бюстів 384 × 960 (п30.9 — 384 × 1056) — ряди за FACE_ORDER (нові типи й боси — свої); ряд — вигляд типу (LOOK_AS)
-  expect(bust).toMatchObject({ w: 384, h: 1248, size: [40, 40] }); // п30.9 (ADR-0254): ряд 10 — Аватар Голосу; п36.8: 11 — культист; п63.4 (Т.617): 12 — Мерехтун
+  expect(bust).toMatchObject({ w: 384, h: 1344, size: [40, 40] }); // п30.9 (ADR-0254): ряд 10 — Аватар Голосу; п36.8: 11 — культист; п63.4 (Т.617): 12 — Мерехтун; п70.4 (Т.669): 13 — Ткач
   expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -FACE_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
   await expect(menu.locator('[data-act="snap"] .em-meta')).toHaveText(
     shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap', pick)!.chancePct + '%'
