@@ -4819,6 +4819,16 @@ for (const win of [
       await expect(page.locator('#story-title')).toHaveText('Ярема');
       await fits('старт');
       await scene('старт');
+      // п72.2 (ADR-0339 EARS 1–2): картина рухається; вимкнена «Анімація» зупиняє її одразу, увімкнена — поновлює
+      const motion = (): Promise<number> =>
+        page.evaluate(() => document.querySelector('#story-card .lv')!.getAnimations({ subtree: true }).length);
+      const toggleAnim = (): Promise<void> => page.evaluate(() => document.getElementById('settings-ambient')!.click());
+      expect(await motion(), 'картина старту рухається').toBeGreaterThan(1);
+      await toggleAnim();
+      expect(await motion(), '«Анімацію» вимкнено — картина стоїть').toBe(0);
+      await expect(page.locator('#story-card .lv i').first(), '«Анімацію» вимкнено — без світла й погоди').toBeHidden();
+      await toggleAnim();
+      expect(await motion(), '«Анімацію» увімкнено — рух є').toBeGreaterThan(1);
       await page.locator('#story-card .story-pick').click(); // «Далі»
       await expect(card).toBeHidden();
       await openSave(page);
