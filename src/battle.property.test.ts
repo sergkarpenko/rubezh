@@ -125,7 +125,7 @@ function build(a: Arena): GameState {
     // п17.2 (ADR-0149): вороги всіх типів (п29.2 — і трутні з підривниками) — тип з номера клітинки (spot < 7 — демон: приклади Т.18 лишаються з демоном)
     // п29.5 (аудит PR #614): і боси (матка, Вартовий) — після восьми типів
     // п63.2 (ADR-0323): «Мерехтун» — після босів, щоб номери клітинок босів (арена з Вартовим) не зсунулись
-    const kinds = [...ENEMY_ORDER.filter((k) => k !== 'blinker'), ...BOSS_KINDS, 'blinker' as const];
+    const kinds = [...ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'), ...BOSS_KINDS, 'blinker' as const, 'weaver' as const];
     const e = makeEnemy(kinds[Math.floor(spot / 7) % kinds.length], side[0] + i, 0, at(c));
     // Т.299 (279 ж): Вартовий — трохи вище половини HP, щоб друга стадія і щит траплялись у коротких боях
     e.hp = e.kind === 'warden' ? Math.floor(e.maxHp / 2) + 1 + (i % 3) : e.maxHp - (i % 3);

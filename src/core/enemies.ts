@@ -24,14 +24,39 @@ import {
 } from './combat';
 
 export type EnemyKind =
-  'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden' | 'avatar' | 'cultist' | 'blinker'; // п36.7 (ADR-0270 п. 7): людина культу — лише в «Обряді» й фіналі «Зради в місті»
+  | 'demon'
+  | 'hound'
+  | 'golem'
+  | 'eye'
+  | 'swarm'
+  | 'bomber'
+  | 'shadow'
+  | 'caster'
+  | 'queen'
+  | 'warden'
+  | 'avatar'
+  | 'cultist'
+  | 'blinker'
+  | 'weaver'; // п36.7 (ADR-0270 п. 7): людина культу — лише в «Обряді» й фіналі «Зради в місті»
 
 // Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
 // за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
 // ряд портретів) і склад місії на загрозі, нижчій за найменший новий поріг, — як до п29.2.
 // Вибір складу йде цим порядком серед доступних (`kindsForThreat` фільтрує за порогом).
 // п63.2 (ADR-0323 п. 4, 18): «Мерехтун» — у кінці, із загрози 36: нижче порога склад, імена й ряди — як до п63.2.
-export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'caster', 'blinker'];
+// п70.2 (ADR-0333 п. 1, 4, 19): «Ткач» — у кінці, із загрози 24, доки WEAVER_IN_PLAY вимкнено — у жодному складі.
+export const ENEMY_ORDER: readonly EnemyKind[] = [
+  'demon',
+  'hound',
+  'golem',
+  'eye',
+  'swarm',
+  'bomber',
+  'shadow',
+  'caster',
+  'blinker',
+  'weaver',
+];
 
 // п29.5 (ADR-0239; ADR-0235 п. 18): боси — окремі типи поза ENEMY_ORDER: у склад місій (`kindsForThreat`, `gateMix`)
 // не потрапляють, чемпіонами не стають (ставляться після `applyBroods`), трофеїв не дають (не BASE_KINDS).
@@ -185,6 +210,19 @@ export const BLINK_AP = 4;
 // увімкнено. Параметр `blinker` лишається для тестів «як до фази».
 export const BLINKER_IN_PLAY = true;
 
+// п70.2 (ADR-0333 п. 1, 9; рішення власника «Як радиш · фаза»): «Нитка» Ткача — 1–4 на 8 клітинок, один постріл за 4 AP;
+// точність юніта 0,5 × модифікатор 1. Числа може уточнити п70.5 (ADR-0333 п. 12).
+const WEAVER_THREAD: Weapon = {
+  name: 'Нитка',
+  damage: [1, 4],
+  range: 8,
+  modes: sameModes({ apCost: 4, accuracyMod: 1, shots: 1 }),
+  only: ['snap'],
+};
+// п70.2 (ADR-0333 п. 4, 13, 19): Ткач у складі боїв (`kindsForThreat`, вилазки «по той бік») — вимкнено до п70.3
+// (назва, тексти й картка); тести вмикають параметром `weaver`.
+export const WEAVER_IN_PLAY = false;
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -218,6 +256,8 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   cultist: { name: 'Культист', hp: 8, ap: 10, accuracy: [0.55, 0.5], weapon: CULTIST_STAFF, armor: 0, fromThreat: Infinity },
   // п63.2 (ADR-0323 п. 1, 4, 10): «Мерехтун» — HP 6, AP 12, точність ≈ 0,55, без броні, із загрози 36
   blinker: { name: 'Мерехтун', hp: 6, ap: 12, accuracy: [0.55], weapon: BLINKER_ARC, armor: 0, fromThreat: 36 },
+  // п70.2 (ADR-0333 п. 1, 4, 9): «Ткач» — HP 8, AP 10, без броні, із загрози 24; тенета — `castWeb` (combat.ts)
+  weaver: { name: 'Ткач', hp: 8, ap: 10, accuracy: [0.5], weapon: WEAVER_THREAD, armor: 0, fromThreat: 24 },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
@@ -226,7 +266,8 @@ export const SWARM_SIZE = 3;
 export const SWARM_LIMIT = 1;
 // п29.3 (ADR-0237 п. 1–2): привид і заклинач — по одному на бій
 // п63.2 (ADR-0323 п. 3, 11): Мерехтун — теж один на бій
-export const SOLO_KINDS: readonly EnemyKind[] = ['shadow', 'caster', 'blinker'];
+// п70.2 (ADR-0333 п. 3, 11): Ткач — так само
+export const SOLO_KINDS: readonly EnemyKind[] = ['shadow', 'caster', 'blinker', 'weaver'];
 // Сіль окремого генератора складу: `mulberry32(seed ^ ENEMY_MIX_SALT)` (ADR-0149 п. 12).
 export const ENEMY_MIX_SALT = 0x9e3779b9;
 
@@ -238,8 +279,9 @@ export function enemyKind(u: Pick<Unit, 'kind'>): EnemyKind {
 // п18.3 (ADR-0153 п. 14): типи, доступні на цій загрозі (пороги-кандидати 8 / 17 / 27,
 // за темпом ≈ 1,6 на добу — ≈ 6 / 12 / 18-та доба, як ADR-0149 п. 3; перемір п18.6 — без змін, ADR-0158).
 // п63.2 (ADR-0323 п. 4): blinker — Мерехтун у грі (BLINKER_IN_PLAY); вимкнено — склад як до п63.2 на будь-якій загрозі.
-export function kindsForThreat(threat: number, blinker = BLINKER_IN_PLAY): EnemyKind[] {
-  return ENEMY_ORDER.filter((k) => ENEMY_KINDS[k].fromThreat <= threat && (blinker || k !== 'blinker'));
+// п70.2 (ADR-0333 п. 4, 19): weaver — Ткач у грі (WEAVER_IN_PLAY), так само.
+export function kindsForThreat(threat: number, blinker = BLINKER_IN_PLAY, weaver = WEAVER_IN_PLAY): EnemyKind[] {
+  return ENEMY_ORDER.filter((k) => ENEMY_KINDS[k].fromThreat <= threat && (blinker || k !== 'blinker') && (weaver || k !== 'weaver'));
 }
 
 // Склад місії з n ворогів (ADR-0149 п. 8): перший — демон, решта — випадково
@@ -300,6 +342,7 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   cultist: ['Попіл', 'Дим', 'Чад', 'Згар', 'Тлін', 'Морок', 'Пил', 'Смог'], // п36.7 (ADR-0270 п. 7)
   // п63.3 (Т.616, ADR-0323 п. 16; картка власника п63.3)
   blinker: ['Стриб', 'Миг', 'Морг', 'Шуг', 'Скок', 'Зблиск', 'Прочерк', 'Перескок'],
+  weaver: ['Човник'], // п70.2: тимчасово, один на бій; 8 імен — картка п70.3 (ADR-0333, «Уточнення текстів»)
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -366,6 +409,7 @@ export function makeEnemies(
     avatar: 0,
     cultist: 0,
     blinker: 0,
+    weaver: 0,
   };
   const out: Unit[] = [];
   const add = (k: EnemyKind, pos: Vec2): void => {

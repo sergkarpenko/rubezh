@@ -1726,6 +1726,7 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   warden: { ring: '#ffd23f' },
   avatar: { ring: '#ffd23f' }, // п30.8 (ADR-0253): третій бос — те саме золото
   cultist: { ring: '#9b5cff' }, // п36.7 (ADR-0270 п. 8): фіолет культу
+  weaver: { ring: '#e86bff' }, // п70.2 (ADR-0333 п. 19): тимчасово — як заклинач (LOOK_AS), свій колір — п70.4
   blinker: { ring: '#3ec5ff' }, // п63.4 (Т.617, ADR-0323 п. 7): блакить розряду — між бірюзою ока й синім бійця
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
@@ -1745,6 +1746,7 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   queen: 'queen',
   warden: 'warden',
   avatar: 'avatar', // п30.9 (ADR-0254): свої кадри й бюст (до п30.9 — Вартового, ADR-0253)
+  weaver: 'caster', // п70.2 (ADR-0333 п. 19): тимчасово — вигляд заклинача; свої кадри й бюст — п70.4
   blinker: 'blinker', // п63.4 (Т.617, ADR-0323 п. 7): свої кадри й бюст з аркушів Gemini (до п63.4 — привида)
   cultist: 'cultist', // п36.8 (Т.374, ADR-0270 п. 7): свої кадри й бюст з аркушів Gemini (до п36.8 — привида)
 };

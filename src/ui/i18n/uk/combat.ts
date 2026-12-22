@@ -90,6 +90,7 @@ export const COMBAT_UK = {
   'res.inc.sabotage': 'ДИВЕРСІЮ ВИКОНАНО ✓',
   'res.inc.courier': "КУР'ЄРА ЗНИЩЕНО ✓",
   'res.inc.shard': 'УЛАМОК ДОНЕСЕНО ✓', // п63.3 (Т.616)
+  'res.inc.relay': "ЗВ'ЯЗОК ВІДНОВЛЕНО ✓", // п70.2 (ADR-0333 п. 6)
   'res.inc.evac': 'ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено',
   'res.inc.lose': 'ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −{n}',
   'res.probe.win': {

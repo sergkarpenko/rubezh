@@ -88,7 +88,7 @@ const word = (n: number): string => {
 describe('Т.313: числа Фази 29 у README.md — числа ядра', () => {
   it('пороги загрози нових істот і перелік типів', () => {
     // Як README називає тип у переліку порогів (демон — з початку, без порогу).
-    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist'>, string>> = {
+    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist' | 'weaver'>, string>> = {
       hound: 'гончак',
       golem: 'паровий латунний голем',
       eye: 'око',
@@ -98,7 +98,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
       caster: 'заклинач',
       blinker: 'Мерехтун',
     };
-    const order = ENEMY_ORDER; // п63.7 (Т.620): Мерехтун у README разом з релізом
+    const order = ENEMY_ORDER.filter((k) => k !== 'weaver'); // п63.7 (Т.620): Мерехтун у README разом з релізом; Ткач — п70.7
     expect(order[0]).toBe('demon');
     expect(ENEMY_KINDS.demon.fromThreat).toBe(0);
     for (const k of order.slice(1)) {
@@ -117,7 +117,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     );
     expect(SWARM_LIMIT).toBe(1);
     expect(readme).toContain('на одне місце складу, одна в складі бою');
-    expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker']);
+    expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker', 'weaver']);
     expect(readme).toContain('привид, заклинач і Мерехтун — по одному на бій');
   });
 

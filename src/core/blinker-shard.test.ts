@@ -61,7 +61,7 @@ describe('п63.2: «Мерехтун» — тип і склад боїв', () =>
     expect(ENEMY_KINDS.blinker.weapon.range).toBe(4);
     expect(ENEMY_KINDS.blinker.weapon.only).toEqual(['snap', 'aimed']);
     expect([BLINK_RANGE, BLINK_AP]).toEqual([5, 4]);
-    expect(ENEMY_ORDER.at(-1)).toBe('blinker');
+    expect(ENEMY_ORDER.indexOf('blinker')).toBe(8); // п70.2: десятий — Ткач
     expect(SOLO_KINDS).toContain('blinker');
     expect(BLINKER_IN_PLAY).toBe(true); // п63.3 (Т.616): увімкнено разом з назвою й карткою
     const u = makeEnemy('blinker', 'a1', 0, { x: 1, y: 1 });
@@ -74,7 +74,7 @@ describe('п63.2: «Мерехтун» — тип і склад боїв', () =>
       expect(kindsForThreat(t, true)).toEqual(kindsForThreat(t, false));
       expect(beyondKinds(t, true)).toEqual(beyondKinds(t, false));
     }
-    expect(beyondKinds(0, false)).toEqual(ENEMY_ORDER.filter((k) => k !== 'blinker')); // «увесь бестіарій» як до п63.2
+    expect(beyondKinds(0, false)).toEqual(ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver')); // «увесь бестіарій» як до п63.2
     for (let seed = 0; seed < 50; seed++) {
       expect(enemyMix(kindsForThreat(35, true), 6, seed)).toEqual(enemyMix(kindsForThreat(35, false), 6, seed));
       expect(gateMix(beyondKinds(20, true), seed, 9)).toEqual(gateMix(beyondKinds(20, false), seed, 9));
@@ -229,8 +229,7 @@ describe('п63.2: стрибок Мерехтуна', () => {
 
 describe('п63.2: «Уламок Розриву» — поява', () => {
   it('восьмий тип, поріг 28, у кампанії увімкнено (п63.3)', () => {
-    expect(INCIDENT_TYPES.at(-1)).toBe('уламок');
-    expect(INCIDENT_TYPES).toHaveLength(8);
+    expect(INCIDENT_TYPES.indexOf('уламок')).toBe(7); // п70.2: дев'ятий — «Ретранслятор»
     expect(SHARD_THREAT).toBe(28);
     expect(SHARD_IN_PLAY).toBe(true);
     expect(shardAllowed(60)).toBe(true);

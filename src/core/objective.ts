@@ -28,7 +28,10 @@ export type BattleObjective =
   | ({ kind: 'voice' } & VoiceRule)
   // п63.2 (ADR-0323 п. 5, 14–15): «Уламок Розриву» — уламок на клітинці `pos` (або в носія `carrier`); носій на клітинці
   // зони висадки `zone` — перемога
-  | { kind: 'shard'; pos: Vec2; zone: Vec2[]; carrier?: string };
+  | { kind: 'shard'; pos: Vec2; zone: Vec2[]; carrier?: string }
+  // п70.2 (ADR-0333 п. 5, 14–15, 17): «Ретранслятор» — зона `zone` (перша клітинка — центр): `held` ходів ворогів поспіль у
+  // ній був боєць загону й не було ворога, `need` — перемога; хвиля підкріплення — `waves`, як в «Обороні»
+  | { kind: 'relay'; zone: Vec2[]; held: number; need: number; waves: ReinforceRule[] };
 
 export type ObjectiveKind = BattleObjective['kind'];
 export type ObjectiveOf<K extends ObjectiveKind> = Extract<BattleObjective, { kind: K }>;
@@ -39,8 +42,8 @@ export function objectiveOf<K extends ObjectiveKind>(state: Pick<GameState, 'obj
   return o?.kind === kind ? (o as ObjectiveOf<K>) : undefined;
 }
 
-// Хвилі ворогів мети бою («Оборона», «Остання оборона»); в інших боях — порожньо.
+// Хвилі ворогів мети бою («Оборона», «Остання оборона», «Ретранслятор»); в інших боях — порожньо.
 export function objectiveWaves(state: Pick<GameState, 'objective'>): ReinforceRule[] {
   const o = state.objective;
-  return o?.kind === 'defense' || o?.kind === 'hold' ? o.waves : [];
+  return o?.kind === 'defense' || o?.kind === 'hold' || o?.kind === 'relay' ? o.waves : [];
 }

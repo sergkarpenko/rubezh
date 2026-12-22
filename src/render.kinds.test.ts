@@ -642,7 +642,9 @@ describe('render.kinds: render.p29-6', () => {
       // п30.9 (ADR-0254): Аватар Голосу — свій ряд 11 (до п30.9 — вигляд Вартового)
       // п63.4 (Т.617, ADR-0323 п. 7): «Мерехтун» — свій ряд 15 і свій вигляд (до п63.4 — кадри привида)
       expect([LOOK_AS.blinker, atlasRowOf('blinker')]).toEqual(['blinker', 15]);
-      const kinds: EnemyKind[] = [...ENEMY_ORDER.filter((k) => k !== 'blinker'), 'queen', 'warden', 'avatar'];
+      // п70.2 (ADR-0333 п. 19): «Ткач» до п70.4 — вигляд заклинача (LOOK_AS), свого ряду ще немає
+      expect([LOOK_AS.weaver, atlasRowOf('weaver')]).toEqual(['caster', ATLAS_ROW.caster]);
+      const kinds: EnemyKind[] = [...ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'), 'queen', 'warden', 'avatar'];
       expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']);
       expect([LOOK_AS.avatar, atlasRowOf('avatar')]).toEqual(['avatar', 11]);
       // п36.8 (Т.374, ADR-0270 п. 7): «Культист» — свій ряд 14 і свій вигляд (до п36.8 — кадри привида)
@@ -655,7 +657,14 @@ describe('render.kinds: render.p29-6', () => {
 
     it('ряди бюстів — ENEMY_ORDER, далі боси; якір дула є в кожного нового типу', () => {
       // п63.2 (ADR-0323 п. 18): явний перелік — «Мерехтун» у кінці ENEMY_ORDER рядів не зсуває; п63.4 (Т.617): його бюст — ряд 12
-      expect(FACE_ORDER).toEqual([...ENEMY_ORDER.filter((k) => k !== 'blinker'), 'queen', 'warden', 'avatar', 'cultist', 'blinker']); // п30.9: бюст Аватара — ряд 10; п36.8: культиста — 11
+      expect(FACE_ORDER).toEqual([
+        ...ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'),
+        'queen',
+        'warden',
+        'avatar',
+        'cultist',
+        'blinker',
+      ]); // п30.9: бюст Аватара — ряд 10; п36.8: культиста — 11
       for (const k of ['swarm', 'bomber', 'shadow', 'caster', 'queen', 'warden', 'avatar', 'cultist', 'blinker'] as const) {
         const m = MUZZLE_ANCHOR[k];
         expect(m.x).toBeGreaterThanOrEqual(0);

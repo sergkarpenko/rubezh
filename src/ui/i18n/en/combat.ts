@@ -86,6 +86,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'res.inc.sabotage': 'SABOTAGE DONE ✓',
   'res.inc.courier': 'COURIER DESTROYED ✓',
   'res.inc.shard': 'SHARD DELIVERED ✓', // п63.3 (Т.616)
+  'res.inc.relay': 'LINK RESTORED ✓', // п70.2 (ADR-0333 п. 6)
   'res.inc.evac': 'SQUAD EVACUATED — incident skipped',
   'res.inc.lose': 'INCIDENT FAILED ✗ — district trust −{n}',
   'res.probe.win': {

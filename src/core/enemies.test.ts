@@ -174,7 +174,7 @@ describe('enemies: enemies', () => {
 
   describe('п18.3: склад місії за загрозою (ADR-0153 п. 14, ADR-0149 п. 8, 12; EARS 5)', () => {
     it('доступні типи: загроза < 8 — демон, з 8 — гончак, з 17 — голем, з 27 — око (п29.2: з 12 — рій, з 22 — підривник; п29.3: з 30 — привид, з 34 — заклинач)', () => {
-      expect(ENEMY_ORDER.map((k) => ENEMY_KINDS[k].fromThreat)).toEqual([0, 8, 17, 27, 12, 22, 30, 34, 36]); // п63.2: Мерехтун — 36
+      expect(ENEMY_ORDER.map((k) => ENEMY_KINDS[k].fromThreat)).toEqual([0, 8, 17, 27, 12, 22, 30, 34, 36, 24]); // п63.2: Мерехтун — 36; п70.2: Ткач — 24
       expect(kindsForThreat(0)).toEqual(['demon']);
       expect(kindsForThreat(7)).toEqual(['demon']);
       expect(kindsForThreat(8)).toEqual(['demon', 'hound']);
@@ -189,11 +189,13 @@ describe('enemies: enemies', () => {
       expect(kindsForThreat(29)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber']);
       expect(kindsForThreat(30)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow']);
       expect(kindsForThreat(33)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow']);
-      const pre = ENEMY_ORDER.filter((k) => k !== 'blinker'); // п63.2: Мерехтун — лише з прапорцем (BLINKER_IN_PLAY)
+      // п70.2 (ADR-0333): Ткач — лише з WEAVER_IN_PLAY (вимкнено до п70.3; з прапорцем — weaver-relay.test.ts)
+      const pre = ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'); // п63.2: Мерехтун — лише з прапорцем (BLINKER_IN_PLAY)
       expect(kindsForThreat(34)).toEqual(pre);
       expect(kindsForThreat(100, false)).toEqual(pre);
       expect(kindsForThreat(35, true)).toEqual(pre);
-      expect(kindsForThreat(36, true)).toEqual([...ENEMY_ORDER]);
+      expect(kindsForThreat(36, true)).toEqual([...pre, 'blinker']);
+      expect(kindsForThreat(36, true, true)).toEqual([...ENEMY_ORDER]);
     });
 
     it('лише демони — без витягання чисел; n ≤ 0 — порожньо', () => {
@@ -300,6 +302,7 @@ describe('enemies: enemies', () => {
         avatar: ['Голосу'], // п30.8 (ADR-0253): «Аватар Голосу»
         cultist: ['Попіл', 'Дим', 'Чад', 'Згар', 'Тлін', 'Морок', 'Пил', 'Смог'], // п36.7 (ADR-0270 п. 7)
         blinker: ['Стриб', 'Миг', 'Морг', 'Шуг', 'Скок', 'Зблиск', 'Прочерк', 'Перескок'], // п63.3 (Т.616): картка власника
+        weaver: ['Човник'], // п70.2: тимчасово, один на бій; 8 імен — картка п70.3 (ADR-0333)
       });
       const all = ENEMY_ORDER.flatMap((k) => ENEMY_NAMES[k]);
       expect(new Set(all).size).toBe(all.length);
@@ -307,7 +310,7 @@ describe('enemies: enemies', () => {
     });
 
     it('enemyName: «<Тип> <ім’я>», за сідом — зсув пулу, за індексом — по колу без повторів, далі — номер кола', () => {
-      for (const kind of ENEMY_ORDER.filter((k) => k !== 'blinker')) {
+      for (const kind of ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver')) {
         // п63.2: пул Мерехтуна — п63.3
         for (const seed of [0, 1, 7, 123456, -5, 0xffffffff]) {
           const start = enemyNameStart(kind, seed);
@@ -526,7 +529,7 @@ describe('enemies: enemies-p29-3', () => {
     });
 
     it('по одному привиду й заклиначу на бій (SOLO_KINDS); без них у складі — той самий масив пулу', () => {
-      expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker']); // п63.2 (ADR-0323 п. 11): і Мерехтун
+      expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker', 'weaver']); // п63.2 (ADR-0323 п. 11): і Мерехтун; п70.2 (ADR-0333 п. 11): і Ткач
       const avail = kindsForThreat(40);
       expect(limitPool(avail, ['demon', 'hound'], 1)).toBe(avail);
       expect(limitPool(avail, ['demon', 'shadow'], 1)).not.toContain('shadow');

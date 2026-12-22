@@ -106,6 +106,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   avatar: { x: 3, y: 40 }, // п31.5 (Т.330): Аватар на ногах — край променя з кристала (`p31-t330-report.json`)
   cultist: { x: 5, y: 46 }, // п36.8 (Т.374): кристал жезла культиста (`p36-t374-report.json`)
   blinker: { x: 9, y: 50 }, // п63.4 (Т.617): край розряду з рукавиць Мерехтуна (`p63-t617-report.json`)
+  weaver: { x: 10, y: 48 }, // п70.2: тимчасово — як заклинач (LOOK_AS); свій якір — п70.4
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -148,6 +149,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   warden: 10,
   avatar: 11, // п30.9 (ADR-0254): свій ряд з аркуша Gemini (`convert_p30_t308.py`)
   blinker: 15, // п63.4 (Т.617, ADR-0323 п. 7): свій ряд з аркуша Gemini (`convert_p63_t617.py`)
+  weaver: 8, // п70.2: тимчасово — ряд заклинача (малюється ряд LOOK_AS); свій ряд — п70.4
   cultist: 14, // п36.8 (Т.374, ADR-0270 п. 7): свій ряд з аркуша Gemini (`convert_p36_t374.py`)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {

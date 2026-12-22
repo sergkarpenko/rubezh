@@ -43,6 +43,11 @@ import {
   BOMB_AP_COST,
   CAST_AP_COST,
   CAST_RANGE,
+  WEB_CAST_AP,
+  WEB_RANGE,
+  canWeb,
+  castWeb,
+  webCells,
   OVERWATCH_AP_COST,
   castMend,
   castWard,
@@ -140,7 +145,9 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
                     ? eyeStep(state, u, enemies, patrol)
                     : u.kind === 'blinker' // п63.2 (ADR-0323 п. 2): стрибок у фланг, далі — як демон
                       ? blinkStep(state, u, enemies) || demonStep(state, u, enemies, patrol)
-                      : demonStep(state, u, enemies, patrol);
+                      : u.kind === 'weaver' // п70.2 (ADR-0333 п. 9): тенета, далі — як демон
+                        ? webStep(state, u, enemies) || demonStep(state, u, enemies, patrol)
+                        : demonStep(state, u, enemies, patrol);
     if (acted) return true;
   }
   return false;
@@ -495,6 +502,31 @@ function blinkStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
   u.ap -= BLINK_AP;
   u.overwatch = false;
   state.log.push({ type: 'blink', unitId: u.id, from, to: { ...best } });
+  return true;
+}
+
+// п70.2 (ADR-0333 п. 9): тенета Ткача — коли попередніх його тенет немає; центр у WEB_RANGE з лінією вогню, що накриває
+// найбільше видимих бійців (не цивільних і не генератора); рівність — порядок рядків. Нікого не накрити — без кидка. Без RNG.
+function webStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
+  if (u.ap < WEB_CAST_AP || (state.webs ?? []).some((w) => w.by === u.id)) return false;
+  const targets = enemies.filter((e) => !e.civilian && !e.objective);
+  if (targets.length === 0) return false;
+  let best: Vec2 | null = null;
+  let most = 0;
+  // ADR-0320: межа — квадрат (2·WEB_RANGE + 1)² клітинок
+  for (let y = u.pos.y - WEB_RANGE; y <= u.pos.y + WEB_RANGE; y++)
+    for (let x = u.pos.x - WEB_RANGE; x <= u.pos.x + WEB_RANGE; x++) {
+      const c = { x, y };
+      const near = targets.filter((e) => distance(e.pos, c) <= 1);
+      if (near.length <= most || !canWeb(state, u, c)) continue;
+      const cells = webCells(state.map, c);
+      const n = near.filter((e) => cells.some((w) => w.x === e.pos.x && w.y === e.pos.y)).length;
+      if (n <= most) continue;
+      best = c;
+      most = n;
+    }
+  if (best === null) return false;
+  castWeb(state, u.id, best);
   return true;
 }
 

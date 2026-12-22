@@ -15,6 +15,7 @@ export const INCIDENT_SCENE: Record<IncidentType, MissionSceneId> = {
   диверсія: 'inc-sabotage',
   "кур'єр": 'inc-courier', // п51.4 (Т.489, ADR-0291): сцена Gemini
   уламок: 'inc-shard', // п63.4 (Т.617, ADR-0323 п. 7): сцена Gemini
+  ретранслятор: 'inc-defense', // п70.2 (ADR-0333): тимчасово; своя сцена Gemini — п70.4
 };
 export const MISSION_SCENE_IDS = [
   'probe-scout',

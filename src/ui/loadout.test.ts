@@ -400,7 +400,8 @@ describe('смуга брифінгу (п35.3)', () => {
     // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога; п51.4 (Т.489): «Кур'єр Розриву»; п63.4 (Т.617): «Уламок Розриву»
     expect(MISSION_SCENE_IDS).toHaveLength(19);
     for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
-    expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
+    const own = INCIDENT_TYPES.filter((t) => t !== 'ретранслятор'); // п70.2 (ADR-0333): своя сцена «Ретранслятора» — п70.4
+    expect(new Set(own.map((t) => INCIDENT_SCENE[t])).size).toBe(own.length);
     expect(INCIDENT_SCENE["кур'єр"]).toBe('inc-courier');
     expect(INCIDENT_SCENE['уламок']).toBe('inc-shard');
   });

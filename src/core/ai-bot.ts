@@ -105,6 +105,7 @@ const QUIET_ROLE: Record<ObjectiveKind, QuietRole> = {
   courier: 'seek',
   voice: 'seek',
   shard: 'seek', // п63.2 (ADR-0323 п. 20): до уламка (enemyZone), носій — до зони висадки (shardStep)
+  relay: 'seek', // п70.2 (ADR-0333 п. 20): до зони, у ній — дозор (relayStep); шляху немає — як у зачистці
 };
 
 // п32.4 (ADR-0263, 277 (д)): шлях бота загону — з туманом, як у гравця (ADR-0081): юніт поза видимими клітинками
@@ -319,6 +320,30 @@ function shardStep(state: GameState, u: Unit, contact: boolean): boolean | null 
   }
   if (best === null) return null;
   return botMove(state, u, best.slice(0, u.ap));
+}
+
+// п70.2 (ADR-0333 п. 20): крок бійця в «Ретрансляторі» без видимого ворога. Поки в зоні немає іншого бійця — до зони (спершу
+// центр, zone[0]: з нього видно й невидимого привида на будь-якій її клітинці), там дозор; решта — поруч (не далі
+// RELAY_NEAR від зони), теж дозор. null — звичайна логіка бою (ворог у полі зору; шляху немає). Політику уточнює п70.5.
+const RELAY_NEAR = 2;
+function relayStep(state: GameState, u: Unit): boolean | null {
+  const r = objectiveOf(state, 'relay');
+  if (!r) return null;
+  const center = r.zone[0];
+  const at = (a: Vec2, b: Vec2) => a.x === b.x && a.y === b.y;
+  const inZone = (c: Vec2) => r.zone.some((z) => at(z, c));
+  if (at(u.pos, center)) return holdStep(state, u);
+  const mates = state.units.filter((x) => x !== u && x.alive && x.side === 'player');
+  const seen = fog(state);
+  // тримає зону один: із зони — на центр, коли він вільний; ззовні — лише поки в зоні нікого зі своїх
+  if (inZone(u.pos) ? !mates.some((m) => at(m.pos, center)) : !mates.some((m) => inZone(m.pos))) {
+    const path = findPath(state, u.pos, center, undefined, seen);
+    if (path && path.length > 0) return botMove(state, u, path.slice(0, u.ap)) || holdStep(state, u);
+  }
+  if (r.zone.some((z) => distance(z, u.pos) <= RELAY_NEAR)) return holdStep(state, u);
+  const step = bestPathToNeighbors(state, u, r.zone, u.ap, seen);
+  if (step === null || step.length === 0) return null;
+  return botMove(state, u, step) || holdStep(state, u);
 }
 
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
@@ -669,6 +694,10 @@ function soldierStep(
   }
   if (objectiveOf(state, 'shard') && !u.turret) {
     const r = shardStep(state, u, enemies.length > 0);
+    if (r !== null) return r;
+  }
+  if (enemies.length === 0 && !u.turret) {
+    const r = relayStep(state, u);
     if (r !== null) return r;
   }
   if (items?.grenade && u.ap >= GRENADE_AP_COST && enemies.length > 0) {
@@ -1051,6 +1080,8 @@ export function alienPatrol(state: GameState): Vec2[] {
   const defense = objectiveOf(state, 'defense');
   const gen = defense ? state.units.find((u) => u.id === defense.id && u.alive) : undefined;
   if (gen) return [gen.pos];
+  const relay = objectiveOf(state, 'relay'); // п70.2 (ADR-0333 п. 14): у «Ретрансляторі» — до зони
+  if (relay) return relay.zone;
   if (!state.homeZone) return state.landing ?? SQUAD_SPAWN; // п26.4: місія зонда — кут висадки за сідом
   const defenders = state.units.filter((u) => u.alive && u.side === 'player').map((u) => u.pos);
   return defenders.length > 0 ? defenders : state.homeZone;
