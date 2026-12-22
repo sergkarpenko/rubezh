@@ -340,13 +340,11 @@ body.log-modal #layout.in-battle > #journal.expanded {
     min-height: 41px;
     margin-right: 48px;
   }
-  /* п70.6 (Т.671): «ретранслятор» не вміщувався в плашку на 568 – 640 px і ховався під кнопкою — слово переноситься; рядок
-     назви, два рядки слова — у ті самі 41 px */
+  /* п70.6 (Т.671): «ретранслятор» не вміщувався в плашку на 568 – 640 px і ховався під кнопкою — слово переноситься; без
+     hyphens: зі словником браузера вийшло б три рядки, а «Місія:» і два рядки слова — у ті самі 41 px */
   body.blog-btn #layout.in-battle #bctx.relay > .chip:first-child {
     line-height: 12px;
     overflow-wrap: anywhere;
-    -webkit-hyphens: auto;
-    hyphens: auto;
   }
   body.blog-btn #layout.in-battle #btn-blog {
     position: absolute;

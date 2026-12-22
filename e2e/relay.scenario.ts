@@ -28,7 +28,7 @@ const THREAT = 24; // поріг Ткача (ADR-0333 п. 4); «Ретрансл
 
 // Бій інциденту залежить від його номера (сід — `textSeed(id + ':' + хвилина)`), тож номер — вибір сцени; складу чи ШІ
 // змінено — перепідібрати перебором номерів у Node (за подіями `web`, `web_caught`, `relay_link`, `relay_lost`).
-const WEB_BATTLE = 24; // демон, Ткач, демон: загін стоїть — на 2-му ході видимий Ткач накриває s1 і s3, за 4 ходи всі живі
+const WEB_BATTLE = 24; // демон, Ткач, демон: загін стоїть — на 2-му ході Ткач із туману накриває s1 і s3, на 4-му кидає вже видимий; всі живі
 const LINK_BATTLE = 175; // демон і два підривники: s3 доходить до зони за 2 ходи, виходить і повертається
 
 function relayParty(n: number): Party {
@@ -141,19 +141,20 @@ async function deploy(page: Page, n: number): Promise<void> {
 
 // Сторінка без горизонтальної прокрутки; елемент — у межах вікна по ширині, текст не ширший за нього
 async function expectFits(page: Page, label: string, sel?: string): Promise<void> {
+  const width = page.viewportSize()!.width; // не innerWidth: на телефоні (isMobile) він росте разом із ширшим вмістом
   const m = await page.evaluate((q) => {
     const e = q === undefined ? null : [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.getBoundingClientRect().width > 0)!;
     const r = e?.getBoundingClientRect();
     return {
-      page: document.documentElement.scrollWidth - window.innerWidth,
+      page: document.documentElement.scrollWidth,
       left: r?.left ?? 0,
-      over: r === undefined ? 0 : r.right - window.innerWidth,
+      right: r?.right ?? 0,
       text: e ? e.scrollWidth - e.clientWidth : 0,
     };
   }, sel);
-  expect(m.page, label + ': без горизонтальної прокрутки').toBeLessThanOrEqual(0);
+  expect(m.page, label + ': без горизонтальної прокрутки').toBeLessThanOrEqual(width);
   expect(m.left, label + ': лівий край у вікні').toBeGreaterThanOrEqual(0);
-  expect(m.over, label + ': правий край у вікні').toBeLessThanOrEqual(0.5);
+  expect(m.right, label + ': правий край у вікні').toBeLessThanOrEqual(width + 0.5);
   expect(m.text, label + ': текст не ширший за блок').toBeLessThanOrEqual(1);
 }
 
@@ -281,6 +282,15 @@ for (const { win, lang, theme } of WALKS) {
       return Math.max(r.right - chipBox.right, r.bottom - chipBox.bottom, chipBox.left - r.left, chipBox.top - r.top);
     });
     expect(over, 'назва місії не виходить за плашку').toBeLessThanOrEqual(0);
+    // і стрічка від переносу не росте: у низькому альбомі під нею загін, запас < 1 px (гейт п38.4 іде на іншій місії)
+    if (win.height === 320) {
+      const strip = await page.evaluate(() => ({
+        first: document.querySelector('#bctx > .chip')!.getBoundingClientRect().height,
+        squad: document.getElementById('bsquad')!.getBoundingClientRect().bottom,
+      }));
+      expect(strip.first, 'плашка місії — у висоті кнопки «Журнал»').toBeLessThanOrEqual(41.5);
+      expect(strip.squad, 'загін — у вікні').toBeLessThanOrEqual(win.height);
+    }
     await expect.poll(() => colorHits(page, zone, ZONE, 30), { message: 'зона на полі' }).toBeGreaterThan(100);
     expect(await colorHits(page, FAR, ZONE, 30), 'поза зоною синього немає').toBe(0);
 
@@ -306,7 +316,7 @@ for (const { win, lang, theme } of WALKS) {
     await expect(card.locator('.em-hpn')).toHaveText('HP 8/8');
     const line = card.locator('.em-line', { hasText: L.menu });
     if (COMPACT_CARD.includes(`${win.width} ${lang}`)) {
-      await expect(card, 'картка стисла — рядки характеристик у #binfo').toHaveClass(/\bcompact\b/);
+      await expect(card, 'картка стисла: HP — у #binfo, рядка про тенета немає (відома вада, запис Т.671)').toHaveClass(/\bcompact\b/);
       await expect(page.locator('#binfo')).toContainText('HP 8/8');
     } else await expect(line, 'рядок тенет на картці').toBeVisible();
     await expectFits(page, 'картка Ткача', '#benemy');
