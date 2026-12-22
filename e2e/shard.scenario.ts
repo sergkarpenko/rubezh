@@ -383,12 +383,37 @@ for (const win of WINDOWS) {
         };
         const p = await load(portraits!);
         const a = await load(atlas!);
-        return { bust: share(p, 0, 12 * 96), frames: [0, 1, 2, 3, 4].map((k) => share(a, k * 96, 15 * 96)) };
+        // бюсти — RGB без прозорості: рахуються пікселі, відмінні від тла #1E0F24, а не непрозорі
+        const drawn = (x: number, y: number): number => {
+          const c = document.createElement('canvas');
+          c.width = c.height = 96;
+          const g = c.getContext('2d')!;
+          g.drawImage(p, x, y, 96, 96, 0, 0, 96, 96);
+          const d = g.getImageData(0, 0, 96, 96).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]! - 30) + Math.abs(d[i + 1]! - 15) + Math.abs(d[i + 2]! - 36) > 30) n++;
+          return n / (96 * 96);
+        };
+        const frames = (row: number, cols: number[]): number[] => cols.map((k) => share(a, k * 96, row * 96));
+        return {
+          sizes: [p.naturalWidth, p.naturalHeight, a.naturalWidth, a.naturalHeight],
+          bust: drawn(0, 12 * 96),
+          frames: frames(15, [0, 1, 2, 3, 4]),
+          // п70.4 (Т.669): Ткач — ряд 13 бюстів (чотири обличчя) і ряд 16 аркуша бійців (п'ять поз, постріл угору й униз)
+          weaverBusts: [0, 1, 2, 3].map((k) => drawn(k * 96, 13 * 96)),
+          weaverFrames: frames(16, [0, 1, 2, 3, 4, 5, 6]),
+        };
       },
       [urls[0], urls[1]] as const
     );
+    expect(opaque.sizes, 'аркуші бюстів і бійців — рядів стільки, скільки в коді (14 і 17)').toEqual([384, 1344, 672, 1632]);
     expect(opaque.bust, 'бюст Мерехтуна заповнює клітинку').toBeGreaterThan(0.25);
     for (const [k, v] of opaque.frames.entries()) expect(v, `кадр ${k} Мерехтуна заповнений`).toBeGreaterThan(0.05);
+    for (const [k, v] of opaque.weaverBusts.entries()) expect(v, `бюст ${k} Ткача заповнює клітинку`).toBeGreaterThan(0.25);
+    for (const [k, v] of opaque.weaverFrames.entries()) expect(v, `кадр ${k} Ткача заповнений`).toBeGreaterThan(0.05);
+    const relay = page.locator('#help-foes .help-scene[data-scene="inc-relay"]');
+    await expect(relay).toHaveCount(1);
+    expect(await relay.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('inc-relay');
     expect(errors).toEqual([]);
     await context.close();
   });

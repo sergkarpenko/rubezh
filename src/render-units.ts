@@ -51,9 +51,10 @@ export const ATLAS_FRAME = 96; // кадр атласу, px
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
 // п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові); п30.9 (ADR-0254) — 12 рядів;
 // п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW); п31.6 (Т.331) — 14: ряд 13 — техномант;
-// п36.8 (Т.374) — 15: ряд 14 — «Культист»; п63.4 (Т.617) — 16: ряд 15 — «Мерехтун»
+// п36.8 (Т.374) — 15: ряд 14 — «Культист»; п63.4 (Т.617) — 16: ряд 15 — «Мерехтун»;
+// п70.4 (Т.669) — 17: ряд 16 — «Ткач»
 export const UNIT_ATLAS_W = ATLAS_FRAME * 7;
-export const UNIT_ATLAS_H = ATLAS_FRAME * 16;
+export const UNIT_ATLAS_H = ATLAS_FRAME * 17;
 // п31.5 (Т.330): цивільний «Порятунку» з аркуша Gemini (`scripts/assets/convert_p31_t330.py`) — натив праворуч, як оперативник;
 // стовпці 0–2 — стоїть і крок, 3 — пригнувся (поза вогню, цивільний не стріляє), 4 — лежить. Без атласа — кодом.
 export const CIVILIAN_ATLAS_ROW = 12;
@@ -106,7 +107,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   avatar: { x: 3, y: 40 }, // п31.5 (Т.330): Аватар на ногах — край променя з кристала (`p31-t330-report.json`)
   cultist: { x: 5, y: 46 }, // п36.8 (Т.374): кристал жезла культиста (`p36-t374-report.json`)
   blinker: { x: 9, y: 50 }, // п63.4 (Т.617): край розряду з рукавиць Мерехтуна (`p63-t617-report.json`)
-  weaver: { x: 10, y: 48 }, // п70.2: тимчасово — як заклинач (LOOK_AS); свій якір — п70.4
+  weaver: { x: 6, y: 50 }, // п70.4 (Т.669): кінець нитки з пускача Ткача (`p70-t669-report.json`)
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -131,6 +132,8 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   cultist: { up: { x: 15, y: 22 }, down: { x: 15, y: 74 } },
   // п63.4 (Т.617, ADR-0323 п. 7): розряд з рукавиць Мерехтуна — поле blinker.aim звіту `p63-t617-report.json`
   blinker: { up: { x: 18, y: 21 }, down: { x: 8, y: 80 } },
+  // п70.4 (Т.669, ADR-0333 п. 7): нитка з пускача Ткача — поле weaver.aim звіту `p70-t669-report.json`
+  weaver: { up: { x: 10, y: 26 }, down: { x: 10, y: 84 } },
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
@@ -149,7 +152,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   warden: 10,
   avatar: 11, // п30.9 (ADR-0254): свій ряд з аркуша Gemini (`convert_p30_t308.py`)
   blinker: 15, // п63.4 (Т.617, ADR-0323 п. 7): свій ряд з аркуша Gemini (`convert_p63_t617.py`)
-  weaver: 8, // п70.2: тимчасово — ряд заклинача (малюється ряд LOOK_AS); свій ряд — п70.4
+  weaver: 16, // п70.4 (Т.669, ADR-0333 п. 7): свій ряд з аркуша Gemini (`convert_p70_t669.py`)
   cultist: 14, // п36.8 (Т.374, ADR-0270 п. 7): свій ряд з аркуша Gemini (`convert_p36_t374.py`)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {
