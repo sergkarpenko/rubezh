@@ -960,7 +960,7 @@ export function geoEventText(
             cls: 'lose',
           };
     case 'betrayal_finale_lost':
-      return { text: tr('gj.betrayalFinaleLost', { th: th(BETRAYAL_FINALE_LOST) }), cls: 'lose' };
+      return { text: tr('gj.betrayalFinaleLost', { th: th(e.threat ?? BETRAYAL_FINALE_LOST) }), cls: 'lose' };
     case 'betrayal_victory':
       return { text: tr('gj.betrayalVictory', { n: e.day }), cls: 'win' };
     // п40.3 (ADR-0277; рішення власника на картці п40.3): «Облога міста»

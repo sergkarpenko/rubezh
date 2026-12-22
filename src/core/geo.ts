@@ -134,7 +134,7 @@ export type GeoEvent =
   | { type: 'betrayal_clue'; region: RegionId; minute: number } // region — голову знято з підозри
   | { type: 'betrayal_ritual'; minute: number }
   | { type: 'betrayal_accused'; region: RegionId; right: boolean; minute: number }
-  | { type: 'betrayal_finale_lost'; minute: number }
+  | { type: 'betrayal_finale_lost'; threat?: number; minute: number } // threat — лише «складний» (Т.677); без поля — +20
   | { type: 'betrayal_victory'; day: number; score: number; minute: number }
   // п40.2 (ADR-0277): «Облога міста» — вхід, «Штурм району», штурм бази облоги (merged — збігся з порогом загрози),
   // «Остання оборона», перемога (siege.ts; загроза — siegeThreat)

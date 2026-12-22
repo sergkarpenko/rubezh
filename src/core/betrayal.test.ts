@@ -18,6 +18,7 @@ import {
   RITUAL_CIRCLES,
   BETRAYAL_CLUES,
   BETRAYAL_FINALE_TURNS_EASY,
+  betrayalFinaleLost,
   betrayalFinaleTurns,
   betrayalSeed,
   betrayalTick,
@@ -26,7 +27,7 @@ import {
   validBetrayal,
   validRite,
 } from './betrayal';
-import { campaignTick, threatDelta, THREAT_PER_DAY } from './campaign';
+import { campaignTick, threatDelta, THREAT_PER_DAY, type DifficultyPreset } from './campaign';
 import { endTurn, plantBlock, plantCharge } from './combat';
 import { CULT_BEASTS, ENEMY_KINDS, cultMix } from './enemies';
 import { geoDay, type GeoEvent } from './geo';
@@ -57,8 +58,8 @@ describe('betrayal: betrayal', () => {
   const threatOf = (p: Party, type: string): number =>
     p.geo.log.reduce((s, e, i) => (e.type === type ? s + threatDelta(p.geo.log, i) : s), 0);
 
-  function thirdVictory(seed = 42): Party {
-    const p = createParty(seed);
+  function thirdVictory(seed = 42, preset?: DifficultyPreset): Party {
+    const p = createParty(seed, preset);
     p.research.completed.push('gate-key');
     p.geo.minute = 600;
     p.campaign.threat = 30;
@@ -75,8 +76,8 @@ describe('betrayal: betrayal', () => {
     return p;
   }
 
-  function inBetrayal(seed = 42): Party {
-    const p = thirdVictory(seed);
+  function inBetrayal(seed = 42, preset?: DifficultyPreset): Party {
+    const p = thirdVictory(seed, preset);
     enterBetrayal(p);
     p.campaign.threat = 10;
     return p;
@@ -196,8 +197,8 @@ describe('betrayal: betrayal', () => {
   });
 
   describe('п36.6: фінал «Зірвати ритуал» і після нього (ADR-0270 п. 6)', () => {
-    function exposed(): Party {
-      const p = inBetrayal();
+    function exposed(preset?: DifficultyPreset): Party {
+      const p = inBetrayal(42, preset);
       nextDay(p);
       completeRite(p, 'перемога');
       accuse(p, p.campaign.betrayal!.traitor);
@@ -219,6 +220,67 @@ describe('betrayal: betrayal', () => {
       expect(canHoldCity(p.campaign)).toBe(true);
       enterHoldCity(p);
       expect(deserializeParty(serializeParty(p)).campaign.betrayal?.score).toEqual(p.campaign.betrayal?.score);
+    });
+
+    // Т.677 (п71.4, ADR-0335 п. 9; EARS 6): «складний» — +10, «легкий» і «норма» — +20, як досі
+    it.each([
+      ['легкий', 20],
+      ['норма', 20],
+      ['складний', 10],
+    ] as const)('програно чи покинуто: «%s» — +%i загрози', (preset, th) => {
+      expect(betrayalFinaleLost(preset)).toBe(th);
+      for (const outcome of ['поразка', 'евакуйовано'] as const) {
+        const p = exposed(preset);
+        tick(p);
+        const before = p.campaign.threat;
+        completeBetrayalFinale(p, outcome);
+        // число несе лише подія «складного»; на решті журнал — той самий, що до Т.677
+        expect(p.geo.log.at(-1)).toEqual({
+          type: 'betrayal_finale_lost',
+          ...(preset === 'складний' ? { threat: 10 } : {}),
+          minute: p.geo.minute,
+        });
+        tick(p);
+        expect(p.campaign.threat - before).toBe(th);
+        const back = deserializeParty(serializeParty(p));
+        expect(back.geo.log).toEqual(p.geo.log);
+        tick(back);
+        expect(back.campaign.threat).toBe(p.campaign.threat);
+      }
+    });
+
+    it('«Нова гра+»: множник щабля — і на +10 «складного»', () => {
+      const p = exposed('складний');
+      tick(p);
+      p.campaign.ngPlus = 1;
+      const before = p.campaign.threat;
+      completeBetrayalFinale(p, 'поразка');
+      tick(p);
+      expect(p.campaign.threat - before).toBe(11);
+    });
+
+    // Т.677 (EARS 7): сейв v1.6.0 «складного» — програний фінал записано без числа, він і лишається +20
+    it('старий сейв «складного»: врахована поразка загрози не міняє, ще не врахована — +20; нова — +10', () => {
+      const p = exposed('складний');
+      tick(p);
+      const lose = (): void => void p.geo.log.push({ type: 'betrayal_finale_lost', minute: p.geo.minute });
+      lose();
+      tick(p); // враховано ще старою версією
+      const counted = deserializeParty(serializeParty(p));
+      tick(counted);
+      expect(counted.campaign.threat).toBe(p.campaign.threat);
+      lose(); // сейв одразу після бою, до тіку
+      const pending = deserializeParty(serializeParty(p));
+      tick(pending);
+      expect(pending.campaign.threat - p.campaign.threat).toBe(20);
+      expect(pending.geo.log.filter((e) => e.type === 'betrayal_finale_lost')).toEqual([
+        { type: 'betrayal_finale_lost', minute: p.geo.minute },
+        { type: 'betrayal_finale_lost', minute: p.geo.minute },
+      ]); // завантаження не дописує числа в старі записи
+      completeBetrayalFinale(pending, 'поразка');
+      const before = pending.campaign.threat;
+      tick(pending);
+      expect(pending.campaign.threat - before).toBe(10);
     });
   });
 
