@@ -520,7 +520,9 @@ describe('п27.8: вкладка «Сюжет»', () => {
         FINALE_ESCORT +
         ' ворогів (на «легкому» — ' +
         FINALE_ESCORT_BY_PRESET.легкий +
-        '; +1 з 5-м бійцем), той самий ліміт' // п37.5 (Т.382); Т.493 — «складний» = «норма», без окремого числа
+        ', на «складному» — ' +
+        FINALE_ESCORT_BY_PRESET.складний +
+        '; +1 з 5-м бійцем), той самий ліміт' // п37.5 (Т.382); п70.5 (ADR-0334) — «складний» знову зі своїм числом
     );
     expect(t).toContain('кожен ' + VOICE_EVERY + '-й хід ворогів −' + VOICE_DAMAGE + ' HP кожному, кого Аватар бачить');
     expect(t).toContain('третій рядок рахунку і кінець кампанії; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу');
@@ -531,7 +533,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     );
     // README будується не з констант — його літерали третьої мети
     expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 6]);
-    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 6, складний: 6 }); // Т.493: README — «6 ворогів (на «легкому» — 5; …)»
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 6, складний: 7 }); // п70.5: README — «6 ворогів (на «легкому» — 5, на «складному» — 7; …)»
     expect([a.hp, a.armor, VOICE_EVERY, VOICE_DAMAGE, THREAT_HEART_LOST, THREAT_BATTLE_LOST]).toEqual([60, 2, 3, 2, 20, 10]);
     help.close();
   });
