@@ -135,7 +135,11 @@ for (const lang of ['uk', 'en', 'de'] as const) {
           // п71.2 (ADR-0335 п. 2): недоступні кнопки приховано — міряти видимі; усі кнопки слота — в один ряд
           const btns = [...r.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => ({ id: b.id, r: b.getBoundingClientRect() }));
           const out = btns.filter((b) => b.r.left < box.left || b.r.right > box.right || b.r.right > innerWidth).map((b) => b.id);
-          return { out, n: btns.length, together: btns.every((b) => Math.abs(b.r.top - btns[0]!.r.top) < 1) };
+          return {
+            out,
+            n: btns.length,
+            together: btns.every((b) => Math.abs(b.r.top + b.r.bottom - btns[0]!.r.top - btns[0]!.r.bottom) < 2),
+          };
         })
       );
       expect(rows.map((r) => r.n)).toEqual([5, 2, 2, 3]); // зайнятий, два порожні, «Авто»
