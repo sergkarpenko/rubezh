@@ -38,7 +38,17 @@ import { ITEM_ICON_IDS } from './ui/item-icon';
 import { PROJECT_ICON_IDS } from './ui/project-icon';
 import { SETTINGS_NOTE } from './ui/settings';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
-import { CAST_RANGE, MEND_AMOUNT, SHARD_CARRY_AP, SHARD_PICK_AP, WARD_AMOUNT } from './core/combat';
+import {
+  CAST_RANGE,
+  MEND_AMOUNT,
+  SHARD_CARRY_AP,
+  SHARD_PICK_AP,
+  WARD_AMOUNT,
+  WEB_AP,
+  WEB_CAST_AP,
+  WEB_RANGE,
+  WEB_TURNS,
+} from './core/combat';
 import { BLINK_AP, BLINK_RANGE, ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
 import {
@@ -49,6 +59,7 @@ import {
   NEST_GAP_DAYS,
   NEST_THREAT,
   PAIR_CHANCE,
+  RELAY_THREAT,
   SHARD_THREAT,
 } from './core/incidents';
 import {
@@ -63,6 +74,9 @@ import {
   GENERATOR_HP,
   NEST_CAP,
   NEST_EVERY,
+  RELAY_NEED,
+  RELAY_WAVE,
+  RELAY_WAVE_AFTER,
   escortZone,
 } from './core/mission';
 
@@ -70,7 +84,7 @@ import {
 const readme = readmeRaw.replace(/\s+/g, ' ');
 const dec = (n: number): string => String(n).replace('.', ','); // «0,5» — десятковий знак README
 // Числа, які README пише словом.
-const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім', 9: "дев'ять" };
+const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім', 9: "дев'ять", 10: 'десять' };
 // Орудний відмінок — склад «Серця» (п32.5, ADR-0264: «із вісьмома ворогами (на «легкому» — шістьма; …)»).
 // п37.5 (Т.382): «із дев'ятьма ворогами (на «легкому» — шістьма, на «складному» — десятьма; …)».
 const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома', 9: "дев'ятьма", 10: 'десятьма' };
@@ -88,7 +102,7 @@ const word = (n: number): string => {
 describe('Т.313: числа Фази 29 у README.md — числа ядра', () => {
   it('пороги загрози нових істот і перелік типів', () => {
     // Як README називає тип у переліку порогів (демон — з початку, без порогу).
-    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist' | 'weaver'>, string>> = {
+    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist'>, string>> = {
       hound: 'гончак',
       golem: 'паровий латунний голем',
       eye: 'око',
@@ -97,8 +111,9 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
       shadow: 'привид',
       caster: 'заклинач',
       blinker: 'Мерехтун',
+      weaver: 'Ткач', // п70.7 (Т.672)
     };
-    const order = ENEMY_ORDER.filter((k) => k !== 'weaver'); // п63.7 (Т.620): Мерехтун у README разом з релізом; Ткач — п70.7
+    const order = ENEMY_ORDER; // п63.7 (Т.620): Мерехтун у README разом з релізом; Ткач — п70.7 (Т.672)
     expect(order[0]).toBe('demon');
     expect(ENEMY_KINDS.demon.fromThreat).toBe(0);
     for (const k of order.slice(1)) {
@@ -118,7 +133,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(SWARM_LIMIT).toBe(1);
     expect(readme).toContain('на одне місце складу, одна в складі бою');
     expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker', 'weaver']);
-    expect(readme).toContain('привид, заклинач і Мерехтун — по одному на бій');
+    expect(readme).toContain('привид, заклинач, Мерехтун і Ткач — по одному на бій');
   });
 
   it('Фаза 63: Мерехтун і «Уламок Розриву» — числа з ядра', () => {
@@ -130,6 +145,22 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('а з загрози ' + SHARD_THREAT + ' — ще й «Уламок Розриву»');
     expect(readme).toContain('клавіша **C**, ' + SHARD_PICK_AP + ' AP');
     expect(readme).toContain('з наступного свого ходу −' + SHARD_CARRY_AP + ' AP на хід');
+  });
+
+  it('Фаза 70: Ткач і «Ретранслятор» — числа з ядра', () => {
+    const w = ENEMY_KINDS.weaver;
+    expect(readme).toContain('з ' + w.fromThreat + ' — Ткач (HP ' + w.hp + ', AP ' + w.ap + ', броня ' + w.armor + ';');
+    expect(readme).toContain('постріл ' + w.weapon.damage.join('–') + ' до ' + w.weapon.range + ' клітинок');
+    expect(readme).toContain(
+      'за ' + WEB_CAST_AP + ' AP кидає тенета 3 × 3 до ' + WEB_RANGE + ' клітинок від себе на ' + WEB_TURNS + ' ходи загону'
+    );
+    expect(readme).toContain('хто починає хід у них, має −' + WEB_AP + ' AP; нові');
+    expect(readme).toContain('(Ткач — із загрози ' + w.fromThreat + ', Мерехтун — із ' + ENEMY_KINDS.blinker.fromThreat + ')');
+    expect(readme).toContain('а з загрози ' + RELAY_THREAT + ' — ще й «Ретранслятор»');
+    expect(readme).toContain(RELAY_NEED + ' ходи поспіль — перемога');
+    expect(readme).toContain("«⇄ Зв'язок N / " + RELAY_NEED + '»');
+    expect(RELAY_WAVE).toBe(1); // «ще один ворог» — словом
+    expect(readme).toContain('після ' + RELAY_WAVE_AFTER + '-го ходу ворогів — ⚑ на краю мапи');
   });
 
   it('заклинач: «Оберіг» і лікування в радіусі', () => {
@@ -355,7 +386,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('база (ряд мініатюр восьми приміщень), варіння (значки «Стимулятора», «Щита» й «Еліксиру чемпіона»)');
     expect(readme).toContain('інциденти (сцени «Порятунку цивільних» і «Якоря Розриву» поруч із рядками)');
     expect(readme).toContain('довіра й бонуси районів (плитки чотирьох районів)');
-    expect(readme).toContain("нові місії («Диверсія» й «Кур'єр Розриву» теж) зі сценами"); // п51.7: + «Кур'єр Розриву»
+    expect(readme).toContain("нові місії («Диверсія», «Кур'єр Розриву» й «Ретранслятор» теж) зі сценами"); // п51.7: + «Кур'єр Розриву»; п70.7: + «Ретранслятор»
     expect(readme).toContain('шашка й глушник — кожен зі значком');
     expect(readme).toContain('«Сюжет» — обличчя восьми мовців у заголовку');
     expect(readme).toContain('опис стислий, повний — у підказці; стислий не обривається на півфразі');
