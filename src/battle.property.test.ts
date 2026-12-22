@@ -6,7 +6,7 @@
 // твердження порушено, fast-check стискає приклад до найкоротшого і друкує його.
 
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { HEAVY_WEAPONS, WEAPONS, WEAPON_IDS, weaponWith } from './core/weapons';
 import { BOSS_KINDS, ENEMY_ORDER, makeEnemy } from './core/enemies';
 import { makeNode } from './core/assault';

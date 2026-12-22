@@ -4,7 +4,7 @@
 // (2) пошкоджений JSON / невідома версія — throw українською, без часткового
 // стану; (3) покриття ядра ≥ 80% (ADR-0017).
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { advanceTime } from './geo';
 import { economyTick } from './economy';

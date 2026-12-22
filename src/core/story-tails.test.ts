@@ -1,6 +1,6 @@
 // Хвости ядра сюжету й сейва (ADR-0278): #762 — доктрина й покровитель сейва звіряються з показаними картками;
 // #764 — картка з вибором на порозі загрози — іменованою константою.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { DOCTRINE_IDS } from './doctrine';
 import { REGION_IDS } from './regions';

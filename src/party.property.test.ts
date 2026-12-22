@@ -8,7 +8,7 @@ import { REGION_IDS, TRUST_MAX, type RegionId } from './core/regions';
 import { SEAL_RETURN_TRUST } from './core/second-goal';
 import { RuleError } from './core/rules';
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { Vec2 } from './core/combat';
 import { WORLD_H, WORLD_W, advanceTime, geoDay, missionTargets, type Probe } from './core/geo';
 import { createEconomy, creditIncidentBonus, creditMissionBonus, economyTick } from './core/economy';

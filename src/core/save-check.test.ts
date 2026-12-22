@@ -1,6 +1,6 @@
 // п53.8 (Т.509): перевірка сейва — поля старих форматів до міграцій (checkSource) на межах таблиці версій і одна
 // перевірка чинного формату після міграцій (checkCurrent). Кожен випадок — сейв, що завантажується, і одне псування.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { INCIDENT_WINDOW_MINUTES } from './incidents';
 import { createRegions, REGION_OF, type RegionId } from './regions';

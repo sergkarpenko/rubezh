@@ -3,7 +3,7 @@
 // Логіка всіх сценаріїв попередньо перевірена в пісочниці.
 // 2026-10-13: узгоджено з ядром після першого запуску CI (3 тести дозору/атаки).
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ALIEN_CUTTER,

@@ -1600,7 +1600,7 @@ export function deserializeParty(json: string): Party {
             pool: rsv.pool,
             lastSalaryDay: rsv.lastSalaryDay,
             log: rsv.log.map((e) =>
-              e.type === 'project_started' || e.type === 'project_completed' ? { ...e, id: migrateProjectKey(e.id as string) } : e
+              e.type === 'project_started' || e.type === 'project_completed' ? { ...e, id: migrateProjectKey(e.id) } : e
             ),
             trophies: { ...emptyTrophies(), ...(rsv.trophies ?? {}) },
           }
