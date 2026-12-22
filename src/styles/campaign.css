@@ -16,7 +16,7 @@
 }
 /* п38.4 (Т.388, ADR-0275 п. 4): центрування — автоматичними полями першого й останнього рядка, а не justify-content:
    вищий за вікно екран (568 × 320) зрізав верх на 26 px, і прокруткою його було не досягти */
-.end-scene {
+.end-scene-box {
   margin-top: auto;
 }
 #campaign-victory > button:last-child,
@@ -25,32 +25,43 @@
 }
 /* п71.2 (Т.675, ADR-0335 п. 6): сцена над текстом — стискається до вільного місця, не нижче 72 px; до 700 px заввишки —
    смуга ≈ 104 px; до 500 px (альбом телефона) і на вузькому телефоні до 620 px сцени немає — інакше остання кнопка
-   виходила за край (320 × 568, 375 × 553) */
-.end-scene {
-  box-sizing: border-box;
-  flex: 0 1 300px;
-  min-height: 72px;
+   виходила за край (320 × 568, 375 × 553).
+   #1174: вільне місце міряє рамка — вона стискається аж до нуля, а сцена в ній є, лише коли вміщується 72 px і відступ
+   12 px; інакше (375 × 667, «Зрада», «Облога», шість кнопок) сцена виштовхувала нижні кнопки за край */
+.end-scene-box {
+  container-type: size;
+  flex: 0 1 312px; /* сцена 300 px і відступ 12 px */
   width: min(100% - 16px, 534px);
-  margin-bottom: 12px;
+}
+.end-scene {
+  display: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100% - 12px);
   object-fit: cover;
   border: 1px solid rgb(var(--accent) / 0.45);
   border-radius: 6px;
+}
+@container (min-height: 84px) {
+  .end-scene {
+    display: block;
+  }
 }
 /* п71.3 (Т.676): у смузі видно загін на даху, а не лише небо */
 #campaign-defeat-scene {
   object-position: 50% 75%;
 }
 @media (max-height: 700px) {
-  .end-scene {
-    flex-basis: 104px;
+  .end-scene-box {
+    flex-basis: 116px;
   }
 }
 @media (max-height: 500px), (max-width: 479px) and (max-height: 620px) {
-  .end-scene {
+  .end-scene-box {
     display: none;
   }
-  #campaign-victory > .end-scene + h2,
-  #campaign-defeat > .end-scene + h2 {
+  #campaign-victory > .end-scene-box + h2,
+  #campaign-defeat > .end-scene-box + h2 {
     margin-top: auto;
   }
 }

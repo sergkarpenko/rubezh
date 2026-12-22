@@ -3,8 +3,9 @@
 // 320 × 568 … 1366 × 768 трьома мовами; (2) кнопка чи крок без слова зберігає його в aria-label; (3) тап по портрету в
 // ростері показує й ховає біографію; (5) екрани перемоги й поразки: кнопки, що вміщались без сцени, вміщаються і з нею.
 // Плюс видимий розмір значків підвищення й портретів смуги загону (п71.3, Т.676: юніт-тест його не бачить).
-// Відомі стани: на вузькому телефоні до 620 px заввишки й у низькому альбомі сцени кінця немає навмисно; на 375 × 667
-// після третьої перемоги шість кнопок потребують прокрутки.
+// Відомі стани: на вузькому телефоні до 620 px заввишки й у низькому альбомі сцени кінця немає навмисно; на решті вікон
+// її немає лише там, де для неї бракує місця (#1174); на 375 × 667 після третьої перемоги шість кнопок українською й
+// німецькою потребують прокрутки і без сцени.
 // Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Слова й числа — літералами (зміна валить гейт).
 import { expect, test, type Page } from '@playwright/test';
 import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
@@ -35,18 +36,6 @@ const WORDS = {
   en: { close: 'Close', load: 'Load', save: 'Save', del: 'Delete', exp: 'Export', imp: 'Import', chain: 'Chain:' },
   de: { close: 'Schließen', load: 'Laden', save: 'Speichern', del: 'Löschen', exp: 'Exportieren', imp: 'Importieren', chain: 'Kette:' },
 } as const;
-
-// Відомі вади гри, знайдені цими гейтами: Issue відкрито, тут не правиться; після виправлення гейт впаде — прибрати рядок.
-// #1174: на 375 × 667 сцена виштовхує нижні кнопки за край — після третьої перемоги англійською, після «Зради» трьома
-// мовами, після «Облоги» англійською й німецькою.
-const KNOWN_END: readonly string[] = [
-  '375 × 667, en, третя перемога',
-  '375 × 667, uk, «Зраду викрито»',
-  '375 × 667, en, «Зраду викрито»',
-  '375 × 667, de, «Зраду викрито»',
-  '375 × 667, en, «Місто втримано»',
-  '375 × 667, de, «Місто втримано»',
-];
 
 // Низьке вікно: картинка ланцюжка 22 px замість 34, плитки ролей у ряд з меншими значками
 const low = (w: Win): boolean => w.height <= 480;
@@ -451,13 +440,15 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
   expect(seen.size, `${label}: усі 11 значків`).toBe(11);
 }
 
-// Екран перемоги чи поразки: сцена — де її показує ADR; кнопки, що вміщались без сцени, вміщаються і з нею.
+// Екран перемоги чи поразки: сцена — де її показує ADR і де для неї є місце; кнопки, що вміщались без сцени, вміщаються
+// і з нею. «Без сцени» — рамка прибрана, «місця немає» — з рамкою найменшої сцени (72 px і відступ 12 px) потрібна прокрутка.
 async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp, label: string): Promise<boolean> {
   const screen = page.locator(root);
   await expect(screen).toBeVisible();
   await noSideScroll(page, root, label);
   const m = await screen.evaluate(async (d) => {
     const img = d.querySelector<HTMLImageElement>('.end-scene')!;
+    const box = img.parentElement!;
     if (getComputedStyle(img).display !== 'none') await img.decode();
     const buttons = (): HTMLElement[] => [...d.querySelectorAll<HTMLElement>('button')].filter((b) => b.getBoundingClientRect().height > 0);
     const fits = (): boolean => {
@@ -479,15 +470,19 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
       imgTop: r.top,
       top: d.querySelector('h2')!.getBoundingClientRect().top,
     };
-    img.style.display = 'none';
+    box.style.display = 'none';
     const without = fits();
-    img.style.display = '';
+    box.style.display = 'block';
+    box.style.flex = '0 0 84px';
+    const room = d.scrollHeight <= d.clientHeight;
+    box.style.display = box.style.flex = '';
     d.scrollTop = d.scrollHeight;
     const last = buttons().at(-1)!.getBoundingClientRect();
     d.scrollTop = 0;
-    return { ...out, without, reachable: last.bottom <= innerHeight };
+    return { ...out, without, room, reachable: last.bottom <= innerHeight };
   });
-  expect(m.shown, `${label}: сцену видно лише там, де її передбачено`).toBe(!sceneHidden(win));
+  if (sceneHidden(win)) expect(m.shown, `${label}: сцени тут не передбачено`).toBe(false);
+  else expect(m.shown, `${label}: сцену видно, лише коли з нею екран не прокручується`).toBe(m.room);
   if (m.shown) {
     expect(m.src, `${label}: сцена`).toMatch(scene);
     expect(m.imgTop, `${label}: верх сцени не зрізано`).toBeGreaterThanOrEqual(0);
@@ -496,11 +491,7 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
   }
   expect(m.top, `${label}: верх екрана не зрізано`).toBeGreaterThanOrEqual(0);
   expect(m.reachable, `${label}: остання кнопка досяжна`).toBe(true);
-  if (KNOWN_END.includes(label)) {
-    expect([m.without, m.withScene], `${label}: відома вада #1174 — виправлено? Прибрати з KNOWN_END`).toEqual([true, false]);
-  } else if (m.without) {
-    expect(m.withScene, `${label}: кнопки, що вміщались без сцени, вміщаються з нею (${m.count})`).toBe(true);
-  }
+  if (m.without) expect(m.withScene, `${label}: кнопки, що вміщались без сцени, вміщаються з нею (${m.count})`).toBe(true);
   return m.without;
 }
 
