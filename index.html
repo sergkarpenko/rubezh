@@ -250,8 +250,8 @@
     <nav id="geo-tabs" aria-label="Вкладки геосцени"></nav>
     <script type="module" src="/src/main.ts"></script>
     <section class="panel hidden" id="campaign-victory">
-      <!-- п71.2 (ADR-0335 п. 6): сцена над текстом — адресу ставить src/ui/campaign-panel.ts -->
-      <img class="end-scene" id="campaign-victory-scene" alt="" />
+      <!-- п71.2 (ADR-0335 п. 6): рамка сцени над текстом — картину ставить src/ui/campaign-panel.ts -->
+      <div class="end-scene" id="campaign-victory-scene"></div>
       <h2>Перемога в кампанії!</h2>
       <!-- п18.5 (ADR-0157): доба перемоги і розклад рахунку — src/ui/panels.ts renderCampaign -->
       <p class="end-text" id="campaign-victory-text"></p>
@@ -278,7 +278,7 @@
     </section>
     <!-- п18.5 (ADR-0157; рішення власника «А. Два вікна + зупинка»): екран поразки — загроза 100 або банкрутство -->
     <section class="panel hidden" id="campaign-defeat">
-      <img class="end-scene" id="campaign-defeat-scene" alt="" />
+      <div class="end-scene" id="campaign-defeat-scene"></div>
       <h2>Поразка</h2>
       <p class="end-text" id="campaign-defeat-text"></p>
       <div class="score">Рахунок <span id="campaign-defeat-score">—</span></div>

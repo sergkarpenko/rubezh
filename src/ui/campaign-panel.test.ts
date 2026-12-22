@@ -35,8 +35,8 @@ function dom(): void {
   document.body.innerHTML = `
     <span id="threat"></span>
     <div id="campaign-goal"></div>
-    <section id="campaign-victory" class="hidden"><img id="campaign-victory-scene" /><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
-    <section id="campaign-defeat" class="hidden"><img id="campaign-defeat-scene" /><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
+    <section id="campaign-victory" class="hidden"><div id="campaign-victory-scene"></div><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
+    <section id="campaign-defeat" class="hidden"><div id="campaign-defeat-scene"></div><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
 }
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -402,7 +402,7 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
 // п71.2 (Т.675, ADR-0335 п. 6): сцена екрана кінця — за перемогою, яку показує текст
 describe('п71.2: сцени екранів кінця', () => {
   it('перша, друга, третя перемога, «Зрада», облога; поразка — своя сцена `defeat`', () => {
-    const src = (id: string): string | null => $(id).getAttribute('src');
+    const src = (id: string): string | null => $(id).querySelector('img')?.getAttribute('src') ?? null;
     p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
     completeGate(p, 'перемога');
     const shown = (id: string): void => {
@@ -424,6 +424,10 @@ describe('п71.2: сцени екранів кінця', () => {
     renderEndScreens(createParty(42), false, true);
     expect(sceneFileUrl('defeat')).not.toBeNull();
     expect(src('campaign-defeat-scene')).toBe(sceneFileUrl('defeat'));
+    // п72.2 (ADR-0339 EARS 1): повторний рендер того самого екрана картини не перебудовує — поява не починається заново
+    const lv = $('campaign-defeat-scene').firstElementChild;
+    renderEndScreens(createParty(42), false, true);
+    expect($('campaign-defeat-scene').firstElementChild).toBe(lv);
   });
 
   it('#1174: сцени немає, коли й з найнижчою екран довший за вікно; місце з’явилось — вона повертається', () => {

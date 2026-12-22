@@ -66,8 +66,8 @@ function setupDom(): void {
     <div id="ops"></div>
     <div id="fighter"></div>
     <div id="roster"></div>
-    <section id="campaign-victory" class="hidden"><img id="campaign-victory-scene" /><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
-    <section id="campaign-defeat" class="hidden"><img id="campaign-defeat-scene" /><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
+    <section id="campaign-victory" class="hidden"><div id="campaign-victory-scene"></div><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
+    <section id="campaign-defeat" class="hidden"><div id="campaign-defeat-scene"></div><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
   const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
   proto.getContext = () => noopCtx;
 }

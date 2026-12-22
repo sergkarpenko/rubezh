@@ -2712,13 +2712,13 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
 async function expectBriefStrip(page: Page, label: string): Promise<void> {
   // сцена вантажиться, коли вікно відкривається — чекати, а не знімати одразу (аудит PR #710)
   await expect
-    .poll(() => page.locator('#loadout-dialog img.lo-scene').evaluate((i) => (i as HTMLImageElement).naturalWidth), {
+    .poll(() => page.locator('#loadout-dialog .lo-scene img').evaluate((i) => (i as HTMLImageElement).naturalWidth), {
       message: `${label}: сцена місії не завантажилась`,
     })
     .toBe(688);
   const m = await page.evaluate(() => {
     const strip = document.querySelector<HTMLElement>('#loadout-dialog .lo-brief')!;
-    const img = strip.querySelector<HTMLImageElement>('img.lo-scene')!;
+    const img = strip.querySelector<HTMLImageElement>('.lo-scene img')!;
     const r = strip.getBoundingClientRect();
     const title = document.getElementById('loadout-title')!.getBoundingClientRect();
     const cards = document.querySelector('#loadout-dialog .lo-cards')!.getBoundingClientRect();
@@ -4800,7 +4800,7 @@ for (const win of [
       };
       // п35.2: сцена віхи — завантажена, 16:9; до 500 px заввишки — ліворуч від тексту, кнопки під сценою й текстом
       const scene = async (state: string): Promise<void> => {
-        const img = page.locator('#story-card .story-scene');
+        const img = page.locator('#story-card .story-scene img');
         await expect(img, state + ': сцена віхи').toBeVisible();
         await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth), { message: state + ': файл сцени' }).toBe(688);
         const g = await page.evaluate(() => {
@@ -4819,6 +4819,16 @@ for (const win of [
       await expect(page.locator('#story-title')).toHaveText('Ярема');
       await fits('старт');
       await scene('старт');
+      // п72.2 (ADR-0339 EARS 1–2): картина рухається; вимкнена «Анімація» зупиняє її одразу, увімкнена — поновлює
+      const motion = (): Promise<number> =>
+        page.evaluate(() => document.querySelector('#story-card .lv')!.getAnimations({ subtree: true }).length);
+      const toggleAnim = (): Promise<void> => page.evaluate(() => document.getElementById('settings-ambient')!.click());
+      expect(await motion(), 'картина старту рухається').toBeGreaterThan(1);
+      await toggleAnim();
+      expect(await motion(), '«Анімацію» вимкнено — картина стоїть').toBe(0);
+      await expect(page.locator('#story-card .lv i').first(), '«Анімацію» вимкнено — без світла й погоди').toBeHidden();
+      await toggleAnim();
+      expect(await motion(), '«Анімацію» увімкнено — рух є').toBeGreaterThan(1);
       await page.locator('#story-card .story-pick').click(); // «Далі»
       await expect(card).toBeHidden();
       await openSave(page);

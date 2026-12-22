@@ -31,13 +31,12 @@
   min-height: 72px;
   width: min(100% - 16px, 534px);
   margin-bottom: 12px;
-  object-fit: cover;
   border: 1px solid rgb(var(--accent) / 0.45);
   border-radius: 6px;
 }
 /* п71.3 (Т.676): у смузі видно загін на даху, а не лише небо */
 #campaign-defeat-scene {
-  object-position: 50% 75%;
+  --op: 50% 75%;
 }
 @media (max-height: 700px) {
   .end-scene {

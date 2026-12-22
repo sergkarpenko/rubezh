@@ -31,6 +31,7 @@ import { enemyFaceStyle } from './enemy-menu';
 import { iconSvgHtml, type IconName } from './icons';
 import { isMissionScene, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { projectPicHtml } from './project-icon';
+import { STORY_MOTION, sceneHtml } from './scene-motion';
 import { sceneFileUrl } from './story-card';
 import { hoursText, lowerNoun, regionIn, regionName, ticksText } from './text';
 import { t } from './i18n';
@@ -443,9 +444,12 @@ export function victorySceneId(party: Party): string {
 const DEFEAT_SCENE_ID = 'defeat';
 
 function showScene(id: string, scene: string): void {
-  const img = el<HTMLImageElement>(id);
+  const box = el(id);
   const url = sceneFileUrl(scene);
-  if (url !== null && img.getAttribute('src') !== url) img.src = url;
+  // п72.2: та сама сцена — вузол не чіпати: поява й наїзд починались би заново
+  if (url === null || box.dataset.scene === scene) return;
+  box.dataset.scene = scene;
+  box.innerHTML = sceneHtml(url, STORY_MOTION[scene]);
 }
 
 // #1174: сцена стискається до 72 px (CSS); коли й тоді екран довший за вікно, вона виштовхує нижні кнопки за край —

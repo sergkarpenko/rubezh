@@ -5,8 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
 import {
-  SCENE_H,
-  SCENE_W,
   STORY_SCENE_CARDS,
   STORY_STORE_KEY,
   createStoryCard,
@@ -220,8 +218,8 @@ describe('п35.2: сцени карток віх', () => {
   it('картка віхи — сцена першою в картці, з розміром файла; картка району — без сцени', () => {
     const v = storyView(withHead(createParty(7), 'doctrine', { choice: true }))!;
     const html = storyCardHtml(v);
-    expect(html).toMatch(/^<div class="panel screen-dialog story-box has-scene"><img class="story-scene" src="[^"]+"/);
-    expect(html).toContain('width="' + SCENE_W + '" height="' + SCENE_H + '" alt=""');
+    expect(html).toMatch(/^<div class="panel screen-dialog story-box has-scene"><div class="story-scene"><div class="lv"/);
+    expect(html).toContain('<img src="' + storySceneUrl('doctrine') + '" width="688" height="384" alt=""');
     expect(html.indexOf('story-scene')).toBeLessThan(html.indexOf('story-head'));
     const d = storyCardHtml(storyView(withHead(createParty(7), 'incident-north', { choice: true }))!);
     expect(d).not.toContain('story-scene');

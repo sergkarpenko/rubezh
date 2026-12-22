@@ -450,6 +450,7 @@ describe('п48.3: «Налаштування» без описів, смужки
       THEME_NOTE,
       TUTORIAL_NOTE,
     ]);
+    expect(AMBIENT_NOTE).toBe('Живі ефекти: стартовий екран, картини, свічення стін, радар.'); // п72.2: рядок — вибір власника
     expect($('settings-theme').hasAttribute('title')).toBe(false); // опис — лише на заголовку, не над кожною кнопкою
   });
 

@@ -447,8 +447,9 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
   await expect(screen).toBeVisible();
   await noSideScroll(page, root, label);
   const m = await screen.evaluate(async (d) => {
-    const img = d.querySelector<HTMLImageElement>('.end-scene')!;
-    if (getComputedStyle(img).display !== 'none') await img.decode();
+    const img = d.querySelector<HTMLImageElement>('.end-scene img')!;
+    const frame = img.closest<HTMLElement>('.end-scene')!; // рамка сцени — її розмір; картина в ній наїжджає (п72.2)
+    if (getComputedStyle(frame).display !== 'none') await img.decode();
     const buttons = (): HTMLElement[] => [...d.querySelectorAll<HTMLElement>('button')].filter((b) => b.getBoundingClientRect().height > 0);
     const fits = (): boolean => {
       d.scrollTop = 0;
@@ -458,11 +459,11 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
       });
     };
     const withScene = fits();
-    const r = img.getBoundingClientRect();
+    const r = frame.getBoundingClientRect();
     const out = {
       count: buttons().length,
       withScene,
-      shown: getComputedStyle(img).display !== 'none',
+      shown: getComputedStyle(frame).display !== 'none',
       natural: img.naturalWidth,
       src: img.getAttribute('src') ?? '',
       h: r.height,
@@ -486,12 +487,12 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
         top: Math.round(br.top),
       };
     });
-    img.style.setProperty('display', 'none', 'important');
+    frame.style.setProperty('display', 'none', 'important');
     const without = fits();
-    img.style.setProperty('display', 'block', 'important');
-    img.style.flex = '0 0 72px'; // найнижча сцена
+    frame.style.setProperty('display', 'block', 'important');
+    frame.style.flex = '0 0 72px'; // найнижча сцена
     const room = d.scrollHeight <= d.clientHeight;
-    img.removeAttribute('style');
+    frame.removeAttribute('style');
     d.scrollTop = d.scrollHeight;
     const last = buttons().at(-1)!.getBoundingClientRect();
     d.scrollTop = 0;

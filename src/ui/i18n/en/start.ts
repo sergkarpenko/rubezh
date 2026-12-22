@@ -58,7 +58,7 @@ export const START_EN: Dict<typeof START_UK> = {
   'settings.tutorial': 'Tutorial',
   'settings.themeNote': 'Colors of the interface, battlefield lines and highlights, map labels.',
   'settings.soundNote': 'Synthesized sound effects.',
-  'settings.ambientNote': 'Live effects: start screen, wall glow, radar.',
+  'settings.ambientNote': 'Live effects: start screen, pictures, wall glow, radar.',
   'settings.tutorialNote': 'Hint cards on the first events of a game.',
   'settings.note': 'Kept in the browser, outside the save.',
   'settings.motionNote': 'System “reduce motion” is on: live effects are off, battle animations are toned down.',

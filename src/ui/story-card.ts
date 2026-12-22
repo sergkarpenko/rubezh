@@ -34,6 +34,7 @@ import {
   storyText,
   type StorySpeakerKey,
 } from './story-texts';
+import { STORY_MOTION, sceneHtml } from './scene-motion';
 import speakersUrl from '../../assets/speakers.png';
 
 // п35.2 (Т.359, ADR-0268 п. 1–2): сцени 16:9 карток віх — assets/scenes/<id>.webp (Gemini, стиль «Б. Темний
@@ -81,10 +82,6 @@ export const STORY_SCENE_CARDS: readonly string[] = [
   'last-stand-lost',
   'victory-5',
 ];
-/** Розмір файла сцени, px (16:9; на телефоні 343 CSS px × 2). */
-export const SCENE_W = 688;
-export const SCENE_H = 384;
-
 /** Адреса файла сцени або null — файла немає; і сцени поза картками (екран поразки, п71.3). */
 export function sceneFileUrl(id: string): string | null {
   return SCENE_FILES['../../assets/scenes/' + id + '.webp'] ?? null;
@@ -262,15 +259,7 @@ export function storyCardHtml(v: StoryView): string {
   const scene = storySceneUrl(v.card);
   return (
     '<div class="panel screen-dialog story-box' +
-    (scene === null
-      ? '">'
-      : ' has-scene"><img class="story-scene" src="' +
-        esc(scene) +
-        '" width="' +
-        SCENE_W +
-        '" height="' +
-        SCENE_H +
-        '" alt="" decoding="async">') +
+    (scene === null ? '">' : ' has-scene"><div class="story-scene">' + sceneHtml(scene, STORY_MOTION[v.card]) + '</div>') +
     '<div class="story-head">' +
     face +
     '<div><h2 id="story-title" tabindex="-1">' +

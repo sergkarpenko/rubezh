@@ -259,7 +259,7 @@ for (const { win, lang, theme } of WALKS) {
     await expect(row).toContainText(L.goal);
     await expectFits(page, 'рядок «Операцій»', '#incident-incident' + WEB_BATTLE);
     await page.locator('#btn-incident-incident' + WEB_BATTLE).click();
-    const scene = page.locator('#loadout-dialog img.lo-scene');
+    const scene = page.locator('#loadout-dialog .lo-scene img');
     await expect(scene).toHaveCount(1);
     expect(await scene.getAttribute('src')).toContain('inc-relay');
     await expect.poll(() => scene.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
