@@ -332,8 +332,8 @@ describe('контракт К6: пошкоджений сейв — лише в�
     expect(() => load(d)).not.toThrow();
   });
 
-  it('1–3 зіпсовані поля: партія або Error з кирилицею', () => {
-    fc.assert(
+  it('1–3 зіпсовані поля: партія або Error з кирилицею', async () => {
+    await fc.assert(
       fc.property(fc.nat(bases.length - 1), fc.array(fc.tuple(fc.nat(), junk), { minLength: 1, maxLength: 3 }), (b, muts) => {
         const { d: base, paths } = bases[b]!;
         const d = structuredClone(base);

@@ -13,7 +13,7 @@
 
 1. `package.json` і `package-lock.json` — як у #1169: `@playwright/test` 1.66.1, `@stryker-mutator/core` і `vitest-runner` 10.2.0, `fast-check` 5.0.1, `jsdom` 31.3.0, `knip` 6.57.0, `prettier` 3.10.3, `typescript-eslint` 8.76.0, `vite` 8.4.4.
 2. Понад #1169 у lockfile — лише `cross-spawn` 7.1.2 (у межах `^7.0.6`).
-3. Тести: `import * as fc from 'fast-check'`.
+3. Тести: `import * as fc from 'fast-check'`; `fc.assert` у 5.x повертає проміс — усі виклики чекаються (`await`), інакше провал приходить як необроблена помилка, а не провалений тест (знахідка аудиту). Приклади рекурсивного генератора К7 трохи відрізняються від 4.x.
 4. `src/core/save.ts`: прибрано `as string`, яке `typescript-eslint` 8.76 називає зайвим; згенерований JavaScript той самий, поведінка сейвів не змінюється.
 5. #1169 закривається без мержу.
 

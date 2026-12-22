@@ -8,8 +8,8 @@ import { createParty, deserializeParty, serializeParty } from './save';
 import { STORY_THREATS, THREAT_TRADE_THREAT, storyCard } from './story';
 
 describe('#762: доктрина й покровитель сейва — з показаною карткою', () => {
-  it('рішення без картки в seen — картка стає показаною; save → load → save стабільний', () => {
-    fc.assert(
+  it('рішення без картки в seen — картка стає показаною; save → load → save стабільний', async () => {
+    await fc.assert(
       fc.property(
         fc.option(fc.constantFrom(...DOCTRINE_IDS), { nil: undefined }),
         fc.option(fc.constantFrom(...REGION_IDS), { nil: undefined }),

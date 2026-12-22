@@ -486,8 +486,8 @@ function play(arena: Arena, acts: Act[], check: boolean): GameState {
 }
 
 describe('property: бій на випадковому бойовищі', () => {
-  it('жодна послідовність дій не ламає стан бою; відмова нічого не змінює; та сама послідовність дає той самий бій', () => {
-    fc.assert(
+  it('жодна послідовність дій не ламає стан бою; відмова нічого не змінює; та сама послідовність дає той самий бій', async () => {
+    await fc.assert(
       fc.property(arenaArb, fc.array(actArb, { maxLength: 60, size: 'max' }), (arena, acts) => {
         const first = play(arena, acts, true);
         expect(snap(play(arena, acts, false))).toBe(snap(first)); // детермінізм, ADR-0003
@@ -496,8 +496,8 @@ describe('property: бій на випадковому бойовищі', () => 
     );
   });
 
-  it('findPath: шлях складається з дозволених кроків, веде до цілі і найкоротший; невидимий юніт його не змінює (ADR-0081)', () => {
-    fc.assert(
+  it('findPath: шлях складається з дозволених кроків, веде до цілі і найкоротший; невидимий юніт його не змінює (ADR-0081)', async () => {
+    await fc.assert(
       fc.property(arenaArb, fc.nat(80), (arena, goalCell) => {
         const s = build(arena);
         const start = s.units[0].pos;
@@ -522,8 +522,8 @@ describe('property: бій на випадковому бойовищі', () => 
     );
   });
 
-  it('туман: спостерігач бачить свою клітинку; прибрана стіна огляду не зменшує; лінія вогню однакова в обидва боки', () => {
-    fc.assert(
+  it('туман: спостерігач бачить свою клітинку; прибрана стіна огляду не зменшує; лінія вогню однакова в обидва боки', async () => {
+    await fc.assert(
       fc.property(arenaArb, fc.nat(80), (arena, n) => {
         const s = build(arena);
         const from = s.units[0].pos;
@@ -554,8 +554,8 @@ describe('property: бій на випадковому бойовищі', () => 
 
   // п29.9 (ADR-0243): хмара «Димової шашки» огляд лише забирає (з глядачем на полі — монотонно), лінія з нею
   // симетрична, а клітинку в хмарі видно лише впритул.
-  it('хмара: огляд лише меншає, лінія симетрична, клітинку в хмарі видно лише впритул', () => {
-    fc.assert(
+  it('хмара: огляд лише меншає, лінія симетрична, клітинку в хмарі видно лише впритул', async () => {
+    await fc.assert(
       fc.property(arenaArb, fc.nat(80), (arena, n) => {
         const s = build(arena);
         const alone = { ...s, units: [s.units[0]] };
@@ -585,8 +585,8 @@ describe('property: бій на випадковому бойовищі', () => 
 
   // п17.4 (ADR-0151): туман сторони не залежить від юнітів, яких вона не бачить (ADR-0081), а кожен
   // видимий їй ворог закриває огляд усім її юнітам; невидимих стороні юнітів прибирають по одному.
-  it('туман із блокуванням: невидимий стороні юніт не змінює її туману; видимий ворог — закривач', () => {
-    fc.assert(
+  it('туман із блокуванням: невидимий стороні юніт не змінює її туману; видимий ворог — закривач', async () => {
+    await fc.assert(
       fc.property(arenaArb, (arena) => {
         const s = build(arena);
         for (const side of ['player', 'alien'] as const) {
@@ -611,7 +611,7 @@ describe('property: бій на випадковому бойовищі', () => 
   // #649 (282 (г)): у загальному property успішних снарядів ≈ 12 і струменів ≈ 28 на 150 боїв — тут у кожного оперативника
   // «Грім» чи «Гейзер», а дія пробує всі клітинки (напрямки), поки хоч одна не пройде: успіх — інваріанти `broken`, невдала спроба
   // не змінює стан; лічильники — запобіжник від того, що генератор перестане доходити до снарядів і струменів
-  it('арена з «Громом» і «Гейзером» у кожного: снаряди й струмені трапляються часто, інваріанти і відмова — як у загальному property', () => {
+  it('арена з «Громом» і «Гейзером» у кожного: снаряди й струмені трапляються часто, інваріанти і відмова — як у загальному property', async () => {
     let shells = 0;
     let jets = 0;
     const heavyAct = fc.record({
@@ -622,7 +622,7 @@ describe('property: бій на випадковому бойовищі', () => 
       y: fc.nat(80),
       m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(arenaArb, fc.array(heavyAct, { maxLength: 40, size: 'max' }), (arena, acts) => {
         const s = build(arena);
         let n = 0;
@@ -676,7 +676,7 @@ describe('property: бій на випадковому бойовищі', () => 
   // #649 (286 (в)): щит Вартового — 3 бої зі 150 у загальному property; тут Вартовий у кожному бою (спот 63–69 на місці
   // ворога), боти й постріли — до 80 дій — оракул `broken` (влучання без щита на другій стадії з живим вузлом, щит — шкода 0)
   // працює не вакуально: подій `boss_shield` має бути помітно
-  it('арена з Вартовим у кожному бою: щит спрацьовує часто, оракул щита не порушено', () => {
+  it('арена з Вартовим у кожному бою: щит спрацьовує часто, оракул щита не порушено', async () => {
     let shields = 0;
     const wardenArena = arenaArb.map((a) => ({ ...a, spots: a.spots.map((sp, i) => (i === 1 ? 63 + (sp % 7) : sp)) }));
     const botAct = fc.record({
@@ -687,7 +687,7 @@ describe('property: бій на випадковому бойовищі', () => 
       y: fc.integer({ min: 0, max: 9 }),
       m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(wardenArena, fc.array(botAct, { minLength: 20, maxLength: 80, size: 'max' }), (arena, acts) => {
         const s = play(arena, acts as Act[], true);
         expect(

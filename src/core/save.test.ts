@@ -896,8 +896,8 @@ describe('контракт К7: toDisk / fromDisk взаємно обернен�
       fc.dictionary(word, tie('v'), { maxKeys: 3 })
     ),
   })).v;
-  it('fromDisk(toDisk(x)) = x; на диску немає `probe`-ідентифікаторів', () => {
-    fc.assert(
+  it('fromDisk(toDisk(x)) = x; на диску немає `probe`-ідентифікаторів', async () => {
+    await fc.assert(
       fc.property(mem, (x) => {
         expect(fromDisk(toDisk(x))).toEqual(x);
         expect(JSON.stringify(toDisk(x))).not.toMatch(/"probe[_0-9]/);
