@@ -2712,13 +2712,13 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
 async function expectBriefStrip(page: Page, label: string): Promise<void> {
   // сцена вантажиться, коли вікно відкривається — чекати, а не знімати одразу (аудит PR #710)
   await expect
-    .poll(() => page.locator('#loadout-dialog img.lo-scene').evaluate((i) => (i as HTMLImageElement).naturalWidth), {
+    .poll(() => page.locator('#loadout-dialog .lo-scene img').evaluate((i) => (i as HTMLImageElement).naturalWidth), {
       message: `${label}: сцена місії не завантажилась`,
     })
     .toBe(688);
   const m = await page.evaluate(() => {
     const strip = document.querySelector<HTMLElement>('#loadout-dialog .lo-brief')!;
-    const img = strip.querySelector<HTMLImageElement>('img.lo-scene')!;
+    const img = strip.querySelector<HTMLImageElement>('.lo-scene img')!;
     const r = strip.getBoundingClientRect();
     const title = document.getElementById('loadout-title')!.getBoundingClientRect();
     const cards = document.querySelector('#loadout-dialog .lo-cards')!.getBoundingClientRect();
@@ -4800,7 +4800,7 @@ for (const win of [
       };
       // п35.2: сцена віхи — завантажена, 16:9; до 500 px заввишки — ліворуч від тексту, кнопки під сценою й текстом
       const scene = async (state: string): Promise<void> => {
-        const img = page.locator('#story-card .story-scene');
+        const img = page.locator('#story-card .story-scene img');
         await expect(img, state + ': сцена віхи').toBeVisible();
         await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth), { message: state + ': файл сцени' }).toBe(688);
         const g = await page.evaluate(() => {

@@ -140,6 +140,33 @@ describe('контролер вікна', () => {
     expect(deps.closed).not.toHaveBeenCalled();
   });
 
+  // п72.2 (ADR-0339 EARS 1): знятий і повернутий вузол починав би появу й наїзд картини заново
+  it('дія у вікні лишає вузол смуги брифінгу на місці; нове відкриття — новий вузол', () => {
+    party.workshop.store.grenade = 1;
+    const lo = createLoadout(deps);
+    const brief = (): HTMLElement => deps.box.querySelector<HTMLElement>('.lo-brief')!;
+    lo.open(vi.fn(), { kind: 'gate' });
+    const first = brief();
+    const order = [...first.parentElement!.children].map((e) => e.className || e.id);
+    let moved = 0;
+    const watch = new MutationObserver(() => undefined);
+    watch.observe(deps.box, { childList: true, subtree: true });
+    const [a, b] = missionSquad(party.roster);
+    btn('btn-lo-i-' + a.id + '-grenade').click();
+    expect(btn('btn-lo-i-' + a.id + '-grenade').getAttribute('aria-pressed')).toBe('true');
+    btn('btn-lo-pick-' + b.id).click();
+    expect(btn('btn-lo-pick-' + b.id).getAttribute('aria-pressed')).toBe('false');
+    for (const m of watch.takeRecords()) for (const n of [...m.addedNodes, ...m.removedNodes]) if (n.contains(first)) moved++;
+    expect(moved, 'смугу не знімали й не вставляли').toBe(0);
+    expect(brief()).toBe(first);
+    expect([...first.parentElement!.children].map((e) => e.className || e.id)).toEqual(order);
+    expect(deps.box.querySelectorAll('#btn-deploy')).toHaveLength(1);
+    lo.close();
+    lo.open(vi.fn(), { kind: 'heart' });
+    expect(brief()).not.toBe(first);
+    expect(brief().dataset.scene).toBe('heart');
+  });
+
   it('«Скасувати» — без бою, фокус повертає шар застосунку (closed)', () => {
     const go = vi.fn();
     const lo = createLoadout(deps);
@@ -459,7 +486,7 @@ describe('смуга брифінгу (п35.3)', () => {
     document.body.innerHTML = briefHtml({ scene: 'inc-nest', title: 'Гніздо Розриву', region: 'west' });
     const strip = document.querySelector('.lo-brief')!;
     expect(strip.classList.contains('has-scene')).toBe(true);
-    expect(strip.querySelector('img.lo-scene')!.getAttribute('src')).toBe(missionSceneUrl('inc-nest'));
+    expect(strip.querySelector('.lo-scene img')!.getAttribute('src')).toBe(missionSceneUrl('inc-nest'));
     expect(strip.querySelector('.lo-cap b')!.textContent).toBe('Гніздо Розриву');
     expect(strip.querySelector('.lo-cap span')!.textContent).toBe('район «' + REGION_NAMES.west + '»');
     document.body.innerHTML = briefHtml({ scene: 'gate', title: 'Брама Розриву' });

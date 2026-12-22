@@ -779,7 +779,7 @@ describe('operations-panel: siege-p40-3', () => {
     });
     it('після перемоги в облозі — «Тримати місто» і «Зрада в місті», «Облоги» немає; після «Зради» — «Облога» є', () => {
       document.body.innerHTML =
-        '<section id="campaign-victory"><img id="campaign-victory-scene" /><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score"></p><button id="btn-ng-plus"></button><button id="btn-hold-city"></button><button id="btn-betrayal"></button><button id="btn-siege"></button><div id="campaign-siege-bar"></div><button id="btn-continue"></button></section><section id="campaign-defeat"></section>';
+        '<section id="campaign-victory"><div id="campaign-victory-scene"></div><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score"></p><button id="btn-ng-plus"></button><button id="btn-hold-city"></button><button id="btn-betrayal"></button><button id="btn-siege"></button><div id="campaign-siege-bar"></div><button id="btn-continue"></button></section><section id="campaign-defeat"></section>';
       const p = inSiege();
       toSiegeDay(p, 10);
       if (p.campaign.siege?.storm) completeStorm(p, 'перемога');

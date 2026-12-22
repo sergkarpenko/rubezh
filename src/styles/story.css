@@ -126,13 +126,10 @@
   text-align: center;
 }
 /* п35.2 (Т.359, ADR-0268 п. 2; рішення власника «А1»): сцена віхи 16:9 над портретом і текстом; рамка — як у
-   портрета, тло — поки файл вантажиться (розмір задано width / height — картка не стрибає) */
+   портрета, тло — поки файл вантажиться (розмір задає aspect-ratio — картка не стрибає) */
 .story-scene {
-  display: block;
   width: 100%;
-  height: auto;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
   box-sizing: border-box;
   margin-bottom: 8px;
   border-radius: 8px;

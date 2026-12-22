@@ -39,6 +39,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 // п52.3 (Т.497, ADR-0293): сцени місій — у mission-scene.ts (їх бере й мініатюра «Операцій»); тут — реекспорт
 export { INCIDENT_SCENE, MISSION_SCENE_IDS, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
+import { MISSION_MOTION, sceneHtml } from './scene-motion';
 
 // Що відкрило вікно: місія зонда, інциденту, печать, фінали трьох мет і вилазка.
 export type BriefTarget =
@@ -111,7 +112,7 @@ export function briefHtml(b: MissionBrief | null): string {
     '" data-scene="' +
     b.scene +
     '">' +
-    (url === null ? '' : '<img class="lo-scene" src="' + esc(url) + '" alt="" width="688" height="384" decoding="async">') +
+    (url === null ? '' : '<div class="lo-scene">' + sceneHtml(url, MISSION_MOTION[b.scene]) + '</div>') +
     '<div class="lo-cap"><b>' +
     esc(b.title) +
     '</b>' +
@@ -414,12 +415,30 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     if (focused) document.getElementById(focused)?.focus();
   }
 
+  // п72.2 (ADR-0339 EARS 1): смуга брифінгу та сама — її вузол лишається на місці, міняється решта вікна: знятий зі сторінки
+  // й повернутий вузол починав би появу й наїзд картини заново
+  function paint(html: string): void {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const old = deps.box.querySelector('.lo-brief');
+    const next = tpl.content.querySelector('.lo-brief');
+    if (old === null || next === null || old.outerHTML !== next.outerHTML) {
+      deps.box.replaceChildren(tpl.content);
+      return;
+    }
+    for (const n of [...old.parentNode!.childNodes]) if (n !== old) n.remove();
+    const nodes = [...next.parentNode!.childNodes];
+    const at = nodes.indexOf(next);
+    old.before(...nodes.slice(0, at));
+    old.after(...nodes.slice(at + 1));
+  }
+
   function render(): void {
     if (go === null) return;
     const party = deps.getParty();
     // п58.2: загін — обрані у вікні, у порядку ростеру (висадка й ролі — як у бою)
     const squad = readySoldiers(party.roster).filter((s) => picked.includes(s.id));
-    deps.box.innerHTML = loadoutHtml(party, squad, target === null ? null : missionBrief(party, target));
+    paint(loadoutHtml(party, squad, target === null ? null : missionBrief(party, target)));
     for (const s of squad) {
       for (const p of weaponPicks(party, s)) {
         const b = document.getElementById(weaponPickId(s, p)) as HTMLButtonElement;

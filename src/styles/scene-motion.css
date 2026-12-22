@@ -1,0 +1,199 @@
+/* п72.2 (Т.686, ADR-0339): рух картин сюжетної картки, брифінгу й екранів кінця; розмітка — src/ui/scene-motion.ts.
+   Рухаються лише transform і opacity (композитор, без перемальовки й розкладки); у схованому вікні (display: none) циклів
+   немає. Розмір, рамка й кути — у .story-scene (story.css), .lo-scene (squad.css), .end-scene (campaign.css) */
+.story-scene,
+.lo-scene,
+.end-scene {
+  position: relative;
+  overflow: hidden;
+}
+.lv,
+.lv-pan,
+.lv i {
+  position: absolute;
+}
+.lv,
+.lv-pan,
+.lv-light,
+.lv-flash {
+  inset: 0;
+}
+/* поява — раз на показ вікна */
+.lv {
+  isolation: isolate;
+  animation: lv-in 0.7s ease-out;
+}
+.lv-pan {
+  transform-origin: var(--ox) var(--oy);
+  animation: lv-drift 16s ease-in-out infinite alternate;
+}
+.lv img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--op, 50% 50%);
+}
+.lv i {
+  pointer-events: none;
+}
+/* світло: копія картини з піднятим контрастом — лишаються неон, Розрив, ліхтарі; накладено «екраном» */
+.lv-light {
+  background-size: cover;
+  background-position: var(--op, 50% 50%);
+  filter: brightness(0.62) contrast(2.6) saturate(1.5) blur(1.2px);
+  mix-blend-mode: screen;
+}
+.lv-glow {
+  animation: lv-glow 6.4s ease-in-out infinite;
+}
+.lv-beat {
+  animation: lv-beat 1.7s ease-in-out infinite;
+}
+/* погода — кожен ефект одним елементом: рамка довкола рухомого шару була б ще одним шаром у пам'яті (ADR-0339 п. 8е).
+   Дощ: штрихи їдуть униз на висоту плитки; нахил — skew, а не rotate: шар вищий за картину лише на плитку і ширший на
+   30 px з боків */
+.lv-rain {
+  inset: -140px -30px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='140'%3E%3Cpath d='M12 6v26M118 90v30M66 104v28M88 44v22' stroke='%23cfe4ff' opacity='.45'/%3E%3Cpath d='M47 52v34M141 24v24M30 100v26' stroke='%23cfe4ff' stroke-width='1.2' opacity='.58'/%3E%3Cpath d='M83 8v18M24 58v16M102 74v14M152 84v18M60 20v14M128 62v12' stroke='%23cfe4ff' stroke-width='.8' opacity='.32'/%3E%3C/svg%3E");
+  animation: lv-rain 0.54s linear infinite;
+}
+/* туман і дим: м'які плями їдуть убік; плитка — ширина картини, плями не торкаються її країв, тож стику немає */
+.lv-fog {
+  inset: 0 -100% 0 0;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  background:
+    radial-gradient(ellipse 43% 30% at 31% 78%, rgb(170 150 200 / 0.55), transparent 70%),
+    radial-gradient(ellipse 44% 24% at 69% 64%, rgb(170 150 200 / 0.4), transparent 70%);
+  background-size: 50% 100%;
+  animation: lv-fog 38s linear infinite;
+}
+/* іскри й попіл: дрібні цятки пливуть угору */
+.lv-embers,
+.lv-sparks {
+  --c: 255 180 90;
+  inset: 0 0 -220px;
+  mix-blend-mode: screen;
+  background-image:
+    radial-gradient(circle 1.6px at 20px 30px, rgb(var(--c) / 0.95), transparent),
+    radial-gradient(circle 1.2px at 90px 120px, rgb(var(--c) / 0.8), transparent),
+    radial-gradient(circle 1px at 150px 70px, rgb(var(--c) / 0.7), transparent),
+    radial-gradient(circle 1.4px at 60px 190px, rgb(var(--c) / 0.85), transparent),
+    radial-gradient(circle 1px at 130px 170px, rgb(var(--c) / 0.6), transparent);
+  background-size: 180px 220px;
+  animation: lv-embers 11s linear infinite;
+}
+.lv-sparks {
+  --c: 255 120 220;
+}
+/* блискавка: рідко, подвійний спалах */
+.lv-flash {
+  background: radial-gradient(
+    ellipse 70% 80% at var(--ox) var(--oy),
+    rgb(226 200 255 / 0.95),
+    rgb(150 110 230 / 0.35) 55%,
+    transparent 80%
+  );
+  mix-blend-mode: screen;
+  animation: lv-flash 9s linear infinite;
+}
+@keyframes lv-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lv-drift {
+  to {
+    transform: scale(1.1);
+  }
+}
+@keyframes lv-glow {
+  0%,
+  100% {
+    opacity: 0.08;
+  }
+  21% {
+    opacity: 0.6;
+  }
+  30% {
+    opacity: 0.34;
+  }
+  47% {
+    opacity: 0.72;
+  }
+  64% {
+    opacity: 0.2;
+  }
+  81% {
+    opacity: 0.55;
+  }
+}
+@keyframes lv-beat {
+  0%,
+  60%,
+  100% {
+    opacity: 0.1;
+  }
+  12% {
+    opacity: 0.8;
+  }
+  24% {
+    opacity: 0.25;
+  }
+  36% {
+    opacity: 0.65;
+  }
+}
+@keyframes lv-rain {
+  from {
+    transform: skewX(-11deg);
+  }
+  to {
+    transform: skewX(-11deg) translateY(140px);
+  }
+}
+@keyframes lv-fog {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes lv-embers {
+  to {
+    transform: translateY(-220px);
+  }
+}
+@keyframes lv-flash {
+  0%,
+  84%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  86.5% {
+    opacity: 0.1;
+  }
+  88% {
+    opacity: 0.55;
+  }
+}
+/* тумблер «Анімація» вимкнено (main.ts) чи системне «менше руху» — картина стоїть, без появи й шарів */
+.anim-off .lv,
+.anim-off .lv-pan {
+  animation: none;
+}
+.anim-off .lv i {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv,
+  .lv-pan {
+    animation: none;
+  }
+  .lv i {
+    display: none;
+  }
+}

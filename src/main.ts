@@ -1527,8 +1527,10 @@ if (typeof document !== 'undefined') {
   // єдине джерело стану; перемикання зупиняє/поновлює цикл без перезапуску).
   // Т.126 (ADR-0116): анімація стартового екрана (CSS) — той самий тумблер «Анімація»:
   // вимкнено — клас anim-off на #start-screen; синхронізація на старті і після перемикання.
+  // п72.2 (ADR-0339): і на <html> — картини сюжету, брифінгу й екранів кінця (scene-motion.css)
   const syncStartAnim = (): void => {
-    document.getElementById('start-screen')?.classList.toggle('anim-off', !ambient.enabled());
+    for (const e of [document.documentElement, document.getElementById('start-screen')])
+      e?.classList.toggle('anim-off', !ambient.enabled());
   };
   syncStartAnim();
   const settings = createSettings({

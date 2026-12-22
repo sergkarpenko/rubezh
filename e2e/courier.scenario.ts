@@ -70,7 +70,7 @@ for (const win of WINDOWS) {
     await expect(row).toHaveClass(/courier/);
     await page.locator('#btn-incident-' + incId).click();
     // сцена Gemini над «Спорядженням»: зображення справді завантажилось
-    const scene = page.locator('#loadout-dialog img.lo-scene');
+    const scene = page.locator('#loadout-dialog .lo-scene img');
     await expect(scene).toHaveCount(1);
     expect(await scene.getAttribute('src')).toContain('inc-courier');
     await expect.poll(() => scene.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);

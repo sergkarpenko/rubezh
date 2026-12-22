@@ -133,7 +133,7 @@ for (const win of WINDOWS) {
     await open(page);
     await toLoadout(page);
     // сцена Gemini над «Спорядженням»: зображення справді завантажилось, діалог без горизонтальної прокрутки (ADR-0323 п. 9а)
-    const scene = page.locator('#loadout-dialog img.lo-scene');
+    const scene = page.locator('#loadout-dialog .lo-scene img');
     await expect(scene).toHaveCount(1);
     expect(await scene.getAttribute('src')).toContain('inc-shard');
     await expect.poll(() => scene.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);

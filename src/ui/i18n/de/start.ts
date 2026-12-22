@@ -59,7 +59,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'settings.tutorial': 'Tutorial',
   'settings.themeNote': 'Farben der Oberfläche, Linien und Markierungen des Schlachtfelds, Kartenbeschriftungen.',
   'settings.soundNote': 'Synthetische Soundeffekte.',
-  'settings.ambientNote': 'Animierte Effekte: Startbildschirm, Leuchten der Mauern, Radar.',
+  'settings.ambientNote': 'Animierte Effekte: Startbildschirm, Bilder, Leuchten der Mauern, Radar.',
   'settings.tutorialNote': 'Hinweiskarten bei den ersten Ereignissen eines Spiels.',
   'settings.note': 'Im Browser gespeichert, nicht im Spielstand.',
   'settings.motionNote': 'Die Systemeinstellung „Bewegung reduzieren“ ist an: Animierte Effekte sind aus, Kampfanimationen gedämpft.',

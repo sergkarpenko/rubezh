@@ -179,7 +179,7 @@ for (const win of BRIEFING_WINDOWS) {
       await page.locator(`#btn-lo-w-${id}-launcher`).click();
       for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
       const m = await dlg.evaluate(async (d) => {
-        const scene = d.querySelector<HTMLImageElement>('.lo-scene');
+        const scene = d.querySelector<HTMLImageElement>('.lo-scene img');
         if (scene !== null) await scene.decode();
         const box = d.querySelector('.screen-dialog')!.getBoundingClientRect();
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
