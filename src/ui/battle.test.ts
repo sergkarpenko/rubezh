@@ -13,6 +13,7 @@ import { createParty, type Party } from '../core/save';
 import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
 import { completeAssault, completeGate } from '../core/assault';
+import { enterBetrayal } from '../core/betrayal';
 import { completeStorm, enterSiege, siegeDay } from '../core/siege';
 import { REGION_IDS } from '../core/regions';
 import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
@@ -2429,8 +2430,8 @@ describe('Т.310: вигляд «того боку» в бою вилазки й
 });
 
 // п40.3 (ADR-0277 п. 3, 6; аудит PR #772): бої облоги через шлях UI — запуск, банер, наслідки ядра, без премії
-describe('п40.3: «Штурм району» й «Остання оборона» — запуск і кінець бою', () => {
-  function sieged(f: Fixture): void {
+describe('п40.3: «Штурм району», «Остання оборона» і «Зірвати ритуал» — запуск і кінець бою', () => {
+  function thirdWon(f: Fixture): Party {
     const p = f.party;
     p.research.completed.push('gate-key');
     p.geo.minute = 600;
@@ -2445,6 +2446,10 @@ describe('п40.3: «Штурм району» й «Остання оборона
     for (let i = 0; i < SORTIES; i++) completeSortie(p, 'перемога', 5);
     p.geo.minute = 9000;
     completeFinale(p, 'перемога', 5);
+    return p;
+  }
+  function sieged(f: Fixture): void {
+    const p = thirdWon(f);
     enterSiege(p);
     p.campaign.threat = 10;
   }
@@ -2477,6 +2482,28 @@ describe('п40.3: «Штурм району» й «Остання оборона
     f.battle.finish('евакуйовано');
     expect(f.party.geo.log.at(-1)!.type).toBe('storm_lost');
     expect(document.getElementById('bresult')!.textContent).toContain('РАЙОН НЕ ВТРИМАНО ✗ — загроза +10, довіра −15');
+  });
+
+  // Т.677 (ADR-0335 п. 9; аудит PR #1170): банер після бою бере складність партії — число те саме, що в журналі й загрозі
+  it.each([
+    ['норма', 20],
+    ['складний', 10],
+  ] as const)('«Зірвати ритуал» на «%s»: поразка — банер і загроза +%i', (preset, th) => {
+    const f = makeFixture();
+    const p = thirdWon(f);
+    p.campaign.preset = preset;
+    enterBetrayal(p);
+    p.campaign.threat = 10;
+    const b = p.campaign.betrayal!;
+    b.suspects = [b.traitor];
+    b.finaleReadyAt = p.geo.minute;
+    f.battle.launchRitual();
+    expect(f.ui.mission!.briefing.op).toBe('ритуал');
+    f.battle.finish('поразка');
+    expect(p.geo.log.at(-1)!.type).toBe('betrayal_finale_lost');
+    expect(document.getElementById('bresult')!.textContent).toContain('РИТУАЛ НЕ ЗІРВАНО ✗ — повтор через добу, загроза +' + th);
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
+    expect(p.campaign.threat).toBe(10 + th);
   });
 
   it('«Остання оборона»: поразка — повтор; перемога — «Місто втримано», статус «перемога»', () => {
