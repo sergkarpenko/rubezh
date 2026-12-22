@@ -556,3 +556,35 @@ describe('невдале завантаження мовою інтерфейс�
     ]);
   });
 });
+
+// п71.2 (Т.675, ADR-0335 п. 2)
+describe('SavePanel: словом — головна кнопка слота, решта — значки, недоступних не видно', () => {
+  const shown = (slot: string): string[] =>
+    [...document.getElementById('slot-' + slot)!.parentElement!.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.id);
+  const btn = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
+
+  it('порожній слот — «Зберегти» й імпорт; зайнятий — «Завантажити» і чотири значки, «зберегти» й «видалити» не поруч', () => {
+    const panel = createSavePanel(makeDeps());
+    panel.render();
+    expect(shown('1')).toEqual(['btn-save-1', 'btn-import-1']);
+    expect(shown('auto')).toEqual([]);
+    expect(btn('btn-save-1').textContent).toBe('Зберегти');
+    panel.save(1);
+    expect(shown('1')).toEqual(['btn-load-1', 'btn-save-1', 'btn-export-1', 'btn-import-1', 'btn-del-1']);
+    expect(shown('1').map((id) => btn(id).textContent)).toEqual(['Завантажити', '', '', '', '']);
+    const words = ['Завантажити', 'Зберегти', 'Експорт', 'Імпорт', 'Видалити'];
+    expect(shown('1').map((id) => btn(id).getAttribute('aria-label'))).toEqual(words);
+    expect(shown('1').map((id) => btn(id).title)).toEqual(words);
+    expect(shown('1').every((id) => btn(id).querySelector('svg') !== null)).toBe(true);
+  });
+
+  it('у бою лишається лише експорт зайнятого слота; після кінця партії зберегти не можна', () => {
+    memoryStorage.setItem('rubezh.save.1', serializeParty(createParty(42), '2026-12-22T00:00:00.000Z'));
+    createSavePanel(makeDeps({ inBattle: () => true })).render();
+    expect(shown('1')).toEqual(['btn-export-1']);
+    expect(shown('2')).toEqual([]);
+    createSavePanel(makeDeps({ isGameOver: () => true })).render();
+    expect(shown('1')).toEqual(['btn-load-1', 'btn-export-1', 'btn-import-1', 'btn-del-1']);
+    expect(shown('2')).toEqual(['btn-import-2']);
+  });
+});

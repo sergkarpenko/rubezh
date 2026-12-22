@@ -24,6 +24,7 @@ import {
   threatLevel,
   threatTitle,
   trophiesText,
+  victorySceneId,
   victoryScore,
   victoryText,
 } from './campaign-panel';
@@ -32,8 +33,8 @@ function dom(): void {
   document.body.innerHTML = `
     <span id="threat"></span>
     <div id="campaign-goal"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
-    <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
+    <section id="campaign-victory" class="hidden"><img id="campaign-victory-scene" /><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
+    <section id="campaign-defeat" class="hidden"><img id="campaign-defeat-scene" /><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
 }
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -87,10 +88,48 @@ describe('п18.5: панель «Мета кампанії»', () => {
       'Наступний крок до Брами: «Анатомія Розриву»',
       'Бракує трофеїв: демон 0 з 6, гончак 0 з 3',
       'Трофеї: демон 0 · гончак 0 · голем 0 · око 0 · чемпіон 0',
-      'Ланцюжок: ◉ Анатомія → ○ Пеленг → ○ Ключ → ○ Брама',
+      'Ланцюжок: Анатомія→→→', // п71.2: словом — лише поточний крок, решта — картинки (назви — aria-label)
       'Штурми вузла: 0 з 3 (наступний — на загрозі 60)',
     ]);
     expect($('campaign-goal').lastElementChild!.classList.contains('meta')).toBe(true);
+  });
+
+  // п71.2 (Т.675, ADR-0335 п. 4)
+  it('ланцюжок картинками: назва кожного кроку — в aria-label і title, видно слово лише поточного', () => {
+    renderGoalPanel(p);
+    const steps = [...$('campaign-goal').querySelectorAll<HTMLElement>('.chain-step')];
+    expect(steps.map((s) => [s.getAttribute('aria-label'), s.title])).toEqual([
+      ['◉ Анатомія', 'Анатомія'],
+      ['○ Пеленг', 'Пеленг'],
+      ['○ Ключ', 'Ключ'],
+      ['○ Брама', 'Брама'],
+    ]);
+    expect(steps.map((s) => s.querySelector('.chain-name')?.textContent)).toEqual(['Анатомія', undefined, undefined, undefined]);
+    expect(steps.slice(0, 3).map((s) => s.querySelector<HTMLElement>('[data-project]')!.dataset.project)).toEqual([
+      'rift-anatomy',
+      'gate-bearing',
+      'gate-key',
+    ]);
+    expect(steps[3]!.querySelector('img')!.getAttribute('src')).toContain('gate');
+  });
+
+  it('ланцюжок другої й третьої мети: печаті — з назвами районів, далі — «Серце», вилазки й «Джерело»', () => {
+    p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
+    completeGate(p, 'перемога');
+    enterSecondGoal(p);
+    completeSeal(p, 'west', 'перемога');
+    renderGoalPanel(p);
+    const names = (): (string | undefined)[] =>
+      [...$('campaign-goal').querySelectorAll('.chain-step')].map((s) => s.querySelector('.chain-name')?.textContent);
+    expect(names()).toEqual([undefined, undefined, undefined, undefined, 'Порт', 'Шпилі', 'Промзона', 'Нетрі', undefined]);
+    for (const id of ['north', 'east', 'south'] as const) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    completeHeart(p, 'перемога');
+    enterThirdGoal(p);
+    expect(goalChain(p).map((s) => s.pic)).toEqual([
+      ...['rift-anatomy', 'gate-bearing', 'gate-key', 'gate'],
+      ...['seal', 'seal', 'seal', 'seal', 'heart', 'sortie', 'sortie', 'sortie', 'finale'],
+    ]);
   });
 
   it('трофеїв досить — дослідити; у роботі — очки; другий крок після першого', () => {
@@ -123,7 +162,7 @@ describe('п18.5: панель «Мета кампанії»', () => {
     expect(goalNextText(p)).toBe('Брама Розриву — нова спроба через 48 тіків.');
     p.campaign.status = 'перемога';
     expect(goalNextText(p)).toBe('Браму Розриву зачинено — кампанію виграно.');
-    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Брама', cls: 'done' });
+    expect(goalChain(p).at(-1)).toMatchObject({ text: '✓ Брама', cls: 'done' });
     p.campaign.status = 'поразка';
     expect(goalNextText(p)).toBe('Брама Розриву недоступна.');
   });
@@ -241,13 +280,13 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     for (const id of ['west', 'north', 'east', 'south'] as const) completeSeal(p, id, 'перемога');
     campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
     expect(goalNextText(p)).toBe('Серце Розриву відкрите — атакуйте його в «Операціях».');
-    expect(goalChain(p).at(-1)).toEqual({ text: '◉ Серце', cls: 'now' });
+    expect(goalChain(p).at(-1)).toMatchObject({ text: '◉ Серце', cls: 'now' });
     completeHeart(p, 'поразка');
     expect(goalNextText(p)).toBe('Серце Розриву — нова спроба через 48 тіків.');
     p.geo.minute += 1440;
     completeHeart(p, 'перемога');
     expect(goalNextText(p)).toBe('Серце Розриву знищено — місто вільне.');
-    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Серце', cls: 'done' });
+    expect(goalChain(p).at(-1)).toMatchObject({ text: '✓ Серце', cls: 'done' });
     expect(victoryScore(p)).toBe(p.campaign.second!.score);
     expect(endScore(p)).toBe(p.campaign.second!.score);
     expect(firstVictoryText(p)).toBe('Брама Розриву — 1-а доба, рахунок ' + scoreNumber(first.total));
@@ -269,7 +308,7 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     expect(goalNextText(p)).toBe(
       'Третя мета: вилазки по той бік — 0 з 3. Вилазка 1 чекає в «Операціях»: евакуації немає, понад 12 ходів — загроза +1 за хід, до +10.'
     );
-    expect(goalChain(p).slice(-4)).toEqual([
+    expect(goalChain(p).slice(-4)).toMatchObject([
       { text: '◉ Вилазка 1', cls: 'now' },
       { text: '○ Вилазка 2', cls: 'later' },
       { text: '○ Вилазка 3', cls: 'later' },
@@ -284,7 +323,7 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     expect(goalNextText(p)).toBe(
       'Усі вилазки виграно. Фінал «джерело Голосу» чекає в «Операціях»: Аватар Голосу, евакуації немає, понад 12 ходів — загроза +1 за хід, до +10.'
     );
-    expect(goalChain(p).slice(-2)).toEqual([
+    expect(goalChain(p).slice(-2)).toMatchObject([
       { text: '✓ Вилазка 3', cls: 'done' },
       { text: '◉ Джерело', cls: 'now' },
     ]);
@@ -309,7 +348,7 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     p.geo.minute += 1440;
     completeFinale(p, 'перемога', 4);
     expect(goalNextText(p)).toBe('Аватара Голосу знищено — кампанію завершено.');
-    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Джерело', cls: 'done' });
+    expect(goalChain(p).at(-1)).toMatchObject({ text: '✓ Джерело', cls: 'done' });
     expect(victoryScore(p)).toBe(p.campaign.third!.score);
     expect(endScore(p)).toBe(p.campaign.third!.score);
     expect(firstVictoryText(p)).toBe(
@@ -339,5 +378,29 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     expect(defeatText(p)).toBe('Загроза Розриву досягла 100 на 1-й добі. Друга мета: печатей 1 з 4.');
     expect(endScore(p)).toEqual(campaignScore(p.geo, p.roster, p.econ));
     expect(firstVictoryText(p)).toBe('Брама Розриву — 1-а доба, рахунок ' + scoreNumber(p.campaign.score!.total));
+  });
+});
+
+// п71.2 (Т.675, ADR-0335 п. 6): сцена екрана кінця — за перемогою, яку показує текст
+describe('п71.2: сцени екранів кінця', () => {
+  it('перша, друга, третя перемога, «Зрада», облога; поразка — `finale-lost`', () => {
+    const src = (id: string): string | null => $(id).getAttribute('src');
+    p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
+    completeGate(p, 'перемога');
+    renderEndScreens(p, true, false);
+    expect(src('campaign-victory-scene')).toMatch(/victory(-[\w-]+)?\.webp/);
+    expect(src('campaign-defeat-scene')).toBeNull(); // адресу ставить лише показаний екран
+    const c = p.campaign;
+    expect(victorySceneId(p)).toBe('victory');
+    c.second = { victoryDay: 2 } as NonNullable<typeof c.second>;
+    expect(victorySceneId(p)).toBe('victory-2');
+    c.third = { victoryDay: 3 } as NonNullable<typeof c.third>;
+    expect(victorySceneId(p)).toBe('victory-3');
+    c.betrayal = { day: 3, victoryDay: 4 } as NonNullable<typeof c.betrayal>;
+    expect(victorySceneId(p)).toBe('victory-4');
+    c.siege = { day: 5, victoryDay: 9 } as NonNullable<typeof c.siege>;
+    expect(victorySceneId(p)).toBe('victory-5');
+    renderEndScreens(createParty(42), false, true);
+    expect(src('campaign-defeat-scene')).toContain('finale-lost');
   });
 });

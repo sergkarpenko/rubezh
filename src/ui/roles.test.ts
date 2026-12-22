@@ -73,10 +73,13 @@ describe('п16.4: шеврон, ростер і вікно вибору ролі
     const picks = [...document.querySelectorAll<HTMLButtonElement>('.role-pick')];
     expect(picks.map((b) => b.dataset.role)).toEqual(['assault', 'sniper', 'medic']);
     expect(picks.map((b) => b.textContent)).toEqual([
-      '» Штурмовик — «Ривок»+' + DASH_AP_BONUS + ' AP цього ходу, сама дія — 0 AP',
-      '◎ Снайпер — «Точний постріл»прицільний постріл, шкода ×1,5 — ' + PRECISE_AP_COST + ' AP',
-      '✚ Медик — «Польова допомога»+' + FIELD_AID_AMOUNT + ' HP собі чи сусідові без гелю — ' + FIELD_AID_AP_COST + ' AP',
+      'Штурмовик — «Ривок»+' + DASH_AP_BONUS + ' AP цього ходу, сама дія — 0 AP',
+      'Снайпер — «Точний постріл»прицільний постріл, шкода ×1,5 — ' + PRECISE_AP_COST + ' AP',
+      'Медик — «Польова допомога»+' + FIELD_AID_AMOUNT + ' HP собі чи сусідові без гелю — ' + FIELD_AID_AP_COST + ' AP',
     ]);
+    // п71.2 (ADR-0335 п. 3): великий малюнок у кожної кнопки
+    expect(picks.map((b) => b.querySelector<HTMLElement>('.career-pic')!.dataset.career)).toEqual(['assault', 'sniper', 'medic']);
+    expect(picks.every((b) => b.querySelector('.career-pic svg') !== null)).toBe(true);
   });
 });
 

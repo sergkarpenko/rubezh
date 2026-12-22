@@ -23,6 +23,7 @@ import {
   type CareerBranch,
   type SoldierCareer,
 } from '../core/career';
+import { careerPicHtml } from './career-pic';
 import { iconSvgHtml, type IconName } from './icons';
 import { branchFxText, branchText, callsignText, rankText } from './core-names';
 import { t } from './i18n';
@@ -178,6 +179,10 @@ export function roleDialogTitle(career: SoldierCareer): string {
   return t('role.promoteRole', { callsign: callsignText(career.callsign), rank: rankText(rankOf(career.xp)) });
 }
 
+// п71.2 (ADR-0335 п. 3): вміст кнопки вибору — великий малюнок, назва й опис
+const pickHtml = (id: BattleRole | CareerBranch, name: string, desc: string): string =>
+  careerPicHtml(id) + '<span class="role-pick-text"><b>' + name + '</b><span class="meta">' + desc + '</span></span>';
+
 // Вміст вікна вибору ролі: заголовок, примітка, три кнопки «Роль — «Дія»» з описом.
 export function roleDialogHtml(career: SoldierCareer): string {
   return (
@@ -185,24 +190,18 @@ export function roleDialogHtml(career: SoldierCareer): string {
     roleDialogTitle(career) +
     '</h2><p class="meta">' +
     t('role.dialogNote') +
-    '</p>' +
+    '</p><div class="role-picks">' +
     ROLE_ORDER.map(
       (r) =>
         '<button type="button" class="role-pick" data-role="' +
         r +
         '" id="btn-role-' +
         r +
-        '"><b>' +
-        ROLE_INFO[r].glyph +
-        ' ' +
-        ROLE_INFO[r].name +
-        ' — ' +
-        t('shell.quoted', { s: ROLE_INFO[r].action }) +
-        '</b><span class="meta">' +
-        ROLE_INFO[r].desc +
-        '</span></button>'
+        '">' +
+        pickHtml(r, ROLE_INFO[r].name + ' — ' + t('shell.quoted', { s: ROLE_INFO[r].action }), ROLE_INFO[r].desc) +
+        '</button>'
     ).join('') +
-    '</div>'
+    '</div></div>'
   );
 }
 
@@ -228,7 +227,7 @@ export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): strin
     branchDialogTitle(career, tier) +
     '</h2><p class="meta">' +
     branchDialogNote(career, tier) +
-    '</p>' +
+    '</p><div class="role-picks">' +
     branchOptions(career, tier)
       .map(
         (b: CareerBranch) =>
@@ -236,14 +235,12 @@ export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): strin
           b +
           '" id="btn-branch-' +
           b +
-          '"><b>' +
-          branchText(b) +
-          '</b><span class="meta">' +
-          branchFxText(b) +
-          '</span></button>'
+          '">' +
+          pickHtml(b, branchText(b), branchFxText(b)) +
+          '</button>'
       )
       .join('') +
-    '</div>'
+    '</div></div>'
   );
 }
 

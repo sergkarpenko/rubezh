@@ -14,7 +14,7 @@ import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
-import { MISSION_SCENE_IDS, missionSceneUrl, type MissionSceneId } from './mission-scene';
+import { isMissionScene, missionSceneUrl } from './mission-scene';
 import { LANGS, lang, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
 import { flagSvg } from './flags';
@@ -201,10 +201,6 @@ function scenarioSceneUrl(id: ScenarioId): string | null {
   return storySceneUrl(scene) ?? (isMissionScene(scene) ? missionSceneUrl(scene) : null);
 }
 
-function isMissionScene(id: string): id is MissionSceneId {
-  return (MISSION_SCENE_IDS as readonly string[]).includes(id);
-}
-
 /** п49.2: стислий опис віхи (п48.4 — перша частина опису до « — », без доби в дужках; таблиця ADR-0289 — свої тексти).
  * п49.2 (ADR-0289, #867): стислі описи віх «Нові типи ворогів» і «На межі поразки» — дослівно з рішення власника.
  * п55.5б (Т.543): назва, опис і стислий опис віхи — словником `guide` (`scenario.<віха>.*`) мовою інтерфейсу. */
@@ -238,18 +234,19 @@ export function scenarioDialogHtml(): string {
 }
 
 // Вікно «Меню» у грі (ADR-0065): Т.128 — «Збереження» (ADR-0117), налаштування (п12.3), «Як грати», вихід;
-// п39.3 (ADR-0276 п. 3) — «Журнал» під «Як грати»; Т.575 (ADR-0309 п. 1): пункту немає — журнал окремою кнопкою в шапці
+// п39.3 (ADR-0276 п. 3) — «Журнал» під «Як грати»; Т.575 (ADR-0309 п. 1): пункту немає — журнал окремою кнопкою в шапці.
+// п71.2 (ADR-0335 п. 1): чотири плитки з великими значками; «Закрити» — хрестик у куті (слово — aria-label і title)
 function gameMenuHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
     `<h2>${t('menu.title')}</h2>` +
-    '<div class="start-menu">' +
+    '<div class="start-menu menu-tiles">' +
     `<button id="btn-menu-save" data-icon="save" title="${t('menu.saveTitle')}">${t('menu.save')}</button>` +
     `<button id="btn-menu-settings" data-icon="gear" title="${t('start.settingsTitle')}">${t('start.settings')}</button>` +
     `<button id="btn-menu-help" data-icon="help">${t('start.help')}</button>` +
     `<button id="btn-menu-exit" data-icon="exit">${t('menu.exit')}</button>` +
-    `<button id="btn-menu-close" data-icon="cancel">${t('common.close')}</button>` +
     '</div>' +
+    `<button id="btn-menu-close" class="glyph" data-glyph="close" aria-label="${t('common.close')}" title="${t('common.close')}"></button>` +
     '</div>'
   );
 }
