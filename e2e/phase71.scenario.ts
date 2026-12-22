@@ -8,9 +8,11 @@
 // Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Слова й числа — літералами (зміна валить гейт).
 import { expect, test, type Page } from '@playwright/test';
 import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
+import { enterBetrayal } from '../src/core/betrayal';
 import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
 import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
+import { enterSiege } from '../src/core/siege';
 
 type Lang = 'uk' | 'en' | 'de';
 const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
@@ -35,8 +37,16 @@ const WORDS = {
 } as const;
 
 // Відомі вади гри, знайдені цими гейтами: Issue відкрито, тут не правиться; після виправлення гейт впаде — прибрати рядок.
-// #1174: англійською на 375 × 667 після третьої перемоги сцена виштовхує дві нижні кнопки за край.
-const KNOWN_END: readonly string[] = ['375 × 667, en, третя перемога'];
+// #1174: на 375 × 667 сцена виштовхує нижні кнопки за край — після третьої перемоги англійською, після «Зради» трьома
+// мовами, після «Облоги» англійською й німецькою.
+const KNOWN_END: readonly string[] = [
+  '375 × 667, en, третя перемога',
+  '375 × 667, uk, «Зраду викрито»',
+  '375 × 667, en, «Зраду викрито»',
+  '375 × 667, de, «Зраду викрито»',
+  '375 × 667, en, «Місто втримано»',
+  '375 × 667, de, «Місто втримано»',
+];
 
 // Низьке вікно: картинка ланцюжка 22 px замість 34, плитки ролей у ряд з меншими значками
 const low = (w: Win): boolean => w.height <= 480;
@@ -47,6 +57,9 @@ let base = '';
 let promo = '';
 let won1 = '';
 let won3 = '';
+let third = ''; // третя мета посеред вилазок: поточний крок — далеко не перший
+let betrayal = '';
+let siege = '';
 let lost = '';
 test.beforeAll(() => {
   base = serializeParty(createParty(42, 'норма'));
@@ -67,6 +80,28 @@ test.beforeAll(() => {
   simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: t });
   expect(t.campaign.status).toBe('перемога');
   won3 = serializeParty(t);
+
+  const mid = deserializeParty(won3);
+  mid.campaign.status = 'триває';
+  mid.campaign.third = { sorties: 1 };
+  third = serializeParty(mid);
+
+  // перемоги «Зради» й «Облоги» — стан готує ядро входом, фінал дописано (перевірка сейва його приймає)
+  const score = t.campaign.third!.score!;
+  const b = deserializeParty(won3);
+  enterBetrayal(b);
+  const bs = b.campaign.betrayal!;
+  Object.assign(bs, { suspects: [bs.traitor], clues: 2, victoryDay: bs.day + 5, score: { ...score } });
+  b.campaign.status = 'перемога';
+  betrayal = serializeParty(b);
+
+  const g = deserializeParty(won3);
+  enterSiege(g);
+  const gs = g.campaign.siege!;
+  Object.assign(gs, { victoryDay: gs.day + 10, stormDay: gs.day + 10, assaults: 2, score: { ...score } });
+  delete gs.storm;
+  g.campaign.status = 'перемога';
+  siege = serializeParty(g);
 });
 
 function watchErrors(page: Page): string[] {
@@ -124,7 +159,16 @@ async function noSideScroll(page: Page, root: string, label: string): Promise<vo
   expect(bad, `${label}: прокрутка вбік`).toEqual([]);
 }
 
-async function checkGoalPanel(page: Page, win: Win, lang: Lang, label: string, steps: number, named: number): Promise<void> {
+// `current` — чи є в ланцюжку поточний крок (на пройденій кампанії його немає)
+async function checkGoalPanel(
+  page: Page,
+  win: Win,
+  lang: Lang,
+  label: string,
+  steps: number,
+  named: number,
+  current: boolean
+): Promise<void> {
   const { tap } = ui(page, win);
   const chain = page.locator('#campaign-goal .goal-chain');
   await expect(chain.locator('.chain-step')).toHaveCount(steps);
@@ -150,6 +194,7 @@ async function checkGoalPanel(page: Page, win: Win, lang: Lang, label: string, s
           pic: [r.width, r.height],
           natural: img === null ? null : img.naturalWidth,
           sheet: img !== null || getComputedStyle(pic.querySelector('.itm-icon')!).backgroundImage !== 'none',
+          drawn: [pic, img ?? pic.querySelector('.itm-icon')!].every((e) => getComputedStyle(e).visibility === 'visible'),
           // картинку видно: вона в межах ряду (решту згорнута смуга переносить за висоту)
           shown: r.top >= chainBox.top - 1 && r.bottom <= chainBox.bottom + 1,
         });
@@ -163,13 +208,14 @@ async function checkGoalPanel(page: Page, win: Win, lang: Lang, label: string, s
       expect(s.label, `${state}: крок без слова має назву в aria-label`).toContain(s.title);
       expect(s.title, `${state}: назва кроку`).not.toBe('');
       expect(s.pic, `${state}: картинка кроку «${s.title}»`).toEqual([px, px]);
-      expect(s.sheet, `${state}: картинка «${s.title}» є`).toBe(true);
+      expect(s.sheet && s.drawn, `${state}: картинка «${s.title}» є і видна`).toBe(true);
       if (s.natural !== null) expect(s.natural, `${state}: картинка «${s.title}» декодується`).toBeGreaterThan(0);
       const word = s.cls.includes(' now') || s.cls.includes(' seal');
       expect(s.name, `${state}: словом — лише поточний крок і печаті («${s.title}», ${s.cls})`).toBe(word ? s.title : null);
       if (s.cls.includes(' now')) expect(s.shown, `${state}: поточний крок видно`).toBe(true);
     }
     expect(m.steps.filter((s) => s.name !== null).length, `${state}: кроків словом`).toBe(named);
+    expect(m.steps.filter((s) => s.cls.includes(' now')).length, `${state}: поточний крок`).toBe(current ? 1 : 0);
     if (open) await tap('#goal-panel h2');
   }
 }
@@ -185,9 +231,12 @@ async function checkMenu(page: Page, win: Win, lang: Lang, label: string): Promi
     bs.map((b) => {
       const r = b.getBoundingClientRect();
       const i = b.querySelector('svg.btn-icon')!.getBoundingClientRect();
+      const cs = getComputedStyle(b);
       return {
         id: b.id,
         text: b.textContent!.trim(),
+        font: parseFloat(cs.fontSize),
+        drawn: [b, b.querySelector('svg.btn-icon')!].every((e) => getComputedStyle(e).visibility === 'visible'),
         icon: [i.width, i.height],
         x: Math.round(r.left),
         y: Math.round(r.top),
@@ -201,6 +250,7 @@ async function checkMenu(page: Page, win: Win, lang: Lang, label: string): Promi
   expect(new Set(m.map((t) => t.y)).size, `${label}: плитки 2 × 2 — два ряди`).toBe(2);
   for (const t of m) {
     expect(t.text, `${label}: плитка ${t.id} підписана`).not.toBe('');
+    expect(t.font >= 10 && t.drawn, `${label}: значок і підпис плитки ${t.id} видно`).toBe(true);
     expect(t.icon, `${label}: великий значок плитки ${t.id}`).toEqual([36, 36]);
     expect(t.h, `${label}: плитка ${t.id} — ціль`).toBeGreaterThanOrEqual(44);
     expect(t.onScreen, `${label}: плитка ${t.id} у вікні`).toBe(true);
@@ -269,6 +319,14 @@ async function checkSave(page: Page, win: Win, lang: Lang, label: string): Promi
   // ряд «Авто»: порожній — без кнопок, зі збереженням — три
   const auto = ids(rows[3]!.buttons);
   if (auto.length > 0) expect(auto, `${label}: «Авто»`).toEqual(['btn-load-auto', 'btn-export-auto', 'btn-del-auto']);
+  // у кожному слоті — одна головна кнопка зі словом: «Завантажити» в зайнятого, «Зберегти» в порожнього
+  const main = rows.map((r) => r.buttons.filter((b) => b.visible && b.main).map((b) => b.id));
+  expect(main, `${label}: головні кнопки слотів`).toEqual([
+    ['btn-load-1'],
+    ['btn-save-2'],
+    ['btn-save-3'],
+    auto.length > 0 ? ['btn-load-auto'] : [],
+  ]);
   // слово «Завантажити» ховається лише в зайнятого слота на вузькому телефоні, де ряд із ним не вміщається
   const hiddenWord = (lang === 'uk' && win.width <= 374) || (lang === 'de' && win.width <= 330);
   for (const row of rows) {
@@ -280,12 +338,7 @@ async function checkSave(page: Page, win: Win, lang: Lang, label: string): Promi
       expect(b.title, `${what}: слово в title`).toBe(word[kind]);
       if (!b.visible) continue;
       expect(b.text, `${what}: словом підписано лише головну`).toBe(b.main ? word[kind] : '');
-      if (b.main) {
-        expect(b.id, `${what}: головна — «Завантажити» в зайнятого, «Зберегти» в порожнього`).toMatch(
-          row.full || b.id.endsWith('-auto') ? /^btn-load-/ : /^btn-save-/
-        );
-        expect(b.shown, `${what}: слово головної кнопки видно`).toBe(!(row.full && hiddenWord));
-      }
+      if (b.main) expect(b.shown, `${what}: слово головної кнопки видно`).toBe(!(row.full && hiddenWord));
       if (win.touch) expect(Math.min(...b.size), `${what}: ціль 44 px`).toBeGreaterThanOrEqual(43.5);
     }
   }
@@ -324,6 +377,21 @@ async function checkRoster(page: Page, win: Win, label: string): Promise<void> {
   await expect(page.locator('#roster .s-bio'), `${label}: біографія другого лишається`).toHaveCount(1);
 }
 
+// Порядок клітинок аркуша assets/career-icons.png
+const CAREER_CELLS = [
+  'assault',
+  'sniper',
+  'medic',
+  'breakthrough',
+  'plating',
+  'hunter',
+  'sentinel',
+  'surgeon',
+  'rescuer',
+  'hardened',
+  'tactician',
+];
+
 // Значки вікна підвищення: видимий розмір рамки й самої картинки (`.career-pic > i`) та декодований аркуш.
 async function checkPromotion(page: Page, win: Win, label: string): Promise<void> {
   const { tap } = ui(page, win);
@@ -353,9 +421,13 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
             pic: [pr.width, pr.height],
             i: [ir.width, ir.height],
             visible: cs.visibility === 'visible' && cs.opacity !== '0',
+            // аркуш 11 клітинок в один ряд, зсув — на клітинку значка
+            sheet: [cs.backgroundSize, cs.backgroundPosition],
             inside: ir.left >= pr.left && ir.right <= pr.right && ir.top >= pr.top && ir.bottom <= pr.bottom,
             atlas: [img.naturalWidth, img.naturalHeight],
-            words: [b.querySelector('b')!.textContent!.trim(), b.querySelector('.meta')!.textContent!.trim()],
+            words: [b.querySelector<HTMLElement>('b')!, b.querySelector<HTMLElement>('.meta')!].map((e) =>
+              getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height > 0 ? e.textContent!.trim() : ''
+            ),
           });
         }
         return out;
@@ -367,6 +439,7 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
         expect(p.pic, `${what}: рамка`).toEqual([picPx, picPx]);
         expect(p.i, `${what}: видимий розмір картинки`).toEqual([iPx, iPx]);
         expect(p.visible && p.inside, `${what}: картинка видна в рамці`).toBe(true);
+        expect(p.sheet, `${what}: клітинка аркуша`).toEqual(['1100% 100%', `${CAREER_CELLS.indexOf(p.id) * 10}% 0px`]);
         for (const word of p.words) expect(word, `${what}: назва й опис лишаються`).not.toBe('');
         seen.add(p.id);
       }
@@ -379,7 +452,7 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
 }
 
 // Екран перемоги чи поразки: сцена — де її показує ADR; кнопки, що вміщались без сцени, вміщаються і з нею.
-async function checkEndScreen(page: Page, win: Win, root: string, scene: string, label: string): Promise<boolean> {
+async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp, label: string): Promise<boolean> {
   const screen = page.locator(root);
   await expect(screen).toBeVisible();
   await noSideScroll(page, root, label);
@@ -403,6 +476,7 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: string,
       natural: img.naturalWidth,
       src: img.getAttribute('src') ?? '',
       h: r.height,
+      imgTop: r.top,
       top: d.querySelector('h2')!.getBoundingClientRect().top,
     };
     img.style.display = 'none';
@@ -415,7 +489,8 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: string,
   });
   expect(m.shown, `${label}: сцену видно лише там, де її передбачено`).toBe(!sceneHidden(win));
   if (m.shown) {
-    expect(m.src, `${label}: сцена`).toContain(scene);
+    expect(m.src, `${label}: сцена`).toMatch(scene);
+    expect(m.imgTop, `${label}: верх сцени не зрізано`).toBeGreaterThanOrEqual(0);
     expect(m.natural, `${label}: сцена декодується`).toBeGreaterThan(0);
     expect(m.h, `${label}: сцена не нижча за 72 px`).toBeGreaterThanOrEqual(72);
   }
@@ -449,7 +524,7 @@ for (const [wi, win] of WINDOWS.entries()) {
         const { tap, open } = ui(page, win);
 
         await open(lang, theme, base);
-        await checkGoalPanel(page, win, lang, label, 4, 1); // три проєкти й Брама
+        await checkGoalPanel(page, win, lang, label, 4, 1, true); // три проєкти й Брама
         await checkMenu(page, win, lang, label);
         await checkSave(page, win, lang, label);
         await checkRoster(page, win, label);
@@ -459,18 +534,29 @@ for (const [wi, win] of WINDOWS.entries()) {
 
         // третя перемога: шість кнопок, ланцюжок із 13 кроків (печаті — словом)
         await open(lang, theme, won3);
-        await checkEndScreen(page, win, '#campaign-victory', 'victory-3', `${label}, третя перемога`);
+        await checkEndScreen(page, win, '#campaign-victory', /\/victory-3-/, `${label}, третя перемога`);
         await expect(page.locator('#campaign-victory button:visible')).toHaveCount(6);
         await tap('#btn-hold-city'); // «Тримати місто» — «Грати далі» після третьої перемоги немає
         await expect(page.locator('#campaign-victory')).toBeHidden();
         const mapTab = page.locator('#geo-tab-map');
         if (await mapTab.isVisible()) await tap('#geo-tab-map');
-        await checkGoalPanel(page, win, lang, `${label}, третя мета`, 13, 4);
+        await checkGoalPanel(page, win, lang, `${label}, кампанію пройдено`, 13, 4, false);
+
+        // посеред третьої мети поточний крок — дев'ятий із 13: згорнута смуга мусить ставити його першим
+        await open(lang, theme, third);
+        const mapTabMid = page.locator('#geo-tab-map');
+        if (await mapTabMid.isVisible()) await tap('#geo-tab-map');
+        await checkGoalPanel(page, win, lang, `${label}, друга вилазка`, 13, 5, true);
+
+        await open(lang, theme, betrayal);
+        await checkEndScreen(page, win, '#campaign-victory', /\/victory-4-/, `${label}, «Зраду викрито»`);
+        await open(lang, theme, siege);
+        await checkEndScreen(page, win, '#campaign-victory', /\/victory-5-/, `${label}, «Місто втримано»`);
 
         await open(lang, theme, won1);
-        const winFits = await checkEndScreen(page, win, '#campaign-victory', 'victory', `${label}, перша перемога`);
+        const winFits = await checkEndScreen(page, win, '#campaign-victory', /\/victory-(?!\d-)[\w-]+\.webp$/, `${label}, перша перемога`);
         await open(lang, theme, lost);
-        const lossFits = await checkEndScreen(page, win, '#campaign-defeat', 'defeat', `${label}, поразка`);
+        const lossFits = await checkEndScreen(page, win, '#campaign-defeat', /\/defeat-/, `${label}, поразка`);
         if (win.width === 375 && win.height === 667) {
           // гейт критерію 5 не порожній: без сцени кнопки тут вміщаються
           expect([winFits, lossFits], `${label}: без сцени кнопки вміщаються`).toEqual([true, true]);
@@ -543,6 +629,7 @@ for (const win of WINDOWS) {
               i: [ir.width, ir.height],
               onTop: hit === i,
               atlas: [img.naturalWidth, img.naturalHeight],
+              sheet: [cs.backgroundSize, cs.backgroundPosition],
             });
           }
           return out;
@@ -556,6 +643,8 @@ for (const win of WINDOWS) {
           const ring = size === 24 ? 3 : 4;
           expect(x.i, `${what}: видимий розмір картинки`).toEqual([size - ring, size - ring]);
           expect(x.onTop, `${what}: картинку видно (не накрита силуетом)`).toBe(true);
+          // три клітинки по 28 px (32 без кільця; масштаб телефона — поверх), зсув — на клітинку бійця
+          expect(x.sheet, `${what}: клітинка аркуша`).toEqual(['84px 28px', `${x.id === 'c1' ? 0 : x.id === 'c2' ? -28 : -56}px 0px`]);
         }
         expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
       });
