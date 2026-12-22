@@ -23,11 +23,14 @@ import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS, canEnterSiege, lastStandOpen, siegeDay,
 import { cap, headAcc, headNom, headShort, traitorAcc, traitorWord } from './betrayal-texts';
 import { BASE_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
-import { KEY_PROJECTS, type ProjectDef } from '../core/research';
+import { KEY_PROJECTS, type ProjectDef, type ProjectId } from '../core/research';
 import { projectText, trophyLackText } from './core-names';
 import type { Party } from '../core/save';
 import { el } from './dom';
 import { iconSvgHtml, type IconName } from './icons';
+import { isMissionScene, missionSceneUrl, type MissionSceneId } from './mission-scene';
+import { projectPicHtml } from './project-icon';
+import { storySceneUrl } from './story-card';
 import { hoursText, lowerNoun, regionIn, regionName, ticksText } from './text';
 import { t } from './i18n';
 
@@ -201,59 +204,60 @@ const SHORT_NAMES: Readonly<Partial<Record<string, () => string>>> = {
   'gate-key': () => t('goal.chain.key'),
 };
 
+// п71.2 (Т.675, ADR-0335 п. 4): картинка кроку — «Анатомія», «Пеленг», «Ключ» з аркуша проєктів, решта — сцени місій
+type ChainPic = ProjectId | MissionSceneId;
+type ChainCls = 'done' | 'now' | 'later';
+export interface ChainStep {
+  text: string; // «◉ Анатомія» — знак стану й назва: підпис картинки (aria-label)
+  name: string; // «Анатомія» — видно лише в поточного кроку й печатей
+  cls: ChainCls;
+  pic: ChainPic;
+}
+const CHAIN_MARK: Record<ChainCls, string> = { done: '✓', now: '◉', later: '○' };
+const chainStep = (name: string, cls: ChainCls, pic: ChainPic): ChainStep => ({ text: CHAIN_MARK[cls] + ' ' + name, name, cls, pic });
+
 // Ланцюжок: ✓ завершено, ◉ поточний крок, ○ далі; останній крок — Брама.
-export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | 'later' }[] {
-  const out: { text: string; cls: 'done' | 'now' | 'later' }[] = [];
+export function goalChain(party: Party): ChainStep[] {
+  const out: ChainStep[] = [];
   let current = false;
   for (const p of KEY_PROJECTS) {
     const name = SHORT_NAMES[p.id]?.() ?? projectText(p.id);
-    if (party.research.completed.includes(p.id)) out.push({ text: '✓ ' + name, cls: 'done' });
-    else if (!current) {
-      current = true;
-      out.push({ text: '◉ ' + name, cls: 'now' });
-    } else out.push({ text: '○ ' + name, cls: 'later' });
+    const cls = party.research.completed.includes(p.id) ? 'done' : current ? 'later' : 'now';
+    if (cls === 'now') current = true;
+    out.push(chainStep(name, cls, p.id));
   }
   const c = party.campaign;
   const won = c.status === 'перемога' || c.second !== undefined;
-  const gate = t('goal.chain.gate');
-  out.push(won ? { text: '✓ ' + gate, cls: 'done' } : current ? { text: '○ ' + gate, cls: 'later' } : { text: '◉ ' + gate, cls: 'now' });
+  out.push(chainStep(t('goal.chain.gate'), won ? 'done' : current ? 'later' : 'now', 'gate'));
   // п27.4 (ADR-0223): друга мета — печаті районів і «Серце»
   const s = c.second;
   if (!s) return out;
-  for (const id of REGION_IDS)
-    out.push(s.sealed.includes(id) ? { text: '✓ ' + regionName(id), cls: 'done' } : { text: '○ ' + regionName(id), cls: 'later' });
-  const heartWon = s.victoryDay !== null;
-  const heart = t('goal.chain.heart');
-  out.push(
-    heartWon
-      ? { text: '✓ ' + heart, cls: 'done' }
-      : sealsDone(c)
-        ? { text: '◉ ' + heart, cls: 'now' }
-        : { text: '○ ' + heart, cls: 'later' }
-  );
+  for (const id of REGION_IDS) out.push(chainStep(regionName(id), s.sealed.includes(id) ? 'done' : 'later', 'seal'));
+  out.push(chainStep(t('goal.chain.heart'), s.victoryDay !== null ? 'done' : sealsDone(c) ? 'now' : 'later', 'heart'));
   // п30.7 (ADR-0252): третя мета — вилазки «по той бік» по черзі
   const th = c.third;
   if (!th) return out;
-  for (let i = 0; i < SORTIES; i++) {
-    const sortie = t('goal.chain.sortie', { n: i + 1 });
-    out.push(
-      i < th.sorties
-        ? { text: '✓ ' + sortie, cls: 'done' }
-        : i === th.sorties
-          ? { text: '◉ ' + sortie, cls: 'now' }
-          : { text: '○ ' + sortie, cls: 'later' }
-    );
-  }
+  for (let i = 0; i < SORTIES; i++)
+    out.push(chainStep(t('goal.chain.sortie', { n: i + 1 }), i < th.sorties ? 'done' : i === th.sorties ? 'now' : 'later', 'sortie'));
   // п30.8 (ADR-0253): фінал «джерело Голосу»
-  const source = t('goal.chain.source');
-  out.push(
-    th.score !== undefined
-      ? { text: '✓ ' + source, cls: 'done' }
-      : th.sorties >= SORTIES
-        ? { text: '◉ ' + source, cls: 'now' }
-        : { text: '○ ' + source, cls: 'later' }
-  );
+  out.push(chainStep(t('goal.chain.source'), th.score !== undefined ? 'done' : th.sorties >= SORTIES ? 'now' : 'later', 'finale'));
   return out;
+}
+
+// п71.2: крок ланцюжка — картинка зі станом (✓ на пройденому); словом — лише поточний крок і печаті районів (вони відкриті
+// всі водночас, картинка в них одна). Стрілка — всередині кроку: згорнута смуга переставляє кроки (src/styles/campaign.css).
+const CHAIN_PIC_PX = 34;
+function chainStepHtml(step: ChainStep, first: boolean): string {
+  const scene = isMissionScene(step.pic) ? missionSceneUrl(step.pic) : null;
+  const pic = isMissionScene(step.pic) ? `<img src="${scene ?? ''}" alt="" decoding="sync" />` : projectPicHtml(step.pic, CHAIN_PIC_PX);
+  const named = step.cls === 'now' || step.pic === 'seal';
+  return (
+    `<span class="chain-step ${step.cls}${step.pic === 'seal' ? ' seal' : ''}" role="img" aria-label="${step.text}" title="${step.name}">` +
+    (first ? '' : '<i class="chain-arr">→</i>') +
+    `<span class="chain-pic">${pic}</span>` +
+    (named ? `<span class="chain-name">${step.name}</span>` : '') +
+    '</span>'
+  );
 }
 
 // «Штурми вузла: 1 з 3 (наступний — на загрозі 75)».
@@ -411,6 +415,23 @@ export function victoryText(party: Party): string {
   return t('end.gateWon', { day: party.campaign.victoryDay ?? geoDay(party.geo) });
 }
 
+// п71.2 (ADR-0335 п. 6): сцена екрана кінця — та сама, що на сюжетній картці цієї перемоги (порядок — як у victoryText);
+// поразка — `finale-lost` до сцени Gemini (п71.3)
+export function victorySceneId(party: Party): string {
+  const c = party.campaign;
+  if (siegeLatest(c) && c.siege?.victoryDay !== undefined) return 'victory-5';
+  if (c.betrayal?.victoryDay !== undefined) return 'victory-4';
+  if (c.third?.victoryDay !== undefined) return 'victory-3';
+  return c.second?.victoryDay != null ? 'victory-2' : 'victory';
+}
+const DEFEAT_SCENE_ID = 'finale-lost';
+
+function showScene(id: string, scene: string): void {
+  const img = el<HTMLImageElement>(id);
+  const url = storySceneUrl(scene);
+  if (url !== null && img.getAttribute('src') !== url) img.src = url;
+}
+
 // Чип загрози в шапці: число, смужка 0–100 з рисками порогів штурму, колір за рівнем.
 export function renderThreatChip(party: Party): void {
   const v = party.campaign.threat;
@@ -456,14 +477,12 @@ export function renderGoalPanel(party: Party): void {
   const lack = goalLackText(party);
   if (lack !== null) line(lack, 'goal-lack').title = lack; // згорнута смуга обрізає рядок трьома крапками
   line(t('goal.trophies', { list: trophiesText(party) }), 'goal-trophies');
-  const chain = line(t('goal.chainLabel'), 'goal-chain');
-  goalChain(party).forEach((step, i) => {
-    if (i > 0) chain.append(' → ');
-    const s = document.createElement('span');
-    s.className = step.cls;
-    s.textContent = step.text;
-    chain.appendChild(s);
-  });
+  // п71.2 (ADR-0335 п. 4): слово «Ланцюжок» — лише зчитувачу
+  line('', 'goal-chain').innerHTML =
+    `<span class="sr-only">${t('goal.chainLabel')}</span>` +
+    goalChain(party)
+      .map((step, i) => chainStepHtml(step, i === 0))
+      .join('');
   line(assaultsText(party), 'meta goal-assaults');
 }
 
@@ -495,6 +514,7 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     // П8.3a: рахунок перемоги лишається і після «Грати далі» (екран схований)
     const s = victoryScore(party);
     el('campaign-victory-text').textContent = victoryText(party);
+    showScene('campaign-victory-scene', victorySceneId(party));
     const first = firstVictoryText(party); // п27.4: другий рядок — перша перемога
     el('campaign-first-score').textContent = first ?? '';
     el('campaign-first-score').classList.toggle('hidden', first === null);
@@ -509,6 +529,7 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
   if (defeatShown) {
     const s = endScore(party);
     el('campaign-defeat-text').textContent = defeatText(party);
+    showScene('campaign-defeat-scene', DEFEAT_SCENE_ID);
     el('campaign-defeat-score').textContent = scoreNumber(s.total);
     el('campaign-defeat-lines').innerHTML = scoreTilesHtml(s);
     // п33.6 (ADR-0265 п. 4, 7; Т.348): «Тримати місто» — рядок «Протримались N діб» під рахунком

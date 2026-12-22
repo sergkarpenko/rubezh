@@ -1628,7 +1628,8 @@ if (typeof document !== 'undefined') {
   // фокус на кнопку топбара, що відкрила вікно. addEventListener — після створення модулів: їхні onclick
   // спершу закривають вікно, і лише потім цей слухач повертає фокус (коли відкритих вікон немає і показано екран гри)
   el('btn-save-close').onclick = () => el('save-dialog').classList.add('hidden'); // Т.128
-  decorateIcons(el('game-menu')); // Т.128: іконка пункту «Збереження»
+  decorateIcons(el('game-menu')); // Т.128: значки пунктів «Меню»
+  decorateGlyphs(el('game-menu')); // п71.2: хрестик «Меню»
   for (const closeId of ['btn-menu-close', 'btn-exit-no', 'settings-close', 'btn-help-close', 'btn-save-close']) {
     el(closeId).addEventListener('click', focusTopbarOpener);
   }

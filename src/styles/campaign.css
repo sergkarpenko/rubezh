@@ -16,13 +16,39 @@
 }
 /* п38.4 (Т.388, ADR-0275 п. 4): центрування — автоматичними полями першого й останнього рядка, а не justify-content:
    вищий за вікно екран (568 × 320) зрізав верх на 26 px, і прокруткою його було не досягти */
-#campaign-victory > h2:first-child,
-#campaign-defeat > h2:first-child {
+.end-scene {
   margin-top: auto;
 }
 #campaign-victory > button:last-child,
 #campaign-defeat > button:last-child {
   margin-bottom: auto;
+}
+/* п71.2 (Т.675, ADR-0335 п. 6): сцена над текстом — стискається до вільного місця, не нижче 72 px; до 700 px заввишки —
+   смуга ≈ 104 px; до 500 px (альбом телефона) і на вузькому телефоні до 620 px сцени немає — інакше остання кнопка
+   виходила за край (320 × 568, 375 × 553) */
+.end-scene {
+  box-sizing: border-box;
+  flex: 0 1 300px;
+  min-height: 72px;
+  width: min(100% - 16px, 534px);
+  margin-bottom: 12px;
+  object-fit: cover;
+  border: 1px solid rgb(var(--accent) / 0.45);
+  border-radius: 6px;
+}
+@media (max-height: 700px) {
+  .end-scene {
+    flex-basis: 104px;
+  }
+}
+@media (max-height: 500px), (max-width: 479px) and (max-height: 620px) {
+  .end-scene {
+    display: none;
+  }
+  #campaign-victory > .end-scene + h2,
+  #campaign-defeat > .end-scene + h2 {
+    margin-top: auto;
+  }
 }
 #campaign-victory .panel {
   max-width: 400px;
@@ -189,14 +215,90 @@
   gap: 2px 6px;
   margin-bottom: 4px;
 }
-#campaign-goal .goal-chain .done {
-  color: #7fe2a0;
+/* п71.2 (Т.675, ADR-0335 п. 4): крок ланцюжка — картинка 34 px (у низькому вікні 22): пройдений — зелена рамка й «✓»,
+   поточний — бурштинова рамка й назва, далі — приглушена */
+#campaign-goal .goal-chain {
+  --chain-pic: 34px;
+  align-items: center;
 }
-#campaign-goal .goal-chain .now {
+.chain-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.chain-step .chain-arr {
+  font-style: normal;
+  color: rgb(var(--nk-63));
+}
+/* печаті відкриті всі водночас — між ними стрілок немає */
+.chain-step.seal + .chain-step.seal .chain-arr {
+  display: none;
+}
+.chain-pic {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--chain-pic);
+  height: var(--chain-pic);
+  overflow: hidden;
+  border: 1px solid rgb(var(--nk-47));
+  border-radius: 5px;
+}
+.chain-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chain-pic .itm-icon {
+  display: block;
+  margin: -1px;
+}
+.chain-step.later .chain-pic {
+  opacity: 0.55;
+}
+.chain-step.later .chain-name {
+  color: rgb(var(--nk-63));
+}
+.chain-step.now .chain-pic {
+  border-color: rgb(var(--am-83));
+  box-shadow: 0 0 6px rgb(var(--am-83) / 0.6);
+}
+.chain-step.now .chain-name {
   color: rgb(var(--am-83));
 }
-#campaign-goal .goal-chain .later {
-  color: rgb(var(--nk-63));
+.chain-step.done .chain-pic {
+  border-color: #7fe2a0;
+}
+.chain-step.done .chain-pic::after {
+  content: '✓';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 13px;
+  color: #10241a;
+  background: #7fe2a0;
+  border-top-left-radius: 4px;
+}
+.chain-step.done .chain-name {
+  color: #7fe2a0;
+}
+@media (max-height: 480px) {
+  #campaign-goal .goal-chain {
+    --chain-pic: 22px;
+  }
+  .chain-pic .itm-icon {
+    transform: scale(calc(22 / 34));
+    transform-origin: 0 0;
+  }
+  .chain-step.done .chain-pic::after {
+    padding: 0 1px;
+    font-size: 8px;
+    line-height: 9px;
+  }
 }
 #campaign-goal > div {
   margin-bottom: 3px;

@@ -66,8 +66,8 @@ function setupDom(): void {
     <div id="ops"></div>
     <div id="fighter"></div>
     <div id="roster"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
-    <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
+    <section id="campaign-victory" class="hidden"><img id="campaign-victory-scene" /><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
+    <section id="campaign-defeat" class="hidden"><img id="campaign-defeat-scene" /><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
   const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
   proto.getContext = () => noopCtx;
 }
@@ -904,7 +904,7 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
   it('Т.129 (ADR-0118): у кожному рядку — аватар «шолом» кольору бійця, кліп із власним id', () => {
     const f = makeFixture();
     f.panels.renderRoster();
-    const svgs = [...document.querySelectorAll('#roster .soldier > .pt > svg.avatar')];
+    const svgs = [...document.querySelectorAll('#roster .soldier > .s-face > .pt > svg.avatar')];
     expect(svgs.length).toBe(f.party.roster.soldiers.length);
     expect(svgs.map((s) => s.getAttribute('data-color'))).toEqual(f.party.roster.soldiers.map((s) => fighterLook(s.id).color));
     const clips = [...document.querySelectorAll('#roster clipPath')].map((c) => c.id);
@@ -915,7 +915,7 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
   it('п21.4 (ADR-0178): у кожному рядку — мальований бюст поверх шолома, клітинка атласа — за id', () => {
     const f = makeFixture();
     f.panels.renderRoster();
-    const pts = [...document.querySelectorAll<HTMLElement>('#roster .soldier > .pt')];
+    const pts = [...document.querySelectorAll<HTMLElement>('#roster .soldier > .s-face > .pt')];
     expect(pts.map((p) => p.dataset.portrait)).toEqual(
       f.party.roster.soldiers.map((s) => {
         const c = portraitCell(s.id)!;
@@ -926,8 +926,31 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     expect(pts.map((p) => p.querySelector('svg.avatar')!.getAttribute('data-color'))).toEqual(
       f.party.roster.soldiers.map((s) => fighterLook(s.id).color)
     );
-    expect(pts.every((p) => p.parentElement!.classList.contains('with-pt'))).toBe(true);
+    expect(pts.every((p) => p.closest('.soldier')!.classList.contains('with-pt'))).toBe(true);
     expect(pts[0]!.querySelector('i')!.style.backgroundImage).toContain('portraits');
+  });
+
+  // п71.2 (Т.675, ADR-0335 п. 5, EARS 3)
+  it('біографія: схована (текст — в aria-label і title портрета), тап по портрету показує й ховає лише цього бійця', () => {
+    const f = makeFixture();
+    f.panels.renderRoster();
+    const [a, b] = f.party.roster.soldiers;
+    const face = (id: string): HTMLButtonElement => document.getElementById('btn-bio-' + id) as HTMLButtonElement;
+    const bios = (): (string | null)[] => [...document.querySelectorAll('#roster .s-bio')].map((e) => e.textContent);
+    const bio = f.party.roster.careers[a!.id]!.bio;
+    expect(bios()).toEqual([]);
+    expect(face(a!.id).getAttribute('aria-expanded')).toBe('false');
+    expect(face(a!.id).getAttribute('aria-label')).toContain(bio);
+    expect(face(a!.id).title).toBe(bio);
+    face(a!.id).click();
+    expect(bios()).toEqual([bio]);
+    expect(face(a!.id).getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(face(a!.id)); // рядки перебудовано — фокус на тому самому портреті
+    expect(face(b!.id).getAttribute('aria-expanded')).toBe('false');
+    f.panels.renderRoster(); // перемальовка тіком відкритої не ховає
+    expect(bios()).toEqual([bio]);
+    face(a!.id).click();
+    expect(bios()).toEqual([]);
   });
 
   it('п20.5 (ADR-0169; рішення власника «Б. + ростер «Загін»»): у третьому рядку — іконка зброї бійця', () => {

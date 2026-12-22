@@ -369,6 +369,26 @@
   left: 0;
   top: 4px;
 }
+/* п71.2 (Т.675, ADR-0335 п. 5): портрет — кнопка біографії, ціль 44 × 44 навколо бюста 40 px */
+.s-face {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  line-height: 0;
+}
+#roster .soldier.with-pt > .s-face {
+  position: absolute;
+  left: -2px;
+  top: 2px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.s-face[aria-expanded='true'] {
+  box-shadow: 0 0 8px rgb(var(--accent) / 0.8);
+}
 #roster .soldier.with-pt .s-bio,
 #roster .soldier.with-pt .s-stats {
   padding-left: 0;
@@ -523,13 +543,57 @@
   color: rgb(var(--cy-86));
   margin-right: 3px;
 }
-/* п16.4: вікно вибору ролі — три кнопки з описом дії */
-.role-pick {
-  display: block;
-  width: 100%;
-  text-align: left;
+/* п16.4: вікно вибору ролі — три кнопки з описом дії; п71.2 (Т.675, ADR-0335 п. 3): ліворуч — великий малюнок, у
+   низькому вікні — плитки в ряд, малюнок зверху */
+.role-picks {
+  display: grid;
+  gap: 6px;
   margin: 6px 0;
+}
+.role-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
   padding: 8px 10px;
+}
+.role-pick-text {
+  min-width: 0;
+}
+.career-pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 64px;
+  height: 64px;
+  border: 1px solid rgb(var(--accent) / 0.45);
+  border-radius: 6px;
+  background: rgb(var(--nk-14) / 0.8);
+}
+.career-pic-icon {
+  width: 44px;
+  height: 44px;
+}
+@media (max-height: 480px) {
+  #role-dialog .screen-dialog {
+    max-width: 536px;
+  }
+  .role-picks {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .role-pick {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 8px 6px;
+    text-align: center;
+  }
+  .role-pick .career-pic {
+    width: 56px;
+    height: 56px;
+  }
 }
 .role-pick .meta {
   display: block;
@@ -935,6 +999,45 @@ button.itm-tile {
 .save-file {
   display: inline-flex;
   gap: 6px;
+}
+/* п71.2 (Т.675, ADR-0335 п. 2): головна кнопка слота — значок і слово, решта — значки; недоступних не видно */
+.save-row button[hidden] {
+  display: none;
+}
+.save-row .slot-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* телефон: п'ять кнопок зайнятого слота — в один ряд. Слово головної кнопки лишається, де ряд із ним вміщується:
+   «Завантажити» — від 375 px, «Laden» — від 331, «Load» — всюди */
+@media (max-width: 479px) {
+  .save-row,
+  .save-file {
+    gap: 4px;
+  }
+  .save-row .slot-main {
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .save-row .slot-main .btn-glyph {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 374px) {
+  .save-row.slot-full .slot-main:lang(uk) > span {
+    display: none;
+  }
+  .save-row.slot-full .slot-main {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+@media (max-width: 330px) {
+  .save-row.slot-full .slot-main:lang(de) > span {
+    display: none;
+  }
 }
 .kills {
   color: rgb(var(--am-78));
