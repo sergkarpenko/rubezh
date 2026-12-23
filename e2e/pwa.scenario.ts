@@ -227,3 +227,32 @@ test('аварійний sw.js: кеші й реєстрацію знято, г�
     writeFileSync(SW, original);
   }
 });
+
+// п72.4 (Т.688, ADR-0339, план Фази 72): встановлена гра показує картини без мережі — світло картини бере той самий файл
+test('без мережі: картина картки старту — з кешу, зі світлом і рухом', async ({ page, context }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'on');
+  });
+  await openReady(page);
+  await context.setOffline(true);
+  const errors = watch(page);
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#btn-new-game-start').click();
+  const img = page.locator('#story-card .story-scene img');
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(688);
+  // копія-світло — фоном за тим самим URL: картинка з кешу декодується
+  const light = await page.locator('#story-card .lv-light').evaluate(async (e) => {
+    const bg = new Image();
+    bg.src = /url\("?([^")]+)"?\)/.exec(getComputedStyle(e).backgroundImage)![1]!;
+    await bg.decode();
+    return { src: bg.src, width: bg.naturalWidth };
+  });
+  expect(light).toEqual({ src: await img.evaluate((i) => (i as HTMLImageElement).src), width: 688 });
+  expect(await page.locator('#story-card .lv').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});
