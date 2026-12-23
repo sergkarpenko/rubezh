@@ -11,7 +11,7 @@
 
 import { entryOf } from './lookup';
 import type { BattleDoctrine, Unit, UnitItems, UnitRole } from './combat';
-import { SOLDIER_ROLES, type SoldierRole } from './career';
+import type { SoldierRole } from './career';
 import { SHOTGUN, SNIPER_RIFLE } from './weapons';
 import { careerOf, type Roster } from './squad';
 
@@ -67,13 +67,13 @@ export function deployDoctrine(
   return Object.keys(d).length > 0 ? d : null;
 }
 
-/** Правило бота (ADR-0246 п. 15): доктрина найчисленнішої ролі живих бійців; нічия — порядок SOLDIER_ROLES. */
+/** Правило бота (ADR-0246 п. 15): доктрина найчисленнішої ролі живих бійців; нічия — порядок DOCTRINE_IDS.
+ * п73.2 (ADR-0340 п. 9): рунників не рахує — доктрини для них немає. */
 export function botDoctrine(roster: Pick<Roster, 'soldiers' | 'careers'>): DoctrineId {
-  const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0 };
+  const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0, runesmith: 0 };
   for (const s of roster.soldiers) {
     const r = careerOf(roster, s.id)?.role;
     if (r) count[r] += 1;
   }
-  const best = SOLDIER_ROLES.reduce((a, r) => (count[r] > count[a] ? r : a), SOLDIER_ROLES[0]);
-  return DOCTRINE_IDS.find((id) => DOCTRINE_ROLE[id] === best)!;
+  return DOCTRINE_IDS.reduce((a, id) => (count[DOCTRINE_ROLE[id]] > count[DOCTRINE_ROLE[a]] ? id : a));
 }

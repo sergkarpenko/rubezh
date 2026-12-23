@@ -132,6 +132,8 @@ describe('п30.3: доктрина загону — картка (EARS 3)', () =
     p.roster.careers[ids[1]].role = 'medic';
     p.roster.careers[ids[2]].role = 'sniper';
     expect(botDoctrine(p.roster)).toBe('techno');
+    for (const id of ids.slice(3)) p.roster.careers[id].role = 'runesmith'; // п73.2 (ADR-0340 п. 9): рунників не рахує
+    expect(botDoctrine(p.roster)).toBe('techno');
     headAt(p, 'doctrine');
     botStoryStep(p, p.story);
     expect(p.campaign.doctrine).toBe('techno');

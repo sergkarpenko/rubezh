@@ -317,7 +317,9 @@ describe('п16.2: сейв v1 мігрує у v2 (ADR-0147 п. 15, EARS 10)', ()
     const noCareers = structuredClone(v2);
     delete noCareers.state.roster.careers;
     expect(() => deserializeParty(JSON.stringify(noCareers))).toThrow(msg);
-    expect(deserializeParty(bad((c) => (c.s1.role = 'sniper'))).roster.careers.s1.role).toBe('sniper');
+    for (const role of ['sniper', 'runesmith'])
+      // п73.2 (ADR-0340 п. 15): четверта роль — без зміни версії
+      expect(deserializeParty(bad((c) => (c.s1.role = role))).roster.careers.s1.role).toBe(role);
   });
 });
 

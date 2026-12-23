@@ -35,6 +35,7 @@ import {
   PLATING_ARMOR,
   rankOf,
   SERGEANT_RANK,
+  SOLDIER_ROLES,
   VETERAN_RANK,
   type SoldierCareer,
   type SoldierRole,
@@ -327,7 +328,7 @@ function copyCareers(soldiers: Unit[], careers: Record<string, SoldierCareer>): 
   return out;
 }
 
-const ROLES: readonly (SoldierRole | null)[] = ['assault', 'sniper', 'medic', null];
+const ROLES: readonly (SoldierRole | null)[] = [...SOLDIER_ROLES, null];
 
 // Кар'єра v2: типи полів, невід'ємні лічильники і зараховані вбивства не
 // більше за kills юніта (інакше settleCareer зменшив би досвід — аудит PR #499).

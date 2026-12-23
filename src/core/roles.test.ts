@@ -6,6 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateHitChance,
+  castMend,
+  castRoleWard,
+  castWard,
+  CAST_RANGE,
   createGame,
   DASH_AP_BONUS,
   endTurn,
@@ -16,8 +20,14 @@ import {
   mulberry32,
   preciseShot,
   PRECISE_AP_COST,
+  resolveAttack,
   roleActionBlock,
+  ROLE_WARD_AP_COST,
+  steamJet,
+  throwGrenade,
   useDash,
+  WARD_AMOUNT,
+  wardActive,
   type GameState,
   type RNG,
   type StatefulRng,
@@ -26,7 +36,20 @@ import {
 import { autoBattle, botTurn, DemoSteps } from './ai-bot';
 import { createGeoGame, type GeoState } from './geo';
 import { createMission } from './mission';
-import { assignBotRoles, botRole, chooseRole, createRoster, deployRoles, missionSquad, type Roster } from './squad';
+import {
+  applyMissionResult,
+  assignBotRoles,
+  botRole,
+  chooseBranch,
+  chooseRole,
+  createRoster,
+  deployRoles,
+  missionSquad,
+  type Roster,
+} from './squad';
+import { createParty, deserializeParty, serializeParty } from './save';
+import { makeEnemy } from './enemies';
+import { HEAVY_WEAPONS, weaponWith } from './weapons';
 import { RANK_THRESHOLDS } from './career';
 
 const alwaysHit: RNG = () => 0;
@@ -364,5 +387,248 @@ describe('п16.3: дії ролей у бота бою (авто-бій і бо�
     autoBattle(plain);
     expect('roles' in plain).toBe(false);
     expect(plain.log.some((e) => e.type === 'dash' || e.type === 'precise_shot' || e.type === 'field_aid')).toBe(false);
+  });
+});
+
+// п73.2 (ADR-0340 п. 1–6, 10, 17, 19; EARS 2–6, 12): рунник і «Оберіг».
+describe('п73.2: «Оберіг» рунника', () => {
+  const lateral = (d: number) => ({ x: 2 + d, y: 2 });
+
+  it('своєму: 2 AP, 4 шкоди, подія ward, дію використано; без RNG', () => {
+    let rolls = 0;
+    const g = roleGame({ s1: slot('runesmith') }, () => {
+      rolls += 1;
+      return 0;
+    });
+    castRoleWard(g, 's1', 's2');
+    expect([g.units[0].ap, g.units[1].ward, g.units[1].wardBy]).toEqual([10 - ROLE_WARD_AP_COST, WARD_AMOUNT, 's1']);
+    expect([ROLE_WARD_AP_COST, WARD_AMOUNT, CAST_RANGE]).toEqual([2, 4, 6]);
+    expect(g.roles?.s1.used).toBe(true);
+    expect(g.log).toEqual([{ type: 'ward', unitId: 's1', targetId: 's2', amount: 4 }]);
+    expect(rolls).toBe(0);
+    expect(() => castRoleWard(g, 's1', 's1')).toThrow('«Оберіг» вже використано в цьому бою');
+  });
+
+  it('на себе; рівно 2 AP і рівно 6 клітинок — можна, і крізь стіну; ходи «Оберегу» не знімають', () => {
+    const g = roleGame({ s1: slot('runesmith') });
+    g.units[0].ap = ROLE_WARD_AP_COST;
+    castRoleWard(g, 's1', 's1');
+    expect([g.units[0].ap, g.units[0].ward]).toEqual([0, 4]);
+    for (let i = 0; i < 6; i++) endTurn(g);
+    expect(g.units[0].ward).toBe(4);
+    const far = roleGame({ s1: slot('runesmith') });
+    far.units[2].pos = { x: 11, y: 5 };
+    far.units[1].pos = lateral(CAST_RANGE);
+    far.map.blocked = new Set(['4,2']);
+    castRoleWard(far, 's1', 's2');
+    expect(far.units[1].ward).toBe(4);
+  });
+
+  it('відмови — з причиною, стан без змін: далеко, вже є, генератор, не свій, мертвий, AP, чужий хід, чужа роль', () => {
+    const refuse = (edit: (g: GameState) => void, target: string, text: string): void => {
+      const g = roleGame({ s1: slot('runesmith') });
+      edit(g);
+      const before = snap(g);
+      expect(() => castRoleWard(g, 's1', target)).toThrow(text);
+      expect(snap(g)).toBe(before);
+    };
+    refuse((g) => (g.units[1].pos = lateral(CAST_RANGE + 1)), 's2', 'Ціль поза радіусом «Оберегу» (6 клітинок)');
+    refuse((g) => (g.units[1].ward = 1), 's2', 'На цілі вже є «Оберіг»');
+    refuse((g) => Object.assign(g.units[1], { pos: lateral(CAST_RANGE + 1), ward: 1 }), 's2', 'Ціль поза радіусом'); // порядок причин
+    refuse((g) => (g.units[1].objective = true), 's2', 'Генератор «Оберегом» не прикрити');
+    refuse(() => {}, 'a1', '«Оберіг» можливий лише своїм');
+    refuse((g) => Object.assign(g.units[1], { hp: 0, alive: false }), 's2', 'Ціль уже мертва');
+    refuse((g) => (g.units[0].ap = ROLE_WARD_AP_COST - 1), 's2', 'Недостатньо очок дій: «Оберіг» — 2 AP');
+    refuse((g) => endTurn(g), 's2', 'Зараз хід демонів Розриву');
+    refuse((g) => (g.roles = { s1: slot('medic') }), 's2', '«Оберіг» — дія ролі рунника');
+    refuse((g) => delete g.roles, 's2', 'Немає ролі: дія «Оберіг» недоступна');
+  });
+
+  it('поглинає постріл після броні, вибух гранати й струмінь — до вичерпання; розбитий можна поставити знову', () => {
+    // постріл: кидок шкоди 0 — найменша шкода зброї мінус броня, решта «Оберегу» лишається
+    const shot = roleGame({ s1: slot('runesmith') });
+    const t = shot.units[0];
+    t.armor = 1;
+    castRoleWard(shot, 's1', 's1');
+    endTurn(shot);
+    const dmg = shot.units[2].weapon.damage[0] - 1;
+    resolveAttack(shot, 'a1', 's1', 'snap');
+    expect(shot.log.filter((e) => e.type === 'ward_hit')).toEqual([{ type: 'ward_hit', unitId: 's1', absorbed: dmg, left: 4 - dmg }]);
+    expect([t.hp, t.ward]).toEqual([t.maxHp, 4 - dmg]);
+
+    const boom = roleGame({ s1: { role: 'runesmith', used: false, spec: 'keeper', extraUses: 1 } }, () => 0.99);
+    boom.items = { s1: { medkit: false, grenade: true } };
+    castRoleWard(boom, 's1', 's2');
+    throwGrenade(boom, 's1', boom.units[1].pos); // шкода 5: 4 — «Оберіг», 1 — у HP
+    expect([boom.units[1].hp, boom.units[1].ward, boom.units[1].wardBy]).toEqual([3, undefined, undefined]);
+    castRoleWard(boom, 's1', 's2');
+    expect(boom.units[1].ward).toBe(4);
+
+    const jet = roleGame({ s1: slot('runesmith') });
+    jet.units[0].weapon = weaponWith(HEAVY_WEAPONS.find((w) => w === 'jet')!);
+    castRoleWard(jet, 's1', 's2');
+    const hp = jet.units[1].hp;
+    const { damage } = steamJet(jet, 's1', { x: 1, y: 1 });
+    expect(jet.units[1].hp).toBe(hp - Math.max(0, damage - 4));
+    expect(jet.log.some((e) => e.type === 'ward_hit' && e.unitId === 's2')).toBe(true);
+  });
+
+  it('«Хвиля Голосу» й вибух «Диверсії» — повз «Оберіг» (п. 3)', () => {
+    const g = roleGame({ s1: slot('runesmith') });
+    g.objective = { kind: 'voice', id: 'a1', every: 1, damage: 2, turns: 0 };
+    castRoleWard(g, 's1', 's1');
+    endTurn(g);
+    endTurn(g);
+    expect(g.log.some((e) => e.type === 'voice_wave')).toBe(true);
+    expect([g.units[0].hp, g.units[0].ward]).toEqual([g.units[0].maxHp - 2, 4]);
+
+    const s = roleGame({ s1: slot('runesmith') });
+    s.objective = { kind: 'sabotage', charges: [], planted: [], fuse: 1, blastTurn: s.turn + 1 };
+    castRoleWard(s, 's1', 's1');
+    endTurn(s);
+    endTurn(s);
+    expect(s.log.find((e) => e.type === 'blast')).toEqual({ type: 'blast', killed: ['s1', 's2'] });
+    expect(s.units[0].alive).toBe(false);
+  });
+
+  it('«Бастіон» — 6; «Хранитель» — двічі за бій, два на різних бійцях; третій — відмова', () => {
+    const b = roleGame({ s1: { role: 'runesmith', used: false, spec: 'bastion' } });
+    castRoleWard(b, 's1', 's2');
+    expect([b.units[1].ward, b.log[0]]).toEqual([6, { type: 'ward', unitId: 's1', targetId: 's2', amount: 6 }]);
+    expect(b.roles?.s1.used).toBe(true);
+    const k = roleGame({ s1: { role: 'runesmith', used: false, spec: 'keeper', extraUses: 1 } });
+    castRoleWard(k, 's1', 's1');
+    expect(k.roles?.s1).toEqual({ role: 'runesmith', used: false, spec: 'keeper', extraUses: 0 });
+    castRoleWard(k, 's1', 's2');
+    expect([k.units[0].ward, k.units[1].ward, k.roles?.s1.used]).toEqual([4, 4, true]);
+    expect(() => castRoleWard(k, 's1', 's1')).toThrow('«Оберіг» вже використано в цьому бою');
+  });
+
+  it('логіки Заклинача не зачіпає (п. 17): `wardBy` — id рунника, «Оберіг» ворога ставиться й далі', () => {
+    const g = roleGame({ s1: slot('runesmith') });
+    const c = makeEnemy('caster', 'a3', 0, { x: 9, y: 4 });
+    g.units.push(c);
+    castRoleWard(g, 's1', 's2');
+    expect([wardActive(g, 's1'), wardActive(g, 'a3')]).toEqual([true, false]);
+    endTurn(g);
+    castWard(g, 'a3', 'a1');
+    expect(wardActive(g, 'a3')).toBe(true);
+    expect([g.units[1].ward, g.units[2].ward]).toEqual([4, WARD_AMOUNT]);
+    g.units[3].hp = 5;
+    castMend(g, 'a3', 'a2');
+    expect(g.units[1].wardBy).toBe('s1');
+  });
+
+  it('ростер: вибір ролі й гілок; deployRoles — «Хранитель» з додатковим використанням', () => {
+    const r = veterans();
+    chooseRole(r, 's1', 'runesmith');
+    chooseRole(r, 's2', 'runesmith');
+    for (const id of ['s1', 's2']) r.careers[id].xp = RANK_THRESHOLDS[2];
+    expect(() => chooseBranch(r, 's1', 'rescuer')).toThrow('Гілка не з цієї розвилки: rescuer');
+    chooseBranch(r, 's1', 'keeper');
+    chooseBranch(r, 's2', 'bastion');
+    expect(deployRoles(r, r.soldiers.slice(0, 2))).toEqual({
+      s1: { role: 'runesmith', used: false, spec: 'keeper', extraUses: 1 },
+      s2: { role: 'runesmith', used: false, spec: 'bastion' },
+    });
+  });
+
+  it('бот партії до п73.5 рунника не бере: три ролі порівну — знову штурмовик (п. 19)', () => {
+    const r = createRoster();
+    for (const s of r.soldiers) r.careers[s.id].xp = RANK_THRESHOLDS[1];
+    r.careers.s1.role = 'runesmith';
+    assignBotRoles(r);
+    expect(['s2', 's3', 's4', 's5', 's6'].map((id) => r.careers[id].role)).toEqual(['assault', 'sniper', 'medic', 'assault', 'sniper']);
+  });
+
+  it('після бою «Оберегу» немає ні на бійці, ні на евакуйованому; у сейві — теж (EARS 12)', () => {
+    const p = createParty(7);
+    const r = p.roster;
+    const [a, b] = r.soldiers;
+    r.careers[a.id].xp = RANK_THRESHOLDS[1];
+    chooseRole(r, a.id, 'runesmith');
+    const g = createGame({
+      map: { width: 12, height: 6, blocked: new Set() },
+      rng: alwaysHit,
+      units: [Object.assign(a, { pos: { x: 2, y: 2 } }), Object.assign(b, { pos: { x: 3, y: 2 } })],
+      roles: { [a.id]: { role: 'runesmith', used: false, spec: 'keeper', extraUses: 1 } },
+      evacZone: [{ x: 3, y: 2 }],
+    });
+    castRoleWard(g, a.id, a.id);
+    castRoleWard(g, a.id, b.id);
+    evacuate(g, b.id);
+    expect([a.ward, b.ward]).toEqual([4, 4]); // у бій ідуть самі записи ростеру
+    applyMissionResult(r, g);
+    for (const u of [a, b]) expect(['ward' in u, 'wardBy' in u]).toEqual([false, false]);
+    const json = serializeParty(p, 'T');
+    expect(json).not.toContain('"ward');
+    expect(deserializeParty(json).roster.careers[a.id].role).toBe('runesmith');
+  });
+});
+
+describe('п73.2: рунник у бота бою й «Авто» (ADR-0340 п. 10)', () => {
+  const wards = (g: GameState) => g.log.filter((e) => e.type === 'ward').map((e) => (e as { targetId: string }).targetId);
+
+  it('ворога видно — першою дією «Оберіг» свому найближчому до ворога, далі стріляє', () => {
+    const g = roleGame({ s1: slot('runesmith') });
+    botTurn(g);
+    expect(g.log[0]).toEqual({ type: 'ward', unitId: 's1', targetId: 's2', amount: 4 }); // s2 — на клітинку ближче
+    expect(g.log.some((e) => e.type === 'shot' && e.shooterId === 's1')).toBe(true);
+  });
+
+  it('рівна відстань — перший у масиві; з «Оберегом», поза радіусом, цивільний, генератор і турель — не цілі', () => {
+    const tie = roleGame({ s2: slot('runesmith') });
+    tie.units[1].pos = { x: 2, y: 3 };
+    tie.units[0].ap = 0; // s1 не ходить — відстань до ворога в обох 6
+    botTurn(tie);
+    expect(wards(tie)).toEqual(['s1']);
+    for (const skip of [{ ward: 1 }, { civilian: true }, { objective: true }, { turret: true }]) {
+      const g = roleGame({ s1: slot('runesmith') });
+      Object.assign(g.units[1], skip);
+      botTurn(g);
+      expect(wards(g), JSON.stringify(skip)).toEqual(['s1']);
+    }
+    const far = roleGame({ s1: slot('runesmith') });
+    far.units[1].pos = { x: 2 + CAST_RANGE + 1, y: 5 };
+    botTurn(far);
+    expect(wards(far)).toEqual(['s1']);
+  });
+
+  it('місце правила (п. 10): до гранати, але після «Уламка» й «Диверсії»', () => {
+    const boom = roleGame({ s1: slot('runesmith') });
+    boom.units[2].pos = { x: 7, y: 2 };
+    boom.units[3].pos = { x: 7, y: 3 }; // двоє в хресті — граната вигідна
+    boom.items = { s1: { medkit: false, grenade: true } };
+    botTurn(boom);
+    expect(boom.log.filter((e) => 'unitId' in e && e.unitId === 's1').map((e) => e.type)).toEqual(['ward', 'grenade']);
+
+    const firstOf = (objective: NonNullable<GameState['objective']>): string => {
+      const g = roleGame({ s1: slot('runesmith') });
+      g.objective = objective;
+      botTurn(g);
+      return g.log[0].type;
+    };
+    const at = { x: 2, y: 2 }; // клітинка s1
+    expect(firstOf({ kind: 'shard', pos: at, zone: [{ x: 0, y: 0 }] })).toBe('shard_pick');
+    expect(firstOf({ kind: 'sabotage', charges: [at], planted: [false], fuse: 5 })).toBe('charge_planted');
+  });
+
+  it('«Хранитель» прикриває двох; рівно 2 AP — ще ставить, 1 AP — ні; ворога не видно — ні', () => {
+    const k = roleGame({ s1: { role: 'runesmith', used: false, spec: 'keeper', extraUses: 1 } });
+    botTurn(k);
+    expect(wards(k)).toEqual(['s2', 's1']);
+    for (const [ap, n] of [
+      [ROLE_WARD_AP_COST, 1],
+      [ROLE_WARD_AP_COST - 1, 0],
+    ]) {
+      const g = roleGame({ s1: slot('runesmith') });
+      g.units[0].ap = ap;
+      botTurn(g);
+      expect(wards(g), 'AP ' + ap).toHaveLength(n);
+    }
+    const blind = roleGame({ s1: slot('runesmith') });
+    blind.map.blocked = new Set([0, 1, 2, 3, 4, 5].map((y) => '6,' + y));
+    botTurn(blind);
+    expect(wards(blind)).toEqual([]);
   });
 });

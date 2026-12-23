@@ -71,6 +71,7 @@ describe('п22.2: каталог розвилок (ADR-0183)', () => {
       assault: ['breakthrough', 'plating'],
       sniper: ['hunter', 'sentinel'],
       medic: ['surgeon', 'rescuer'],
+      runesmith: ['bastion', 'keeper'], // п73.2 (ADR-0340)
     });
     expect(CAREER_TREE.veteran).toEqual(['hardened', 'tactician']);
     expect(Object.values(BRANCH_NAMES)).toEqual([
@@ -80,6 +81,8 @@ describe('п22.2: каталог розвилок (ADR-0183)', () => {
       'Вартовий',
       'Хірург',
       'Рятівник',
+      'Бастіон',
+      'Хранитель',
       'Загартований',
       'Тактик',
     ]);

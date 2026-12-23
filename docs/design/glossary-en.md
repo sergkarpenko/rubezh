@@ -97,7 +97,7 @@
 - Трутні — переклад: Zizz, Zoom, Buzz, Whirr, Hum, Ding, Flutter, Whine.
 - Підривники — переклад: Fuse, Primer, Rumble, Crackle, Sizzle, Puff, Cinder, Thud.
 - Привиди — переклад: Rustle, Murk, Whisper, Hush, Dusk, Haze, Breath, Reverb.
-- Заклиначі — переклад: Arcane, Mutter, Hex, Runer, Seer, Sigil, Chant, Charm.
+- Заклиначі — переклад: Arcane, Mutter, Hex, Glyph, Seer, Sigil, Chant, Charm.
 - Культисти — переклад: Ash, Smoke, Fume, Char, Rot, Gloom, Dust, Smog.
 - Мерехтуни — переклад: Hop, Wink, Flick, Whisk, Skip, Twinkle, Streak, Leapfrog (п64.2: не Glint — є в пулі очей, не Dash — дія ролі).
 

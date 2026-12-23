@@ -104,7 +104,8 @@ export interface Unit {
   blasted?: boolean;
   // п29.3 (ADR-0237 п. 4): привид уже стріляв у цьому бою — видимий до кінця бою (`hiddenFrom`)
   revealed?: boolean;
-  // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача на юніті — скільки шкоди ще поглине і хто його поставив
+  // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача на юніті — скільки шкоди ще поглине і хто його поставив;
+  // п73.2 (ADR-0340 п. 3): і рунника — на своєму бійцеві, до кінця бою (знімає applyMissionResult)
   ward?: number;
   wardBy?: string;
   // п29.5 (ADR-0239): вузол щита «Серця» — нерухомий юніт ворогів без зброї й огляду (як якір: `anchor`); поки живий
@@ -140,10 +141,10 @@ export interface UnitItems {
 // п16.3 (ADR-0147 п. 3, 11): роль оперативника і прапорець «дію використано»
 // в стані бою — як витратники ADR-0058: кар'єри ростеру ядро бою не знає,
 // копію на місію готує squad.ts (`deployRoles`).
-export type BattleRole = 'assault' | 'sniper' | 'medic';
+export type BattleRole = 'assault' | 'sniper' | 'medic' | 'runesmith'; // п73.2 (ADR-0340): рунник
 // п22.2 (ADR-0182 п. 1, 7; ADR-0183): спеціалізація «Сержанта» — підсилення дії ролі
 // (каталог і назви — `CAREER_TREE` у career.ts; «Панцир» — броня в записі юніта ростеру).
-export type RoleSpec = 'breakthrough' | 'plating' | 'hunter' | 'sentinel' | 'surgeon' | 'rescuer';
+export type RoleSpec = 'breakthrough' | 'plating' | 'hunter' | 'sentinel' | 'surgeon' | 'rescuer' | 'bastion' | 'keeper';
 
 // п30.3 (ADR-0248): доктрина загону в бою — готові числа (deployDoctrine у doctrine.ts знає ролі, зброю і щабель;
 // ядро бою — лише числа): +AP за хід і + до точності на бійця, штраф дозору загону і + до «Польової допомоги».
@@ -158,7 +159,7 @@ export interface UnitRole {
   role: BattleRole;
   used: boolean; // дію ролі використано в цьому бою
   spec?: RoleSpec; // п22.2: без поля — дія ролі як до п22.2
-  extraUses?: number; // п22.2: «Рятівник» — ще стільки використань до `used`
+  extraUses?: number; // п22.2: «Рятівник», п73.2: «Хранитель» — ще стільки використань до `used`
 }
 
 export type GameEvent =
@@ -424,6 +425,11 @@ const BREAKTHROUGH_DASH_BONUS = 6; // «Прорив»: «Ривок» +6 AP з�
 const HUNTER_DAMAGE_MULT = 2; // «Мисливець»: «Точний постріл» — шкода ×2 замість ×1,5
 const SURGEON_AID_AMOUNT = 5; // «Хірург»: «Польова допомога» +5 HP замість +3
 export const RESCUER_EXTRA_USES = 1; // «Рятівник»: «Польова допомога» двічі за бій
+// п73.2 (ADR-0340 п. 2, 5; рішення власника «Б «Оберіг» · фаза»): «Оберіг» рунника — радіус і число чар Заклинача
+// (CAST_RANGE, WARD_AMOUNT), ціна — як у «Польової допомоги».
+export const ROLE_WARD_AP_COST = 2;
+const BASTION_WARD_AMOUNT = 6; // «Бастіон»: «Оберіг» поглинає 6 замість 4
+export const KEEPER_EXTRA_USES = 1; // «Хранитель»: «Оберіг» двічі за бій
 
 export const EVAC_AP_COST = 2; // П15.2 (ADR-0075): «Евакуація» — 2 AP (кандидат, probe П15.5)
 // п63.2 (ADR-0323 п. 5, 14): «Підібрати уламок» — 2 AP; носій має −2 AP на кожен свій хід після підбору (кандидати п63.5)
@@ -1962,7 +1968,12 @@ export function pickShard(state: GameState, unitId: string): void {
 
 // --- п16.3 (ADR-0147 п. 3, 11): дії ролей раз за бій ---
 
-const ROLE_AP_COST: Record<BattleRole, number> = { assault: 0, sniper: PRECISE_AP_COST, medic: FIELD_AID_AP_COST };
+const ROLE_AP_COST: Record<BattleRole, number> = {
+  assault: 0,
+  sniper: PRECISE_AP_COST,
+  medic: FIELD_AID_AP_COST,
+  runesmith: ROLE_WARD_AP_COST,
+};
 
 // Чому дія ролі юніта недоступна без огляду цілі (null — доступна): немає ролі,
 // роль інша, вже використано, юніта немає на полі, загинув, не його хід, бракує AP.
@@ -2008,8 +2019,11 @@ export function preciseMult(spec?: RoleSpec): number {
 export function aidAmount(spec?: RoleSpec, bonus = 0): number {
   return (spec === 'surgeon' ? SURGEON_AID_AMOUNT : FIELD_AID_AMOUNT) + bonus;
 }
+export function wardAmount(spec?: RoleSpec): number {
+  return spec === 'bastion' ? BASTION_WARD_AMOUNT : WARD_AMOUNT;
+}
 
-// Використання дії ролі: «Рятівник» спершу витрачає додаткові використання (п22.2).
+// Використання дії ролі: «Рятівник» і «Хранитель» спершу витрачають додаткові використання (п22.2).
 function spendRole(slot: UnitRole): void {
   if (slot.extraUses !== undefined && slot.extraUses > 0) slot.extraUses -= 1;
   else slot.used = true;
@@ -2072,4 +2086,22 @@ export function fieldAid(state: GameState, medicId: string, targetId: string): H
   spendRole(slot);
   state.log.push({ type: 'field_aid', unitId: u.id, targetId: t.id, healed });
   return { healed };
+}
+
+// «Оберіг» рунника (п73.2, ADR-0340 п. 2–6): 2 AP, на себе чи живого свого не далі CAST_RANGE (Чебишев), лінія огляду не
+// потрібна; поглинання — чинне `wardAbsorb`. Не чари Заклинача: «один активний» не діє, `wardBy` — id рунника. Без RNG.
+export function castRoleWard(state: GameState, runesmithId: string, targetId: string): void {
+  const { u, slot } = requireRole(state, runesmithId, 'runesmith');
+  const t = getUnit(state, targetId);
+  if (!t.alive) throw new RuleError('target.dead');
+  if (t.side !== u.side) throw new RuleError('ward.own');
+  if (t.objective) throw new RuleError('ward.generator');
+  if (distance(u.pos, t.pos) > CAST_RANGE) throw new RuleError('ward.range', { n: CAST_RANGE });
+  if ((t.ward ?? 0) > 0) throw new RuleError('ward.has');
+  const amount = wardAmount(slot.spec);
+  t.ward = amount;
+  t.wardBy = u.id;
+  u.ap -= ROLE_WARD_AP_COST;
+  spendRole(slot);
+  state.log.push({ type: 'ward', unitId: u.id, targetId: t.id, amount });
 }

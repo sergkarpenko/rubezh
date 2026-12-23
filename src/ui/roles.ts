@@ -3,11 +3,14 @@
 // Чисті функції: дані ядра → рядки й HTML; DOM чіпають panels.ts, battle.ts і main.ts.
 import {
   aidAmount,
+  CAST_RANGE,
   dashBonus,
   FIELD_AID_AP_COST,
   PRECISE_AP_COST,
   preciseMult,
+  ROLE_WARD_AP_COST,
   roleActionRule,
+  wardAmount,
   type BattleRole,
   type RoleSpec,
   type GameState,
@@ -68,6 +71,7 @@ export const ROLE_INFO: Record<BattleRole, RoleInfo> = {
   assault: roleInfo('assault', '»', 'dash', 0),
   sniper: roleInfo('sniper', '◎', 'precise', PRECISE_AP_COST),
   medic: roleInfo('medic', '✚', 'aid', FIELD_AID_AP_COST),
+  runesmith: roleInfo('runesmith', '◆', 'ward', ROLE_WARD_AP_COST), // п73.2 (ADR-0340)
 };
 
 // п22.2 (ADR-0183): опис «Точного пострілу» з множником спеціалізації («Мисливець» — ×2).
@@ -75,6 +79,7 @@ export const ROLE_INFO: Record<BattleRole, RoleInfo> = {
 export function roleDesc(role: BattleRole, spec?: RoleSpec): string {
   if (role === 'assault') return t('role.dashDesc', { n: dashBonus(spec) });
   if (role === 'sniper') return sniperDesc(spec);
+  if (role === 'runesmith') return t('role.wardDesc', { n: wardAmount(spec), r: CAST_RANGE, ap: ROLE_WARD_AP_COST });
   return t('role.aidDesc', { n: aidAmount(spec), ap: FIELD_AID_AP_COST });
 }
 
@@ -82,6 +87,7 @@ export function sniperDesc(spec?: RoleSpec): string {
   return t('role.preciseDesc', { mult: num(preciseMult(spec)), ap: PRECISE_AP_COST });
 }
 
+// Кнопки вікна й значки розвилки; рунник — з п73.3 (ADR-0340, «Наслідки»)
 const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic'];
 
 // Шеврон звання кодом (ADR-0147 п. 6): 1–4 смужки за званням 0–3; підпис — aria-label.
