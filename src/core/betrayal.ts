@@ -41,10 +41,11 @@ export function betrayalFinaleTurns(preset: DifficultyPreset): number {
 export const BETRAYAL_FINALE_LOST = 20; // програний фінал: загроза («легкий» і «норма»; подія без поля threat)
 // Т.677 (п71.4, ADR-0335 п. 9; рішення власника «Як радиш · фаза»): «складний» — +10: бот викривав «Зраду» в 62,0 %
 // партій за допуску 65–75, з +10 — 72,9 % (сіди 1–400).
+// п73.5 (Т.696, ADR-0343): «складний» +10 → +15 — бот із «Рунником» викривав «Зраду» в 80,9 % партій, тепер 68,9 %.
 export const BETRAYAL_FINALE_LOST_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = {
   легкий: BETRAYAL_FINALE_LOST,
   норма: BETRAYAL_FINALE_LOST,
-  складний: 10,
+  складний: 15,
 };
 
 /** Загроза за програний фінал «Зірвати ритуал» за пресетом партії (до множника «Нової гри+»). */
@@ -207,7 +208,7 @@ export function betrayalFinaleOpen(party: Pick<Party, 'campaign' | 'geo'>): bool
 }
 
 /** Наслідки фіналу. Перемога — «перемога», четвертий рядок рахунку, 'betrayal_victory'; поразка (і евакуація) —
- *  'betrayal_finale_lost' (+20 загрози; «складний» — +10, число несе подія, тож старі сейви й журнал не міняються)
+ *  'betrayal_finale_lost' (+20 загрози; «складний» — +15, до п73.5 — +10; число несе подія, тож старі сейви й журнал не міняються)
  *  і повтор через добу. */
 export function completeBetrayalFinale(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано'): void {
   if (!betrayalFinaleOpen(party)) throw new Error('Фінал «Зірвати ритуал» зараз недоступний');

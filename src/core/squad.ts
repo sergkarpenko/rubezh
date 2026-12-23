@@ -31,7 +31,6 @@ import {
   applyBranchBonus,
   awaitingBranch,
   awaitingRole,
-  BOT_ROLES,
   branchOptions,
   type BranchTier,
   type CareerBranch,
@@ -414,15 +413,15 @@ export function chooseRole(roster: Roster, id: string, role: SoldierRole): void 
 
 // Роль для бота партії (ADR-0147 п. 12): якої найменше серед оперативників
 // ростеру зі званням (від «Боєць», зокрема в лікарні); рівність — штурмовик →
-// снайпер → медик. Без RNG (ADR-0003).
+// снайпер → медик → рунник (з п73.5, ADR-0340 п. 9). Без RNG (ADR-0003).
 export function botRole(roster: Roster): SoldierRole {
   const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0, runesmith: 0 };
   for (const s of roster.soldiers) {
     const c = careerOf(roster, s.id);
     if (c && c.role !== null && rankOf(c.xp) >= ROLE_RANK) count[c.role] += 1;
   }
-  let best = BOT_ROLES[0];
-  for (const r of BOT_ROLES) if (count[r] < count[best]) best = r;
+  let best = SOLDIER_ROLES[0];
+  for (const r of SOLDIER_ROLES) if (count[r] < count[best]) best = r;
   return best;
 }
 

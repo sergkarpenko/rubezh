@@ -3,15 +3,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { createParty, type Party } from './save';
+import type { SoldierRole } from './career';
 import { readySoldiers } from './squad';
-import { CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, botWeapon, partyBotScienceStep, type PartyBotPolicy } from './party-bot';
+import { CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, botArmor, botWeapon, partyBotScienceStep, type PartyBotPolicy } from './party-bot';
 import { WEAPONS } from './weapons';
 import { removeLostEquipment } from './workshop';
 
 // Лише зброя: без найму вчених, протоколів, предметів і перехоплювачів (ізоляція кроку).
 const W: PartyBotPolicy = { ...DEFAULT_PARTY_POLICY, name: 'w', weapons: true };
 
-function party(roles: (null | 'assault' | 'sniper' | 'medic')[], done: string[] = ['shotgun', 'mg', 'sniper']): Party {
+function party(roles: (SoldierRole | null)[], done: string[] = ['shotgun', 'mg', 'sniper']): Party {
   const p = createParty(42, 'норма');
   p.econ.money = 5000;
   p.roster.soldiers = p.roster.soldiers.slice(0, 3); // троє — по одному на роль
@@ -28,6 +29,15 @@ describe('botWeapon: зброя за роллю', () => {
     expect([botWeapon(p, s[0]), botWeapon(p, s[1]), botWeapon(p, s[2])]).toEqual(['sniper', 'shotgun', 'mg']);
     p.roster.careers[s[2].id].role = null;
     expect(botWeapon(p, s[2])).toBe('mg');
+  });
+
+  it('рунник (п73.5, ADR-0340 п. 9): політика кампанії — «Грім» і легка броня; без протоколу «Грому» — «Град»', () => {
+    const p = party(['runesmith', null, null], ['mg', 'launcher']);
+    const s = p.roster.soldiers[0];
+    expect(botWeapon(p, s, CAMPAIGN_POLICY.weaponRoles)).toBe('launcher');
+    expect(botArmor(p, CAMPAIGN_POLICY, s)).toBe('light-armor');
+    p.research.completed.splice(p.research.completed.indexOf('launcher'), 1);
+    expect(botWeapon(p, s, CAMPAIGN_POLICY.weaponRoles)).toBe('mg');
   });
 
   it('протокол не завершено — null (лишається чинна зброя)', () => {

@@ -109,10 +109,8 @@ export const ROLE_RANK = 1;
 
 // Роль — той самий тип, що в ядрі бою (combat.ts, п16.3): копію на місію дає deployRoles (squad.ts).
 export type SoldierRole = BattleRole;
+// Порядок — рівність у правилі бота партії (`botRole`, ADR-0147 п. 12; ADR-0340 п. 9): штурмовик → снайпер → медик → рунник.
 export const SOLDIER_ROLES: readonly SoldierRole[] = ['assault', 'sniper', 'medic', 'runesmith'];
-// Ролі, які обирає бот партії; порядок — рівність у його правилі (ADR-0147 п. 12): штурмовик → снайпер → медик.
-// п73.2 (ADR-0340 п. 19): без рунника до п73.5 — партії бота на сідах гейтів ті самі.
-export const BOT_ROLES: readonly SoldierRole[] = ['assault', 'sniper', 'medic'];
 
 // п22.2 (ADR-0182 п. 1, 7; ADR-0183 — рішення власника «А. Підсилення дії ролі»):
 // розвилка на кожному званні понад «Рекрута». «Боєць» — роль (як досі), «Сержант» —

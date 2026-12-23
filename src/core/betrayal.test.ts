@@ -222,11 +222,11 @@ describe('betrayal: betrayal', () => {
       expect(deserializeParty(serializeParty(p)).campaign.betrayal?.score).toEqual(p.campaign.betrayal?.score);
     });
 
-    // Т.677 (п71.4, ADR-0335 п. 9; EARS 6): «складний» — +10, «легкий» і «норма» — +20, як досі
+    // Т.677 (ADR-0335 п. 9), п73.5 (Т.696, ADR-0343): «складний» — +15, «легкий» і «норма» — +20
     it.each([
       ['легкий', 20],
       ['норма', 20],
-      ['складний', 10],
+      ['складний', 15],
     ] as const)('програно чи покинуто: «%s» — +%i загрози', (preset, th) => {
       expect(betrayalFinaleLost(preset)).toBe(th);
       for (const outcome of ['поразка', 'евакуйовано'] as const) {
@@ -237,7 +237,7 @@ describe('betrayal: betrayal', () => {
         // число несе лише подія «складного»; на решті журнал — той самий, що до Т.677
         expect(p.geo.log.at(-1)).toEqual({
           type: 'betrayal_finale_lost',
-          ...(preset === 'складний' ? { threat: 10 } : {}),
+          ...(preset === 'складний' ? { threat: 15 } : {}),
           minute: p.geo.minute,
         });
         tick(p);
@@ -249,18 +249,18 @@ describe('betrayal: betrayal', () => {
       }
     });
 
-    it('«Нова гра+»: множник щабля — і на +10 «складного»', () => {
+    it('«Нова гра+»: множник щабля — і на +15 «складного»', () => {
       const p = exposed('складний');
       tick(p);
       p.campaign.ngPlus = 1;
       const before = p.campaign.threat;
       completeBetrayalFinale(p, 'поразка');
       tick(p);
-      expect(p.campaign.threat - before).toBe(11);
+      expect(p.campaign.threat - before).toBe(16);
     });
 
     // Т.677 (EARS 7): сейв v1.6.0 «складного» — програний фінал записано без числа, він і лишається +20
-    it('старий сейв «складного»: врахована поразка загрози не міняє, ще не врахована — +20; нова — +10', () => {
+    it('старий сейв «складного»: врахована поразка загрози не міняє, ще не врахована — +20; нова — +15', () => {
       const p = exposed('складний');
       tick(p);
       const lose = (): void => void p.geo.log.push({ type: 'betrayal_finale_lost', minute: p.geo.minute });
@@ -280,7 +280,19 @@ describe('betrayal: betrayal', () => {
       completeBetrayalFinale(pending, 'поразка');
       const before = pending.campaign.threat;
       tick(pending);
-      expect(pending.campaign.threat - before).toBe(10);
+      expect(pending.campaign.threat - before).toBe(15);
+    });
+
+    // п73.5 (Т.696, ADR-0343, EARS 3): сейв «складного» v1.7.0–v1.8.0 — у події записано +10, нове число її не міняє
+    it('старий сейв «складного» з подією «+10», ще не врахованою: загроза — рівно +10, запис той самий', () => {
+      const p = exposed('складний');
+      tick(p);
+      const lost = { type: 'betrayal_finale_lost', threat: 10, minute: p.geo.minute } as const;
+      p.geo.log.push({ ...lost });
+      const pending = deserializeParty(serializeParty(p));
+      tick(pending);
+      expect(pending.campaign.threat - p.campaign.threat).toBe(10);
+      expect(pending.geo.log.filter((e) => e.type === 'betrayal_finale_lost')).toEqual([lost]);
     });
   });
 

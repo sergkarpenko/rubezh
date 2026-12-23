@@ -287,21 +287,23 @@ describe('п16.3: ролі в ростері — копія на місію, в�
     expect(() => chooseRole(r, 's1', 'medic')).toThrow('Роль уже обрано: s1');
   });
 
-  it('botRole: найменше серед оперативників зі званням; рівність — штурмовик → снайпер → медик', () => {
+  it('botRole: найменше серед оперативників зі званням; рівність — штурмовик → снайпер → медик → рунник (ADR-0340 п. 9)', () => {
     const r = veterans();
-    expect(botRole(r)).toBe('assault');
-    chooseRole(r, 's1', 'assault');
-    expect(botRole(r)).toBe('sniper');
-    chooseRole(r, 's2', 'sniper');
-    expect(botRole(r)).toBe('medic');
-    chooseRole(r, 's3', 'medic');
-    expect(botRole(r)).toBe('assault');
+    r.careers.s4.xp = RANK_THRESHOLDS[1];
+    const order = ['assault', 'sniper', 'medic', 'runesmith'] as const;
+    order.forEach((role, i) => {
+      expect(botRole(r)).toBe(role);
+      chooseRole(r, 's' + (i + 1), role);
+    });
+    expect(botRole(r)).toBe('assault'); // чотири порівну — перший за порядком
     // роль рекрута (лише з сейву чи тесту) не рахується
-    r.careers.s4.role = 'assault';
     r.careers.s5.role = 'assault';
+    r.careers.s6.role = 'assault';
     expect(botRole(r)).toBe('assault');
     delete r.careers.s6; // оперативник без кар'єри не рахується і не ламає правило
     expect(botRole(r)).toBe('assault');
+    r.careers.s4.role = 'assault'; // найменше — попри порядок
+    expect(botRole(r)).toBe('runesmith');
   });
 
   it('assignBotRoles: по черзі ростеру, кожен бачить ролі попередніх; повтор — нічого', () => {
@@ -534,12 +536,11 @@ describe('п73.2: «Оберіг» рунника', () => {
     });
   });
 
-  it('бот партії до п73.5 рунника не бере: три ролі порівну — знову штурмовик (п. 19)', () => {
+  it('бот партії бере рунника нарівні з трьома ролями (п. 9): шестеро «Бійців» — кожна роль раз, далі знову з першої', () => {
     const r = createRoster();
     for (const s of r.soldiers) r.careers[s.id].xp = RANK_THRESHOLDS[1];
-    r.careers.s1.role = 'runesmith';
     assignBotRoles(r);
-    expect(['s2', 's3', 's4', 's5', 's6'].map((id) => r.careers[id].role)).toEqual(['assault', 'sniper', 'medic', 'assault', 'sniper']);
+    expect(r.soldiers.map((s) => r.careers[s.id].role)).toEqual(['assault', 'sniper', 'medic', 'runesmith', 'assault', 'sniper']);
   });
 
   it('після бою «Оберегу» немає ні на бійці, ні на евакуйованому; у сейві — теж (EARS 12)', () => {

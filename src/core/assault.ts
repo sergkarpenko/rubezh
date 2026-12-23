@@ -92,8 +92,9 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 // п30.6 (ADR-0251; рішення власника «Супровід 7, поразка +20»): супровід 7 — баланс другої мети ≈ 95 / 85 / 70 %.
 // п32.5 (ADR-0264; рішення власника «Схвалюю 6/8/8 і тексти»): супровід за пресетом — HEART_ESCORT; «норма» — 8.
 // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): 6 / 9 / 10 — баланс після сильнішого бота Фази 37.
-export const HEART_ENEMIES = 9;
-export const HEART_ESCORT: Readonly<Record<DifficultyPreset, number>> = { легкий: 6, норма: HEART_ENEMIES, складний: 10 };
+// п73.5 (Т.696, ADR-0343): 6 / 10 / 11 — бот із «Рунником» вигравав «Серце» у 95 і 80 % партій; тепер 90,5 і 66,9 %.
+export const HEART_ENEMIES = 10;
+export const HEART_ESCORT: Readonly<Record<DifficultyPreset, number>> = { легкий: 6, норма: HEART_ENEMIES, складний: 11 };
 export function heartEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
   return HEART_ESCORT[preset];
 }
