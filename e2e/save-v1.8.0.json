@@ -1,0 +1,318 @@
+{
+  "version": 9,
+  "seed": 42,
+  "savedAt": "",
+  "state": {
+    "geo": {
+      "rngState": 42,
+      "minute": 0,
+      "base": { "x": 8, "y": 4 },
+      "ufos": [],
+      "log": [],
+      "spawnChance": 0.03,
+      "maxUfos": 3,
+      "nextId": 1
+    },
+    "roster": {
+      "soldiers": [
+        {
+          "name": "Іван",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s1",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Олена",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 11,
+          "maxAp": 11,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s2",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Тарас",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s3",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Марія",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s4",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Богдан",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s5",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Софія",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s6",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        }
+      ],
+      "hired": 6,
+      "hospital": {},
+      "careers": {
+        "s1": {
+          "callsign": "Крук",
+          "bio": "Роки в диспетчерській метро — знає тунелі напам'ять.",
+          "xp": 5,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": "assault",
+          "branches": { "sergeant": "breakthrough" }
+        },
+        "s2": {
+          "callsign": "Шрам",
+          "bio": "Майстерня дронів на Подолі, поки не прийшли зонди.",
+          "xp": 9,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": "sniper",
+          "branches": { "sergeant": "sentinel", "veteran": "tactician" }
+        },
+        "s3": {
+          "callsign": "Іскра",
+          "bio": "Перший рій пережито в підвалі лікарні.",
+          "xp": 5,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": "medic",
+          "branches": { "sergeant": "rescuer" }
+        },
+        "s4": {
+          "callsign": "Тінь",
+          "bio": "Студентські роки — кібербезпека, тепер — фазові різаки.",
+          "xp": 2,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s5": {
+          "callsign": "Сокіл",
+          "bio": "З ночі першої посадки не пропускає жодного сигналу.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s6": {
+          "callsign": "Байт",
+          "bio": "Мисливство в Карпатах навчило чекати й не промахуватись.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        }
+      }
+    },
+    "econ": { "money": 300, "lastAllowanceDay": 0, "log": [] },
+    "intercept": {
+      "rngState": 42,
+      "fighters": [
+        {
+          "id": 1,
+          "region": "north",
+          "hp": 4,
+          "pos": { "x": 0, "y": 0 },
+          "status": "на базі",
+          "targetId": null,
+          "pilot": { "callsign": "Вектор", "downed": 0 }
+        }
+      ],
+      "ufoHp": {},
+      "activeUfoId": null,
+      "round": 0,
+      "log": []
+    },
+    "campaign": {
+      "status": "триває",
+      "preset": "норма",
+      "score": null,
+      "victoryDay": null,
+      "defeatDay": null,
+      "threat": 0,
+      "threatCursor": 0,
+      "regions": {
+        "west": { "trust": 100, "out": false },
+        "north": { "trust": 100, "out": false },
+        "east": { "trust": 100, "out": false },
+        "south": { "trust": 100, "out": false }
+      },
+      "trustCursor": 0,
+      "incidents": { "list": [], "nextId": 1, "day": 1 }
+    },
+    "hints": { "intercept": false, "mission": false, "repair": false, "evac": false },
+    "research": {
+      "scientists": [],
+      "hired": 0,
+      "slots": 2,
+      "active": [],
+      "completed": [],
+      "pool": 0,
+      "lastSalaryDay": 0,
+      "log": [],
+      "trophies": { "demon": 0, "hound": 0, "golem": 0, "eye": 0 }
+    },
+    "workshop": {
+      "queue": [],
+      "store": {
+        "medkit": 0,
+        "grenade": 0,
+        "optics": 0,
+        "armor": 0,
+        "gun-module": 0,
+        "armor-plates": 0,
+        "sensor-mast": 0,
+        "afterburner": 0,
+        "breach-charge": 0,
+        "shotgun": 0,
+        "sniper": 0,
+        "mg": 0,
+        "launcher": 0,
+        "jet": 0,
+        "scope": 0,
+        "mag": 0,
+        "long-barrel": 0,
+        "stim": 0,
+        "shield": 0,
+        "elixir": 0,
+        "light-armor": 0,
+        "jammer": 0,
+        "smoke": 0
+      },
+      "equipped": {},
+      "log": [],
+      "brew": []
+    },
+    "base": {
+      "places": [
+        { "kind": "lab", "level": 1 },
+        { "kind": "forge", "level": 1 },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "build": null,
+      "recruited": 0
+    },
+    "story": { "seen": ["start"], "queue": [{ "card": "start" }], "cursor": 0 }
+  }
+}

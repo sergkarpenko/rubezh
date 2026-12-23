@@ -23,6 +23,9 @@
 // п36.2 (Т.368, беклог 240 (а)): ще вікна «Збереження» (save), підвищення — роль (role) і спеціалізація (branch) зі
 // сейву слоту 2, екрани перемоги (victory) і поразки (defeat) зі сейву слоту 3; слоти 1–3 браузера знімків
 // перезаписуються.
+// п73.6 (Т.697): у вікні підвищення обирається «Рунник» (знімок спеціалізацій — з його значками), бій — тією самою
+// партією: ще зведений «Оберіг» із рамками цілей (battle-ward-aim) і бульбашка на собі (battle-ward). Спеціалізація —
+// перша в переліку, «Бастіон», тож «поглинає 6» на цих знімках — не помилка.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -240,7 +243,7 @@ for (const win of windows) {
     role.state.roster.soldiers[0]!.kills = 5;
     localStorage.setItem('rubezh.save.2', JSON.stringify(role));
   });
-  // вікно підвищення: спершу роль, потім спеціалізація (п22.3); далі — назад до партії слоту 1
+  // вікно підвищення: спершу роль, потім спеціалізація (п22.3); далі місія й бій — цією партією (слот 2)
   const load = async (slot: number): Promise<void> => {
     await p.locator('#btn-menu').click();
     await p.locator('#btn-menu-save').click();
@@ -249,13 +252,12 @@ for (const win of windows) {
   await load(2);
   if (await p.locator('#role-dialog').isVisible()) {
     await snap('role');
-    await p.locator('#role-dialog .role-pick').first().click();
+    await p.locator('#btn-role-runesmith').click();
     if (await p.locator('#role-dialog').isVisible()) {
       await snap('branch');
       await p.locator('#role-dialog .role-pick').first().click();
     } else problems.push(`${key}: після вибору ролі вікна спеціалізації немає — знімка branch немає`);
   } else problems.push(`${key}: вікна підвищення немає — знімків role і branch немає`);
-  await load(1);
   // перша місія сіду: тіки до кнопки місії, вікно спорядження, бій
   await clickIfVisible(p, '#geo-tab-map'); // п28.2: старти — панель «Операції» під мапою (на смузі — вкладка «Мапа»)
   const m = p.locator('#ops button.mission').first();
@@ -267,6 +269,16 @@ for (const win of windows) {
     await p.waitForTimeout(700);
     await snap('battle'); // з першою карткою навчання «Вибір бійця» (ADR-0204), якщо навчання увімкнено
     if (await clickIfVisible(p, '#btn-tut-skip')) await snap('battle-clean'); // «Пропустити навчання» — поле без картки
+    // п73.6: «Оберіг» рунника (перший боєць) — рамки цілей, далі два тапи по власній картці
+    const card = p.locator('#bsquad .sq-card').first();
+    await card.click();
+    if (await clickIfVisible(p, '#btn-role:not([disabled])')) {
+      await snap('battle-ward-aim');
+      await card.click();
+      await card.click();
+      await p.waitForTimeout(700); // анімація появи бульбашки догоряє
+      await snap('battle-ward');
+    } else problems.push(`${key}: плитки «Оберіг» у бою немає — знімків battle-ward-* немає`);
   } else problems.push(`${key}: за 200 тіків (сід 42) кнопки місії немає — знімків бою немає`);
   // п36.2 (Т.368, беклог 240 (а)): екрани перемоги й поразки — сейвом зі слоту 3 у новій партії (поверх екрана
   // меню вже не відкрити, тож кожен — зі свіжого завантаження сторінки)
