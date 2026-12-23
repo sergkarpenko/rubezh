@@ -68,6 +68,9 @@ download() {
 }
 
 from_apt() {
+    if ls "$DIR"/*.deb > /dev/null 2>&1; then
+        echo '::warning::Кеш шрифтів e2e не підійшов — качаю через apt; змініть ключ кешу в ci.yml і main-test.yml (ADR-0342)'
+    fi
     # кеш, що не підійшов, не лишати: інакше він збережеться разом із новими пакунками
     rm -rf "$DIR"
     mkdir -p "$DIR/partial"
@@ -103,7 +106,12 @@ browser() {
 # Шрифти, яких просить Playwright, а в системі їх немає: перелік $FONTS відстав від нього.
 # dry-run називає й пакунки, для яких є лише новіша версія, — встановлені відсіває missing.
 extra_fonts() {
-    asked="$(npx playwright install-deps --dry-run chromium 2>&1 | grep -oE '(^|[^a-z0-9-])x?fonts-[a-z0-9-]+' | sed 's/^[^a-z]*//' | sort -u || true)"
+    said="$(npx playwright install-deps --dry-run chromium 2>&1 || true)"
+    case "$said" in
+    *'All system dependencies are installed'* | *'Missing system dependencies'*) ;;
+    *) fail "Playwright не назвав своїх пакунків (ADR-0342): $said" || return 1 ;;
+    esac
+    asked="$(printf '%s\n' "$said" | grep -oE '(^|[^a-z0-9-])x?fonts-[a-z0-9-]+' | sed 's/^[^a-z]*//' | sort -u || true)"
     # shellcheck disable=SC2086
     missing $asked
 }
@@ -121,7 +129,7 @@ libraries() {
 all() {
     browser || return 1
     fonts || return 1
-    extra="$(extra_fonts)"
+    extra="$(extra_fonts)" || return 1
     [ -z "$extra" ] || fail "Playwright просить шрифти поза переліком скрипта: $(printf %s "$extra" | tr "\n" " ") (ADR-0342)" || return 1
     libraries
 }
@@ -135,13 +143,18 @@ self_test() {
     FAILED=0
     mkdir "$tmp/bin"
     # Заглушки: стан — файли в $S. $S/installed — пакунки в системі; $S/calls — виклики;
-    # $S/slow — скільки ще завантажень apt «висить»; $S/bad — кеш не ставиться.
+    # $S/slow — скільки ще завантажень apt «висить»; $S/bad — кеш не ставиться; $S/lost — пакунок, який apt
+    # «поставив», а його немає; $S/nocdn — браузер не качається; $S/limits — межі часу в порядку викликів.
+    # «Зависання» без timeout пише в calls «forever»: зняту межу часу видно.
     cat > "$tmp/bin/stub" << 'STUB'
 #!/bin/sh
 cmd="$(basename "$0")"
 case "$cmd" in
 id) echo 0 ;;
-timeout) shift 3 && exec "$@" ;;
+timeout)
+    echo "$3" >> "$S/limits"
+    shift 3
+    LIMITED=1 exec "$@" ;;
 dpkg-query)
     for p in "$@"; do :; done
     grep -qx "$p" "$S/installed" && echo 'install ok installed' ;;
@@ -164,19 +177,21 @@ apt-get)
         slow="$(cat "$S/slow")"
         if [ "$slow" -gt 0 ]; then
             echo $((slow - 1)) > "$S/slow"
-            echo hang >> "$S/calls"
+            if [ -n "${LIMITED:-}" ]; then echo hang; else echo forever; fi >> "$S/calls"
             exit 124
         fi
         echo download >> "$S/calls"
         for p in $pk; do echo deb > "$dir/$p.deb"; done
     else
         echo install >> "$S/calls"
-        for p in $pk; do [ ! -e "$dir/$p.deb" ] || echo "$p" >> "$S/installed"; done
+        for p in $pk; do [ ! -e "$dir/$p.deb" ] || [ "$p" = "$(cat "$S/lost")" ] || echo "$p" >> "$S/installed"; done
     fi ;;
 npx)
     case "$*" in
     *--dry-run*) cat "$S/dry" ;;
-    *) echo "$2 $3" >> "$S/calls" ;;
+    *)
+        echo "$2 $3" >> "$S/calls"
+        [ "$2" != install ] || [ ! -e "$S/nocdn" ] || exit 1 ;;
     esac ;;
 ldd) cat "$S/ldd" ;;
 esac
@@ -189,14 +204,14 @@ STUB
         rm -rf "$tmp/s" && mkdir -p "$tmp/s/fonts" "$tmp/s/pw"
         S="$tmp/s"
         export S
-        : > "$S/installed" && : > "$S/calls" && : > "$S/ldd" && echo 0 > "$S/slow"
+        : > "$S/installed" && : > "$S/calls" && : > "$S/ldd" && : > "$S/lost" && : > "$S/limits" && echo 0 > "$S/slow"
         echo 'All system dependencies are installed.' > "$S/dry"
         echo x > "$S/pw/chrome"
         printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\n' > "$S/mirrors"
         eval "$5"
         code=0
         # shellcheck disable=SC2086
-        env PATH="$tmp/bin:$PATH" E2E_FONTS_DIR="$S/fonts" E2E_APT_MIRRORS="$S/mirrors" PLAYWRIGHT_BROWSERS_PATH="$S/pw" \
+        env -u E2E_APT_LIMIT -u E2E_BROWSER_LIMIT PATH="$tmp/bin:$PATH" E2E_FONTS_DIR="$S/fonts" E2E_APT_MIRRORS="$S/mirrors" PLAYWRIGHT_BROWSERS_PATH="$S/pw" \
             sh "$self" $4 > "$S/out" 2>&1 || code=$?
         got="$(tr '\n' ' ' < "$S/calls" | sed 's/ $//')"
         if [ "$code" = "$2" ] && [ "$got" = "$3" ]; then
@@ -219,7 +234,13 @@ STUB
     case_ 'одне зависання — повтор' 0 'update hang update download install' --fonts 'echo 1 > "$S/slow"'
     expect 'друга спроба — без azure, інше дзеркало лишилось' '! grep -q azure "$S/mirrors" && grep -q "https://archive" "$S/mirrors"'
     case_ 'три зависання — помилка' 1 'update hang update hang update hang' --fonts 'echo 3 > "$S/slow"'
+    expect 'межа 60 с — на кожному update і завантаженні' '[ "$(tr "\n" " " < "$S/limits")" = "60 60 60 60 60 60 " ]'
+    case_ 'три зависання в повному режимі — помилка' 1 'install chromium update hang update hang update hang' '' 'echo 3 > "$S/slow"'
+    expect 'межа 180 с — на браузері' '[ "$(head -1 "$S/limits")" = 180 ]'
+    case_ 'браузер не качається — три спроби й помилка' 1 'install chromium install chromium install chromium' '' ': > "$S/nocdn"'
+    case_ 'apt упорався, а пакунка немає — помилка' 1 'update download install' --fonts 'echo fonts-unifont > "$S/lost"'
     case_ 'битий кеш — apt' 0 'dpkg update download install' --fonts "$cached; : > \"\$S/bad\"; echo x > \"\$S/fonts/old.deb\""
+    expect 'про кеш, що не підійшов, є попередження' 'grep -q "^::warning::" "$S/out"'
     expect 'битий кеш не лишився' '[ ! -e "$S/fonts/old.deb" ]'
     case_ 'неповний кеш — решта через apt' 0 'dpkg update download install' --fonts 'echo deb > "$S/fonts/fonts-unifont.deb"'
     case_ 'лише azure в переліку — лишається' 0 'update hang update download install' --fonts \
@@ -227,6 +248,8 @@ STUB
     expect 'перелік дзеркал не порожній' 'grep -q azure "$S/mirrors"'
     case_ 'Playwright просить новий шрифт — помилка' 1 'install chromium dpkg' '' \
         "$cached; printf 'Missing system dependencies (1):\n  fonts-new-one\n' > \"\$S/dry\""
+    case_ 'dry-run упав — помилка, а не тихий пропуск' 1 'install chromium dpkg' '' \
+        "$cached; echo \"Error: 'apt-get install -s' exited with code 100\" > \"\$S/dry\""
     case_ 'новіша версія встановленого шрифту в dry-run — не помилка' 0 'install chromium dpkg' '' \
         "$cached; printf 'Missing system dependencies (1):\n  fonts-unifont\n' > \"\$S/dry\""
     case_ 'оновлення бібліотеки в dry-run — не помилка' 0 'install chromium dpkg' '' \

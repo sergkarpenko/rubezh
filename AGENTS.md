@@ -196,7 +196,7 @@ npm run lint && npm run format:check && npm run knip   # лінт з прави�
 # Без браузера Playwright: E2E_CHROME=/шлях/до/chrome npm run test:e2e
 npm run test:e2e
 node scripts/agents-docs-check.mjs          # після правки docs/agents/
-# typedoc (npm run docs, ADR-0016) — крок джоби test у CI; exact-байти перевіряє хук pre-commit — окремо не запускати
+# typedoc (npm run docs, ADR-0016) — крок джоби static у CI; exact-байти перевіряє хук pre-commit — окремо не запускати
 ```
 
 ### 3. Завершення сесії (ADR-0028: гілка + PR, merge в main)

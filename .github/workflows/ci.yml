@@ -213,7 +213,7 @@ jobs:
         id: image
         if: steps.scope.outputs.level == 'full'
         run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6 # ТИМЧАСОВО: проба Т.700 — кеш цього PR для другого прогону
+      - uses: actions/cache/restore@v6
         if: steps.scope.outputs.level == 'full'
         with:
           path: ~/.cache/e2e-fonts
@@ -223,6 +223,11 @@ jobs:
         run: |
           sh scripts/e2e-chromium.sh --self-test
           sh scripts/e2e-chromium.sh
+      - uses: actions/cache/save@v6 # ТИМЧАСОВО: проба Т.700 — кеш цього PR для наступного прогону
+        if: steps.scope.outputs.level == 'full' && matrix.shard == 1
+        with:
+          path: ~/.cache/e2e-fonts
+          key: e2e-fonts-${{ steps.image.outputs.os }}-${{ hashFiles('scripts/e2e-chromium.sh') }}
       - name: ТИМЧАСОВО — проба шрифтів (Т.700)
         if: steps.scope.outputs.level == 'full'
         run: |
@@ -241,7 +246,8 @@ jobs:
             const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
             const r = await p.evaluate(() => {
               const s = document.getElementById('s').getBoundingClientRect();
-              return [s.width.toFixed(2), s.height.toFixed(2)];
+              const d = document.getElementById('d').getBoundingClientRect();
+              return [s.width.toFixed(2), s.height.toFixed(2), d.height.toFixed(2)];
             });
             console.log('PROBE', c, fonts.map((f) => f.familyName).join('+'), ...r);
           }
