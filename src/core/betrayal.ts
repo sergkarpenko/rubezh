@@ -208,7 +208,7 @@ export function betrayalFinaleOpen(party: Pick<Party, 'campaign' | 'geo'>): bool
 }
 
 /** Наслідки фіналу. Перемога — «перемога», четвертий рядок рахунку, 'betrayal_victory'; поразка (і евакуація) —
- *  'betrayal_finale_lost' (+20 загрози; «складний» — +10, число несе подія, тож старі сейви й журнал не міняються)
+ *  'betrayal_finale_lost' (+20 загрози; «складний» — +15, до п73.5 — +10; число несе подія, тож старі сейви й журнал не міняються)
  *  і повтор через добу. */
 export function completeBetrayalFinale(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано'): void {
   if (!betrayalFinaleOpen(party)) throw new Error('Фінал «Зірвати ритуал» зараз недоступний');

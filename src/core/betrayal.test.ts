@@ -282,6 +282,18 @@ describe('betrayal: betrayal', () => {
       tick(pending);
       expect(pending.campaign.threat - before).toBe(15);
     });
+
+    // п73.5 (Т.696, ADR-0343, EARS 3): сейв «складного» v1.7.0–v1.8.0 — у події записано +10, нове число її не міняє
+    it('старий сейв «складного» з подією «+10», ще не врахованою: загроза — рівно +10, запис той самий', () => {
+      const p = exposed('складний');
+      tick(p);
+      const lost = { type: 'betrayal_finale_lost', threat: 10, minute: p.geo.minute } as const;
+      p.geo.log.push({ ...lost });
+      const pending = deserializeParty(serializeParty(p));
+      tick(pending);
+      expect(pending.campaign.threat - p.campaign.threat).toBe(10);
+      expect(pending.geo.log.filter((e) => e.type === 'betrayal_finale_lost')).toEqual([lost]);
+    });
   });
 
   describe('п36.6: аудит — крайні випадки', () => {
