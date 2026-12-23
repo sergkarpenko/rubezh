@@ -207,4 +207,5 @@ const BEYOND_5: string[] = [
 const MAPS_200 = '963eadef';
 // п70.3 (Т.668, ADR-0333): друга й третя вилазки й фінал — загроза з 24, у пулі Ткач
 const SORTIES_3: string[] = ['071daedb', 'c9ea370f', '561856c1'];
-const FINALE = '2cad36ea';
+// п73.5 (Т.696, ADR-0343): біля Аватара 7 супровідників — фінал оновлено
+const FINALE = 'ba451abb';

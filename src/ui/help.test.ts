@@ -463,7 +463,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
 
   it('аудит PR #597: літерали README про сюжет і другу мету — числа ядра (README будується не з констант)', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
-    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 9, 10, 20, 2]); // п37.5: 9; п30.6; п32.5: супровід «Серця» «норми» — 8
+    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 10, 10, 20, 2]); // п73.5: 10; п37.5: 9; п30.6; п32.5: супровід «Серця» «норми» — 8
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
     // п36.7: 6 карток «Зради в місті» README опише з релізом ч.2 (п36.10)
     expect(STORY_CARDS.filter((c) => !BETRAYAL_STORY.includes(c.id) && !SIEGE_STORY.includes(c.id)).length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
@@ -532,8 +532,8 @@ describe('п27.8: вкладка «Сюжет»', () => {
       'Диверсія — із загрози 20: три заряди в кутах, кожен коштує 2 AP на його клітинці. Після третього лишається 5 ходів до вибуху, і хто поза зоною висадки, гине. Перемога — евакуюватись після третього заряду.'
     );
     // README будується не з констант — його літерали третьої мети
-    expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 6]);
-    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 6, складний: 7 }); // п70.5: README — «6 ворогів (на «легкому» — 5, на «складному» — 7; …)»
+    expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 7]);
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 7, складний: 8 }); // п73.5: README — «7 ворогів (на «легкому» — 5, на «складному» — 8; …)»
     expect([a.hp, a.armor, VOICE_EVERY, VOICE_DAMAGE, THREAT_HEART_LOST, THREAT_BATTLE_LOST]).toEqual([60, 2, 3, 2, 20, 10]);
     help.close();
   });
