@@ -42,3 +42,23 @@ jobs:
         with:
           files: dist/coverage/coverage-final.json
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  # ADR-0342 (#1200): кеш шрифтів e2e. Кеш прогону PR видно лише цьому PR, а кеш main — усім,
+  # тож наповнює його main; є — джоба нічого не качає. Ключ — як у ci.yml, джоба e2e-shard.
+  # Невдача (повільне дзеркало) main не червонить: PR без кешу качає шрифти сам.
+  e2e-fonts:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Версія образу раннера
+        id: image
+        run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: ~/.cache/e2e-fonts
+          key: e2e-fonts-${{ steps.image.outputs.os }}-${{ hashFiles('scripts/e2e-chromium.sh') }}
+      - name: Шрифти e2e
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sh scripts/e2e-chromium.sh --fonts

@@ -9,7 +9,8 @@
 #   full  — усе інше (код гри, тести, e2e, ассети, конфігурація, .github/):
 #           повний набір перевірок.
 # Файл тестів (*.test.*, *.spec.*) будь-де, сам цей скрипт, scripts/pr-class.sh,
-# scripts/e2e-shard.mjs (розклад шардів e2e — його перевіряє лише джоба e2e, ADR-0306),
+# scripts/e2e-shard.mjs і scripts/e2e-chromium.sh (розклад шардів e2e, браузер і шрифти — їх
+# перевіряє лише джоба e2e, ADR-0306, ADR-0342),
 # символьне посилання, підмодуль і порожній диф — full (сумнів = full).
 #
 # «Легка зміна» (ADR-0146) — рівень не full і клас auto за scripts/pr-class.sh:
@@ -32,7 +33,7 @@ TAB="$(printf '\t')"
 file_level() {
     case "$1" in
         *.test.* | *.spec.*) echo full ;;
-        scripts/ci-scope.sh | scripts/pr-class.sh | scripts/e2e-shard.mjs) echo full ;;
+        scripts/ci-scope.sh | scripts/pr-class.sh | scripts/e2e-shard.mjs | scripts/e2e-chromium.sh) echo full ;;
         docs/adr-index.md) echo tools ;;
         docs/*) echo docs ;;
         scripts/*) echo tools ;;
@@ -93,6 +94,7 @@ self_test() {
         'docs/a.md docs' 'docs/adr/0001-x.md docs' 'docs/adr-index.md tools' 'docs/reports/t1/x.py docs' \
         'docs/x.test.ts full' 'scripts/a.ts tools' 'scripts/assets/b.py tools' \
         'scripts/x.spec.mjs full' 'scripts/ci-scope.sh full' 'scripts/pr-class.sh full' 'scripts/e2e-shard.mjs full' \
+        'scripts/e2e-chromium.sh full' \
         'AGENTS.md tools' 'README.md tools' 'src/README.md full' 'src/core/a.ts full' \
         'src/core/a.test.ts full' 'e2e/a.scenario.ts full' 'package.json full' \
         '.github/workflows/ci.yml full' 'assets/a.png full' 'index.html full' 'docsx/a.md full'; do
