@@ -1,0 +1,28 @@
+{
+  "career": {
+    "runesmith": {
+      "sheet": 4,
+      "quadrant": 0,
+      "size": [
+        101,
+        120
+      ]
+    },
+    "bastion": {
+      "sheet": 4,
+      "quadrant": 1,
+      "size": [
+        96,
+        120
+      ]
+    },
+    "keeper": {
+      "sheet": 4,
+      "quadrant": 2,
+      "size": [
+        117,
+        120
+      ]
+    }
+  }
+}

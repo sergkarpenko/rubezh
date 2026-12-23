@@ -379,9 +379,10 @@ const CAREER_CELLS = [
   'rescuer',
   'hardened',
   'tactician',
+  'runesmith',
+  'bastion',
+  'keeper',
 ];
-// п73.3 (ADR-0340 п. 20): до аркуша п73.4 — заглушка кодом (svg) у тій самій рамці
-const CAREER_STUBS = ['runesmith', 'bastion', 'keeper'];
 
 // Значки вікна підвищення: видимий розмір рамки й самої картинки (`.career-pic > i`) та декодований аркуш.
 async function checkPromotion(page: Page, win: Win, label: string): Promise<void> {
@@ -407,7 +408,6 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
             img.src = url;
             await img.decode();
           }
-          const svg = i.querySelector('svg')?.getBoundingClientRect();
           const pr = pic.getBoundingClientRect();
           const ir = i.getBoundingClientRect();
           out.push({
@@ -415,11 +415,10 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
             pic: [pr.width, pr.height],
             i: [ir.width, ir.height],
             visible: cs.visibility === 'visible' && cs.opacity !== '0',
-            // аркуш 11 клітинок в один ряд, зсув — на клітинку значка
+            // аркуш 14 клітинок в один ряд, зсув — на клітинку значка
             sheet: [cs.backgroundSize, cs.backgroundPosition],
             inside: ir.left >= pr.left && ir.right <= pr.right && ir.top >= pr.top && ir.bottom <= pr.bottom,
             atlas: [img.naturalWidth, img.naturalHeight],
-            stub: svg === undefined ? null : [svg.width, svg.height],
             words: [b.querySelector<HTMLElement>('b')!, b.querySelector<HTMLElement>('.meta')!].map((e) =>
               getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height > 0 ? e.textContent!.trim() : ''
             ),
@@ -433,11 +432,11 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
         expect(p.pic, `${what}: рамка`).toEqual([picPx, picPx]);
         expect(p.i, `${what}: видимий розмір картинки`).toEqual([iPx, iPx]);
         expect(p.visible && p.inside, `${what}: картинка видна в рамці`).toBe(true);
-        if (CAREER_STUBS.includes(p.id)) expect(p.stub, `${what}: заглушка на весь малюнок`).toEqual([iPx, iPx]);
-        else {
-          expect(p.atlas, `${what}: аркуш 11 клітинок`).toEqual([1408, 128]);
-          expect(p.sheet, `${what}: клітинка аркуша`).toEqual(['1100% 100%', `${CAREER_CELLS.indexOf(p.id) * 10}% 0px`]);
-        }
+        expect(p.atlas, `${what}: аркуш 14 клітинок`).toEqual([1792, 128]);
+        const [size, pos] = p.sheet;
+        expect(size, `${what}: клітинка аркуша`).toBe('1400% 100%');
+        expect(pos, `${what}: зсув аркуша`).toMatch(/^[\d.]+% 0px$/);
+        expect(parseFloat(pos!), `${what}: зсув аркуша`).toBeCloseTo((CAREER_CELLS.indexOf(p.id) * 100) / 13, 2);
         for (const word of p.words) expect(word, `${what}: назва й опис лишаються`).not.toBe('');
         seen.add(p.id);
       }
