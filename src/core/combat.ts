@@ -2090,14 +2090,21 @@ export function fieldAid(state: GameState, medicId: string, targetId: string): H
 
 // «Оберіг» рунника (п73.2, ADR-0340 п. 2–6): 2 AP, на себе чи живого свого не далі CAST_RANGE (Чебишев), лінія огляду не
 // потрібна; поглинання — чинне `wardAbsorb`. Не чари Заклинача: «один активний» не діє, `wardBy` — id рунника. Без RNG.
+// п73.3: правило цілі — окремо: ті самі відмови дають рамки цілей на полі й підказка тапу; null — ціль годиться.
+export function roleWardTargetRule(u: Unit, t: Unit): RuleRef | null {
+  if (!t.alive) return ruleRef('target.dead');
+  if (t.side !== u.side) return ruleRef('ward.own');
+  if (t.objective) return ruleRef('ward.generator');
+  if (distance(u.pos, t.pos) > CAST_RANGE) return ruleRef('ward.range', { n: CAST_RANGE });
+  if ((t.ward ?? 0) > 0) return ruleRef('ward.has');
+  return null;
+}
+
 export function castRoleWard(state: GameState, runesmithId: string, targetId: string): void {
   const { u, slot } = requireRole(state, runesmithId, 'runesmith');
   const t = getUnit(state, targetId);
-  if (!t.alive) throw new RuleError('target.dead');
-  if (t.side !== u.side) throw new RuleError('ward.own');
-  if (t.objective) throw new RuleError('ward.generator');
-  if (distance(u.pos, t.pos) > CAST_RANGE) throw new RuleError('ward.range', { n: CAST_RANGE });
-  if ((t.ward ?? 0) > 0) throw new RuleError('ward.has');
+  const block = roleWardTargetRule(u, t);
+  if (block !== null) throw new RuleError(block.code, block.params);
   const amount = wardAmount(slot.spec);
   t.ward = amount;
   t.wardBy = u.id;

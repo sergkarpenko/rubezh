@@ -103,7 +103,7 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'role.reason.ap': 'low AP',
   'role.reason.other': 'unavailable',
   'role.tile': 'Role',
-  'role.hint': 'Role action — once per battle (Rescuer — twice) · key R',
+  'role.hint': 'Role action — once per battle (Rescuer and Keeper — twice) · key R',
   'role.hintNoRole': ' — the operative has no role',
   'role.tileHint': '{ap} AP · {action}: {desc}{times} · key R',
   'role.twice': ' · twice per battle',

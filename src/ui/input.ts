@@ -22,6 +22,11 @@ import {
   endTurn,
   evacuate,
   fieldAid,
+  castRoleWard,
+  roleWardTargetRule,
+  wardAmount,
+  CAST_RANGE,
+  ROLE_WARD_AP_COST,
   plantBlock,
   plantCharge,
   pickShard,
@@ -64,10 +69,10 @@ import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
 import { t } from './i18n';
 import { broodEffectText, broodText, unitNameText, weaponNameText } from './core-names';
-import { roleDesc, sniperDesc } from './roles';
+import { sniperDesc } from './roles';
 import { errorText, ruleUiText } from './rule-text';
 import { byGender } from './text';
-import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
+import { aimsOwn, evacBlockReason, jetDir, roleArmed, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { objectiveOf } from '../core/objective';
 
@@ -274,15 +279,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
     // П11.6: у зведеному режимі гелю клік по СОЮЗНИКУ — ціль лікування
     // (тап-тап), а не вибір солдата; вибір у цьому режимі — лише через Esc.
-    // п16.4: «Польова допомога» медика зведена — так само (ціль за правилом гелю)
+    // п16.4: «Польова допомога» медика зведена — так само (ціль за правилом гелю); п73.3 — і «Оберіг» рунника
     // п29.4 (ADR-0238): генератор «Оборони» не вибирається — лише його стан
-    if (u && u.objective === true && ui.itemMode !== 'medkit' && ui.itemMode !== 'aid') {
+    if (u && u.objective === true && !aimsOwn(ui.itemMode)) {
       const turns = objectiveOf(st, 'defense')?.turns ?? 0;
       battle.binfo(t('in.generator', { name: unitNameText(u.name), hp: u.hp, maxHp: u.maxHp, turns, turn: st.turn }));
       deps.renderAll();
       return;
     }
-    if (u && u.side === 'player' && ui.itemMode !== 'medkit' && ui.itemMode !== 'aid') {
+    if (u && u.side === 'player' && !aimsOwn(ui.itemMode)) {
       selectOwn(u);
       return;
     }
@@ -303,6 +308,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
     if (ui.itemMode === 'medkit' || ui.itemMode === 'aid') {
       clickHeal(st, sel, cell);
+      return;
+    }
+    if (ui.itemMode === 'ward') {
+      clickWard(st, sel, cell, u);
       return;
     }
     if (ui.itemMode === 'grenade') {
@@ -404,6 +413,39 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       deps.renderAll();
     }
     return;
+  }
+
+  // п73.3 (ADR-0340 п. 2–6, 18): «Оберіг» рунника — тап-тап по собі чи своєму; відмова цілі — кодом ядра, режим лишається.
+  // Демон у тумані для вводу не існує — клітинка порожня (ADR-0081)
+  function clickWard(st: GameState, sel: Unit, cell: Vec2, u: Unit | undefined): void {
+    const tg = u !== undefined && (u.side === 'player' || battle.visibleCells().has(cell.x + ',' + cell.y)) ? u : undefined;
+    if (tg === undefined) {
+      battle.binfo(t('in.ward.pick', { r: CAST_RANGE }));
+      return;
+    }
+    const block = roleWardTargetRule(sel, tg);
+    if (block !== null) {
+      battle.binfo('✗ ' + ruleUiText(block));
+      return;
+    }
+    const n = wardAmount(st.roles?.[sel.id]?.spec);
+    if (!sameCell(ui.tapCell, cell)) {
+      ui.tapCell = cell;
+      battle.binfo(t('in.ward.confirm', { name: unitNameText(tg.name), hp: tg.hp, maxHp: tg.maxHp, n, ap: ROLE_WARD_AP_COST }));
+      battle.renderBattle();
+      return;
+    }
+    ui.itemMode = null;
+    ui.tapCell = null;
+    try {
+      const prevLen = st.log.length;
+      castRoleWard(st, sel.id, tg.id);
+      battle.enqueueAnims(prevLen);
+      battle.binfo(t('in.ward.done', { name: unitNameText(sel.name), target: unitNameText(tg.name), n, ap: sel.ap, maxAp: sel.maxAp }));
+    } catch (e) {
+      battle.binfo('✗ ' + errorText(e));
+    }
+    deps.renderAll();
   }
 
   // П11.6 (ADR-0058): граната — епіцентр у будь-якій клітинці (юніт не потрібен),
@@ -830,7 +872,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
     ui.fireMode = mode;
-    if (ui.itemMode === 'precise') ui.itemMode = null; // п16.4: звичайний режим замість «Точного пострілу»
+    // п16.4: звичайний режим замість «Точного пострілу»; п73.3 (аудит PR #1197) — і замість «Оберегу», допомоги, гелю чи
+    // гранати: інакше світяться дві плитки, а тап по демону йде в стару дію, не в постріл
+    ui.itemMode = null;
     ui.tapCell = null; // П6.14: нове зведення — ціль обираємо заново (тап-тап з нуля)
     ui.aimCell = null;
     // п20.5 (кандидат 202 а; рішення власника «А. Прибрати шанс»): шанс без цілі — без укриття, тож у рядку його немає
@@ -839,7 +883,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   }
 
   // п16.4 (ADR-0147 п. 3, 11; рішення власника «А»): плитка «Роль» і клавіша R — дія ролі вибраного.
-  // «Ривок» — одразу; «Точний постріл» і «Польова допомога» зводяться, далі тап-тап по цілі.
+  // «Ривок» — одразу; «Точний постріл», «Польова допомога» й «Оберіг» (п73.3) зводяться, далі тап-тап по цілі.
   // Недоступна дія — причина з roleActionRule ядра (EARS 6), без винятку.
   function useRole(): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
@@ -874,11 +918,6 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       deps.renderAll();
       return;
     }
-    // п73.2: ролі ще не вибрати (кнопка — п73.3), тож плитка лише описує дію; режим цілі `ward` — п73.3 (ADR-0340 п. 18)
-    if (role === 'runesmith') {
-      battle.binfo(roleDesc(role, st.roles?.[sel.id]?.spec));
-      return;
-    }
     ui.tapCell = null;
     ui.aimCell = null;
     if (role === 'sniper') {
@@ -886,6 +925,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.itemMode = 'precise';
       // п20.5: як рядок зведення режиму (рішення власника «А. Прибрати шанс») — шанс лише біля цілі, з укриттям
       battle.binfo(t('in.role.precise', { desc: sniperDesc(st.roles?.[sel.id]?.spec) }));
+    } else if (role === 'runesmith') {
+      ui.fireMode = null;
+      ui.itemMode = 'ward'; // п73.3 (ADR-0340 п. 18)
+      battle.binfo(t('in.role.ward', { r: CAST_RANGE, n: wardAmount(st.roles?.[sel.id]?.spec), ap: ROLE_WARD_AP_COST }));
     } else {
       ui.fireMode = null;
       ui.itemMode = 'aid';
@@ -1059,7 +1102,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     if (ui.fireMode !== null || ui.itemMode !== null) {
       const wasFire = ui.fireMode !== null;
-      const wasRole = ui.itemMode === 'precise' || ui.itemMode === 'aid'; // п16.4
+      const wasRole = roleArmed(ui.itemMode); // п16.4
       ui.fireMode = null;
       ui.itemMode = null;
       ui.tapCell = null;

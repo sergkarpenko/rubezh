@@ -87,8 +87,8 @@ export function sniperDesc(spec?: RoleSpec): string {
   return t('role.preciseDesc', { mult: num(preciseMult(spec)), ap: PRECISE_AP_COST });
 }
 
-// Кнопки вікна й значки розвилки; рунник — з п73.3 (ADR-0340, «Наслідки»)
-const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic'];
+// Кнопки вікна й значки розвилки (порядок — ADR-0340 п. 11)
+const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic', 'runesmith'];
 
 // Шеврон звання кодом (ADR-0147 п. 6): 1–4 смужки за званням 0–3; підпис — aria-label.
 export function chevronHtml(rank: number): string {
@@ -117,7 +117,7 @@ function chosenBranch(career: SoldierCareer, rank: number): string | null {
 }
 
 // Варіанти розвилки звання з ефектом: «Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1».
-// п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — три значки дій ролей; рядок «роль — » штурмовик · …» дослівно —
+// п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — значки дій ролей; рядок «роль — » штурмовик · …» дослівно —
 // aria-label і title групи, слово ролі — title значка.
 const roleForkText = (): string => t('role.fork', { list: ROLE_ORDER.map(roleShort).join(' · ') });
 
@@ -189,7 +189,7 @@ export function roleDialogTitle(career: SoldierCareer): string {
 const pickHtml = (id: BattleRole | CareerBranch, name: string, desc: string): string =>
   careerPicHtml(id) + '<span class="role-pick-text"><b>' + name + '</b><span class="meta">' + desc + '</span></span>';
 
-// Вміст вікна вибору ролі: заголовок, примітка, три кнопки «Роль — «Дія»» з описом.
+// Вміст вікна вибору ролі: заголовок, примітка, чотири кнопки «Роль — «Дія»» з описом.
 export function roleDialogHtml(career: SoldierCareer): string {
   return (
     '<div class="panel screen-dialog"><h2 id="role-dialog-title" tabindex="-1">' +
@@ -279,7 +279,7 @@ export function roleTileView(state: GameState, selId: string | null): RoleTileVi
     ap: info.ap,
     action: info.action,
     desc: roleDesc(role, spec),
-    times: t(spec === 'rescuer' ? 'role.twice' : 'role.once'),
+    times: t(spec === 'rescuer' || spec === 'keeper' ? 'role.twice' : 'role.once'),
   });
   const block = roleActionRule(state, selId, role);
   return {

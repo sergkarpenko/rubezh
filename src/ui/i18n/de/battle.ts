@@ -103,7 +103,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'role.reason.ap': 'zu wenig AP',
   'role.reason.other': 'gesperrt',
   'role.tile': 'Rolle',
-  'role.hint': 'Rollenaktion — einmal pro Kampf (Retter — zweimal) · Taste R',
+  'role.hint': 'Rollenaktion — einmal pro Kampf (Retter und Hüter — zweimal) · Taste R',
   'role.hintNoRole': ' — der Agent hat keine Rolle',
   'role.tileHint': '{ap} AP · {action}: {desc}{times} · Taste R',
   'role.twice': ' · zweimal pro Kampf',

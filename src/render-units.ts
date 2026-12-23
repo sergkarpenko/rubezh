@@ -237,7 +237,7 @@ export interface UnitSpriteView extends UnitSprite {
   // п26.5 (ADR-0217; ADR-0213 п. 19): наміри видимого ворога — око (дозор), стрілка (відступає); обидва — двома
   // значками згори вниз; без поля чи порожньо — значків немає
   intent?: readonly ('watch' | 'retreat')[];
-  ward?: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача — скільки шкоди ще поглине (бульбашка і число)
+  ward?: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача чи рунника (п73.3) — скільки шкоди ще поглине (бульбашка і число)
   boss?: boolean; // п29.5 (ADR-0239): бос — подвійна золота рамка під ногами
   shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
   jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
@@ -970,6 +970,7 @@ export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVi
     if (u.hp <= 0 || !drawMissionObject(ctx, 'generator', u.cx, u.cy)) drawGeneratorSprite(ctx, u); // п29.6
   } else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? SOLDIER_STEP : SOLDIER_STAND, u.cx, u.cy, SPRITE_SCALE);
+  drawWard(ctx, u); // п73.3 (ADR-0340 п. 12): «Оберіг» рунника
   if (u.overwatch) drawOverwatchMarker(ctx, u);
   drawHpBadge(ctx, u); // П14.4: смуга HP + число у кутковій зоні (читабельність)
   if (u.selected) drawSelectionBrackets(ctx, u.cx, u.cy);
@@ -1068,11 +1069,14 @@ export function alphaOf(ctx: CanvasRenderingContext2D): number {
   return typeof a === 'number' ? a : 1;
 }
 
-// п29.3 (ADR-0237 п. 5): «Оберіг» — бульбашка кольору заклинача навколо фігури і число поглинання в куті.
+// п73.3 (ADR-0340 п. 12): колір «Оберегу» за стороною цілі — своїм акцент теми (як трасер), ворогові — колір Заклинача.
+const wardColor = (side: UnitSpriteView['side']): string => (side === 'player' ? pal.tracer : ENEMY_LOOK.caster.ring);
+
+// п29.3 (ADR-0237 п. 5): «Оберіг» — бульбашка навколо фігури і число поглинання в куті.
 export const WARD_R = 30;
 export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   if (u.ward === undefined || u.ward <= 0) return;
-  const color = ENEMY_LOOK.caster.ring;
+  const color = wardColor(u.side);
   const a0 = alphaOf(ctx);
   ctx.globalAlpha = a0 * 0.18;
   ctx.fillStyle = color;
@@ -1099,7 +1103,7 @@ export function drawWardFrame(ctx: CanvasRenderingContext2D, a: WardAnim, t: num
   const calm = a.calm === true;
   const e = 1 - (1 - t) * (1 - t); // згасаюча швидкість росту
   const r = calm ? WARD_R : WARD_R * (0.35 + 0.65 * e);
-  const color = ENEMY_LOOK.caster.ring;
+  const color = wardColor(a.side);
   ctx.save();
   ctx.globalAlpha = 0.18 * (calm ? t : 1);
   ctx.fillStyle = color;

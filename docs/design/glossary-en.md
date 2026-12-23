@@ -58,8 +58,8 @@
 
 | Українською | English |
 | --- | --- |
-| штурмовик · снайпер · медик | assault · sniper · medic |
-| «Ривок» · «Точний постріл» · «Польова допомога» | Dash · Precise Shot · Field Aid |
+| штурмовик · снайпер · медик · рунник | assault · sniper · medic · runesmith |
+| «Ривок» · «Точний постріл» · «Польова допомога» · «Оберіг» | Dash · Precise Shot · Field Aid · Ward |
 | «Швидкий» · «Прицільний» · «Черга» | Snap · Aimed · Burst |
 | дозор | overwatch |
 | «Авто» · «Позиція» (плитки автобою) | Auto · Hold Position (на плитці — коротко Hold) |
@@ -154,7 +154,7 @@
 | казан: Стимулятор · Щит · Еліксир чемпіона · Димова шашка | Stimulant · Shield · Champion’s Elixir · Smoke Bomb |
 | протоколи: Композитна броня · Розширення лабораторії · Анатомія Розриву · Пеленг брами · Ключ брами · Збройові модулі · Тактична мережа I / II | Composite Armor · Lab Extension · Rift Anatomy · Gate Bearing · Gate Key · Weapon Mods · Tactical Net I / II |
 | боси (коротко): Матка · Вартовий · Аватар | Queen · Warden · Avatar |
-| розвилки кар'єри: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Загартований · Тактик | Breakthrough · Plating · Hunter · Sentinel · Surgeon · Rescuer · Hardened · Tactician |
+| розвилки кар'єри: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Бастіон · Хранитель · Загартований · Тактик | Breakthrough · Plating · Hunter · Sentinel · Surgeon · Rescuer · Bastion · Keeper · Hardened · Tactician |
 | «Бракує трофеїв: демон 0 з 6» | Not enough trophies: demon 0 of 6 |
 
 Назви зброї в англійській — в одинарних лапках ‘…’ (AR-14 ‘Temper’, ‘Squall’ shotgun): шаблони беруть назву в “…”, а `"` не можна — рядки йдуть в атрибути HTML. Імена оперативників іншомовного походження — у своєму написанні без діакритики (Agata, Elsa, Tomasz, Helga, Milosz, Franz, Freya, Hugo), решта — трансліт (Mariia, Yaryna, Khrystia).
@@ -164,7 +164,7 @@
 | Українською | English |
 | --- | --- |
 | плитки тулбара: Швидкий · Прицільний · Черга · Дозор · Лікування · Граната · Стимул · Снаряд · Тактика · Роль · Евакуація · Кінець · Авто · Позиція · Шашка · Глушник | Snap · Aimed · Burst · Overwatch · Heal · Grenade · Stim · Shell · Tactics · Role · Evacuate · End · Auto · Hold · Smoke · Jammer |
-| ролі на плитці: Ривок · Точний · Допомога | Dash · Precise · Aid |
+| ролі на плитці: Ривок · Точний · Допомога · Оберіг | Dash · Precise · Aid · Ward |
 | досвід · найвище звання · Підвищення · спеціалізація · навичка | experience · highest rank · Promotion · specialization · skill |
 | виводки: Попіл · Іржа · Тінь; «Виводок «Попіл»» · Чемпіон | Ash · Rust · Shadow; Ash brood · Champion |
 | «Оберіг» · «Хвиля Голосу» | Ward · Wave of the Voice |

@@ -383,6 +383,7 @@ export interface MoveAnim extends CalmFlag {
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» — силует кодом і в русі
   rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — руна над головою і в русі
   shard?: boolean; // п63.3 (Т.616): носій «Уламка Розриву» — кристал над головою і в русі
+  ward?: number; // п73.3 (ADR-0340 п. 12): «Оберіг» бійця — бульбашка їде разом із ним (число ставить кадр поля)
   path: Vec2[]; // [from, to1, ...] — клітинкові координати
   hp: number; // знімок стану на момент постановки в чергу
   hpMax: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -548,14 +549,15 @@ export type Anim = (
 // заклинача), а не з'являється з поточного стану на початку пачки. Несе `wardFx` (0 → WARD_AMOUNT), як влучання — HpFx.
 export interface WardAnim extends CalmFlag {
   kind: 'ward';
+  side: Side; // п73.3 (ADR-0340 п. 12): сторона цілі — своєму бульбашка кольором своїх, ворогові — кольором Заклинача
   at: Vec2;
   wardFx: HpFx[];
   dur: number;
   start: number | null;
 }
 export const WARD_MS = 400;
-export function makeWardAnim(at: Vec2, unitId: string, amount: number): WardAnim {
-  return { kind: 'ward', at: { ...at }, wardFx: [{ unitId, before: 0, after: amount }], dur: WARD_MS, start: null };
+export function makeWardAnim(side: Side, at: Vec2, unitId: string, amount: number): WardAnim {
+  return { kind: 'ward', side, at: { ...at }, wardFx: [{ unitId, before: 0, after: amount }], dur: WARD_MS, start: null };
 }
 
 // п31.6: «Оберіг», який показати на полі, поки черга не відіграла кадр зі зміною (патерн pendingHp, Т.218)
@@ -1527,7 +1529,7 @@ export function animsFromEvents(
       const at = t === undefined ? undefined : posAt(t, i); // ціль могла піти далі в тій самій пачці
       // аудит PR #677: на привиді, ще невидимому в мить чар, — лише впритул до бійця (кадр видав би його клітинку)
       const shown = t !== undefined && at !== undefined && seenUnit(t, at) && (!veiledAt(t, i) || veiledSeen(at, units));
-      if (shown) anims.push(makeWardAnim(at, t.id, e.amount));
+      if (shown) anims.push(makeWardAnim(t.side, at, t.id, e.amount));
       i++;
       continue;
     }

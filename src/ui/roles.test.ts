@@ -68,21 +68,27 @@ describe('п16.4: шеврон, ростер і вікно вибору ролі
     expect(roleLabel(career(RANK_THRESHOLDS[1] - 1))).toBe('');
   });
 
-  it('вікно: заголовок EARS 4, примітка і три кнопки «Роль — «Дія»» з описом із констант ядра', () => {
+  it('вікно: заголовок EARS 4, примітка і чотири кнопки «Роль — «Дія»» з описом із констант ядра', () => {
     const c = career(RANK_THRESHOLDS[1]);
     expect(roleDialogTitle(c)).toBe('Підвищення: «Шрам» — Боєць. Оберіть роль');
     expect(roleDialogTitle(career(RANK_THRESHOLDS[2]))).toBe('Підвищення: «Шрам» — Сержант. Оберіть роль');
     document.body.innerHTML = roleDialogHtml(c);
     expect(document.querySelector('p.meta')!.textContent).toBe('Роль — назавжди. Дія ролі — раз за бій.');
     const picks = [...document.querySelectorAll<HTMLButtonElement>('.role-pick')];
-    expect(picks.map((b) => b.dataset.role)).toEqual(['assault', 'sniper', 'medic']);
+    expect(picks.map((b) => b.dataset.role)).toEqual(['assault', 'sniper', 'medic', 'runesmith']);
     expect(picks.map((b) => b.textContent)).toEqual([
       'Штурмовик — «Ривок»+' + DASH_AP_BONUS + ' AP цього ходу, сама дія — 0 AP',
       'Снайпер — «Точний постріл»прицільний постріл, шкода ×1,5 — ' + PRECISE_AP_COST + ' AP',
       'Медик — «Польова допомога»+' + FIELD_AID_AMOUNT + ' HP собі чи сусідові без гелю — ' + FIELD_AID_AP_COST + ' AP',
+      'Рунник — «Оберіг»поглинає 4 шкоди — собі чи своєму до 6 клітинок, 2 AP',
     ]);
     // п71.2 (ADR-0335 п. 3): великий малюнок у кожної кнопки
-    expect(picks.map((b) => b.querySelector<HTMLElement>('.career-pic')!.dataset.career)).toEqual(['assault', 'sniper', 'medic']);
+    expect(picks.map((b) => b.querySelector<HTMLElement>('.career-pic')!.dataset.career)).toEqual([
+      'assault',
+      'sniper',
+      'medic',
+      'runesmith',
+    ]);
     expect(picks.every((b) => b.querySelector('.career-pic > i') !== null)).toBe(true);
   });
 });
@@ -109,6 +115,24 @@ describe('п16.4: плитка дії ролі (EARS 6)', () => {
     g.activeSide = 'alien';
     expect(roleTileView(g, 's1')).toMatchObject({ reason: 'недоступно' });
     expect(roleTileView(g, 's1').hint).toContain('Зараз хід демонів Розриву');
+  });
+
+  it('п73.3: «двічі за бій» — «Рятівник» і «Хранитель»; підказка плитки без дії називає обох трьома мовами', () => {
+    const hint = (role: UnitRole['role'], spec?: UnitRole['spec']): string =>
+      roleTileView(game({ s1: { role, used: false, spec } }), 's1').hint;
+    expect(hint('runesmith', 'keeper')).toBe(
+      '2 AP · «Оберіг»: поглинає 4 шкоди — собі чи своєму до 6 клітинок, 2 AP · двічі за бій · клавіша R'
+    );
+    expect(hint('runesmith', 'bastion')).toContain('поглинає 6 шкоди — собі чи своєму до 6 клітинок, 2 AP · раз за бій');
+    expect(hint('medic', 'rescuer')).toContain(' · двічі за бій');
+    expect(hint('medic', 'surgeon')).toContain(' · раз за бій');
+    const idle = (): string => roleTileView(game(), null).hint;
+    expect(idle()).toBe('Дія ролі — раз за бій («Рятівник» і «Хранитель» — двічі) · клавіша R');
+    setLang('en');
+    expect(idle()).toBe('Role action — once per battle (Rescuer and Keeper — twice) · key R');
+    setLang('de');
+    expect(idle()).toBe('Rollenaktion — einmal pro Kampf (Retter und Hüter — zweimal) · Taste R');
+    setLang('uk');
   });
 
   it('значки й ціни ролей — з констант ядра', () => {
@@ -182,14 +206,17 @@ describe('п22.3 (ADR-0185): смуга шляху в ростері і вікн
   const xpOf = (r: number, plus = 0) => RANK_THRESHOLDS[r] + plus;
 
   it('«Рекрут» — лише наступна розвилка (роль) і досвід', () => {
-    expect(lines(career(0))).toEqual(['○ Боєць: роль — » штурмовик · ◎ снайпер · ✚ медик', 'досвід 0 · до «Боєць» ' + RANK_THRESHOLDS[1]]);
+    expect(lines(career(0))).toEqual([
+      '○ Боєць: роль — » штурмовик · ◎ снайпер · ✚ медик · ◆ рунник',
+      'досвід 0 · до «Боєць» ' + RANK_THRESHOLDS[1],
+    ]);
   });
 
-  it('п47.5 (Т.461): на екрані — значки трьох ролей і смужка досвіду «досвід/поріг»; слова — у title', () => {
+  it('п47.5 (Т.461): на екрані — значки чотирьох ролей і смужка досвіду «досвід/поріг»; слова — у title', () => {
     document.body.innerHTML = careerPathHtml(career(1));
     expect(document.querySelector('.p-next')!.textContent).toBe('○ Боєць: ');
     const roles = [...document.querySelectorAll('.p-roles > span')];
-    expect(roles.map((r) => r.getAttribute('title'))).toEqual(['» штурмовик', '◎ снайпер', '✚ медик']);
+    expect(roles.map((r) => r.getAttribute('title'))).toEqual(['» штурмовик', '◎ снайпер', '✚ медик', '◆ рунник']);
     expect(roles.every((r) => r.querySelector('svg.p-role-icon') !== null)).toBe(true);
     const xp = document.querySelector<HTMLElement>('.s-xp')!;
     expect(xp.textContent).toBe('1/' + RANK_THRESHOLDS[1]);
@@ -256,7 +283,7 @@ describe('п22.3 (ADR-0185): смуга шляху в ростері і вікн
   });
 });
 
-// п73.2 (ADR-0340, таблиця «Тексти»; EARS 8): рядки рунника трьома мовами — дослівно; кнопка у вікні — з п73.3.
+// п73.2 (ADR-0340, таблиця «Тексти»; EARS 8): рядки рунника трьома мовами — дослівно.
 describe('п73.2: тексти рунника (ADR-0340)', () => {
   afterEach(() => setLang('uk'));
 
