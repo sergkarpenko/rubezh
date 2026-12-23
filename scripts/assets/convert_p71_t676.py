@@ -6,7 +6,9 @@
   npc.jpg — чотири бюсти в ряд на хромакеї: двоє цивільних, техномант і запасний (не береться);
   defeat.jpg — сцена поразки 16:9.
 Результат:
-  assets/career-icons.png  — 1408 × 128 (палітра з альфою), 11 клітинок 128 × 128 у порядку CAREER_PIC_IDS (src/ui/career-pic.ts);
+  assets/career-icons.png  — 1408 × 128 (палітра з альфою), перші 11 клітинок 128 × 128 з 14 у порядку
+                             CAREER_PIC_IDS (src/ui/career-pic.ts); клітинки 12–14 (п73.4) цей запуск стирає —
+                             після нього обов'язково convert_p73_t695.py;
   assets/npc-portraits.png — 288 × 96 (RGB на тлі аватара), клітинки c1, c2, tech у порядку NPC_PORTRAIT_IDS (src/ui/squad-strip.ts);
   assets/scenes/defeat.webp — 688 × 384, якість 80; scripts/assets/p71-t676-report.json — розміри.
 Запуск з кореня репозиторію (потрібен scipy): python3 scripts/assets/convert_p71_t676.py [тека сирців]

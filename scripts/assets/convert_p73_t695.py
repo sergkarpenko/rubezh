@@ -10,6 +10,7 @@
 Запуск з кореня репозиторію (потрібен scipy): python3 scripts/assets/convert_p73_t695.py [тека сирців]
 """
 
+from io import BytesIO
 from pathlib import Path
 import json
 import sys
@@ -74,9 +75,12 @@ def main():
         report[cid] = {'sheet': sheet, 'quadrant': q, 'size': size}
     out = Image.fromarray(np.concatenate(idx, axis=1), 'P')
     out.putpalette(old.getpalette())
-    out.save(ATLAS, optimize=True, transparency=trns)
-    if not np.array_equal(np.asarray(Image.open(ATLAS).convert('RGBA'))[:, : CELL * OLD], np.asarray(old.convert('RGBA'))[:, : CELL * OLD]):
+    buf = BytesIO()
+    out.save(buf, 'PNG', optimize=True, transparency=trns)
+    # звірка — до запису: зіпсований аркуш не лягає на місце чинного
+    if not np.array_equal(np.asarray(Image.open(buf).convert('RGBA'))[:, : CELL * OLD], np.asarray(old.convert('RGBA'))[:, : CELL * OLD]):
         raise SystemExit('чинні клітинки career-icons змінились')
+    ATLAS.write_bytes(buf.getvalue())
     REPORT.write_text(json.dumps({'career': report}, ensure_ascii=False, indent=2) + '\n')
     print(json.dumps(report, ensure_ascii=False))
 

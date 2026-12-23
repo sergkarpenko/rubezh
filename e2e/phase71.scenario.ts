@@ -396,7 +396,7 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
       await noSideScroll(page, '#role-dialog', `${label}, підвищення ${soldier + 1}.${step + 1}`);
       const picks = dialog.locator('.role-pick');
       await expect(picks).toHaveCount(step === 0 ? 4 : 2);
-      const m = await picks.evaluateAll(async (bs) => {
+      const m = await picks.evaluateAll(async (bs, cells) => {
         const out = [];
         for (const b of bs) {
           const pic = b.querySelector<HTMLElement>('.career-pic')!;
@@ -408,6 +408,12 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
             img.src = url;
             await img.decode();
           }
+          // частка непрозорих пікселів клітинки значка: порожня клітинка аркуша — вада
+          const ctx = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }).getContext('2d')!;
+          ctx.drawImage(img, -cells.indexOf(pic.dataset.career!) * 128, 0);
+          const px = ctx.getImageData(0, 0, 128, 128).data;
+          let solid = 0;
+          for (let k = 3; k < px.length; k += 4) if (px[k]! > 128) solid++;
           const pr = pic.getBoundingClientRect();
           const ir = i.getBoundingClientRect();
           out.push({
@@ -419,13 +425,14 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
             sheet: [cs.backgroundSize, cs.backgroundPosition],
             inside: ir.left >= pr.left && ir.right <= pr.right && ir.top >= pr.top && ir.bottom <= pr.bottom,
             atlas: [img.naturalWidth, img.naturalHeight],
+            solid: solid / (128 * 128),
             words: [b.querySelector<HTMLElement>('b')!, b.querySelector<HTMLElement>('.meta')!].map((e) =>
               getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height > 0 ? e.textContent!.trim() : ''
             ),
           });
         }
         return out;
-      });
+      }, CAREER_CELLS);
       const [picPx, iPx] = low(win) || win.width < 360 ? [56, 50] : [64, 58]; // вузьке вікно — щільніша верстка (ADR-0340 п. 11)
       for (const p of m) {
         const what = `${label}: значок «${p.id}»`;
@@ -433,6 +440,7 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
         expect(p.i, `${what}: видимий розмір картинки`).toEqual([iPx, iPx]);
         expect(p.visible && p.inside, `${what}: картинка видна в рамці`).toBe(true);
         expect(p.atlas, `${what}: аркуш 14 клітинок`).toEqual([1792, 128]);
+        expect(p.solid, `${what}: клітинка аркуша не порожня`).toBeGreaterThan(0.1);
         const [size, pos] = p.sheet;
         expect(size, `${what}: клітинка аркуша`).toBe('1400% 100%');
         expect(pos, `${what}: зсув аркуша`).toMatch(/^[\d.]+% 0px$/);
