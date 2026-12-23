@@ -170,6 +170,10 @@
               aria-label="Як грати: легенда, мета кампанії, керування"
               title="Як грати: легенда, мета кампанії, керування"
             ></button>
+            <!-- ADR-0346: бій на весь екран і назад (src/ui/full-battle.ts) — на всіх вікнах; два значки, видно один (battle-full.css) -->
+            <button id="btn-bfull" type="button" aria-label="На весь екран" title="На весь екран" aria-pressed="false">
+              <span class="glyph" data-glyph="fullOn"></span><span class="glyph" data-glyph="fullOff"></span>
+            </button>
           </div>
           <!-- Т.130 (кандидат 127): смуга загону — картки бійців (src/ui/squad-strip.ts); клік вибирає бійця -->
           <div id="bsquad" role="group" aria-label="Загін"></div>

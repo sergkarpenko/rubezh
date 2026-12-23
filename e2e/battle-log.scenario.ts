@@ -79,7 +79,10 @@ for (const win of WINDOWS) {
       const errors = watchErrors(page);
       const label = `${win.width} × ${win.height}`;
       const tap = (sel: string) => (win.touch ? page.locator(sel).tap() : page.locator(sel).click());
-      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+      await page.addInitScript(() => {
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+        localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): тут — звичайний вигляд
+      });
       await page.goto('./');
       await tap('#btn-help-close');
       await tap('#btn-start-new');

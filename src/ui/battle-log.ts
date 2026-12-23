@@ -27,7 +27,8 @@ export interface BattleLog {
 
 export function createBattleLog(deps: BattleLogDeps): BattleLog {
   const media = typeof window.matchMedia === 'function' ? window.matchMedia(COLUMN_QUERY) : null;
-  const column = deps.column ?? (() => media?.matches ?? false);
+  // ADR-0346: у бою на весь екран колонки немає — журнал лише вікном
+  const column = deps.column ?? (() => (media?.matches ?? false) && !document.body.classList.contains('battle-full'));
   const btn = el<HTMLButtonElement>('btn-blog');
   let inBattle = false;
   let before: LogFilter | null = null; // фільтр до бою

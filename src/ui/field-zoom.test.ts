@@ -18,10 +18,14 @@ import {
   pinchView,
   revealCell,
   toggleZoom,
+  centerView,
+  isZoomed,
+  wholeView,
   zoomAt,
   wheelRatio,
   WHEEL_STEP,
   type FieldView,
+  type ViewLimits,
 } from './field-zoom';
 
 const W = 960;
@@ -510,5 +514,77 @@ describe('п41.5: перетягування мишею у збільшеном�
     cv.addEventListener('click', () => clicks.push(1));
     cv.dispatchEvent(new MouseEvent('click'));
     expect(clicks).toEqual([1]);
+  });
+});
+
+// Т.703 (ADR-0346): на весь екран буфер — вікно 1600 × 1000, мапа 960 × 960, панелі 100 px угорі й 120 px внизу
+describe('Т.703: межі виду на весь екран', () => {
+  const [VW, VH] = [1600, 1000];
+  const lim: ViewLimits = {
+    min: 780 / 960,
+    start: 1600 / 960,
+    max: 2.5,
+    map: { width: 960, height: 960 },
+    pad: { left: 0, top: 100, right: 0, bottom: 120 },
+  };
+  it('край мапи відсувається з-під панелей, далі — стоп', () => {
+    const s = lim.start; // мапа — 1600 px
+    expect(clampView({ s, ox: -500, oy: -500 }, VW, VH, lim)).toEqual({ s, ox: 0, oy: -100 });
+    const low = clampView({ s, ox: 500, oy: 5000 }, VW, VH, lim);
+    expect(low.ox).toBeCloseTo(0);
+    expect(low.oy).toBeCloseTo(1600 - 1000 + 120); // низ мапи — над діями
+  });
+  it('«Усе поле» — уся мапа між панелями й посередині вікна; масштаб — у межах', () => {
+    const v = wholeView(VW, VH, lim);
+    expect(isZoomed(v, lim)).toBe(false);
+    expect(v.oy).toBeCloseTo(-100); // верх мапи — під загоном
+    expect(960 * v.s - v.oy).toBeCloseTo(1000 - 120); // низ — над діями
+    expect(-v.ox).toBeCloseTo((1600 - 780) / 2);
+    expect(clampView({ s: 9, ox: 0, oy: 0 }, VW, VH, lim).s).toBe(2.5);
+    expect(clampView({ s: 0.1, ox: 0, oy: 0 }, VW, VH, lim).s).toBe(lim.min);
+  });
+  it('подвійний тап: «усе поле» ↔ масштаб початку', () => {
+    const near = toggleZoom(wholeView(VW, VH, lim), 800, 500, VW, VH, lim);
+    expect(near.s).toBe(lim.start);
+    expect(toggleZoom(near, 800, 500, VW, VH, lim)).toEqual(wholeView(VW, VH, lim));
+  });
+  it('centerView: точка — посередині між панелями', () => {
+    const v = centerView(2, 480, 480, VW, VH, lim);
+    expect(480 * v.s - v.ox).toBeCloseTo(800);
+    expect(480 * v.s - v.oy).toBeCloseTo((100 + 1000 - 120) / 2);
+  });
+  it('боєць і дія під панеллю — вид зсувається рівно з-під неї; видимий світ — без смуг панелей', () => {
+    const v = centerView(2, 480, 480, VW, VH, lim); // oy = 470: клітинка y = 5 — 480…576 світу·2, на екрані 10…106
+    expect(revealCell(v, { x: 10, y: 5 }, 48, VW, VH, lim).oy).toBeCloseTo((5 - 0.5) * 96 - 100);
+    expect(followPoint(v, 480, 264, 96, VW, VH, lim).oy).toBeCloseTo((264 - 96) * 2 - 100);
+    const seen = visibleWorld(v, VW, VH, lim);
+    expect(seen.top).toBeCloseTo((v.oy + 100) / 2);
+    expect(seen.height).toBeCloseTo((1000 - 220) / 2);
+  });
+  it('палець тягне поле без збільшення; у звичайному вигляді — ні', () => {
+    for (const limits of [lim, undefined]) {
+      const cv = document.createElement('canvas');
+      cv.width = VW;
+      cv.height = VH;
+      cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 500 }) as DOMRect;
+      let view = limits === undefined ? FULL_VIEW : centerView(lim.start, 480, 480, VW, VH, lim);
+      const from = view;
+      attachFieldZoom(cv, {
+        active: () => true,
+        view: () => view,
+        limits: () => limits,
+        setView: (v) => {
+          view = v;
+        },
+        tapTapAt: () => false,
+        now: () => 0,
+      });
+      cv.dispatchEvent(touchEv('touchstart', [[400, 250]]));
+      cv.dispatchEvent(touchEv('touchmove', [[400, 220]]));
+      cv.dispatchEvent(touchEv('touchmove', [[400, 200]]));
+      cv.dispatchEvent(touchEv('touchend', [], [[400, 200]]));
+      if (limits === undefined) expect(view).toBe(from);
+      else expect(view.oy).toBeGreaterThan(from.oy);
+    }
   });
 });

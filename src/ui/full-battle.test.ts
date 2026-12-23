@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+// Т.703 (ADR-0346): бій на весь екран — вибір гравця, межі виду під вікно, кнопка «Усе поле». Вигляд і вікна — e2e п27.7
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import htmlRaw from '../../index.html?raw';
+import { createGame, makeUnit, type GameState } from '../core/combat';
+import { isZoomed } from './field-zoom';
+import { LOW_QUERY, createFullBattle, fitFullBattle, fullLimits, openField, toggleWhole, type FullField } from './full-battle';
+
+const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
+const $ = (id: string): HTMLElement => document.getElementById(id)!;
+
+let low = false;
+let turn: (() => void) | null = null;
+beforeEach(() => {
+  localStorage.clear();
+  document.body.innerHTML = BODY;
+  document.body.className = '';
+  low = false;
+  turn = null;
+  window.matchMedia = ((q: string) => ({
+    get matches() {
+      return q === LOW_QUERY && low;
+    },
+    addEventListener: (_: string, f: () => void) => {
+      turn = f;
+    },
+  })) as unknown as typeof window.matchMedia;
+});
+
+describe('Т.703: чи бій на весь екран', () => {
+  it('типово — лише в низькому альбомі; кнопка — туди й назад; вибір живе після перезавантаження, окремо для альбому', () => {
+    const onChange = vi.fn();
+    const full = createFullBattle({ onChange });
+    expect(full.on()).toBe(false);
+    $('btn-bfull').click();
+    expect(full.on()).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    low = true;
+    turn!(); // поворот — кадр оновлено
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(full.on()).toBe(true);
+    $('btn-bfull').click();
+    expect(full.on()).toBe(false); // альбом — свій вибір
+    const again = createFullBattle({ onChange });
+    expect(again.on()).toBe(false);
+    low = false;
+    expect(again.on()).toBe(true);
+  });
+
+  it('клас на body — лише в бою; назва й стан кнопки — за режимом', () => {
+    low = true;
+    const full = createFullBattle({ onChange: () => {} });
+    full.sync(false);
+    expect(document.body.classList.contains('battle-full')).toBe(false);
+    full.sync(true);
+    expect(document.body.classList.contains('battle-full')).toBe(true);
+    expect($('btn-bfull').title).toBe('Звичайний вигляд');
+    expect($('btn-bfull').getAttribute('aria-pressed')).toBe('true');
+    $('btn-bfull').click();
+    full.sync(true);
+    expect(document.body.classList.contains('battle-full')).toBe(false);
+    expect($('btn-bfull').getAttribute('aria-label')).toBe('На весь екран');
+    // низький альбом, звичайний вигляд — у шапці біля «Меню»; на весь екран, на іншому вікні й поза боєм — у стрічці
+    expect($('btn-bfull').nextElementSibling?.id).toBe('btn-menu');
+    low = false;
+    full.sync(true);
+    expect($('btn-bfull').parentElement?.id).toBe('bctx');
+    low = true;
+    full.sync(false);
+    expect($('btn-bfull').parentElement?.id).toBe('bctx');
+  });
+
+  it('сховища немає (приватний режим) — вибір діє до перезавантаження', () => {
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    const full = createFullBattle({ onChange: () => {} });
+    $('btn-bfull').click();
+    expect(full.on()).toBe(true);
+    get.mockRestore();
+    set.mockRestore();
+  });
+});
+
+describe('Т.703: межі й початок виду', () => {
+  const MAP = { width: 960, height: 960 };
+  const PAD = { left: 8, top: 60, right: 8, bottom: 70 };
+  it('fullLimits: «усе поле» — між панелями, початок — мапа на все вікно, щільність множить px буфера', () => {
+    const l = fullLimits(1194, 834, 2, MAP, PAD);
+    expect(l.min).toBeCloseTo(((834 - 130) * 2) / 960);
+    expect(l.start).toBeCloseTo((1194 * 2) / 960);
+    expect(l.max).toBeCloseTo(l.start * 1.5);
+    expect(l.pad).toEqual({ left: 16, top: 120, right: 16, bottom: 140 });
+    expect(fullLimits(500, 500, 1, MAP, { left: 0, top: 0, right: 0, bottom: 0 }).max).toBeCloseTo((500 / 960) * 2.5);
+  });
+
+  function field(): { cv: HTMLCanvasElement; ui: FullField; st: GameState; size(w: number, h: number): void } {
+    const cv = $('battle') as HTMLCanvasElement;
+    const at = (o: HTMLElement, box: Record<string, () => number>): void => {
+      for (const [k, get] of Object.entries(box)) Object.defineProperty(o, k, { get, configurable: true });
+    };
+    let [w, h] = [1000, 800];
+    at(cv, { clientWidth: () => w, clientHeight: () => h, offsetLeft: () => 0, offsetTop: () => 0 });
+    at($('bsquad'), { offsetTop: () => 8, offsetHeight: () => 46 });
+    at($('btoolbar'), { offsetTop: () => h - 64, offsetHeight: () => 56 });
+    const st = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 10, y: 10 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 's2', side: 'player', name: 'Тиша', pos: { x: 8, y: 10 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 1, y: 1 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    const ui: FullField = { view: { s: 1, ox: 0, oy: 0 }, mission: { state: st }, selectedId: null };
+    return {
+      cv,
+      ui,
+      st,
+      size: (nw, nh) => {
+        [w, h] = [nw, nh];
+      },
+    };
+  }
+
+  it('без режиму, бою чи місця — нічого не міняє', () => {
+    const { cv, ui } = field();
+    expect(fitFullBattle(cv, ui)).toBe(false);
+    document.body.classList.add('battle-full');
+    expect(fitFullBattle(cv, { ...ui, mission: null })).toBe(false);
+    expect(ui.limits).toBeUndefined();
+  });
+
+  it('вхід: буфер — вікно, загін — посередині між панелями; удруге — без змін; поворот — та сама точка посередині', () => {
+    const { cv, ui, size } = field();
+    document.body.classList.add('battle-full');
+    expect(fitFullBattle(cv, ui)).toBe(true);
+    expect([cv.width, cv.height]).toEqual([1000, 800]);
+    const { limits } = ui;
+    expect(limits!.pad.top).toBe(60); // низ загону 54 і проміжок 6
+    expect(limits!.pad.bottom).toBe(70); // верх дій 736 — 64 від низу і проміжок 6
+    expect(document.body.style.getPropertyValue('--bf-bottom')).toBe('70px');
+    const mid = (): number => (ui.view.oy + (limits!.pad.top + cv.height - limits!.pad.bottom) / 2) / ui.view.s;
+    expect(mid()).toBeCloseTo(10.5 * 48); // ряд загону
+    const { view } = ui;
+    expect(fitFullBattle(cv, ui)).toBe(true);
+    expect(ui.view).toBe(view);
+    expect(ui.limits).toBe(limits);
+    size(800, 1000);
+    fitFullBattle(cv, ui);
+    expect([cv.width, cv.height]).toEqual([800, 1000]);
+    expect(ui.view.s).toBeCloseTo(ui.limits!.start);
+    expect(mid()).toBeCloseTo(10.5 * 48);
+  });
+
+  it('«Усе поле»: уся мапа, вдруге — назад до вибраного бійця; поворот «усього поля» — знову все поле', () => {
+    const { cv, ui, size } = field();
+    document.body.classList.add('battle-full');
+    ui.selectedId = 's1';
+    fitFullBattle(cv, ui);
+    const start = ui.view;
+    toggleWhole(cv, ui);
+    expect(isZoomed(ui.view, ui.limits)).toBe(false);
+    size(800, 1000);
+    fitFullBattle(cv, ui);
+    expect(isZoomed(ui.view, ui.limits)).toBe(false);
+    size(1000, 800);
+    fitFullBattle(cv, ui);
+    toggleWhole(cv, ui);
+    expect(ui.view).toEqual(start);
+    delete ui.limits;
+    toggleWhole(cv, ui);
+    expect(ui.view).toEqual({ s: 1, ox: 0, oy: 0 }); // звичайний вигляд — як п24.3
+  });
+
+  it('openField: звичайно — уся канва, на весь екран — між панелями', () => {
+    const { cv, ui } = field();
+    expect(openField(cv)).toEqual({ left: 0, top: 0, width: 1000, height: 800 });
+    document.body.classList.add('battle-full');
+    fitFullBattle(cv, ui);
+    expect(openField(cv, ui.limits)).toEqual({ left: 0, top: 60, width: 1000, height: 670 });
+  });
+});

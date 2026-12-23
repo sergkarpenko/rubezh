@@ -4,7 +4,7 @@
 // тут же — гілки флоу (запуск/закриття/завершення, перевірка результату) на
 // детермінованій партії (сід 42). DOM-флоу застосунку — у main.ui.test.ts.
 import { SORTIES, SORTIE_TURN_LIMIT, completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, geoDay, missionTargets } from '../core/geo';
 import { createGame, endTurn, makeUnit, moveUnit, type GameState, type Unit } from '../core/combat';
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
@@ -43,6 +43,7 @@ import {
 } from '../core/render-core';
 import { RELAY_COLOR, WEB_COLOR } from '../render-units';
 import { BCELL } from './grid';
+import { toggleWhole } from './full-battle';
 import { missionSceneUrl } from './mission-scene';
 import {
   battleDemons,
@@ -2312,6 +2313,88 @@ describe('п24.3: вид поля скидається на новому бою 
     expect(f.ui.view).toEqual({ s: 1, ox: 0, oy: 0 });
     f.battle.renderBattle();
     expect(document.getElementById('battle')!.classList.contains('zoomed')).toBe(false);
+  });
+});
+
+// Т.703 (ADR-0346): бій на весь екран на сторінці бою — буфер під вікно, вид їде до дії (рішення власника «Їде до дії»)
+describe('Т.703: бій на весь екран', () => {
+  function full(over: Partial<BattleDeps> = {}): { f: Fixture; g: GameState; cv: HTMLCanvasElement } {
+    const f = makeFixture(over);
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 2 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 17, y: 17 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    f.ui.selectedId = null;
+    const cv = document.getElementById('battle') as HTMLCanvasElement;
+    Object.defineProperty(cv, 'clientWidth', { get: () => 600, configurable: true });
+    Object.defineProperty(cv, 'clientHeight', { get: () => 300, configurable: true });
+    document.body.classList.add('battle-full');
+    f.battle.renderBattle();
+    return { f, g, cv };
+  }
+  afterEach(() => {
+    document.body.className = '';
+  });
+
+  it('буфер канви — вікно, а не мапа; вихід — знову мапа й масштаб 1', () => {
+    const { f, cv } = full();
+    expect([cv.width, cv.height]).toEqual([600, 300]);
+    expect(f.ui.limits).toBeDefined();
+    document.body.classList.remove('battle-full');
+    f.battle.renderBattle();
+    expect([cv.width, cv.height]).toEqual([960, 960]);
+    expect(f.ui.limits).toBeUndefined();
+    expect(f.ui.view).toEqual({ s: 1, ox: 0, oy: 0 });
+  });
+
+  it('«Авто»: постріл поза вікном — вид зсувається до цілі; хід гравця — ні', () => {
+    const { f } = full();
+    const at = f.ui.view;
+    const shot = makeTracerAnim('player', { x: 2, y: 2 }, { x: 17, y: 17 }, true);
+    f.deps.anim.active = () => shot;
+    f.battle.renderBattle();
+    expect(f.ui.view).toEqual(at);
+    f.deps.autoBusy = () => true;
+    f.battle.renderBattle();
+    expect(f.ui.view.oy).toBeGreaterThan(at.oy);
+    expect((17.5 * BCELL * f.ui.view.s - f.ui.view.oy) / 300).toBeLessThan(1);
+  });
+
+  it('посунув гравець — до кінця ходу вид стоїть, з наступного — знову їде; «Усе поле» — стоїть', () => {
+    const { f, g, cv } = full({ autoBusy: () => true });
+    const at = f.ui.view;
+    f.deps.anim.active = () => makeTracerAnim('player', { x: 2, y: 2 }, { x: 17, y: 17 }, true);
+    f.ui.heldTurn = g.turn;
+    f.battle.renderBattle();
+    expect(f.ui.view).toEqual(at);
+    toggleWhole(cv, f.ui);
+    const whole = f.ui.view;
+    g.turn += 1;
+    f.battle.renderBattle();
+    expect(f.ui.view).toEqual(whole);
+    toggleWhole(cv, f.ui);
+    f.battle.renderBattle();
+    expect(f.ui.view).not.toEqual(at);
+  });
+
+  it('хід демона в тумані вид не рухає (ADR-0006), видимий — рухає', () => {
+    const { f, g } = full({ autoBusy: () => true });
+    const at = f.ui.view;
+    const demon = g.units[1]!;
+    const move = makeMoveAnim(demon, [demon.pos, { x: 16, y: 17 }], false);
+    f.deps.anim.active = () => move;
+    f.battle.renderBattle();
+    expect(f.battle.visibleCells().has('17,17')).toBe(false);
+    expect(f.ui.view).toEqual(at);
+    g.units.push(makeUnit({ id: 's2', side: 'player', name: 'Тиша', pos: { x: 14, y: 17 }, hp: 10, maxHp: 10 }));
+    f.battle.renderBattle();
+    expect(f.battle.visibleCells().has('17,17')).toBe(true);
+    expect(f.ui.view.oy).toBeGreaterThan(at.oy);
   });
 });
 

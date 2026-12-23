@@ -122,6 +122,7 @@ async function open(page: Page, n: number, settings: Record<string, string> = {}
     ([data, extra]) => {
       localStorage.setItem('rubezh.settings.tutorial', 'off');
       localStorage.setItem('rubezh.settings.story', 'off');
+      localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): тут — гейти звичайного вигляду
       for (const [k, v] of Object.entries(extra as Record<string, string>)) localStorage.setItem(k, v);
       localStorage.setItem('rubezh.save.1', data as string);
     },

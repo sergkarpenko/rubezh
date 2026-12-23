@@ -81,4 +81,17 @@ describe('Т.575: журнал у бою — вікно; фільтр «Бій»
     expect($('btn-blog').title).toBe('Журнал');
     expect($('btn-blog').textContent!.trim()).toBe('');
   });
+
+  it('Т.703 (ADR-0346): на весь екран колонки немає — «Журнал» кнопкою й на широкому вікні', () => {
+    const was = window.matchMedia;
+    window.matchMedia = (() => ({ matches: true, addEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    const log = createBattleLog({ filter: () => 'all', setFilter: () => {}, toggle: () => {} });
+    log.sync(true);
+    expect(log.column()).toBe(true);
+    document.body.classList.add('battle-full');
+    log.sync(true);
+    expect(log.column()).toBe(false);
+    expect(document.body.classList.contains('blog-btn')).toBe(true);
+    window.matchMedia = was;
+  });
 });

@@ -189,13 +189,23 @@ import {
 import { noteVeiledStart, takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
 import { BCELL, fitBattleCanvas } from './grid';
+import { fitFullBattle, openField } from './full-battle';
 import { broodLines, lossLineText, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
 import { isFeminineName, lowerNoun, probeNo, regionIn, regionName, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
-import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
+import {
+  FOLLOW_MARGIN_CELLS,
+  FULL_VIEW,
+  cellRectCss,
+  followPoint,
+  isZoomed,
+  visibleWorld,
+  type FieldView,
+  type ViewLimits,
+} from './field-zoom';
 import { previewCover } from './cover-ui';
 import {
   alienTurnSummary,
@@ -241,6 +251,8 @@ export interface BattleUIState {
   // п41.5 (ADR-0279, UX 2; 235 (д)): свій боєць, за чиїм ходом іде камера збільшеного поля (до кінця анімації ходу);
   // жест виду, «Усе поле» чи новий бій — скидають
   follow?: string | null;
+  heldTurn?: number; // ADR-0346: хід, у якому гравець сам посунув поле, — вид за дією вже не їде
+  limits?: ViewLimits; // ADR-0346: бій на весь екран — межі виду між панелями (src/ui/full-battle.ts); немає — звичайний вигляд
 }
 
 // п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): напрямок струменя «Гейзера» від бійця до клітинки
@@ -345,7 +357,7 @@ export interface BattleUI {
   displayedAlienAt(cell: Vec2): Unit | undefined; // П14.4: демон у клітинці за відображуваною позицією
   renderBattle(): void;
   previewShield(): boolean; // п24.5: на останньому кадрі в прев'ю ходу був щиток укриття
-  binfo(text: string): void;
+  binfo(text: string, idle?: boolean): void;
   launch(probeId: string): void;
   launchAssault(): void; // п18.4 (ADR-0156): штурм бази — бій одразу (рішення власника «А. Мінімум»)
   launchGate(): void; // п18.4: фінал «Брама Розриву» — кнопкою панелі зондів
@@ -580,6 +592,7 @@ interface FrameAnims {
 }
 
 // п53.11 (Т.513): що шар поля передає наступним шарам кадру
+type World = { width: number; height: number }; // мапа в px світу (на весь екран буфер канви — вікно, а не мапа)
 interface FieldFrame {
   cells: TerrainCell[];
   px: number; // px буфера на CSS px у координатах світу
@@ -659,8 +672,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     resultTimer = setTimeout(revealResult, RESULT_HOLD_MS);
   }
 
-  function binfo(text: string): void {
+  // idle — рядок спокою («Ваш хід…», HP й AP вибраного): на телефоні в бою на весь екран його не видно (ADR-0346)
+  function binfo(text: string, idle = false): void {
     el('binfo').textContent = text;
+    el('binfo').classList.toggle('bi-idle', idle);
   }
 
   // Т.33: плашка ходу демонів. acting — анімації ще грають, хід гравця не починається; далі — підсумок до першої дії.
@@ -795,28 +810,30 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   let resultPlace = '';
   function placeResult(): void {
     const box = document.getElementById('bresult');
-    const cv = document.getElementById('battle');
+    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     if (box === null || cv === null || box.parentElement !== cv.parentElement || box.childElementCount === 0) return;
-    const stageW = cv.parentElement!.clientWidth;
+    const field = openField(cv, ui.limits);
+    const stageW = ui.limits === undefined ? cv.parentElement!.clientWidth : cv.clientWidth;
     const w = Math.max(0, Math.min(RESULT_W, stageW - 16));
-    const left = Math.round(Math.max(8, Math.min(cv.offsetLeft + cv.clientWidth / 2 - w / 2, stageW - w - 8)));
-    const place = left + ' ' + (cv.offsetTop + 8) + ' ' + w;
+    const left = Math.round(Math.max(8, Math.min(field.left + field.width / 2 - w / 2, stageW - w - 8)));
+    const place = left + ' ' + (field.top + 8) + ' ' + w;
     if (place === resultPlace) return;
     resultPlace = place;
     box.style.left = left + 'px';
-    box.style.top = cv.offsetTop + 8 + 'px';
+    box.style.top = field.top + 8 + 'px';
     box.style.width = w + 'px';
   }
 
   let turnStripPlace = '';
   function placeTurnStrip(box: HTMLElement): void {
-    const cv = document.getElementById('battle');
+    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     if (cv === null) return;
+    const field = openField(cv, ui.limits);
     const fit = document.getElementById('bfit');
     const reserve = fit !== null && !fit.hidden ? fit.offsetWidth + 12 : 0;
-    const left = cv.offsetLeft + 8 + 'px';
-    const top = cv.offsetTop + 8 + 'px';
-    const max = Math.max(120, cv.clientWidth - 16 - reserve) + 'px';
+    const left = field.left + 8 + 'px';
+    const top = field.top + 8 + 'px';
+    const max = Math.max(120, field.width - 16 - reserve) + 'px';
     const place = left + ' ' + top + ' ' + max;
     if (place === turnStripPlace && box.style.left === left) return;
     turnStripPlace = place;
@@ -947,15 +964,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // місце: клітинка демона в CSS px контейнера #battle-stage (канва масштабується)
     const cv = el<HTMLCanvasElement>('battle');
     const k = cv.width > 0 ? cv.clientWidth / cv.width : 0;
-    const field = { left: cv.offsetLeft, top: cv.offsetTop, width: cv.clientWidth, height: cv.clientHeight };
+    const field = openField(cv, ui.limits);
     // п24.3 (ADR-0202): клітинка демона — у координатах виду поля; демон поза видимою частиною збільшеного поля —
     // меню закрито, а не лише сховано (аудит PR #567, як аудит PR #444: інакше наступний тап мовчки закривав
     // невидиму картку)
     const r = cellRectCss(ui.view, foe.pos, BCELL, k);
-    const cell = { left: field.left + r.left, top: field.top + r.top, width: r.width, height: r.height };
+    const cell = { left: cv.offsetLeft + r.left, top: cv.offsetTop + r.top, width: r.width, height: r.height };
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
-    if (cx < 0 || cy < 0 || cx > field.width || cy > field.height) {
+    if (cx < 0 || cy < 0 || cx > cv.clientWidth || cy > cv.clientHeight) {
       ui.menuId = null;
       box.classList.add('hidden');
       return;
@@ -966,7 +983,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // характеристик; вони в #binfo) стає під чи над демоном (аудит PR #444); #1153: з рядком особливого правила
     // ворога, а не вміщується й так — без нього (правило — у #binfo, нижче)
     for (const cls of ['compact', 'bare']) {
-      if (!at.covers) break;
+      if (!at.covers && (ui.limits === undefined || box.offsetHeight <= field.height)) break; // ADR-0346: і не на панелях
       box.classList.add(cls);
       at = enemyMenuPlace(cell, field, box.offsetWidth, box.offsetHeight);
     }
@@ -988,7 +1005,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (id === undefined || id === null) return;
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     const u = st.units.find((x) => x.id === id);
-    if (cv === null || u === undefined || !isZoomed(ui.view) || deps.autoBusy()) {
+    if (cv === null || u === undefined || !isZoomed(ui.view, ui.limits) || deps.autoBusy()) {
       ui.follow = null;
       return;
     }
@@ -996,26 +1013,48 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const a = deps.anim.active();
     if (a !== null && a.kind === 'move' && a.unitId === id) {
       const p = moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL);
-      ui.view = followPoint(ui.view, p.cx, p.cy, margin, cv.width, cv.height);
+      ui.view = followPoint(ui.view, p.cx, p.cy, margin, cv.width, cv.height, ui.limits);
       return;
     }
     // хід бійця ще в черзі (до нього — інші анімації) — чекаємо свого кадру
     if (deps.anim.queued().some((q) => q.kind === 'move' && q.unitId === id)) return;
-    ui.view = followPoint(ui.view, (u.pos.x + 0.5) * BCELL, (u.pos.y + 0.5) * BCELL, margin, cv.width, cv.height);
+    ui.view = followPoint(ui.view, (u.pos.x + 0.5) * BCELL, (u.pos.y + 0.5) * BCELL, margin, cv.width, cv.height, ui.limits);
     ui.follow = null;
+  }
+
+  // ADR-0346 п. 5 (рішення власника «Їде до дії»): на весь екран у хід демонів і в «Авто» вид мінімально зсувається, щоб
+  // постріл, вибух чи хід, який видно загону, був у вікні. Хто в тумані — вид не рухає (ADR-0006); посунув гравець —
+  // стоїть до кінця ходу; «Усе поле» — стоїть
+  function followAction(st: GameState, a: Anim | null, movingId: string | null): void {
+    if (ui.limits === undefined || a === null || ui.heldTurn === st.turn) return;
+    if (!deps.autoBusy() && plate?.acting !== true) return;
+    const center = (c: Vec2): { cx: number; cy: number } => ({ cx: (c.x + 0.5) * BCELL, cy: (c.y + 0.5) * BCELL });
+    const at =
+      a.kind === 'tracer'
+        ? center(a.to)
+        : a.kind === 'boom'
+          ? center(a.at)
+          : a.kind === 'move' && a.unitId === movingId
+            ? moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL)
+            : null;
+    const cv = el<HTMLCanvasElement>('battle');
+    if (at !== null) ui.view = followPoint(ui.view, at.cx, at.cy, FOLLOW_MARGIN_CELLS * BCELL, cv.width, cv.height, ui.limits);
   }
 
   // п24.3 (ADR-0202): кнопка «Усе поле» — у правому верхньому куті поля, лише коли поле збільшено
   function renderFitButton(): void {
     const cv = el<HTMLCanvasElement>('battle');
-    cv.classList.toggle('zoomed', isZoomed(ui.view)); // touch-action: none лише зі збільшенням
+    cv.classList.toggle('zoomed', ui.limits !== undefined || isZoomed(ui.view)); // touch-action: none — зі збільшенням і на весь екран
     cv.dataset.view = [ui.view.s, ui.view.ox, ui.view.oy].map((n) => Math.round(n * 100) / 100).join(','); // вид для e2e
     const b = document.getElementById('bfit');
     if (b === null) return;
-    b.hidden = !isZoomed(ui.view);
+    const whole = !isZoomed(ui.view, ui.limits);
+    b.hidden = whole && ui.limits === undefined; // ADR-0346: на весь екран кнопка й повертає масштаб
+    b.setAttribute('aria-pressed', String(whole));
     if (b.hidden) return;
-    b.style.left = cv.offsetLeft + cv.clientWidth - b.offsetWidth - 6 + 'px';
-    b.style.top = cv.offsetTop + 6 + 'px';
+    const field = openField(cv, ui.limits);
+    b.style.left = field.left + field.width - b.offsetWidth - 6 + 'px';
+    b.style.top = field.top + 6 + 'px';
   }
 
   // п24.5 (ADR-0204): щиток укриття в прев'ю ходу на останньому кадрі — подія картки «Укриття»
@@ -1033,12 +1072,6 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (!mission) return;
     deps.drainBattle();
     const cv = el<HTMLCanvasElement>('battle');
-    // мапа «Брами» 24×24 — уся в канві; до обвідки поля (меню, «Усе поле»), щоб та рахувала вже новий буфер
-    if (fitBattleCanvas(cv, mission.state.map)) {
-      ui.view = FULL_VIEW;
-      ui.follow = null;
-      ui.menuId = null;
-    }
     renderBattleChrome(mission);
     const ctx = cv.getContext('2d');
     if (!ctx) return;
@@ -1051,6 +1084,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
     const vis = visibleCells();
     const fa = frameAnims(st, vis);
+    followAction(st, fa.activeAnim, fa.movingId);
 
     // П6.13: нічна палітра. Легка тряска канвасу при влучанні — зсув усього кадру
     // на фазі спалаху трасера (через AnimEngine — лише в кадрах анімації); фон
@@ -1070,16 +1104,23 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const view = ui.view;
     ctx.translate(-view.ox, -view.oy);
     ctx.scale(view.s, view.s);
+    const world = { width: mission.state.map.width * BCELL, height: mission.state.map.height * BCELL };
+    if (ui.limits !== undefined) {
+      // ADR-0346: буфер — усе вікно, мапа може бути меншою: погода й тіні — не за її краєм
+      ctx.beginPath();
+      ctx.rect(0, 0, world.width, world.height);
+      ctx.clip();
+    }
     const field = drawField(ctx, cv, mission, vis);
     const sel = selectedUnit();
-    const targets = drawOrders(ctx, cv, st, sel, vis, field, fa.activeAnim);
+    const targets = drawOrders(ctx, world, st, sel, vis, field, fa.activeAnim);
     // п58.4 (ADR-0307 п. 5): світло пострілу на підлозі — під юнітами, лише стрілець на полі
     if (fa.firingId !== null && fa.activeAnim !== null) drawShotFloorLight(ctx, fa.activeAnim, deps.anim.now, BCELL);
     const ambUnits = drawUnits(ctx, st, vis, fa);
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
     for (const cloud of st.smoke ?? []) drawSmokeCloud(ctx, cloud.cells, BCELL);
 
-    drawAnimLayer(ctx, cv, st, fa);
+    drawAnimLayer(ctx, world, st, fa);
 
     // П14.8 (ADR-0073): ambient-ефекти поверх кадру (пульс ціанових кантів
     // стін, підсвічування HP-бейджів поранених) — суто відображення: клік-
@@ -1090,20 +1131,18 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const feature = districtFeature(mission.briefing.region);
     deps.ambient.paintBattle(ctx, {
       cell: BCELL,
-      cw: cv.width,
-      ch: cv.height,
+      cw: world.width,
+      ch: world.height,
       cells: field.cells,
       units: ambUnits,
       ...(sky !== undefined ? { sky } : {}),
       ...(feature !== undefined ? { feature } : {}),
     });
 
-    drawChance(ctx, cv, st, sel, vis, targets, field.area);
+    drawChance(ctx, world, st, sel, vis, targets, field.area);
     // п33.5 (Т.347; рішення власника): «Вибух через N» над зоною висадки — поверх юнітів
     if (field.blast !== undefined) drawBlastLabel(ctx, st.evacZone ?? [], BCELL, field.blast, pathLabelScale(field.px));
     ctx.restore(); // П6.13: кінець зсуву тряски — кадр повертається у межі buffer'а
-
-    renderTiles(st, sel);
   }
 
   // п70.3 (Т.668, ADR-0333 п. 6, 14): рахунок зв'язку «Ретранслятора» на екрані (плашка й густина зони): поки плашка ходу
@@ -1151,11 +1190,29 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         : t('ctx.turn', { n: mission.state.turn, side: mission.state.activeSide === 'player' ? t('ctx.squad') : t('ctx.demons') });
     renderRelayChip(mission.state);
     renderSquadStrip(mission);
+    renderTiles(mission.state, selectedUnit());
+    fitField(mission);
     renderEnemyMenu(mission);
     followMover(mission.state);
     renderFitButton();
     if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле» — її місце відоме
     if (ui.battleResult !== null) placeResult(); // п43.3: вікно результату — за розміром канви
+  }
+
+  // Буфер канви й межі виду: мапа «Брами» 24×24 — уся в канві; ADR-0346: на весь екран — буфер під вікно, межі — за
+  // висотою панелей, тож після загону й плиток, але до меню, «Усього поля» й смуг над полем
+  function fitField(mission: Mission): void {
+    const cv = el<HTMLCanvasElement>('battle');
+    const was = ui.limits !== undefined;
+    if (fitFullBattle(cv, ui)) {
+      if (!was) ui.menuId = null;
+      return;
+    }
+    ui.limits = undefined;
+    if (!fitBattleCanvas(cv, mission.state.map) && !was) return;
+    ui.view = FULL_VIEW;
+    ui.follow = null;
+    ui.menuId = null;
   }
 
   // п53.11 (Т.513): стан черги анімацій на цей кадр — що малює анімаційний шар, а що статичний прохід
@@ -1288,15 +1345,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.119: px буфера на CSS px — у координатах світу за масштабом виду (товщина штриха тримає CSS px)
     const px = cv.clientWidth > 0 ? cv.width / cv.clientWidth / view.s : 1;
     // п41.5 (ADR-0279, UX 3; 235 (а)): видима частина світу — межі плашок «N AP» і шансу
-    const vw = visibleWorld(view, cv.width, cv.height);
-    const area = { x: vw.left, y: vw.top, w: vw.width, h: vw.height };
+    const vw = visibleWorld(view, cv.width, cv.height, ui.limits);
+    const [mapW, mapH] = [st.map.width * BCELL, st.map.height * BCELL];
+    const [x0, y0] = [Math.max(0, vw.left), Math.max(0, vw.top)]; // на весь екран видно й за край мапи
+    const area = { x: x0, y: y0, w: Math.min(mapW, vw.left + vw.width) - x0, h: Math.min(mapH, vw.top + vw.height) - y0 };
     // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою; Т.702 — коли є денні картини району
     const day = districtDay(mission.briefing.region, battleDayLevel(mission.briefing));
     // п23.7: тайли району; п26.5 (ADR-0217): «Нетрі» (огляд мапи менший) — темніший туман
     drawNightTerrain(
       ctx,
-      cv.width,
-      cv.height,
+      mapW,
+      mapH,
       cells,
       BCELL,
       px,
@@ -1347,7 +1406,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // п53.11 (Т.513): підказки наказу вибраному — зона ходу, прев'ю шляху, цілі пострілу й витратників
   function drawOrders(
     ctx: CanvasRenderingContext2D,
-    cv: HTMLCanvasElement,
+    world: World,
     st: GameState,
     sel: Unit | undefined,
     vis: ReadonlySet<string>,
@@ -1375,7 +1434,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ap: ui.hoverAp,
         affordable: ui.hoverAp <= sel.ap,
         cell: BCELL,
-        cw: cv.width,
+        cw: world.width,
         px,
         day,
         area, // п41.5 (235 (а)): плашка «N AP» у межах збільшеного виду
@@ -1573,7 +1632,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (dir !== 0) facing.set(u.id, dir);
   }
 
-  function drawAnimLayer(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, st: GameState, fa: FrameAnims): void {
+  function drawAnimLayer(ctx: CanvasRenderingContext2D, world: World, st: GameState, fa: FrameAnims): void {
     const { activeAnim, movingId, firingId } = fa;
     // П6.8 (ADR-0029): анімаційний шар поверх статичного стану. Рух прибульця
     // поза туманом не малюємо (movingId null — П14.4: до входу у зону видимості
@@ -1601,13 +1660,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         const ward = fa.shownWard.get(a.unitId) ?? st.units.find((u) => u.id === movingId)?.ward;
         if (ward !== undefined) a = { ...a, ward };
       }
-      drawAnimFrame(ctx, a, deps.anim.now, BCELL, 8, cv.width, cv.height, muzzleHint);
+      drawAnimFrame(ctx, a, deps.anim.now, BCELL, 8, world.width, world.height, muzzleHint);
     }
   }
 
   function drawChance(
     ctx: CanvasRenderingContext2D,
-    cv: HTMLCanvasElement,
+    world: World,
     st: GameState,
     sel: Unit | undefined,
     vis: ReadonlySet<string>,
@@ -1630,7 +1689,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           gx: focus.x,
           gy: focus.y,
           cell: BCELL,
-          cw: cv.width,
+          cw: world.width,
           area, // п41.5 (235 (а)): плашка шансу в межах збільшеного виду
           text: '~' + t('shell.pct', { n: Math.round(calculateHitChance(sel, ui.fireMode, cover, tgt?.evade, shotBonus(st, sel)) * 100) }), // п22.6: «Тінь»
         });
@@ -1824,7 +1883,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         // стовпчик плиток — картка праворуч від плитки, ряд (телефон) — під нею
         if (!card.hidden && bar !== null) {
           const column = bar.offsetHeight >= bar.offsetWidth;
-          card.style.top = (column ? tb.offsetTop : tb.offsetTop + tb.offsetHeight + 6) + 'px';
+          const full = document.body.classList.contains('battle-full'); // ADR-0346: дії внизу вікна — картка над плиткою
+          card.style.top =
+            (column ? tb.offsetTop : full ? tb.offsetTop - card.offsetHeight - 6 : tb.offsetTop + tb.offsetHeight + 6) + 'px';
           card.style.left = column ? '' : tb.offsetLeft + 'px';
         }
       }
@@ -1900,6 +1961,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.aimCell = null; // П6.14
     ui.menuId = null; // Т.131
     ui.view = FULL_VIEW; // п24.3
+    ui.limits = undefined; // ADR-0346
     ui.follow = null; // п41.5
     el('benemy').classList.add('hidden');
     deps.resetBattleLog();
@@ -2080,6 +2142,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
     ui.view = FULL_VIEW; // п24.3 (ADR-0202): новий бій — «усе поле»
+    ui.limits = undefined; // ADR-0346: на весь екран — початок посередині загону
+    ui.heldTurn = undefined;
     ui.follow = null; // п41.5
     deps.resetBattleLog();
     // п52.2 (ADR-0293): рядки висадки — у плитці бою журналу
@@ -2087,7 +2151,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     bl(line, '');
     for (const b of broodLines(ui.mission.state.units)) bl(b, ''); // п22.6 (ADR-0188)
     for (const b of briefingLines(ui.mission)) bl(b, ''); // п26.5 (ADR-0217)
-    binfo(t('binfo.yourTurn'));
+    binfo(t('binfo.yourTurn'), true);
     deps.renderAll();
   }
 

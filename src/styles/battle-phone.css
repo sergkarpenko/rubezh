@@ -316,19 +316,6 @@ button.research.step-target {
   /* п31.3 (ADR-0261 п. 3): номер турелі на компактній картці — у правому верхньому куті портрета */
   #bsquad .sq-turret .sq-tnum {
     display: block;
-    position: absolute;
-    right: -6px;
-    top: -4px;
-    min-width: 14px;
-    padding: 0 2px;
-    border-radius: 7px;
-    background: rgb(var(--nk-16c));
-    border: 1px solid rgb(var(--accent));
-    color: rgb(var(--accent));
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 12px;
-    text-align: center;
   }
 }
 /* #645: у стовпчику сітки бою (від 900 × 520) картка бійця — на весь ряд, як без турелей; компактні лише турелі —

@@ -92,6 +92,7 @@ for (const [w, h, mode] of [
     await page.addInitScript(() => {
       localStorage.setItem('rubezh.settings.story', 'off');
       localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): тут — звичайний вигляд
     });
     await page.goto('./');
     const helpClose = page.locator('#btn-help-close');
