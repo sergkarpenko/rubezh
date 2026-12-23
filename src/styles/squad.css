@@ -575,11 +575,6 @@
   width: 58px;
   height: 58px;
 }
-.career-pic-stub {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 /* п73.3 (ADR-0340 п. 11): чотири ролі у вузькому вікні — щільніше, без прокрутки й німецькою */
 @media (max-width: 359px) and (min-height: 481px) {
   .role-picks {
