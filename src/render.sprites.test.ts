@@ -681,18 +681,22 @@ describe('П6.13: нічна палітра — терен і фон', () => {
     expect(s.ops[1]).toEqual({ m: 'fillRect', args: [0, 0, 520, 520] });
   });
 
-  it('Т.161, п31.2: CSS-тло канви — --bg теми, і --bg кожної теми = тло кадру її палітри (тряска оголяє край)', () => {
-    expect(/canvas \{[^}]*background: rgb\(var\(--bg\)\);/.test(CSS)).toBe(true);
+  it('Т.161, п31.2, Т.705: CSS-тло канви — --field теми = тло кадру її палітри (тряска оголяє край)', () => {
+    expect(/canvas \{[^}]*background: rgb\(var\(--field\)\);/.test(CSS)).toBe(true);
     const hex = (rgb: string): string =>
       '#' +
       rgb
         .split(' ')
         .map((v) => Number(v).toString(16).padStart(2, '0'))
         .join('');
-    const bgOf = (sel: string): string => hex(new RegExp(sel + ' \\{[^}]*?--bg: (\\d+ \\d+ \\d+);').exec(CSS)?.[1] ?? '');
-    expect(bgOf(':root')).toBe(NIGHT_BG);
-    for (const id of ['neon', 'dawn', 'brass'] as const)
-      expect(bgOf(id === 'neon' ? ':root' : ":root\\[data-theme='" + id + "'\\]")).toBe(CANVAS_PALETTES[id].bg);
+    const varOf = (sel: string, name: string): string =>
+      hex(new RegExp('\n' + sel + ' \\{[^}]*?--' + name + ': (\\d+ \\d+ \\d+);').exec(CSS)?.[1] ?? '');
+    // темні теми до Т.705: --field = --bg; «Полудень», «Лагуна», «Оранжерея» — інтерфейс світліший за поле, --field свій
+    expect(CSS).toContain('--field: var(--bg);');
+    expect(varOf(':root', 'bg')).toBe(NIGHT_BG);
+    for (const id of ['dawn', 'brass'] as const) expect(varOf(":root\\[data-theme='" + id + "'\\]", 'bg')).toBe(CANVAS_PALETTES[id].bg);
+    for (const id of ['noon', 'lagoon', 'garden'] as const)
+      expect(varOf(":root\\[data-theme='" + id + "'\\]", 'field')).toBe(CANVAS_PALETTES[id].bg);
   });
 
   it('клітинки малюються зі стороною cell−1 (проміжок — під сітку, урок П6.6)', () => {

@@ -4978,7 +4978,7 @@ test('п28.4: теми кольору — перемикач у «Налашту
   await page.locator('#settings-theme-neon').click();
   expect(await chip(), '«Неон + латунь» — як на main').toContain('rgb(0, 229, 255) 3px 0px 0px 0px inset');
   await expect.poll(async () => (await look()).frame, 'рамка чинної теми').toBe(neonFrame);
-  // телефон: три кнопки теми — у межах вікна, без прокрутки вбік
+  // телефон: кнопки теми — у межах вікна, без прокрутки вбік
   await page.setViewportSize({ width: 440, height: 956 });
   const fit = await page.evaluate(() => {
     const d = document.querySelector('#settings-dialog .screen-dialog')!.getBoundingClientRect();
@@ -5001,7 +5001,7 @@ test('п28.4: теми кольору — перемикач у «Налашту
       const tops = [...document.querySelectorAll('#settings-theme button')].map((b) => Math.round(b.getBoundingClientRect().top));
       return { rows: new Set(tops).size, scroll: d.scrollHeight - d.clientHeight };
     });
-    expect(row.rows, `${w} × ${h}: кнопки теми — не одним рядом`).toBe(1);
+    expect(row.rows, `${w} × ${h}: шість кнопок теми — два ряди по три (Т.705)`).toBe(2);
     if (w === 375) expect(row.scroll, '375 × 667: «Налаштування» прокручуються').toBeLessThanOrEqual(0);
   }
   // п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — непрозора панель «Нової партії», текст гри під ними не просвічує

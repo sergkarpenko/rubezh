@@ -47,14 +47,14 @@
   line-height: 1.15;
 }
 .banner.win .rb-head {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 .banner.lose .rb-head {
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
 }
 .banner .rb-line {
   order: 2;
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
   font-size: 13px;
   font-weight: 600;
 }
@@ -91,7 +91,7 @@
 }
 .rrow::before {
   content: attr(data-g);
-  color: #35e0ff;
+  color: rgb(var(--sky-84));
   font-size: 15px;
 }
 .rrow::after {
@@ -159,7 +159,7 @@
   padding: 0 3px;
   border-radius: 6px;
   background: rgb(var(--nk-38));
-  color: #fff;
+  color: rgb(var(--ink-100));
   font-size: 10px;
   line-height: 13px;
 }
@@ -206,14 +206,14 @@
 }
 #bturn .ts-title::before {
   content: attr(data-t);
-  color: #ff2e88;
+  color: rgb(var(--rift-66));
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
 }
 #bturn:not(.done) .ts-title::after {
   content: '…';
-  color: #ff2e88;
+  color: rgb(var(--rift-66));
   animation: bturn-pulse 1s ease-in-out infinite alternate;
 }
 @keyframes bturn-pulse {
@@ -228,7 +228,7 @@
 }
 #bturn .bturn-skip {
   font-size: 11px;
-  color: #c98aa8;
+  color: rgb(var(--rift-71));
   cursor: pointer;
 }
 #bturn .bturn-sr {
@@ -254,17 +254,17 @@
 }
 #bturn .ts-chip::before {
   content: attr(data-g);
-  color: #35e0ff;
+  color: rgb(var(--sky-84));
 }
 #bturn .ts-chip::after {
   content: attr(data-v);
 }
 #bturn .ts-obj {
-  color: #ff4d6d;
+  color: rgb(var(--bad-68));
 }
 #bturn .ts-blasts::before,
 #bturn .ts-unveil::before {
-  color: #ff4d6d;
+  color: rgb(var(--bad-68));
 }
 #bturn .ts-bust {
   position: relative;

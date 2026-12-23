@@ -194,7 +194,7 @@ body.battle-full #layout.in-battle #btoolbar button:disabled {
   opacity: 1;
 }
 body.battle-full #layout.in-battle #btoolbar button:disabled > * {
-  opacity: 0.5;
+  opacity: var(--off-in, 0.5);
 }
 body.battle-full #layout.in-battle #btoolbar button svg.tb-icon {
   height: 34px;

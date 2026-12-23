@@ -136,7 +136,7 @@
 | старт: Нова партія · Продовжити · Налаштування · Як грати · Сценарії | Neues Spiel · Fortsetzen · Einstellungen · Spielanleitung · Szenarien |
 | «Збереження»: Зберегти · Завантажити · Видалити · Авто | Speichern · Laden · Löschen · Auto |
 | «Налаштування»: Звук · Музика · Анімація · Тема · Навчання; увімк / вимк | Ton · Musik · Animation · Thema · Tutorial; an / aus |
-| теми: «Неон + латунь» · «Світанок» · «Латунь і пара» | Neon + Messing · Dämmerung (ADR-0303 п. 14; з м'яким переносом «Däm-merung» — на 320 px два рядки) · Messing und Dampf |
+| теми: «Неон + латунь» · «Світанок» · «Латунь і пара» · «Полудень» · «Лагуна» · «Оранжерея» | Neon + Messing · Dämmerung (ADR-0303 п. 14; з м'яким переносом «Däm-merung» — на 320 px два рядки) · Messing und Dampf · Mittag · Lagune · Gewächshaus (ADR-0348; «Gewächs-haus» з м'яким переносом) |
 | перемикач: «Мова · Language», «Українська» · «English» · «Deutsch» | однаково в усіх мовах — кожна мова своєю мовою |
 
 Позивний поруч з ім'ям — у „…“ (`shell.quoted`): Olena „Rabe“.

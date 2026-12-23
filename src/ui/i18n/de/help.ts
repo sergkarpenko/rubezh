@@ -147,7 +147,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.daylight':
     '<b>Tag und Nacht</b>: Tagsüber ({from}–{to}) sind Karte und Kampffeld heller, im Elendsviertel dunkler; ein Kampf hat die Startstunde, Stürme, Tor und Herz sind nachts. Nur Aussehen.',
   'help.colorTheme':
-    '<b>Farbthema</b> — {list} — in den Einstellungen: Leisten, Rahmen und Schaltflächen, Linien, Markierungen, Nebel und Kampffeld-Hintergrund, Kartenbeschriftungen und Grenzen; Bodenbilder, Kämpfer, Porträts und Startbild bleiben gleich.',
+    '<b>Farbthema</b> — in den Einstellungen: Leisten, Rahmen und Schaltflächen, Linien, Markierungen, Nebel und Kampffeld-Hintergrund, Kartenbeschriftungen und Grenzen; Bodenbilder, Kämpfer, Porträts und Startbild bleiben gleich.',
   // Handlung
   'help.h.story': 'Handlung',
   'help.cards':

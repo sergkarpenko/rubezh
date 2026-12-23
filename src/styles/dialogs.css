@@ -524,7 +524,7 @@ h2 svg.h-icon {
 }
 #new-game-dialog .preset-card:has(input:focus-visible) {
   box-shadow:
-    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 2px rgb(var(--ink-100)),
     inset 0 0 18px rgb(var(--accent) / 0.35);
 }
 #new-game-dialog .preset-name {
@@ -566,7 +566,7 @@ h2 svg.h-icon {
 }
 @media (hover: hover) {
   #new-game-dialog .dialog-actions button:hover {
-    color: #fff;
+    color: rgb(var(--ink-100));
     box-shadow:
       inset 0 0 0 1px rgb(var(--cy-90)),
       inset 0 0 22px rgb(var(--accent) / 0.45);
@@ -582,14 +582,14 @@ h2 svg.h-icon {
 #new-game-dialog .dialog-actions button:focus-visible {
   outline: none;
   box-shadow:
-    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 2px rgb(var(--ink-100)),
     inset 0 0 18px rgb(var(--accent) / 0.4);
 }
 /* аудит PR #540: правило бурштинової кнопки (#id) сильніше за :focus-visible вище — своє біле кільце;
    обидва правила фокусу — після наведення: миша над кнопкою не ховає кільце фокусу з клавіатури */
 #new-game-dialog .dialog-actions #btn-new-game-start:focus-visible {
   box-shadow:
-    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 2px rgb(var(--ink-100)),
     inset 0 0 14px rgb(var(--am-97) / 0.35);
 }
 /* Т.218: «Сценарії для перевірки» — посилання в рядку версії і список віх */

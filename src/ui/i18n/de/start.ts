@@ -66,6 +66,9 @@ export const START_DE: Dict<typeof START_UK> = {
   'settings.theme.neon': 'Neon + Messing',
   'settings.theme.dawn': 'Däm\u00ADmerung', // м'який перенос: на 320 px кнопка теми — два рядки, як «Messing und Dampf»
   'settings.theme.brass': 'Messing und Dampf',
+  'settings.theme.noon': 'Mittag',
+  'settings.theme.lagoon': 'Lagune',
+  'settings.theme.garden': 'Gewächs\u00ADhaus', // м'який перенос, як у «Dämmerung»: третина ряду на 320 px
   'save.busy': 'Im Kampf kann nicht gespeichert werden',
   'save.noStorage': 'Speicher nicht verfügbar (privater Modus?) — Speichern ist deaktiviert.',
   'save.broken': 'beschädigter Slot',

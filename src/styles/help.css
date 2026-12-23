@@ -300,7 +300,7 @@
   padding: 1px 7px;
   border: 1px solid rgb(var(--accent) / 0.55);
   border-radius: 5px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.25));
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(var(--shade) / 0.25));
   box-shadow: 0 0 6px rgb(var(--accent) / 0.18);
   white-space: nowrap;
 }
@@ -316,8 +316,8 @@
   box-shadow: 0 0 8px rgb(255 46 136 / 0.35);
 }
 .hs-good {
-  border-color: #7fe2a0;
-  color: #7fe2a0;
+  border-color: rgb(var(--ok-83));
+  color: rgb(var(--ok-83));
 }
 /* п36.8 (Т.374): фіолет культу «Зради в місті» — як кільце «Культиста» (RING_STYLE.cultist) */
 .hs-cult {
@@ -351,7 +351,7 @@
   transform: translateX(-50%);
   font-size: 11px;
   line-height: 14px;
-  color: #ff9ec8;
+  color: rgb(var(--rift-81));
 }
 .hs-mark::before {
   content: '';
@@ -376,11 +376,11 @@
   color: rgb(var(--nk-58));
 }
 .hs-assault {
-  color: #ff9ec8;
+  color: rgb(var(--rift-81));
 }
 .hs-lose,
 .hs-mark.hs-lose {
-  color: #ff6b6b;
+  color: rgb(var(--bad-71));
 }
 .hs-cover {
   display: flex;
@@ -394,7 +394,7 @@
   padding: 2px 4px;
   border: 1px solid rgb(var(--accent) / 0.25);
   border-radius: 5px;
-  background: rgb(0 0 0 / 0.25);
+  background: rgb(var(--shade) / 0.25);
 }
 .hs-tile svg {
   width: 36px;
@@ -414,13 +414,13 @@
   color: rgb(var(--nk-58));
 }
 .hs-tile b.hs-good {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 .hs-tile b.hs-amber-t {
-  color: #e1b13f;
+  color: rgb(var(--gold-78));
 }
 .hs-tile b.hs-bad {
-  color: #ff6b6b;
+  color: rgb(var(--bad-71));
 }
 .hs-wall {
   fill: #8fa3c0;

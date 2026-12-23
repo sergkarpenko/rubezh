@@ -10,7 +10,7 @@
       (function () {
         try {
           var t = localStorage.getItem('rubezh.settings.theme');
-          if (t === 'dawn' || t === 'brass') document.documentElement.dataset.theme = t; // теми, крім чинної, — THEMES у src/ui/theme.ts
+          if (t === 'dawn' || t === 'brass' || t === 'noon' || t === 'lagoon' || t === 'garden') document.documentElement.dataset.theme = t; // теми, крім чинної, — THEMES у src/ui/theme.ts
         } catch (e) {}
       })();
     </script>

@@ -252,7 +252,7 @@ body.geo-tabbed #geo-tabs {
 #geo-tabs button.active {
   background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
   border-color: rgb(var(--accent));
-  color: #fff;
+  color: rgb(var(--ink-100));
   box-shadow:
     inset 0 -2px 0 rgb(var(--accent)),
     0 0 14px rgb(var(--accent) / 0.35);

@@ -129,15 +129,15 @@ for (const size of Object.keys(MAIN)) {
   });
 }
 
-test.describe('п39.4 рамка в трьох темах і значки в плитках', () => {
+test.describe('п39.4 рамка в кожній темі і значки в плитках', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
-  for (const theme of ['neon', 'dawn', 'brass']) {
+  for (const theme of ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden']) {
     test(`тема ${theme}`, async ({ page }) => {
       await startParty(page, theme);
       const frame = await page.evaluate(() => document.body.style.getPropertyValue('--panel-frame-url'));
       if (theme === 'neon') {
         expect(frame).toContain('panel-frame');
-        expect(frame).not.toMatch(/panel-frame-(dawn|brass)/);
+        expect(frame).not.toMatch(/panel-frame-(dawn|brass|noon|lagoon|garden)/);
       } else expect(frame).toContain('panel-frame-' + theme);
       const tiles = await page.evaluate(() =>
         [...document.querySelectorAll<SVGSVGElement>('section.panel:not(.hidden) h2 svg.h-icon')]

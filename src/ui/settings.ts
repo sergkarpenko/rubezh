@@ -160,8 +160,11 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
 }
 
 /** п48.3 (ADR-0288 C): смужка кольорів теми на її кнопці — з полів палітри канви теми (CANVAS_PALETTES), не літерали:
+ *  Т.705: у «Полудня», «Лагуни» й «Оранжереї» тло інтерфейсу — не тло кадру, тож смужка — змінні теми (THEMES.swatch):
  *  акцент (назва району з високою довірою), дія (середня довіра), тло кадру (як темна третя частка смужки на макеті п48.1). */
 export function themeSwatchColors(id: ThemeId): readonly string[] {
+  const ui = THEMES.find((th) => th.id === id)?.swatch;
+  if (ui) return ui;
   const p = CANVAS_PALETTES[id];
   return [p.trustHigh, p.trustMid, p.bg];
 }

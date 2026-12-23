@@ -29,7 +29,7 @@ async function open(page: Page): Promise<void> {
 
 // висота вікна (першої дитини діалогу) на вікні перегляду — виміряне після п48.3 / п48.4 + 2 px (шрифт e2e — DejaVu, e2e/fonts.conf; в описах кроків — вимір з іншим шрифтом)
 // п55.7 (Т.532, ADR-0301 п. 2): «Налаштування» — з першим розділом «Мова · Language» (макет t526/mock-lang.jpg): 451 / 507 + 2 px
-const SETTINGS_H: Record<string, number> = { '1366x768': 453, '375x667': 509 };
+const SETTINGS_H: Record<string, number> = { '1366x768': 487, '375x667': 551 }; // Т.705 (ADR-0348): шість тем — два ряди кнопок
 const SCENARIOS_H: Record<string, number> = { '1366x768': 721, '1024x768': 721, '375x667': 1340 }; // Т.623: 375 × 667 — 1340 (10 віх замість 9; вікно прокручується пальцем, як і досі)
 
 const WINDOWS = [
@@ -102,7 +102,7 @@ for (const w of WINDOWS) {
         });
         expect(m.paras, 'описи розділів прибрано, лишився один рядок').toEqual(['Зберігається в браузері, поза сейвом.']);
         expect(m.titled, 'опис кожного розділу — у підказці заголовка').toBe(m.h3s);
-        expect(m.themes).toBe(3);
+        expect(m.themes).toBe(6); // Т.705 (ADR-0348): теми 3 → 6
         expect(m.swatches.length, 'смужка на кожній кнопці теми').toBe(m.themes);
         for (const s of m.swatches) {
           expect(s.h, 'смужка 10 px').toBe(10);

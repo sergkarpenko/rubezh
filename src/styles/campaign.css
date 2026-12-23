@@ -126,7 +126,7 @@
   text-align: center;
 }
 #campaign-victory h2 {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
   font-size: 24px;
   margin: 0 0 16px;
 }
@@ -182,7 +182,7 @@
   padding: 2px 8px;
   border: 1px solid rgb(var(--accent) / 0.45);
   border-radius: 5px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.25));
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(var(--shade) / 0.25));
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -216,7 +216,7 @@
   text-align: center;
 }
 #campaign-defeat h2 {
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
   font-size: 24px;
   margin: 0 0 16px;
 }
@@ -244,7 +244,7 @@
   margin-left: 6px;
   vertical-align: middle;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--lift) / 0.12);
   overflow: hidden;
 }
 #threat .tbar i {
@@ -271,7 +271,7 @@
   background: #ff6b6b;
 }
 #threat.crit b {
-  color: #ff6b6b;
+  color: rgb(var(--bad-71));
 }
 /* п18.5: панель «Мета кампанії» — ланцюжок кроками, рядки стану */
 #campaign-goal .goal-chain {
@@ -334,7 +334,7 @@
   color: rgb(var(--am-83));
 }
 .chain-step.done .chain-pic {
-  border-color: #7fe2a0;
+  border-color: rgb(var(--ok-83));
 }
 .chain-step.done .chain-pic::after {
   content: '✓';
@@ -349,7 +349,7 @@
   border-top-left-radius: 4px;
 }
 .chain-step.done .chain-name {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 @media (max-height: 480px) {
   #campaign-goal .goal-chain {

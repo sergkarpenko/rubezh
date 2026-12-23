@@ -74,8 +74,8 @@ describe('п55.2: словники в розмітці й назви тем', ()
     for (const [k, v] of [...Object.entries(START_UK), ...Object.entries(START_EN)]) expect(v, k).not.toMatch(/["<>&]/);
   });
 
-  it('назви тем у словнику uk — ті самі, що THEMES (їх читає «Як грати»)', () => {
-    for (const th of THEMES) expect(START_UK[`settings.theme.${th.id}`]).toBe(th.name);
+  it('назви тем у словнику uk — ті самі, що THEMES (м’який перенос — лише для вузької кнопки)', () => {
+    for (const th of THEMES) expect(START_UK[`settings.theme.${th.id}`].replaceAll('\u00AD', '')).toBe(th.name);
   });
 });
 

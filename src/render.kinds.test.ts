@@ -71,7 +71,7 @@ import {
   UNIT_DRAW,
   unitFrameOrigin,
 } from './core/render-core';
-import { CANVAS_PALETTES } from './core/canvas-palette';
+import { CANVAS_PALETTES, type ThemeId } from './core/canvas-palette';
 import { makeAnchor, makeCivilian, makeGenerator, TECH_ID, makeTechnomancer } from './core/mission';
 import { makeEnemy, BOSS_KINDS, ENEMY_ORDER, type EnemyKind } from './core/enemies';
 import { createGame, makeUnit, type GameEvent, type GameState, type Unit } from './core/combat';
@@ -402,7 +402,7 @@ describe('render.kinds: render.kinds', () => {
       const own = { ...view, side: 'player' as const, ward: 4 };
       const appear = (c: CanvasRenderingContext2D, side: 'player' | 'alien'): void =>
         drawAnimFrame(c, { ...makeWardAnim(side, { x: 1, y: 1 }, 'u1', 4), start: 0 }, WARD_MS / 2, 48, 8, 960, 960);
-      for (const theme of ['neon', 'dawn', 'brass'] as const) {
+      for (const theme of ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden'] as const) {
         setCanvasTheme(theme);
         const accent = CANVAS_PALETTES[theme].tracer;
         expect(strokes((c) => drawWard(c, own))).toEqual([accent]);
@@ -998,16 +998,13 @@ describe('render.kinds: render.p39-5', () => {
       expect(turretMuzzle(true, 100, 100, 0).x).toBe(200 - m.x);
     });
 
-    it('ADR-0275 п. 3: жива турель «Світанку» й «Латуні» — свій кадр (вогні в акценті теми), неон і загибла — з аркуша', () => {
-      const DAWN = { tag: 'dawn' } as unknown as CanvasImageSource;
-      const BRASS = { tag: 'brass' } as unknown as CanvasImageSource;
-      initMissionObjects((url, onLoad) => onLoad(url.includes('turret-dawn') ? DAWN : url.includes('turret-brass') ? BRASS : OBJ));
+    it('ADR-0275 п. 3, ADR-0348: жива турель кожної теми — свій кадр (вогні в акценті теми), неон і загибла — з аркуша', () => {
+      const own = Object.fromEntries(
+        ['dawn', 'brass', 'noon', 'lagoon', 'garden'].map((id) => [id, { tag: id } as unknown as CanvasImageSource])
+      ) as Record<Exclude<ThemeId, 'neon'>, CanvasImageSource>;
+      initMissionObjects((url, onLoad) => onLoad(Object.entries(own).find(([id]) => url.includes('turret-' + id))?.[1] ?? OBJ));
       const o = unitFrameOrigin(100, 100);
-      for (const [theme, img] of [
-        ['neon', OBJ],
-        ['dawn', DAWN],
-        ['brass', BRASS],
-      ] as const) {
+      for (const [theme, img] of [['neon', OBJ], ...Object.entries(own)] as [ThemeId, CanvasImageSource][]) {
         setCanvasTheme(theme);
         const r = ctxRec();
         drawUnitSprite(r.ctx, view({}));

@@ -1,4 +1,4 @@
-"""п39.5 (Т.395; ADR-0275 п. 3 — сенсор турелі в акценті теми): кадр живої турелі Gemini в темах «Світанок» і «Латунь і пара».
+"""п39.5 (Т.395; ADR-0275 п. 3 — сенсор турелі в акценті теми): кадр живої турелі Gemini у кожній темі, крім чинної.
 
 Кадр — стовпець 6 аркуша assets/mission-objects.png (MISSION_OBJECT_COL.turret у src/render.ts, convert_p39_t395.py):
 ціанові вогні сенсора й корпусу перераховує та сама функція, що значок вузла п38.3 (theme_node_icon_t387.recolor:
@@ -6,7 +6,7 @@ OKLCH-відтінок 150–260°, хрома ≥ 0,04 → родина cy ге
 (стовпець 7) вогнів не має — лишається з аркуша. Аркуш неону не змінюється.
 
 Запуск із кореня клону (python3 з PIL):
-  python3 scripts/assets/theme_turret_t395.py          # записати assets/turret-{dawn,brass}.png (96 × 96)
+  python3 scripts/assets/theme_turret_t395.py          # записати assets/turret-<тема>.png (96 × 96)
   python3 scripts/assets/theme_turret_t395.py check    # код 1, якщо файли не збігаються з генератором
 """
 
@@ -27,7 +27,7 @@ def main():
     check = sys.argv[1:] == ['check']
     cell = Image.open(SHEET).convert('RGBA').crop((TURRET_COL * CELL, 0, TURRET_COL * CELL + CELL, CELL))
     bad = 0
-    for theme in ('dawn', 'brass'):
+    for theme in (*node.tp.THEMES, *node.tp.CURVES):
         path = 'assets/turret-%s.png' % theme
         img = node.recolor(cell, theme)
         if check:

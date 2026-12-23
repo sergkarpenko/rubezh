@@ -147,7 +147,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.daylight':
     '<b>Day and night</b>: in game daytime ({from}–{to}) the map and battlefield are brighter, in the Slums — dimmer; a battle takes its launch hour, assaults, the Gate and the Heart are at night. Looks only — the rules are the same.',
   'help.colorTheme':
-    '<b>Color theme</b> — {list} — in Settings: panels, frames and buttons, lines, highlights, fog and battlefield backdrop, map labels and borders; floor art, fighters, portraits and the start screen stay the same.',
+    '<b>Color theme</b> — in Settings: panels, frames and buttons, lines, highlights, fog and battlefield backdrop, map labels and borders; floor art, fighters, portraits and the start screen stay the same.',
   // Story
   'help.h.story': 'Story',
   'help.cards':

@@ -35,7 +35,7 @@ describe('airSkySvg', () => {
   });
 
   it('кольори — з палітри теми (критерій 7а)', () => {
-    for (const id of ['neon', 'dawn', 'brass'] as const) {
+    for (const id of ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden'] as const) {
       const pal = CANVAS_PALETTES[id];
       const svg = airSkySvg(7, 0, pal);
       for (const c of [pal.bg, pal.geoCellB, pal.tracer, pal.hpNum, pal.terrainOpenFog[0], pal.trustMid]) expect(svg).toContain(c);

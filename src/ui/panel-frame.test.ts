@@ -52,9 +52,9 @@ describe('П14.6 panel-frame: 9-slice рамка панелей', () => {
 
   // п28.4 (ADR-0231): рамка під тему — перефарбовані ассети; до завантаження лишається попередня
   it('тема: рамка своєї теми; пізня відповідь попередньої теми рамку не перебиває', () => {
-    expect(new Set(Object.values(PANEL_FRAME_URLS)).size).toBe(3);
+    expect(new Set(Object.values(PANEL_FRAME_URLS)).size).toBe(6);
     expect(PANEL_FRAME_URLS.dawn).toContain('panel-frame-dawn');
-    expect(PANEL_FRAME_URLS.brass).toContain('panel-frame-brass');
+    for (const id of ['brass', 'noon', 'lagoon', 'garden'] as const) expect(PANEL_FRAME_URLS[id]).toContain('panel-frame-' + id);
     const pending: [string, () => void][] = [];
     const later: LoadPanelFrame = (url, onLoad) => void pending.push([url, onLoad]);
     initPanelFrame(later); // чинна тема — запит рамки «Неон + латунь»

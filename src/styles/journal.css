@@ -48,7 +48,7 @@
   border-bottom: 1px solid rgb(var(--nk-25));
 }
 #log li.win {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 /* п52.2 (ADR-0293): записи — значок категорії в колі, роздільник групи «Д1 · 11:00» (data-sep голови групи),
    бій — плитка (назва, плитки ходів / демонів / влучань / премії, бюсти), постріли згорнуто в <details> */
@@ -140,10 +140,10 @@
   color: rgb(var(--nk-75));
 }
 #log .j-btitle.win {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 #log .j-btitle.lose {
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
 }
 #log .j-stats {
   display: grid;
@@ -168,7 +168,7 @@
 }
 #log .j-stats .j-prem,
 #log .j-stats .j-prem b {
-  color: #ffd166;
+  color: rgb(var(--gold-88));
 }
 #log .j-busts {
   display: flex;
@@ -183,7 +183,7 @@
   line-height: 12px;
 }
 #log .j-bust.hurt small {
-  color: #ffd166;
+  color: rgb(var(--gold-88));
 }
 #log .j-bust.dead {
   opacity: 0.5;
@@ -229,10 +229,10 @@
   padding: 2px 0;
 }
 #log .j-row.win {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 #log .j-row.lose {
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
 }
 /* п61.3 (ADR-0318 п. 1): репліка бійця чи боса — тим самим рядком, що й хмарка над полем */
 #log .j-row.j-bark {
@@ -247,7 +247,7 @@
 }
 #log .j-shot::after {
   content: attr(data-v) / '';
-  color: #ff6b8a;
+  color: rgb(var(--bad-72));
   font-weight: 600;
 }
 #log .j-shot.j-miss {
@@ -276,7 +276,7 @@
 }
 .rcard .lose,
 #log li.lose {
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
 }
 #binfo {
   color: rgb(var(--nk-75));
