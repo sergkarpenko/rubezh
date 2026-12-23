@@ -1,5 +1,7 @@
 # CI-гейт на PR (ADR-0025/0035/0076): типи + лінт + формат + тести + поріг покриття + звіт на Codecov (гейт codecov/patch, ADR-0034) + збірка + docs — без деплою.
-# Джоба «e2e» (ADR-0080): сценарій приймання в браузері — шістьма шардами (ADR-0341), чек «e2e» — їх підсумок (ADR-0305).
+# Джоба «e2e» (ADR-0080): сценарій приймання в браузері — вісьмома шардами (ADR-0342), чек «e2e» — їх підсумок (ADR-0305).
+# Чек «test» (ADR-0342) — підсумок двох паралельних джоб: «static» (типи, лінт, формат, knip, збірка, docs)
+# і «vitest» (тести з покриттям і Codecov).
 # ADR-0146: обсяг перевірок — за зміненими файлами (scripts/ci-scope.sh): docs — без
 # тестів, лінту і збірки; tools (scripts/, кореневі *.md) — tsc скриптів, лінт, формат;
 # full — усе. Джоби стартують завжди (обов'язкові чеки зеленіють), зайві кроки пропущено.
@@ -26,7 +28,8 @@ defaults:
     shell: bash
 
 jobs:
-  test:
+  # ADR-0342: статичні перевірки — окремо від тестів: чек «test» чекає довшу з двох джоб, а не їх суму
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -77,6 +80,31 @@ jobs:
       # ADR-0295 (п53.4): нічиї експорти, файли й залежності — knip (конфіг knip.jsonc)
       - run: npm run knip
         if: steps.scope.outputs.level != 'docs'
+      # Типи сценаріїв e2e і дзеркала: Playwright, як і vitest, типів не перевіряє
+      - run: npx tsc --noEmit -p tsconfig.e2e.json
+        if: steps.scope.outputs.level == 'full'
+      - run: npm run build
+        if: steps.scope.outputs.level == 'full'
+      # TypeDoc-довідка (ADR-0019) — перевірка генерації на PR
+      - run: npm run docs
+        if: steps.scope.outputs.level == 'full'
+
+  # Тести з покриттям і звіт на Codecov
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Обсяг перевірок
+        id: scope
+        run: sh scripts/ci-scope.sh HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        if: steps.scope.outputs.level == 'full'
+        with:
+          node-version: 26
+      - run: npm ci
+        if: steps.scope.outputs.level == 'full'
       # Усі тести з покриттям ядра + поріг 80% (ADR-0017); звіт — dist/coverage.
       # Окремого кроку npm test немає (ADR-0146): це той самий прогін без покриття.
       - run: npm run test:coverage
@@ -98,11 +126,24 @@ jobs:
           run_command: empty-upload
           force: true
           token: ${{ secrets.CODECOV_TOKEN }}
-      - run: npm run build
-        if: steps.scope.outputs.level == 'full'
-      # TypeDoc-довідка (ADR-0019) — перевірка генерації на PR
-      - run: npm run docs
-        if: steps.scope.outputs.level == 'full'
+
+  # ADR-0342: обов'язковий чек «test» — підсумок: зелений, лише коли зелені обидві джоби
+  test:
+    needs: [static, vitest]
+    # always(), а не !cancelled(): пропущена джоба дала б обов'язковому чеку «skipped», а він зараховується як успіх
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Підсумок static і vitest
+        env:
+          STATIC: ${{ needs.static.result }}
+          VITEST: ${{ needs.vitest.result }}
+        run: |
+          echo "static: $STATIC, vitest: $VITEST"
+          if [ "$STATIC" != "success" ] || [ "$VITEST" != "success" ]; then
+            echo "::error::static: $STATIC, vitest: $VITEST (ADR-0342)"
+            exit 1
+          fi
 
   # ADR-0128: тести в перемішаному порядку (--sequence.shuffle) — ловить тести, що
   # залежать від порядку (стаби без повернення, фейк-таймери — Т.149, Т.150). Окрема
@@ -143,7 +184,7 @@ jobs:
   # у кожного шарда свій раннер, своя збірка і свій vite preview.
   # ADR-0306: тести між шардами ділить scripts/e2e-shard.mjs за тривалостями e2e/durations.json
   # (--test-list), а не --shard за кількістю.
-  # ADR-0341: шардів шість (було три); їх число — лише перелік matrix.shard нижче:
+  # ADR-0342: шардів вісім (ADR-0305 — три, ADR-0341 — шість); їх число — лише перелік matrix.shard нижче:
   # назва джоби і виклик скрипта беруть його зі strategy.job-total.
   e2e-shard:
     name: e2e ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -152,7 +193,7 @@ jobs:
       # решта шардів доганяє до кінця: видно всі падіння, а не лише першого шарда
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -166,13 +207,48 @@ jobs:
           node-version: 26
       - run: npm ci
         if: steps.scope.outputs.level == 'full'
-      # Типи сценарію і дзеркала: Playwright, як і vitest, типів не перевіряє
-      - run: npx tsc --noEmit -p tsconfig.e2e.json
+      # ADR-0342 (#1200): шрифти — з кешу, який наповнює main (main-test.yml); без кешу — apt з межею часу
+      # й повторами. Набір шрифтів той самий, що ставив --with-deps (ADR-0341 п. 3). Ключ — як у main-test.yml.
+      - name: Версія образу раннера
+        id: image
         if: steps.scope.outputs.level == 'full'
-      # --with-deps лишається (ADR-0341 п. 3): apt ставить запасні шрифти, якими малюються символи гри поза
-      # DejaVu Sans («＋» — WenQuanYi Zen Hei, 16 px і рядок 21 px; без них — порожня рамка 9,6 px і рядок 19 px).
-      - run: npx playwright install --with-deps chromium
+        run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6 # ТИМЧАСОВО: проба Т.700 — кеш цього PR для другого прогону
         if: steps.scope.outputs.level == 'full'
+        with:
+          path: ~/.cache/e2e-fonts
+          key: e2e-fonts-${{ steps.image.outputs.os }}-${{ hashFiles('scripts/e2e-chromium.sh') }}
+      - name: Chromium і шрифти
+        if: steps.scope.outputs.level == 'full'
+        run: |
+          sh scripts/e2e-chromium.sh --self-test
+          sh scripts/e2e-chromium.sh
+      - name: ТИМЧАСОВО — проба шрифтів (Т.700)
+        if: steps.scope.outputs.level == 'full'
+        run: |
+          fc-list | wc -l
+          cat > probe-t700.mjs << 'EOF'
+          import { chromium } from 'playwright';
+          const b = await chromium.launch({ env: { ...process.env, FONTCONFIG_FILE: `${process.cwd()}/e2e/fonts.conf` } });
+          const p = await b.newPage();
+          const cdp = await p.context().newCDPSession(p);
+          await cdp.send('DOM.enable');
+          await cdp.send('CSS.enable');
+          for (const c of ['⌖', '⌗', '⧗', '＋', '🔒', 'Я', '→', '✦']) {
+            await p.setContent(`<div id="d"><span id="s" style="font:16px system-ui, sans-serif">${c}</span></div>`);
+            const { root } = await cdp.send('DOM.getDocument');
+            const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#s' });
+            const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+            const r = await p.evaluate(() => {
+              const s = document.getElementById('s').getBoundingClientRect();
+              return [s.width.toFixed(2), s.height.toFixed(2)];
+            });
+            console.log('PROBE', c, fonts.map((f) => f.familyName).join('+'), ...r);
+          }
+          await b.close();
+          EOF
+          node probe-t700.mjs
+          rm probe-t700.mjs
       - name: Перелік тестів шарда
         if: steps.scope.outputs.level == 'full'
         run: |
