@@ -41,6 +41,8 @@ export const SHELL_EN: Dict<typeof SHELL_UK> = {
   'shell.squad': 'Squad',
   'shell.enemy': 'Rift demon',
   'shell.fit': 'Whole Field',
+  'shell.fullOn': 'Full Screen', // ADR-0346: кнопка стрічки бою
+  'shell.fullOff': 'Normal View',
   'shell.ops': 'Operations',
   'shell.journal': 'Log',
   'shell.expand': 'Expand',

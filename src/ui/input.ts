@@ -229,7 +229,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.menuId = null; // Т.131: вибір іншого бійця (тап, картка, Q) закриває меню на ворогові
     // п24.3 (ADR-0202): у збільшеному полі вибраний боєць — у полі зору з запасом у пів клітинки (картка, Q, тап)
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
-    if (cv !== null) ui.view = revealCell(ui.view, u.pos, BCELL, cv.width, cv.height);
+    if (cv !== null) ui.view = revealCell(ui.view, u.pos, BCELL, cv.width, cv.height, ui.limits);
     battle.binfo(
       t('in.sel', {
         name: unitNameText(u.name),
@@ -245,7 +245,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
             : u.civilian === true
               ? t('in.sel.civilian')
               : t('in.sel.hint'),
-      })
+      }),
+      true
     );
     deps.renderAll();
   }

@@ -556,6 +556,8 @@ test('сценарій приймання ADR-0030: партія → місія 
   const clock = page.locator('#clock');
   const unit = page.locator('#bsquad .sq-card.sel'); // Т.130: вибрана картка смуги загону
   const info = page.locator('#binfo');
+  // Т.703 (ADR-0346): низький альбом типово — на весь екран; гейти сітки бою тут — для звичайного вигляду
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.fullBattleLow', '0'));
 
   await test.step('старт: стартовий екран → нова партія', async () => {
     await page.goto('./');
@@ -2431,11 +2433,13 @@ test.describe('Т.179: телефон пальцем (hasTouch, isMobile)', () =
     const canvas = page.locator('#battle');
     const fingerTap = async (cell: Vec2): Promise<void> => {
       await canvas.scrollIntoViewIfNeeded();
-      const box = await canvas.boundingBox();
-      if (box === null) throw new Error('Канва бою не відображається');
-      await canvas.tap({
-        position: { x: ((cell.x + 0.5) * box.width) / MISSION_MAP_W, y: ((cell.y + 0.5) * box.height) / MISSION_MAP_H },
-      });
+      // Т.703 (ADR-0346): телефон боком — бій на весь екран: клітинка — за видом поля (data-view), як її бачить гравець
+      const position = await canvas.evaluate((c: HTMLCanvasElement, { x, y }) => {
+        const [s, ox, oy] = c.dataset.view!.split(',').map(Number) as [number, number, number];
+        const k = c.clientWidth / c.width;
+        return { x: ((x + 0.5) * 48 * s - ox) * k, y: ((y + 0.5) * 48 * s - oy) * k };
+      }, cell);
+      await canvas.tap({ position });
     };
     const unit = page.locator('#bsquad .sq-card.sel');
     const info = page.locator('#binfo');
@@ -3202,6 +3206,14 @@ for (const win of TOUCH_WINDOWS) {
       }
       await page.locator('#btn-deploy').tap();
       await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
+      // Т.703 (ADR-0346): телефон боком — на весь екран; нижче — гейти звичайного вигляду
+      const low = win.width > win.height && win.height <= 480;
+      expect(await page.evaluate(() => document.body.classList.contains('battle-full')), 'бій на весь екран — одразу').toBe(low);
+      if (low) {
+        await check('бій на весь екран');
+        await page.locator('#btn-bfull').tap();
+        await expect(page.locator('body')).not.toHaveClass(/battle-full/);
+      }
       const view = await page.evaluate(() => {
         const bar = document.getElementById('topbar')!;
         const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
@@ -3682,7 +3694,7 @@ test('п33.5: «Диверсія» — мета в «Операціях», 12 і
         tbRight: tb.right,
         fTop: f.top,
         fBottom: f.bottom,
-        stageBottom: stage.bottom,
+        stageBottom: document.body.classList.contains('battle-full') ? innerHeight : stage.bottom, // на весь екран сцена — вікно
         vh: innerHeight,
         vw: document.documentElement.clientWidth,
       };
@@ -4568,13 +4580,16 @@ for (const win of [
 // дотику картки — не менша за 44 px (ADR-0201).
 for (const win of [
   { width: 440, height: 956, rows: 2 },
-  { width: 956, height: 440, rows: 4 },
-  { width: 844, height: 390, rows: 4 }, // аудит PR #596: бійці на весь ряд — шість рядів, нижче вікна на 16 px
+  { width: 956, height: 440, rows: 4, full: true },
+  { width: 844, height: 390, rows: 4, full: true }, // аудит PR #596: бійці на весь ряд — шість рядів, нижче вікна на 16 px
   // #1180: поле й плитки у вікні й без прокрутки, а картки — ні (низ 527 px): на старті бою сторінка прокручується до панелі
-  { width: 640, height: 480, rows: 7 },
+  { width: 640, height: 480, rows: 7, full: true },
+  // #1184 (Т.703, ADR-0346): у звичайному вигляді картки тут за низом вікна — бій на весь екран одразу
+  { width: 568, height: 320, rows: null, full: true },
+  { width: 640, height: 360, rows: null, full: true },
   // #645: низьке вікно з мишею — у стовпчику сітки бою п'ять бійців на весь ряд і ряд компактних турелей; поле й картки у вікні
   { width: 1280, height: 600, rows: 6, mouse: true },
-] as { width: number; height: number; rows: number; mouse?: true }[]) {
+] as { width: number; height: number; rows: number | null; full?: true; mouse?: true }[]) {
   test.describe(`п27.7: смуга штурму з 9 картками — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: win.mouse !== true, isMobile: win.mouse !== true, viewport: { width: win.width, height: win.height } });
     test(`п27.7: 5 бійців і 4 турелі в смузі штурму — ${win.width} × ${win.height}`, async ({ page }) => {
@@ -4612,6 +4627,80 @@ for (const win of [
       const cards = page.locator('#bsquad .sq-card');
       await expect(cards).toHaveCount(9);
       await expect(page.locator('#bsquad .sq-card.sq-turret')).toHaveCount(4);
+      // п31.3 (ADR-0261 п. 3; EARS 3): на компактних картках турелей видно номер турелі
+      const expectNums = async (): Promise<void> => {
+        const nums = page.locator('#bsquad .sq-turret .sq-tnum');
+        for (let i = 0; i < 4; i++) await expect(nums.nth(i)).toBeVisible();
+        expect(await nums.allTextContents()).toEqual(['1', '2', '3', '4']);
+      };
+      expect(await page.evaluate(() => document.body.classList.contains('battle-full')), 'бій на весь екран').toBe(win.full === true);
+      if (win.full === true) {
+        // Т.703 (ADR-0346, EARS 3): картки, плитки й кнопки — у вікні, не накриті, ≥ 44 px, загін — одним рядом
+        const measure = () =>
+          page.evaluate(() => {
+            const all = [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card, #btoolbar button, #bctx > *, #bfit')].filter((e) =>
+              e.checkVisibility()
+            );
+            const box = (e: Element): DOMRect => e.getBoundingClientRect();
+            const over = all.flatMap((a, i) =>
+              all.slice(i + 1).flatMap((b) => {
+                const [p, q] = [box(a), box(b)];
+                const [w, h] = [
+                  Math.min(p.right, q.right) - Math.max(p.left, q.left),
+                  Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top),
+                ];
+                return w > 1 && h > 1 ? [`${a.id || a.dataset.unit} × ${b.id || b.dataset.unit}`] : [];
+              })
+            );
+            const bad = all.filter((e) => {
+              const r = e.getBoundingClientRect();
+              const inside = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+              // вимкнена плитка телефона дотику не ловить — його ловить смуга дій під нею
+              const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return (
+                !inside ||
+                (e.tagName === 'BUTTON' && Math.min(r.width, r.height) < 44) ||
+                !(e.contains(top) || (e.matches(':disabled') && top?.id === 'btoolbar'))
+              );
+            });
+            const cards = [...document.querySelectorAll('#bsquad .sq-card')].map((c) => Math.round(c.getBoundingClientRect().top));
+            return { n: all.length, bad: bad.map((e) => e.id || e.dataset.unit), over, rows: new Set(cards).size };
+          });
+        const f = await measure();
+        expect(f.n, 'карток, плиток і кнопок на весь екран').toBeGreaterThanOrEqual(9 + 10 + 3);
+        expect(f.bad, 'за вікном, накриті чи менші за 44 px').toEqual([]);
+        expect(f.over, 'накладаються').toEqual([]);
+        expect(f.rows, 'рядів карток на весь екран').toBe(1);
+        await expectNums();
+        if (win.width === 568) {
+          // решта вікон #1184 — та сама битва, розмір вікна міняється; 740 × 360 — і в хід демонів (плашка ходу довша)
+          const fits = async (width: number, height: number): Promise<void> => {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(150);
+            const { bad, over, rows } = await measure();
+            expect({ bad, over, rows }, `${width} × ${height}`).toEqual({ bad: [], over: [], rows: 1 });
+          };
+          for (const [w, h] of [
+            [560, 400],
+            [600, 400],
+            [640, 400],
+            [667, 400],
+            [700, 412],
+            [600, 430],
+            [640, 430],
+            [740, 360],
+          ] as const)
+            await fits(w, h);
+          await press('#btn-end');
+          await expect(page.locator('#bturn')).toBeVisible();
+          await fits(740, 360);
+        }
+        await press('#btn-bfull');
+        await expect(page.locator('body')).not.toHaveClass(/battle-full/);
+        // шлях назад — у полі зору без прокрутки
+        await expect(page.locator('#btn-bfull')).toBeInViewport({ ratio: 1 });
+      }
+      if (win.rows === null) return expect(errors).toEqual([]);
       const m = await page.evaluate(() => {
         const sq = document.getElementById('bsquad')!;
         const boxes = [...sq.querySelectorAll<HTMLElement>('.sq-card')].map((c) => c.getBoundingClientRect());
@@ -4627,10 +4716,7 @@ for (const win of [
           docOver: document.documentElement.scrollHeight - innerHeight,
         };
       });
-      // п31.3 (ADR-0261 п. 3; EARS 3): на компактних картках турелей видно номер турелі
-      const nums = page.locator('#bsquad .sq-turret .sq-tnum');
-      for (let i = 0; i < 4; i++) await expect(nums.nth(i)).toBeVisible();
-      expect(await nums.allTextContents()).toEqual(['1', '2', '3', '4']);
+      await expectNums();
       expect(m.rows, 'рядів карток у смузі штурму').toBe(win.rows);
       expect(m.minW, 'ціль дотику картки — ширина').toBeGreaterThanOrEqual(44);
       expect(m.minH, 'ціль дотику картки — висота').toBeGreaterThanOrEqual(44);

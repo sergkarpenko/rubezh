@@ -41,6 +41,8 @@ export const SHELL_UK = {
   'shell.squad': 'Загін',
   'shell.enemy': 'Демон Розриву',
   'shell.fit': 'Усе поле',
+  'shell.fullOn': 'На весь екран', // ADR-0346: кнопка стрічки бою
+  'shell.fullOff': 'Звичайний вигляд',
   'shell.ops': 'Операції',
   'shell.journal': 'Журнал',
   'shell.expand': 'Розгорнути',

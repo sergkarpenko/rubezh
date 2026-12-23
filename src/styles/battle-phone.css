@@ -75,13 +75,13 @@
     height: 24px;
     padding: 2px 4px 0;
   }
-  /* п33.5 (Т.347, аудит): 15 плиток («Заряд» «Диверсії») — 8 рядів; плитка 42 px, іконка 18, проміжок 2:
-     8 × 42 + 7 × 2 = 350 px ≤ 360 px смуги на 844 × 390 */
+  /* п33.5 (Т.347, аудит): 15 плиток («Заряд» «Диверсії», Т.703 — «На весь екран») — 8 рядів; плитка 44 px, іконка 18,
+     проміжок 2: 8 × 44 + 7 × 2 = 366 px від 18 px — у вікні 844 × 390 */
   #layout.in-battle #btoolbar.tb-15 {
     gap: 2px 6px;
   }
   #layout.in-battle #btoolbar.tb-15 button {
-    min-height: 42px;
+    min-height: 44px;
   }
   #layout.in-battle #btoolbar.tb-15 button svg.tb-icon {
     height: 18px;
@@ -316,19 +316,6 @@ button.research.step-target {
   /* п31.3 (ADR-0261 п. 3): номер турелі на компактній картці — у правому верхньому куті портрета */
   #bsquad .sq-turret .sq-tnum {
     display: block;
-    position: absolute;
-    right: -6px;
-    top: -4px;
-    min-width: 14px;
-    padding: 0 2px;
-    border-radius: 7px;
-    background: rgb(var(--nk-16c));
-    border: 1px solid rgb(var(--accent));
-    color: rgb(var(--accent));
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 12px;
-    text-align: center;
   }
 }
 /* #645: у стовпчику сітки бою (від 900 × 520) картка бійця — на весь ряд, як без турелей; компактні лише турелі —
@@ -447,6 +434,10 @@ button.research.step-target {
     min-height: 36px;
     justify-content: flex-end;
     padding: 0 2px 2px;
+  }
+  /* Т.703 (ADR-0346 п. 3): шлях на весь екран — 44 px; вісім рядів на 320 px заввишки так не вміщуються */
+  #layout.in-battle #btoolbar.tb-many:not(.tb-15) #btn-bfull {
+    min-height: 44px;
   }
   #layout.in-battle #btoolbar.tb-many button .tb-cap {
     display: none;

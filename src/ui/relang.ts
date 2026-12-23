@@ -108,6 +108,8 @@ export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   ['#btn-bmenu', 'top.menu', 'aria'],
   ['#btn-bhelp', 'top.helpTitle', 'title'],
   ['#btn-bhelp', 'top.helpTitle', 'aria'],
+  ['#btn-bfull', 'shell.fullOn', 'title'],
+  ['#btn-bfull', 'shell.fullOn', 'aria'],
   ['#bsquad', 'shell.squad', 'aria'],
   ['#benemy', 'shell.enemy', 'aria'],
   ['#bfit', 'shell.fit', 'title'],

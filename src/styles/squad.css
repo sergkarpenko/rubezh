@@ -535,9 +535,22 @@
   right: -5px;
   bottom: 10px;
 }
-/* п31.3: номер турелі — лише на компактній картці (медіазапит п27.7 нижче) */
+/* п31.3: номер турелі — лише на компактній картці (медіазапит п27.7 у battle-phone.css; на весь екран — battle-full.css) */
 #bsquad .sq-tnum {
   display: none;
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  min-width: 14px;
+  padding: 0 2px;
+  border-radius: 7px;
+  background: rgb(var(--nk-16c));
+  border: 1px solid rgb(var(--accent));
+  color: rgb(var(--accent));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
 }
 #bsquad .sq-role {
   color: rgb(var(--cy-86));

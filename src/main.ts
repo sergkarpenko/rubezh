@@ -69,6 +69,7 @@ import { cellFromPoint, createInput } from './ui/input';
 import { closeRegionCard, initRegionCard, openRegionCard, regionAtPoint, relangRegionKeys } from './ui/region-card';
 import { closeMapMenu, initMapMenu, objectAtPoint, openMapMenu, renderMapMenu } from './ui/map-menu';
 import { FULL_VIEW, attachFieldZoom, cellAt, cellRectCss } from './ui/field-zoom';
+import { createFullBattle, openField, toggleWhole } from './ui/full-battle';
 import { createBarkView } from './ui/bark-view';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
@@ -231,11 +232,11 @@ const barks = createBarkView({
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     if (u === undefined || cv === null || cv.width === 0 || cv.clientWidth === 0) return null;
     const r = cellRectCss(ui.view, u.pos, BCELL, cv.clientWidth / cv.width);
-    const field = { left: cv.offsetLeft, top: cv.offsetTop, width: cv.clientWidth, height: cv.clientHeight };
+    const field = openField(cv, ui.limits);
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
-    if (cx < 0 || cy < 0 || cx > field.width || cy > field.height) return null; // мовець поза видом збільшеного поля
-    const cell = { left: field.left + r.left, top: field.top + r.top, width: r.width, height: r.height };
+    if (cx < 0 || cy < 0 || cx > cv.clientWidth || cy > cv.clientHeight) return null; // мовець поза видом збільшеного поля
+    const cell = { left: cv.offsetLeft + r.left, top: cv.offsetTop + r.top, width: r.width, height: r.height };
     // смуга «ХІД ДЕМОНІВ» над полем (п43.2) — хмарка під нею не ховається: смуга зрізає поле згори
     const strip = el('bturn');
     const below = strip.classList.contains('hidden') ? 0 : strip.offsetTop + strip.offsetHeight - field.top;
@@ -514,7 +515,7 @@ function tutorialObserve(): void {
     selected: sel === undefined || sel.side !== 'player' ? null : { ap: sel.ap, overwatch: sel.overwatch },
     enemySeen: st !== undefined && seenEnemies(st, 'player').length > 0,
     coverPreview: battle.previewShield(),
-    zoomed: ui.view.s > 1,
+    zoomed: ui.view.s !== (ui.limits?.start ?? 1),
     playerIds: new Set(st?.units.filter((u) => u.side === 'player' && u.turret !== true && u.objective !== true).map((u) => u.id) ?? []),
     evacZone: (st?.evacZone?.length ?? 0) > 0,
     battleEvents: events,
@@ -904,6 +905,7 @@ function renderAll(): void {
   // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
   app.geoTabs?.setAttention('map', panels.nodeActions());
   app.geoTabs?.setAttention('squad', ui.mission !== null || app.gameOver ? 0 : readyToIssue(app.party));
+  app.fullBattle?.sync(ui.mission !== null); // ADR-0346: до журналу — на весь екран його колонки немає
   app.battleLog?.sync(ui.mission !== null); // п58.3: фільтр «Бій»; Т.575 — стан кнопки «Журнал» стрічки бою
   app.logBadge?.sync(ui.mission !== null); // Т.268, Т.575: число нових на значку журналу — після записів цього renderAll
   if (ui.mission !== null || app.gameOver) app.stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
@@ -1277,6 +1279,14 @@ if (typeof document !== 'undefined') {
     toggle: () => app.logBadge?.toggle(),
     onLayout: () => app.logBadge?.sync(),
   });
+  app.fullBattle = createFullBattle({
+    onChange: () => {
+      if (ui.mission === null) return;
+      renderAll();
+      if (ui.limits === undefined) keepBattleInView(window, true); // звичайний вигляд — знову в полі зору
+    },
+    say: battle.binfo,
+  });
   app.stopBanner = createStopBanner({ openJournal: () => app.logBadge?.setOpen(true) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
   // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом
@@ -1424,9 +1434,11 @@ if (typeof document !== 'undefined') {
   attachFieldZoom(bc, {
     active: () => ui.mission !== null,
     view: () => ui.view,
+    limits: () => ui.limits,
     setView: (v) => {
       ui.view = v;
       ui.follow = null; // п41.5: жест гравця — камера вже не веде бійця
+      ui.heldTurn = ui.mission?.state.turn; // ADR-0346
       battle.renderBattle();
     },
     // подвійний тап у клітинку з прев'ю ходу (у межах AP), ціллю чи зоною гранати першого тапу — дія тап-тапу, а не масштаб
@@ -1434,7 +1446,7 @@ if (typeof document !== 'undefined') {
     now: () => performance.now(),
   });
   el('bfit').addEventListener('click', () => {
-    ui.view = FULL_VIEW;
+    toggleWhole(bc, ui);
     ui.follow = null;
     battle.renderBattle();
   });

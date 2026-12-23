@@ -1,0 +1,402 @@
+/* Т.703 (ADR-0346; рішення власника «Б · на весь екран»): бій на весь екран — поле на все вікно, стрічка бою й загін
+   угорі, дії внизу. Клас `battle-full` на body ставить src/ui/full-battle.ts; він же міряє панелі, межі виду поля й
+   --bf-top / --bf-bottom (місце панелей). У звичайному вигляді тут — лише місце кнопки `#btn-bfull` */
+#btn-bfull {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#btn-bfull .glyph {
+  display: flex; /* без рядкового проміжку під значком — він посередині кнопки */
+}
+body:not(.battle-full) #btn-bfull [data-glyph='fullOff'],
+body.battle-full #btn-bfull [data-glyph='fullOn'] {
+  display: none;
+}
+/* звичайний вигляд низького альбому: кнопка — остання плитка дій (у стрічці бою місця немає, #1158) */
+#layout.in-battle #btoolbar #btn-bfull {
+  display: inline-flex;
+  justify-content: center;
+}
+/* планшет стоячи: праворуч у рядку плашок; рядок не вищає (низ тулбара — пороги «п31.4», responsive.css) */
+@media (min-width: 600px) and (orientation: portrait) {
+  body:not(.battle-full) #bctx #btn-bfull {
+    margin: -8px 0 -8px auto;
+  }
+}
+/* сітка бою: праворуч від плашки ходу в колонці */
+@media (min-width: 900px) and (min-height: 520px) {
+  #layout.in-battle #bctx {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #layout.in-battle #bctx > * {
+    grid-column: 1 / -1;
+  }
+  #layout.in-battle #bctx > #bctx-move {
+    grid-column: 1;
+  }
+  body:not(.battle-full) #layout.in-battle #bctx > #btn-bfull {
+    grid-column: 2;
+    grid-row: 2;
+    margin: -6px 0; /* на дотику — 44 px: стрічка не вищає (#1158) */
+    padding: 3px 10px;
+  }
+}
+/* --- режим --- */
+body.battle-full {
+  overflow: hidden;
+}
+body.battle-full header#topbar,
+body.battle-full #layout.in-battle > #journal:not(.expanded),
+body.battle-full #layout.in-battle #battle-panel h2,
+body.battle-full #layout.in-battle #bctx::after {
+  display: none;
+}
+/* панелі — рядами поверх поля: плашки, загін, кнопки; контейнери розчинено (display: contents), поле — під ними на все
+   вікно. Поля — виріз телефона й рядок стану. Панель ловить дотик лише елементами: проміжки — поле
+   (на телефоні смуга дій — уся, нижче) */
+body.battle-full #layout.in-battle #battle-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 12; /* над смугою рядка стану (body::after, 11), під карткою навчання (50) і вікнами (90+) */
+  display: flex;
+  flex-flow: row wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+  padding: calc(8px + var(--safe-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: rgb(var(--nk-16));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.battle-full #battle-panel::before,
+body.battle-full #battle-panel::after {
+  display: none;
+}
+body.battle-full #layout.in-battle :is(#battle-stage, #bctx) {
+  display: contents;
+}
+body.battle-full #layout.in-battle #battle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  aspect-ratio: auto;
+}
+body.battle-full #layout.in-battle :is(#bctx > *, #bsquad) {
+  position: relative;
+  inset: auto;
+  z-index: 2;
+  flex: 0 0 auto;
+  order: 1;
+  margin: 0;
+}
+body.battle-full #layout.in-battle #bctx > .chip {
+  flex: 0 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 3px 8px;
+  line-height: 16px;
+  overflow-wrap: normal;
+}
+body.battle-full #layout.in-battle #bctx > .chip.hidden {
+  display: none;
+}
+body.battle-full #layout.in-battle .bctx-scene {
+  width: 36px;
+  height: 20px;
+}
+body.battle-full #layout.in-battle #bctx > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  order: 2;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+body.battle-full #layout.in-battle #btn-blog {
+  margin-left: auto;
+}
+body.battle-full #layout.in-battle #btn-bfull {
+  order: 3; /* вихід — завжди в правому верхньому куті */
+}
+/* загін — другим рядом на всю ширину; на широкому вікні без турелей — у тому самому ряду (нижче) */
+body.battle-full #layout.in-battle #bsquad {
+  flex: 1 0 100%;
+  order: 4;
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  pointer-events: none;
+}
+body.battle-full #layout.in-battle #bsquad .sq-card {
+  flex: 0 1 auto;
+  width: 118px; /* картка — контейнер (sqcard): ширину від вмісту ряд не порахує */
+  min-width: 0;
+  height: 46px;
+  padding: 4px 8px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+/* турель — завжди компактна: портрет із номером і смужка HP (як п31.3 на телефоні) */
+body.battle-full #layout.in-battle #bsquad .sq-card.sq-turret {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 54px;
+  min-width: 44px;
+  padding: 4px 3px;
+}
+body.battle-full #layout.in-battle #bsquad :is(.sq-wpn, .sq-hpn),
+body.battle-full #layout.in-battle #bsquad .sq-turret :is(.sq-head, .sq-ap) {
+  display: none;
+}
+body.battle-full #layout.in-battle #bsquad .sq-turret .sq-body {
+  flex: none;
+  width: 100%;
+}
+body.battle-full #layout.in-battle #bsquad .sq-turret .sq-tnum {
+  display: block;
+}
+body.battle-full #layout.in-battle #btoolbar {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  z-index: 2;
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+body.battle-full #layout.in-battle #btoolbar button {
+  width: 64px;
+  min-height: 0;
+  height: 56px;
+  pointer-events: auto;
+}
+/* вимкнена плитка — теж із тлом: крізь неї не просвічує поле */
+body.battle-full #layout.in-battle #btoolbar button:disabled {
+  opacity: 1;
+}
+body.battle-full #layout.in-battle #btoolbar button:disabled > * {
+  opacity: 0.5;
+}
+body.battle-full #layout.in-battle #btoolbar button svg.tb-icon {
+  height: 34px;
+  padding: 7px 4px 0;
+}
+body.battle-full #bfit[aria-pressed='true'] {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 10px rgb(var(--accent) / 0.45);
+}
+/* бій скінчився — дій немає, місце внизу лишається за вікном результату */
+body.battle-full #battle-stage:has(#bresult > *):not(:has(#bresult.r-wait)) #btoolbar {
+  visibility: hidden;
+}
+body.battle-full #battle-stage:has(#bresult > *):not(:has(#bresult.r-wait)) ~ #binfo {
+  visibility: hidden;
+}
+body.battle-full #bresult {
+  max-height: calc(100% - var(--bf-top, 0px) - 16px);
+  overflow-y: auto;
+}
+body.battle-full #layout.in-battle #binfo {
+  position: absolute;
+  bottom: var(--bf-bottom, 0px);
+  left: 50%;
+  z-index: 1;
+  width: max-content;
+  max-width: min(640px, calc(100% - 24px));
+  min-height: 0;
+  margin: 0;
+  padding: 4px 10px;
+  contain: none;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: rgb(var(--nk-16c) / 0.82);
+  font-size: 12px;
+  line-height: 15px;
+  pointer-events: none;
+}
+body.battle-full #layout.in-battle #binfo:empty {
+  display: none;
+}
+/* навчання — між панелями: ні загону, ні дій не накриває */
+body.battle-full #tut-card {
+  bottom: calc(8px + var(--bf-bottom, 0px));
+}
+body.battle-full #tut-card.top {
+  top: calc(8px + var(--bf-top, 0px));
+  bottom: auto;
+}
+/* від планшета бійці й турелі — одним рядом: картки вужчають */
+@media (min-width: 600px) and (min-height: 481px) {
+  body.battle-full #layout.in-battle #bsquad:has(.sq-turret) {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@media (max-width: 1100px) {
+  body.battle-full #layout.in-battle .bctx-scene {
+    display: none;
+  }
+}
+@media (min-width: 1001px) {
+  body.battle-full #battle-panel:not(:has(.sq-turret)) #bsquad {
+    order: 1;
+    flex: 0 0 auto;
+    margin: 0 auto;
+  }
+  body.battle-full #layout.in-battle #battle-panel:not(:has(.sq-turret)) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  body.battle-full #layout.in-battle #bctx > .chip {
+    margin-top: 9px;
+  }
+}
+/* планшет стоячи: дії — ширші, у два ряди по сім */
+@media (min-width: 600px) and (max-width: 1000px) and (min-height: 481px) {
+  body.battle-full #layout.in-battle #btoolbar button {
+    width: 80px;
+  }
+  body.battle-full #layout.in-battle #btoolbar {
+    max-width: 595px;
+    margin: 0 auto;
+  }
+  body.battle-full #layout.in-battle #btoolbar.tb-15 {
+    max-width: 680px;
+  }
+}
+/* телефон: картки — обличчя, HP й AP; плитки — без підписів (назва — в aria-label); рядок спокою підказки сховано */
+@media (max-width: 599px), (max-height: 480px) and (orientation: landscape) {
+  body.battle-full #layout.in-battle #bsquad .sq-card {
+    flex: 1 1 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    max-width: 88px;
+    min-width: 44px;
+    padding: 3px 4px;
+    box-shadow: inset 0 3px 0 var(--c);
+  }
+  body.battle-full #layout.in-battle #bsquad :is(.sq-head, .sq-items, .chev) {
+    display: none;
+  }
+  body.battle-full #layout.in-battle #bsquad .sq-body {
+    display: flex;
+    flex: none;
+    width: 100%;
+  }
+  body.battle-full #layout.in-battle #bsquad .sq-ap {
+    overflow: hidden;
+  }
+  body.battle-full #layout.in-battle #btoolbar button {
+    height: 46px;
+    padding: 0 0 2px;
+  }
+  /* причину вимкненої плитки каже тап: його ловить смуга дій (src/ui/full-battle.ts) */
+  body.battle-full #layout.in-battle #btoolbar {
+    pointer-events: auto;
+  }
+  body.battle-full #layout.in-battle #btoolbar button:disabled {
+    pointer-events: none;
+  }
+  body.battle-full #layout.in-battle #btoolbar .tb-cap,
+  body.battle-full #layout.in-battle #binfo.bi-idle {
+    display: none;
+  }
+  body.battle-full #layout.in-battle #btoolbar button svg.tb-icon {
+    height: 32px;
+    padding: 9px 4px 0;
+  }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  body.battle-full #layout.in-battle #bctx > .chip {
+    flex: 1 1 60px;
+    max-width: max-content;
+  }
+  body.battle-full #layout.in-battle #bsquad {
+    column-gap: 3px;
+  }
+  body.battle-full #layout.in-battle #bsquad:has(.sq-turret) .sq-card {
+    max-width: 56px;
+  }
+  body.battle-full #layout.in-battle #btoolbar button {
+    flex: 1 1 44px;
+    max-width: 64px;
+  }
+}
+@media (min-width: 420px) and (max-width: 599px) and (orientation: portrait) {
+  body.battle-full #layout.in-battle #btoolbar button {
+    flex-basis: 52px;
+  }
+}
+/* телефон боком: загін ліворуч, кнопки праворуч одним рядом; у штурмі (картки й турелей) — без назви місії */
+@media (max-height: 480px) and (orientation: landscape) {
+  body.battle-full #layout.in-battle #battle-panel {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 4px;
+    padding-top: calc(4px + var(--safe-top, 0px));
+  }
+  body.battle-full #layout.in-battle #bsquad {
+    flex: 0 0 auto; /* один ряд: у хід демонів плашка ходу довша — стискається вона */
+    order: 0;
+    justify-content: flex-start;
+    gap: 2px;
+  }
+  body.battle-full #layout.in-battle #bsquad :is(.sq-card, .sq-card.sq-turret) {
+    flex: 0 0 auto;
+    width: 44px;
+  }
+  body.battle-full #layout.in-battle #battle-panel:has(.sq-turret) #bctx > #bctx-mission {
+    display: none;
+  }
+  body.battle-full #layout.in-battle #btoolbar {
+    bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    gap: 3px;
+  }
+  body.battle-full #layout.in-battle #btoolbar button {
+    flex: 1 1 44px;
+    min-width: 44px;
+    max-width: 64px;
+  }
+}
+/* вузькі телефони: «?» є й у «Меню», чий хід — смугою над полем */
+@media (max-width: 419px), (max-height: 480px) and (max-width: 739px) and (orientation: landscape) {
+  body.battle-full #layout.in-battle #bctx > #btn-bhelp {
+    display: none;
+  }
+}
+@media (max-height: 480px) and (max-width: 739px) and (orientation: landscape) {
+  body.battle-full #layout.in-battle #battle-panel {
+    padding-right: max(4px, env(safe-area-inset-right, 0px));
+    padding-left: max(4px, env(safe-area-inset-left, 0px));
+    column-gap: 2px;
+  }
+  body.battle-full #layout.in-battle #bctx > :is(#bctx-mission, #bctx-move) {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  body.battle-full #layout.in-battle #bctx > #bctx-mission {
+    display: none;
+  }
+}
