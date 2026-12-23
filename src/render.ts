@@ -100,6 +100,7 @@ export {
   initDistrictTiles,
   initDistrictFloors,
   isDistrictTilesReady,
+  districtDay,
   BEYOND_TILE_COL,
   BEYOND_WALL_COLS,
   beyondWallCol,

@@ -143,6 +143,7 @@ import {
   drawSabotageCharge,
   drawRitualCircle,
   drawBlastLabel,
+  districtDay,
   drawNightTerrain,
   drawPathPreview,
   drawReachZone,
@@ -1289,7 +1290,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п41.5 (ADR-0279, UX 3; 235 (а)): видима частина світу — межі плашок «N AP» і шансу
     const vw = visibleWorld(view, cv.width, cv.height);
     const area = { x: vw.left, y: vw.top, w: vw.width, h: vw.height };
-    const day = battleDayLevel(mission.briefing); // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
+    // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою; Т.702 — коли є денні картини району
+    const day = districtDay(mission.briefing.region, battleDayLevel(mission.briefing));
     // п23.7: тайли району; п26.5 (ADR-0217): «Нетрі» (огляд мапи менший) — темніший туман
     drawNightTerrain(
       ctx,

@@ -166,6 +166,13 @@ export function initDistrictFloors(load: LoadMetroAsset): void {
 export function isDistrictTilesReady(): boolean {
   return districtTilesImg !== null;
 }
+// Т.702 (ADR-0344 п. 8): сила дня поля — 0, поки немає всіх денних картин району: без однієї з них кадр цілком нічний,
+// а не нічна підлога з денними тайлами, тінями й підкладками ліній.
+export function districtDay(district: RegionId | undefined, day: number): number {
+  const ready =
+    district !== undefined && isMetroTerrainReady() && districtTilesDayImg !== null && districtFloorDayImg[district] !== undefined;
+  return ready ? day : 0;
+}
 // п30.9 (ADR-0254; рішення власника «Пурпурова пустка»): «той бік» — вилазки й фінал третьої мети. Атлас
 // assets/beyond-tiles.png 240 × 48 у стовпцях атласа районів (BEYOND_TILE_COL: стіна-кристали, три низькі перешкоди,
 // безодня розломів — шар води), підлога — beyond-floor.webp cover; конвертер scripts/assets/convert_p30_t308.py.
@@ -412,14 +419,15 @@ function drawFeatures(
   cells: readonly TerrainCell[],
   cell: number,
   da: DistrictAtlas | null,
-  dimFog = false
+  dimFog = false,
+  day = 0
 ): void {
   if (!cells.some((c) => c.feature === 'balcony' || c.feature === 'lamp')) return; // без особливостей — канва як до п26.5
   const alpha = (c: TerrainCell): number => (dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1);
   ctx.save();
   for (const c of cells) {
-    if (c.feature !== 'lamp') continue;
-    if (dimFog) ctx.globalAlpha = alpha(c);
+    if (c.feature !== 'lamp' || day >= 1) continue; // Т.702 (ADR-0344): удень ліхтар не світить
+    if (dimFog || day > 0) ctx.globalAlpha = alpha(c) * (1 - day);
     ctx.fillStyle = LAMP_GLOW;
     for (const r of [1.6, 1.1, 0.6]) {
       ctx.beginPath();
@@ -429,7 +437,7 @@ function drawFeatures(
   }
   for (const c of cells)
     if (c.feature === 'balcony' || c.feature === 'lamp') {
-      if (dimFog) ctx.globalAlpha = alpha(c);
+      if (dimFog || day > 0) ctx.globalAlpha = alpha(c);
       drawFeatureTile(ctx, c, cell, da);
     }
   ctx.restore();
@@ -740,7 +748,7 @@ export function drawNightTerrain(
     drawDayShadows(ctx, cells, cell, day);
     drawArtWalls(ctx, cells, cell, district, da, art, metroTilesImg);
     drawArtDecor(ctx, cells, cell, district, art, metroTilesImg);
-    drawFeatures(ctx, cells, cell, da); // п26.5: балкони й ліхтарі — під бійцями й туманом
+    drawFeatures(ctx, cells, cell, da, false, day); // п26.5: балкони й ліхтарі — під бійцями й туманом
     drawWater(ctx, cells, cell, false, district, da);
     drawLowCrates(ctx, cells, cell, false, da, art);
     drawArtFog(ctx, cells, cell, px);

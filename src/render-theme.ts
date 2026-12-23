@@ -78,7 +78,7 @@ const DAY_CASING_W = 2.5;
 export function strokeOnDay(ctx: CanvasRenderingContext2D, day: number, stroke: () => void): void {
   if (day > 0) {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, day);
+    ctx.globalAlpha *= Math.min(1, day);
     ctx.strokeStyle = DAY_CASING;
     ctx.lineWidth += DAY_CASING_W;
     stroke();

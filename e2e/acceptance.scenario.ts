@@ -25,7 +25,6 @@ import {
   PATH_LABEL_CHAR_W,
   RING_DY,
   RING_RX,
-  cellHash,
   fighterLook,
   fogHatchStep,
   pathLabelBox,
@@ -38,6 +37,7 @@ import { canEnterSecondGoal, enterSecondGoal, heartOpen, sealOpen } from '../src
 import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, regionOf } from '../src/core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { deserializeParty } from '../src/core/save';
+import { expectFogReads } from './fog';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
 import { FOLLOW_MARGIN_CELLS, followPoint } from '../src/ui/field-zoom';
 
@@ -1114,45 +1114,9 @@ test('сценарій приймання ADR-0030: партія → місія 
       '2 AP',
     ]); // snap, aimed, auto, дозор, гель, граната, роль, евакуація
     await expectIcons(page, '#btoolbar > button:not([hidden]) svg.tb-icon', 36, 11); // Т.123: іконки плиток дій; п22.7 — «Стимул» без стимуляторів сховано; п26.3 — + «Позиція»
-    // Т.44: туман знебарвлено — у клітинках туману (без стіни, декору, юніта і м'якого краю) середній розкид
-    // каналів max(R,G,B) − min(R,G,B) у центральній ділянці 24 × 24 px не більший за 9 (до Т.44 — 13,6–18,3);
-    // видимі клітинки кольорові. Пікселі канви від шрифту машини не залежать.
-    const seen = mirror.seen();
+    // Т.44: туман знебарвлено, видимі клітинки відрізняються від нього: удень світліші, уночі кольорові (e2e/fog.ts)
+    await expectFogReads(page, mirror, mission.briefing);
     const st = mirror.state;
-    const plain = (x: number, y: number): boolean =>
-      !st.map.blocked.has(x + ',' + y) &&
-      !st.map.low?.has(x + ',' + y) &&
-      !st.map.water?.has(x + ',' + y) && // п23.3 (ADR-0194): вода Порту — своя заливка
-      cellHash(x, y) % 37 > 2 &&
-      !st.units.some((u) => u.pos.x === x && u.pos.y === y);
-    const inSeen = (x: number, y: number): boolean => seen.has(x + ',' + y);
-    const fogCells: Vec2[] = [];
-    const seenCells: Vec2[] = [];
-    for (let y = 0; y < MISSION_MAP_H; y++)
-      for (let x = 0; x < MISSION_MAP_W; x++) {
-        if (!plain(x, y)) continue;
-        if (inSeen(x, y)) seenCells.push({ x, y });
-        else if (!inSeen(x - 1, y) && !inSeen(x + 1, y) && !inSeen(x, y - 1) && !inSeen(x, y + 1)) fogCells.push({ x, y });
-      }
-    expect(fogCells.length).toBeGreaterThan(20);
-    expect(seenCells.length).toBeGreaterThan(20);
-    const spread = (cells: Vec2[]): Promise<number[]> =>
-      page.evaluate((cs) => {
-        const cv = document.getElementById('battle') as HTMLCanvasElement;
-        const d = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
-        return cs.map((c) => {
-          let sum = 0;
-          for (let y = c.y * 48 + 12; y < c.y * 48 + 36; y++)
-            for (let x = c.x * 48 + 12; x < c.x * 48 + 36; x++) {
-              const i = (y * cv.width + x) * 4;
-              sum += Math.max(d[i]!, d[i + 1]!, d[i + 2]!) - Math.min(d[i]!, d[i + 1]!, d[i + 2]!);
-            }
-          return sum / (24 * 24);
-        });
-      }, cells);
-    await expect.poll(async () => Math.max(...(await spread(fogCells))), { message: 'Т.44: туман знебарвлено' }).toBeLessThanOrEqual(9);
-    const seenSpread = await spread(seenCells);
-    expect(seenSpread.reduce((a, v) => a + v, 0) / seenSpread.length, 'Т.44: видимі клітинки кольорові').toBeGreaterThan(12);
     // Т.129 (ADR-0118): кільце кольору бійця під ногами — пікселі на лівому і правому краї еліпса
     // мають колір бійця за id (відстань у RGB < 90); пікселі канви від шрифту не залежать
     const rings = st.units

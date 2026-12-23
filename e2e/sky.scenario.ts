@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scenarioParty, type ScenarioId } from '../src/core/scenarios';
 import { battleDayLevel, dayLevel } from '../src/ui/daylight';
+import { expectFogReads } from './fog';
 import { CoreMirror, skyOf, type MirrorSky } from './mirror';
 
 // Кольори, що їх гра ставить для погоди (`paintSky`, src/ui/ambient.ts) — літералом:
@@ -208,6 +209,7 @@ for (const b of BATTLES) {
       k,
       `поле «${mission.briefing.region}» о ${mission.briefing.minute % 1440} хв`
     );
+    await expectFogReads(page, mirror, mission.briefing);
     const want = sky === 'clear' ? [] : [sky];
     expect([...new Set(log.sky)], `погода «${sky}» на полі`).toEqual(want);
     expect(log.sky.length, 'погода — на кожному кадрі').toBeGreaterThanOrEqual(sky === 'clear' ? 0 : log.frames - 1);

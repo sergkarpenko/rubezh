@@ -54,6 +54,8 @@ import {
   initDistrictTiles,
   initDistrictFloors,
   isDistrictTilesReady,
+  districtDay,
+  strokeOnDay,
   initBaseTiles,
   isBaseTilesReady,
   BASE_TILE_COL,
@@ -878,6 +880,21 @@ describe('П6.14: рамка валідної цілі (drawTargetFrame)', () =>
       const to = noon.findIndex((o, i) => i > first && 'm' in o && o.m === 'restore');
       expect([...noon.slice(0, from), ...noon.slice(to + 1)]).toEqual(night);
     }
+  });
+
+  it('Т.702: підкладка — ширша за лінію на 2,5 px і з прозорістю за силою дня; сама лінія — без змін', () => {
+    const base = { strokeStyle: '#abc', lineWidth: 2, globalAlpha: 0.8 };
+    const strokes = (day: number): unknown[] => {
+      const g = { ...base };
+      const ctx = Object.assign(g, { save: () => undefined, restore: () => Object.assign(g, base) });
+      const seen: unknown[] = [];
+      strokeOnDay(ctx as unknown as CanvasRenderingContext2D, day, () => seen.push([g.strokeStyle, g.lineWidth, g.globalAlpha]));
+      return seen;
+    };
+    const line = ['#abc', 2, 0.8];
+    expect(strokes(0)).toEqual([line]);
+    expect(strokes(0.5)).toEqual([['rgba(8,14,26,0.6)', 4.5, 0.4], line]);
+    expect(strokes(1)).toEqual([['rgba(8,14,26,0.6)', 4.5, 0.8], line]);
   });
 });
 
@@ -2130,6 +2147,72 @@ describe('п23.7: тайли й підлога району (assets/district-til
       expect(images(made[0]!.ops)).toEqual([atlas, dayAtlas]);
       expect(images(frame(0.5))).toEqual(first);
       expect(made).toHaveLength(2);
+    });
+
+    it('частка денної — сила дня; інша сила чи інша денна картина — нова суміш; без канвасу — ближча з двох', () => {
+      readyDay();
+      const alphas = (i: number): unknown[] => made[i]!.ops.flatMap((o) => ('set' in o && o.set === 'globalAlpha' ? [o.v] : []));
+      frame(0.25);
+      expect(alphas(0)).toEqual([0.75, 0.25]);
+      frame(0.75);
+      expect(made).toHaveLength(4);
+      expect(alphas(2)).toEqual([0.25, 0.75]);
+      const other = { width: 288, height: 192 } as unknown as CanvasImageSource;
+      initDistrictTiles((url, onLoad) => onLoad(url.includes('-day') ? other : atlas));
+      frame(0.75);
+      expect(made).toHaveLength(5);
+      expect(images(made[4]!.ops)).toEqual([atlas, other]);
+      initPixelSprites((w, h) => ({ width: w, height: h, getContext: () => null }));
+      expect(images(frame(0.4)).at(-1)).toBe(atlas);
+      expect(images(frame(0.6)).at(-1)).toBe(other);
+    });
+
+    it('геометрія тіні: стіна — на 0,42 клітинки праворуч униз; бочка — овал, ліхтар і балкон — без тіні', () => {
+      readyDay();
+      const s = seqCtx();
+      const at = (x: number, feature: 'barrel' | 'lamp' | 'balcony'): TerrainCell => ({ x, y: 2, blocked: false, visible: true, feature });
+      const map: TerrainCell[] = [{ x: 1, y: 0, blocked: true, visible: true }, at(0, 'barrel'), at(2, 'lamp'), at(3, 'balcony')];
+      drawNightTerrain(s.ctx, 240, 240, map, 48, 1, 'west', false, false, 1);
+      const from = s.ops.findIndex((o) => 'set' in o && o.v === 'rgba(22,26,48,0.420)');
+      const shadow = s.ops.slice(from, s.ops.findIndex((o, i) => i > from && 'm' in o && o.m === 'fill')); // prettier-ignore
+      const args = (m: string): unknown[] => shadow.flatMap((o) => ('m' in o && o.m === m ? [o.args.map((v) => Math.round(Number(v) * 100) / 100)] : [])); // prettier-ignore
+      expect(args('lineTo')).toEqual([[96, 0], [116.16, 20.16], [116.16, 68.16], [68.16, 68.16], [48, 48]]); // prettier-ignore
+      expect(args('ellipse')).toEqual([[29.76, 137.28, 21.12, 8.16, 0, 0, 6.28]]);
+    });
+
+    it('ореол ліхтаря гасне з днем', () => {
+      readyDay();
+      const lamp: TerrainCell[] = [{ x: 1, y: 1, blocked: false, visible: true, feature: 'lamp' }];
+      const glow = (day: number): unknown[] => {
+        const s = seqCtx();
+        drawNightTerrain(s.ctx, 240, 240, lamp, 48, 1, 'south', false, false, day);
+        const i = s.ops.findIndex((o) => 'set' in o && o.v === LAMP_GLOW);
+        const before = s.ops[i - 1];
+        return i < 0 ? [] : [before !== undefined && 'set' in before && before.set === 'globalAlpha' ? before.v : 1];
+      };
+      expect([glow(0), glow(0.25), glow(1)]).toEqual([[1], [0.75], []]);
+    });
+
+    it('фолбек без метро — нічний атлас і вдень', () => {
+      readyDay();
+      initMetroMap(() => undefined);
+      const used = new Set(images(frame(1)));
+      expect(used.has(atlas)).toBe(true);
+      expect(used.has(dayAtlas)).toBe(false);
+      expect(districtDay('west', 1)).toBe(0);
+    });
+
+    it('districtDay: 0, поки немає обох денних картин району, і без району', () => {
+      readyDay();
+      expect([districtDay('west', 1), districtDay('west', 0.5), districtDay(undefined, 1)]).toEqual([1, 0.5, 0]);
+      initDistrictFloors((url, onLoad) => {
+        if (!url.includes('west-day')) onLoad({ width: 1, height: 1 } as unknown as CanvasImageSource);
+      });
+      expect([districtDay('west', 1), districtDay('north', 1)]).toEqual([0, 1]);
+      initDistrictTiles((url, onLoad) => {
+        if (!url.includes('-day')) onLoad(atlas);
+      });
+      expect(districtDay('north', 1)).toBe(0);
     });
 
     it('денна картина ще не завантажилась — нічна, без плівки', () => {

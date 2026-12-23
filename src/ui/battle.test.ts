@@ -17,7 +17,17 @@ import { enterBetrayal } from '../core/betrayal';
 import { completeStorm, enterSiege, siegeDay } from '../core/siege';
 import { REGION_IDS } from '../core/regions';
 import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
-import { COVER_SHIELD_COLOR, LAIR_COLOR, initBeyondTiles, initMetroMap, initMetroTiles, initPixelSprites, initUnitAtlas } from '../render';
+import {
+  COVER_SHIELD_COLOR,
+  LAIR_COLOR,
+  initBeyondTiles,
+  initDistrictFloors,
+  initDistrictTiles,
+  initMetroMap,
+  initMetroTiles,
+  initPixelSprites,
+  initUnitAtlas,
+} from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
 import {
   ALIEN_RING,
@@ -1013,6 +1023,73 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(ops2.some((o) => o.startsWith('fillText(0,'))).toBe(false);
   });
 
+  // Т.702 (ADR-0344 п. 6): кожна тонка лінія підказки вдень — на темній підкладці; уночі й без денних картин — без неї
+  it('Т.702: удень підкладку мають зона ходу, шлях, рамки висадки, цілей, вибуху й струменя; уночі й без картин — ні', () => {
+    const CASING = 'rgba(8,14,26,0.6)';
+    const img = { width: 1024, height: 1024 } as unknown as CanvasImageSource;
+    const loadAll = (_url: string, onLoad: (i: CanvasImageSource) => void): void => onLoad(img);
+    const inits = [initMetroMap, initMetroTiles, initDistrictTiles, initDistrictFloors];
+    inits.forEach((init) => init(loadAll));
+    // кольори ліній, перед якими така сама лінія підкладки
+    const cased = (render: () => void): string[] => {
+      let state: Record<string, unknown> = {};
+      const stack: Record<string, unknown>[] = [];
+      const lines: string[] = [];
+      const call = (name: string, a: unknown[]): void => {
+        if (name === 'save') stack.push({ ...state });
+        if (name === 'restore') state = stack.pop() ?? {};
+        if (name.startsWith('stroke')) lines.push(String(state.strokeStyle) + '|' + name + a.join());
+      };
+      const ctx = new Proxy(
+        {},
+        {
+          get: (_t, p) => state[String(p)] ?? ((...a: unknown[]) => call(String(p), a)),
+          set: (_t, p, v) => ((state[String(p)] = v), true),
+        }
+      );
+      const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => unknown };
+      const prev = proto.getContext;
+      proto.getContext = () => ctx;
+      try {
+        render();
+      } finally {
+        proto.getContext = prev;
+      }
+      return lines.filter((l) => l.startsWith(CASING)).map((l) => l.split('|')[1]!);
+    };
+    try {
+      const f = makeFixture();
+      f.battle.launch(firstTarget(f));
+      const m = f.ui.mission!;
+      const minute = (hour: number): void => void Object.assign(m.briefing, { minute: hour * 60, region: 'north' });
+      const at = (id: string, x: number, side: 'player' | 'alien', hp = 10): Unit =>
+        makeUnit({ id, side, pos: { x, y: 2 }, hp, maxHp: 10 });
+      m.state = createGame({ map: { width: 20, height: 20, blocked: new Set<string>() }, units: [at('s1', 2, 'player'), at('s2', 1, 'player', 4), at('a1', 5, 'alien')] }); // prettier-ignore
+      f.ui.selectedId = 's1';
+      const shown = (over: Partial<BattleUIState>): string[] => {
+        Object.assign(f.ui, { hoverPath: null, fireMode: null, itemMode: null, tapCell: null }, over);
+        return cased(() => f.battle.renderBattle());
+      };
+      minute(12);
+      const landing = shown({ fireMode: 'snap' }).filter((l) => l.endsWith(',43,43')).length;
+      expect(landing, 'рамки висадки').toBeGreaterThan(0);
+      expect(shown({}).filter((l) => l === 'stroke'), 'зона ходу').toHaveLength(1); // prettier-ignore
+      expect(shown({ hoverPath: [{ x: 2, y: 3 }], hoverAp: 1 }).filter((l) => l === 'stroke'), 'і шлях').toHaveLength(2); // prettier-ignore
+      expect(shown({ fireMode: 'snap' }), 'ціль пострілу').toContain('strokeRect242,98,44,44');
+      expect(shown({ itemMode: 'medkit' }), 'ціль гелю').toContain('strokeRect50,98,44,44');
+      const tapCell = { x: 10, y: 2 };
+      expect(shown({ itemMode: 'grenade', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'вибух').toBeGreaterThan(landing); // prettier-ignore
+      expect(shown({ itemMode: 'jet', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'струмінь').toBeGreaterThan(landing); // prettier-ignore
+      minute(23);
+      expect(shown({ fireMode: 'snap' })).toEqual([]);
+      minute(12);
+      initDistrictTiles((url, onLoad) => (url.includes('-day') ? undefined : onLoad(img)));
+      expect(shown({ fireMode: 'snap' }), 'без денного атласа — кадр нічний').toEqual([]);
+    } finally {
+      inits.forEach((init) => init(() => undefined));
+    }
+  });
+
   it('п73.3: «Оберіг» — рамки цілей і плитка «Роль» у режимі; бульбашка бійця і в русі, число — за чергою анімацій', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));
@@ -1025,15 +1102,11 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
     f.ui.mission!.state = g;
     f.ui.selectedId = 's1';
-    // Т.702: удень рамка — двічі (темна підкладка й лінія)
-    const frames = (): number[] => [
-      ...new Set(
-        withRecCtx(() => f.battle.renderBattle())
-          .map((o) => /^strokeRect\((\d+),98,44,44\)$/.exec(o))
-          .filter((m) => m !== null)
-          .map((m) => (Number(m[1]) - 2) / 48)
-      ),
-    ];
+    const frames = (): number[] =>
+      withRecCtx(() => f.battle.renderBattle())
+        .map((o) => /^strokeRect\((\d+),98,44,44\)$/.exec(o))
+        .filter((m) => m !== null)
+        .map((m) => (Number(m[1]) - 2) / 48);
     expect(frames()).toEqual([]);
     f.ui.itemMode = 'ward';
     expect(frames(), 'себе й свого за 6 клітинок; не з «Оберегом», не за 7, не демона').toEqual([2, 8]);

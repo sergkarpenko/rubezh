@@ -1475,6 +1475,11 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
       // решта кадру та сама: лише тло на всю канву, без заливок дня
       expect(noon.map((o) => o.replace('-day', ''))).toEqual(night);
       expect(noon.filter((o) => o === 'fillRect(0,0,768,432)')).toHaveLength(1);
+      // денна картина ще не завантажилась — нічна (попередня денна не лишається)
+      initGeoMap((url, onLoad) => {
+        if (!url.includes('-day')) onLoad(maps[0] as unknown as CanvasImageSource);
+      });
+      expect(frame(12 * 60)).toEqual(night);
     } finally {
       initGeoMap(() => {});
     }
