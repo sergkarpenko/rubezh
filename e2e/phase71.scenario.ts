@@ -54,7 +54,7 @@ test.beforeAll(() => {
   base = serializeParty(createParty(42, 'норма'));
 
   const p = deserializeParty(base);
-  for (const s of p.roster.soldiers.slice(0, 3)) p.roster.careers[s.id]!.xp = 9; // «Ветеран»: роль → спеціалізація → навичка
+  for (const s of p.roster.soldiers.slice(0, 4)) p.roster.careers[s.id]!.xp = 9; // «Ветеран»: роль → спеціалізація → навичка
   promo = serializeParty(p);
 
   const v = deserializeParty(base);
@@ -380,29 +380,34 @@ const CAREER_CELLS = [
   'hardened',
   'tactician',
 ];
+// п73.3 (ADR-0340 п. 20): до аркуша п73.4 — заглушка кодом (svg) у тій самій рамці
+const CAREER_STUBS = ['runesmith', 'bastion', 'keeper'];
 
 // Значки вікна підвищення: видимий розмір рамки й самої картинки (`.career-pic > i`) та декодований аркуш.
 async function checkPromotion(page: Page, win: Win, label: string): Promise<void> {
   const { tap } = ui(page, win);
   const dialog = page.locator('#role-dialog');
   const seen = new Set<string>();
-  const roles = ['assault', 'sniper', 'medic'];
+  const roles = ['assault', 'sniper', 'medic', 'runesmith'];
   for (let soldier = 0; soldier < roles.length; soldier++) {
     for (let step = 0; step < 3; step++) {
       await expect(dialog).toBeVisible();
       await noSideScroll(page, '#role-dialog', `${label}, підвищення ${soldier + 1}.${step + 1}`);
       const picks = dialog.locator('.role-pick');
-      await expect(picks).toHaveCount(step === 0 ? 3 : 2);
+      await expect(picks).toHaveCount(step === 0 ? 4 : 2);
       const m = await picks.evaluateAll(async (bs) => {
         const out = [];
         for (const b of bs) {
           const pic = b.querySelector<HTMLElement>('.career-pic')!;
           const i = pic.querySelector<HTMLElement>('i')!;
           const cs = getComputedStyle(i);
-          const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)![1]!;
+          const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
           const img = new Image();
-          img.src = url;
-          await img.decode();
+          if (url !== undefined) {
+            img.src = url;
+            await img.decode();
+          }
+          const svg = i.querySelector('svg')?.getBoundingClientRect();
           const pr = pic.getBoundingClientRect();
           const ir = i.getBoundingClientRect();
           out.push({
@@ -414,6 +419,7 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
             sheet: [cs.backgroundSize, cs.backgroundPosition],
             inside: ir.left >= pr.left && ir.right <= pr.right && ir.top >= pr.top && ir.bottom <= pr.bottom,
             atlas: [img.naturalWidth, img.naturalHeight],
+            stub: svg === undefined ? null : [svg.width, svg.height],
             words: [b.querySelector<HTMLElement>('b')!, b.querySelector<HTMLElement>('.meta')!].map((e) =>
               getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height > 0 ? e.textContent!.trim() : ''
             ),
@@ -421,14 +427,17 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
         }
         return out;
       });
-      const [picPx, iPx] = low(win) ? [56, 50] : [64, 58];
+      const [picPx, iPx] = low(win) || win.width < 360 ? [56, 50] : [64, 58]; // вузьке вікно — щільніша верстка (ADR-0340 п. 11)
       for (const p of m) {
         const what = `${label}: значок «${p.id}»`;
-        expect(p.atlas, `${what}: аркуш 11 клітинок`).toEqual([1408, 128]);
         expect(p.pic, `${what}: рамка`).toEqual([picPx, picPx]);
         expect(p.i, `${what}: видимий розмір картинки`).toEqual([iPx, iPx]);
         expect(p.visible && p.inside, `${what}: картинка видна в рамці`).toBe(true);
-        expect(p.sheet, `${what}: клітинка аркуша`).toEqual(['1100% 100%', `${CAREER_CELLS.indexOf(p.id) * 10}% 0px`]);
+        if (CAREER_STUBS.includes(p.id)) expect(p.stub, `${what}: заглушка на весь малюнок`).toEqual([iPx, iPx]);
+        else {
+          expect(p.atlas, `${what}: аркуш 11 клітинок`).toEqual([1408, 128]);
+          expect(p.sheet, `${what}: клітинка аркуша`).toEqual(['1100% 100%', `${CAREER_CELLS.indexOf(p.id) * 10}% 0px`]);
+        }
         for (const word of p.words) expect(word, `${what}: назва й опис лишаються`).not.toBe('');
         seen.add(p.id);
       }
@@ -437,7 +446,7 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
     }
   }
   await expect(dialog, `${label}: усі вибори зроблено`).toBeHidden();
-  expect(seen.size, `${label}: усі 11 значків`).toBe(11);
+  expect(seen.size, `${label}: усі 14 значків`).toBe(14);
 }
 
 // Екран перемоги чи поразки: сцена — де її показує ADR і де для неї є місце; кнопки, що вміщались без сцени, вміщаються

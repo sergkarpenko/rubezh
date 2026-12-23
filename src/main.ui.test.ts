@@ -4139,11 +4139,11 @@ describePage('п16.4: вікно вибору ролі і ростер', () => {
     };
     tab();
     expect(document.activeElement).toBe($('btn-role-assault'));
-    btn('btn-role-medic').focus();
+    btn('btn-role-runesmith').focus();
     tab();
     expect(document.activeElement).toBe($('btn-role-assault')); // з останньої — на першу
     tab(true);
-    expect(document.activeElement).toBe($('btn-role-medic'));
+    expect(document.activeElement).toBe($('btn-role-runesmith'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     dialog.click(); // клік по тлу поза панеллю
     expect(dialog.classList.contains('hidden')).toBe(false);

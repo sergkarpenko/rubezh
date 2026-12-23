@@ -9,7 +9,7 @@ import { EYE_BEAM, GOLEM_CANNON, HOUND_CLAWS } from '../core/enemies';
 import { advanceTime, missionTargets } from '../core/geo';
 import { STIM_AP_BONUS, distance, hasLineOfSight, hasTerrainLine, type BattleRole, type Unit } from '../core/combat';
 import { findPath } from '../core/map';
-import { missionOutcome } from '../core/mission';
+import { makeGenerator, missionOutcome } from '../core/mission';
 import { SHOTGUN } from '../core/weapons';
 import { makeMoveAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
@@ -1511,7 +1511,7 @@ describe('Т.131: меню на ворогові', () => {
 });
 
 // п16.4 (ADR-0147 п. 3, 11; EARS 5, 6; рішення власника «А»): плитка «Роль» і клавіша R —
-// «Ривок» одразу, «Точний постріл» і «Польова допомога» — зведення й тап-тап по цілі.
+// «Ривок» одразу, «Точний постріл», «Польова допомога» й «Оберіг» (п73.3) — зведення й тап-тап по цілі.
 describe('п16.4: дія ролі (плитка «Роль», клавіша R)', () => {
   function roleSetup(role: BattleRole): { f: Fixture; s: Unit; mate: Unit; a: Unit } {
     const f = makeFixture();
@@ -1606,14 +1606,77 @@ describe('п16.4: дія ролі (плитка «Роль», клавіша R)'
     expect(f.binfo()).toContain('«Польова допомога» → ');
   });
 
-  it('п73.2: рунник — плитка лише описує «Оберіг»: ні режиму, ні допомоги медика (режим цілі — п73.3)', () => {
-    const { f, s } = roleSetup('runesmith');
+  it('п73.3: «Оберіг» — R зводить режим, тап-тап по своєму в радіусі: 4 шкоди, 2 AP; свій — ціль, а не вибір', () => {
+    const { f, s, mate } = roleSetup('runesmith');
+    f.input.onKeyDown({ code: 'KeyR' } as KeyboardEvent);
+    expect([f.ui.itemMode, f.ui.fireMode]).toEqual(['ward', null]);
+    expect(f.binfo()).toBe('«Оберіг»: тапніть себе чи свого до 6 клітинок — повторний тап у ціль — оберіг (поглинає 4 шкоди, 2 AP).');
+    expect(document.getElementById('btn-role')!.classList.contains('armed')).toBe(true);
+    clickAt(f, mate.pos.x, mate.pos.y);
+    expect(f.binfo()).toContain(`(HP ${mate.hp}/${mate.maxHp}) — повторний тап у цю ціль — «Оберіг» (поглинає 4 шкоди, 2 AP).`);
+    expect([f.ui.selectedId, mate.ward, s.ap]).toEqual([s.id, undefined, 10]);
+    clickAt(f, mate.pos.x, mate.pos.y);
+    expect([mate.ward, mate.wardBy, s.ap, f.ui.itemMode, f.ui.tapCell]).toEqual([4, s.id, 8, null, null]);
+    expect(f.ui.mission!.state.log.at(-1)).toEqual({ type: 'ward', unitId: s.id, targetId: mate.id, amount: 4 });
+    expect(f.binfo()).toMatch(/: «Оберіг» → .+: поглинає 4 шкоди\. AP 8\/10\.$/);
+    f.battle.renderBattle();
+    expect(document.getElementById('btn-role')!.classList.contains('armed')).toBe(false);
     f.input.useRole();
-    expect(f.binfo()).toBe('поглинає 4 шкоди — собі чи своєму до 6 клітинок, 2 AP');
-    expect([f.ui.itemMode, f.ui.fireMode, s.ap]).toEqual([null, null, 10]);
-    f.ui.mission!.state.roles![s.id].spec = 'bastion';
+    expect(f.binfo()).toBe('✗ «Оберіг» вже використано в цьому бою');
+  });
+
+  it('п73.3: «Оберіг» «Бастіона» на себе — 6; «Хранитель» ставить двічі', () => {
+    const { f, s, mate } = roleSetup('runesmith');
+    const slot = f.ui.mission!.state.roles![s.id];
+    slot.spec = 'bastion';
     f.input.useRole();
     expect(f.binfo()).toContain('поглинає 6 шкоди');
+    clickAt(f, s.pos.x, s.pos.y);
+    clickAt(f, s.pos.x, s.pos.y);
+    expect([s.ward, s.ap]).toEqual([6, 8]);
+    Object.assign(slot, { spec: 'keeper', used: false, extraUses: 1 });
+    delete s.ward;
+    for (const tg of [mate, s]) {
+      f.input.useRole();
+      clickAt(f, tg.pos.x, tg.pos.y);
+      clickAt(f, tg.pos.x, tg.pos.y);
+    }
+    expect([mate.ward, s.ward, slot.used, s.ap]).toEqual([4, 4, true, 4]);
+  });
+
+  it('п73.3: хибна ціль «Оберегу» — причина ядра, режим і дія лишаються; демон у тумані — як порожня клітинка', () => {
+    const { f, s, mate, a } = roleSetup('runesmith');
+    const st = f.ui.mission!.state;
+    const gen = makeGenerator({ x: s.pos.x, y: s.pos.y });
+    f.input.useRole();
+    const tap = (at: { x: number; y: number }): string => {
+      clickAt(f, at.x, at.y);
+      return f.binfo();
+    };
+    expect(tap(a.pos)).toBe('✗ «Оберіг» можливий лише своїм');
+    const home = mate.pos;
+    mate.ward = 1;
+    expect(tap(home)).toBe('✗ На цілі вже є «Оберіг»');
+    delete mate.ward;
+    const free = (ok: (c: { x: number; y: number }) => boolean): { x: number; y: number } => {
+      for (let y = 0; y < st.map.height; y++)
+        for (let x = 0; x < st.map.width; x++)
+          if (!st.map.blocked.has(x + ',' + y) && !st.units.some((u) => u.pos.x === x && u.pos.y === y) && ok({ x, y })) return { x, y };
+      throw new Error('немає клітинки');
+    };
+    mate.pos = free((c) => distance(c, s.pos) === 7);
+    expect(tap(mate.pos)).toBe('✗ Ціль поза радіусом «Оберегу» (6 клітинок)');
+    mate.pos = home;
+    gen.pos = free((c) => distance(c, s.pos) === 1);
+    st.units.push(gen);
+    expect(tap(gen.pos)).toBe('✗ Генератор «Оберегом» не прикрити');
+    const pick = '«Оберіг»: тапніть себе чи свого до 6 клітинок.';
+    expect(tap(free((c) => distance(c, s.pos) === 2))).toBe(pick);
+    a.pos = free((c) => !f.battle.visibleCells().has(c.x + ',' + c.y));
+    expect(tap(a.pos)).toBe(pick);
+    expect([f.ui.itemMode, f.ui.tapCell, st.roles![s.id].used, s.ap]).toEqual(['ward', null, false, 10]);
+    f.input.onKeyDown({ key: 'Escape', code: 'Escape' } as KeyboardEvent);
+    expect([f.ui.itemMode, f.binfo()]).toEqual([null, 'Дію ролі скасовано.']);
   });
 
   it('аудит PR #501: «Точний постріл» знімає тап у порожню клітинку (прев\u2019ю шляху), як звичайний режим', () => {

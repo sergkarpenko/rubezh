@@ -65,8 +65,8 @@
 
 | Українською | Deutsch |
 | --- | --- |
-| штурмовик · снайпер · медик | Stürmer · Scharfschütze · Sanitäter |
-| «Ривок» · «Точний постріл» · «Польова допомога» | Sprint · Präziser Schuss · Feldhilfe |
+| штурмовик · снайпер · медик · рунник | Stürmer · Scharfschütze · Sanitäter · Runenschmied |
+| «Ривок» · «Точний постріл» · «Польова допомога» · «Оберіг» | Sprint · Präziser Schuss · Feldhilfe · Bann |
 | «Швидкий» · «Прицільний» · «Черга» | Schnell · Gezielt · Salve |
 | дозор | Lauerstellung |
 | «Авто» · «Позиція» (плитки автобою) | Auto · Position |
@@ -112,7 +112,7 @@
 | «Котельня» · «Алхімічна» · «Лазарет» · «Казарма» · «Радарна» · «Оборонний пост» | Kesselraum · Alchemieraum · Lazarett · Kaserne · Radarraum · Wachposten |
 | дослідник · алхімік · механік | Forscher · Alchemist · Mechaniker |
 | звання: рекрут · боєць · сержант · ветеран | Rekrut · Kämpfer · Feldwebel · Veteran |
-| гілки: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Загартований · Тактик | Durchbruch · Panzer · Jäger · Posten · Chirurg · Retter · Abgehärtet · Taktiker |
+| гілки: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Бастіон · Хранитель · Загартований · Тактик | Durchbruch · Panzer · Jäger · Posten · Chirurg · Retter · Bastion · Hüter · Abgehärtet · Taktiker |
 | покровитель · союз (району) | Schutzherr · Bündnis |
 | Бронеплити (модуль перехоплювача) | Panzerplatten |
 | «Обряд» зірвано · ритуал зірвано (фінал «Зірвати ритуал») | Ritus gestört · Ritual vereitelt (п64.2: дієслова не змішувати) |
@@ -151,7 +151,7 @@
 | точка падіння · зона (хрест) · клітинка | Einschlagpunkt · Fläche (Kreuz) · Feld |
 | синя клітинка висадки · зона висадки · точка евакуації | blaues Landefeld · Landezone · Evakuierungspunkt |
 | бочка · заряд · коло (ритуалу) | Fass · Ladung · Kreis |
-| оберіг (заклинача) · вузол щита · хвиля Голосу · лють (боса) | Bann · Schildknoten · Welle der Stimme · Raserei |
+| оберіг (заклинача й рунника) · вузол щита · хвиля Голосу · лють (боса) | Bann · Schildknoten · Welle der Stimme · Raserei |
 | виводок «…» · чемпіон | Brut „…“ · Champion |
 | турель · цивільний · генератор | Geschützturm · Zivilist · Generator |
 | загинув / загинула · евакуйовано · поранений · шпиталь | gefallen · evakuiert · verwundet · Lazarett |

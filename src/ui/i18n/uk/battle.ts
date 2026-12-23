@@ -109,7 +109,7 @@ export const BATTLE_UK = {
   'role.reason.ap': 'мало AP',
   'role.reason.other': 'недоступно',
   'role.tile': 'Роль',
-  'role.hint': 'Дія ролі — раз за бій («Рятівник» — двічі) · клавіша R',
+  'role.hint': 'Дія ролі — раз за бій («Рятівник» і «Хранитель» — двічі) · клавіша R',
   'role.hintNoRole': ' — у оперативника немає ролі',
   'role.tileHint': '{ap} AP · «{action}»: {desc}{times} · клавіша R',
   'role.twice': ' · двічі за бій',

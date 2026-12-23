@@ -1013,6 +1013,50 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(ops2.some((o) => o.startsWith('fillText(0,'))).toBe(false);
   });
 
+  it('п73.3: «Оберіг» — рамки цілей і плитка «Роль» у режимі; бульбашка бійця і в русі, число — за чергою анімацій', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const at = (id: string, x: number, side: 'player' | 'alien' = 'player'): Unit => makeUnit({ id, side, pos: { x, y: 2 } });
+    const warded = { ...at('s3', 4), ward: 4 };
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [at('s1', 2), at('s2', 8), warded, at('s4', 9), at('a1', 5, 'alien')],
+      roles: { s1: { role: 'runesmith', used: false } },
+    });
+    f.ui.mission!.state = g;
+    f.ui.selectedId = 's1';
+    const frames = (): number[] =>
+      withRecCtx(() => f.battle.renderBattle())
+        .map((o) => /^strokeRect\((\d+),98,44,44\)$/.exec(o))
+        .filter((m) => m !== null)
+        .map((m) => (Number(m[1]) - 2) / 48);
+    expect(frames()).toEqual([]);
+    f.ui.itemMode = 'ward';
+    expect(frames(), 'себе й свого за 6 клітинок; не з «Оберегом», не за 7, не демона').toEqual([2, 8]);
+    expect(document.getElementById('btn-role')!.classList.contains('armed')).toBe(true);
+    f.ui.itemMode = null;
+    // хід бійця з «Оберегом»: бульбашка — на кадрі руху
+    const u = g.units[2]!;
+    const path = [
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+    ];
+    const move = makeMoveAnim(u, path, false);
+    f.deps.anim.active = () => move;
+    f.deps.anim.queued = () => [move];
+    const labels = (): string[] => withRecCtx(() => f.battle.renderBattle()).filter((o) => o.startsWith('fillText(◈'));
+    expect(labels()).toHaveLength(1);
+    expect(labels()[0]).toMatch(/^fillText\(◈4,/);
+    // реакційний вогонь посеред ходу розбив «Оберіг»: до кадру влучання — старе число
+    delete u.ward;
+    const hit = makeTracerAnim('alien', { x: 5, y: 2 }, { x: 4, y: 2 }, true);
+    hit.wardFx = [{ unitId: 's3', before: 3, after: 0 }];
+    f.deps.anim.queued = () => [move, hit];
+    expect(labels()[0]).toMatch(/^fillText\(◈3,/);
+    f.deps.anim.queued = () => [move];
+    expect(labels()).toEqual([]);
+  });
+
   it('#638: боєць, що загинув від реакційного вогню посеред ходу, у кадрі руху — один силует (анімаційний шар)', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));

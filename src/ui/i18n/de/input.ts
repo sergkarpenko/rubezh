@@ -86,6 +86,11 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.role.precise': '„Präziser Schuss“: {desc} · tippe ein umkreistes Ziel an — Chance mit Deckung, noch einmal tippen zum Feuern.',
   'in.role.aid':
     '„Feldhilfe“: Tippe einen verwundeten Verbündeten neben dir an (≤1, auch dich selbst) — noch einmal tippen zum Helfen (+{n} HP, {ap} AP).',
+  'in.role.ward':
+    '„Bann“: Tippe dich selbst oder einen Verbündeten im Umkreis von {r} Feldern an — noch einmal tippen für den Bann (fängt {n} Schaden ab, {ap} AP).',
+  'in.ward.pick': '„Bann“: Tippe dich selbst oder einen Verbündeten im Umkreis von {r} Feldern an.',
+  'in.ward.confirm': '{name} (HP {hp}/{maxHp}) — tippe dieses Ziel noch einmal für „Bann“ an (fängt {n} Schaden ab, {ap} AP).',
+  'in.ward.done': '{name}: „Bann“ → {target}: fängt {n} Schaden ab. AP {ap}/{maxAp}.',
   'in.stim.done': '{name}: „Stimulans“ — AP {ap}/{maxAp} in diesem Zug.',
   'in.plant.circle': 'Kreis — {why}',
   'in.plant.charge': 'Ladung — {why}',

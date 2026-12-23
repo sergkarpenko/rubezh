@@ -58,6 +58,8 @@ import {
   makeDeathAnim,
   makeMoveAnim,
   makeTracerAnim,
+  makeWardAnim,
+  WARD_MS,
   SHADOW_ALPHA,
   unitFigure,
   type Anim,
@@ -69,6 +71,7 @@ import {
   UNIT_DRAW,
   unitFrameOrigin,
 } from './core/render-core';
+import { CANVAS_PALETTES } from './core/canvas-palette';
 import { makeAnchor, makeCivilian, makeGenerator, TECH_ID, makeTechnomancer } from './core/mission';
 import { makeEnemy, BOSS_KINDS, ENEMY_ORDER, type EnemyKind } from './core/enemies';
 import { createGame, makeUnit, type GameEvent, type GameState, type Unit } from './core/combat';
@@ -386,6 +389,35 @@ describe('render.kinds: render.kinds', () => {
       drawWard(w.ctx, { ...view, kind: 'demon', ward: 3 });
       expect(w.calls.find((c) => c.m === 'arc')?.args.slice(0, 3)).toEqual([100, 96, WARD_R]);
       expect(w.calls.find((c) => c.m === 'fillText')?.args[0]).toBe('◈3');
+    });
+
+    // п73.3 (ADR-0340 п. 12): своєму — акцент теми, ворогові — колір Заклинача; і бульбашка, і кадр появи
+    it('колір «Оберегу» — за стороною цілі, у кожній темі; бульбашка бійця — у drawUnitSprite', () => {
+      const view = { cx: 100, cy: 100, r: 8, hp: 7, maxHp: 7, selected: false, overwatch: false };
+      const strokes = (draw: (ctx: CanvasRenderingContext2D) => void): unknown[] => {
+        const r = ctxRec();
+        draw(r.ctx);
+        return r.sets.filter((s) => s.p === 'strokeStyle').map((s) => s.v);
+      };
+      const own = { ...view, side: 'player' as const, ward: 4 };
+      const appear = (c: CanvasRenderingContext2D, side: 'player' | 'alien'): void =>
+        drawAnimFrame(c, { ...makeWardAnim(side, { x: 1, y: 1 }, 'u1', 4), start: 0 }, WARD_MS / 2, 48, 8, 960, 960);
+      for (const theme of ['neon', 'dawn', 'brass'] as const) {
+        setCanvasTheme(theme);
+        const accent = CANVAS_PALETTES[theme].tracer;
+        expect(strokes((c) => drawWard(c, own))).toEqual([accent]);
+        expect(strokes((c) => drawWard(c, { ...view, side: 'alien', kind: 'demon', ward: 4 }))).toEqual([ENEMY_LOOK.caster.ring]);
+        expect(strokes((c) => appear(c, 'player'))).toEqual([accent]);
+        expect(strokes((c) => appear(c, 'alien'))).toEqual([ENEMY_LOOK.caster.ring]);
+      }
+      setCanvasTheme('neon');
+      const text = (ward?: number): unknown[] => {
+        const r = ctxRec();
+        drawUnitSprite(r.ctx, { ...own, ward });
+        return r.calls.filter((c) => c.m === 'fillText').map((c) => c.args[0]);
+      };
+      expect(text(4)).toContain('◈4');
+      expect(text().some((x) => String(x).startsWith('◈'))).toBe(false);
     });
   });
 });

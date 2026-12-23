@@ -122,6 +122,7 @@ import {
   hiddenIds,
   weaponHasMode,
   stimRule,
+  roleWardTargetRule,
   wardenShielded,
   RIFLE,
   pendingRiftSpots,
@@ -224,9 +225,10 @@ export interface BattleUIState {
   selectedId: string | null; // вибраний солдат
   fireMode: ShotMode | null; // «зведений» режим пострілу
   // П11.6 (ADR-0058): зведений режим витратника — гель/граната; п16.4 (ADR-0147): дії ролей —
-  // 'precise' («Точний постріл», разом із fireMode 'aimed') і 'aid' («Польова допомога», ціль як у гелю)
+  // 'precise' («Точний постріл», разом із fireMode 'aimed'), 'aid' («Польова допомога», ціль як у гелю);
+  // п73.3 (ADR-0340 п. 18): 'ward' («Оберіг» рунника, ціль — себе чи свого в радіусі)
   // п29.10 (ADR-0244): 'shell' — епіцентр снаряда «Грому», 'jet' — напрямок струменя «Гейзера», 'smoke' — епіцентр шашки
-  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'shell' | 'jet' | 'smoke' | null;
+  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'ward' | 'shell' | 'jet' | 'smoke' | null;
   tacticsOpen?: boolean; // п29.10: картка «Тактика» біля тулбара відкрита
   hoverPath: Vec2[] | null; // прев'ю шляху під курсором
   hoverAp: number;
@@ -533,6 +535,10 @@ export function validBarrelTargets(state: GameState, shooter: Unit, vis: Readonl
   }
   return out;
 }
+
+// п73.3 (ADR-0340 п. 18): режими, де тап по своєму — ціль, а не вибір бійця; режими дії ролі — світять плитку «Роль»
+export const aimsOwn = (mode: BattleUIState['itemMode']): boolean => mode === 'medkit' || mode === 'aid' || mode === 'ward';
+export const roleArmed = (mode: BattleUIState['itemMode']): boolean => mode === 'precise' || mode === 'aid' || mode === 'ward';
 
 export function validHealTargets(state: GameState, healer: Unit): Unit[] {
   const out: Unit[] = [];
@@ -1392,6 +1398,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if ((ui.itemMode === 'medkit' || ui.itemMode === 'aid') && sel && playerTurnActive()) {
       for (const tg of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
     }
+    // п73.3: цілі «Оберегу» — кожен, на кого його можна поставити (правило ядра)
+    if (ui.itemMode === 'ward' && sel && playerTurnActive()) {
+      for (const tg of st.units)
+        if (roleWardTargetRule(sel, tg) === null) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
+    }
     // п29.10 (ADR-0244): та сама зона — для снаряда «Грому»; хмара шашки — сизим пунктиром; струмінь — ціаном
     if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke') && ui.tapCell) {
       ctx.setLineDash([3, 3]);
@@ -1577,7 +1588,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           }
         : undefined;
     if (activeAnim !== null && (activeAnim.kind !== 'move' || movingId !== null)) {
-      drawAnimFrame(ctx, activeAnim, deps.anim.now, BCELL, 8, cv.width, cv.height, muzzleHint);
+      // п73.3 (ADR-0340 п. 12): бульбашка «Оберегу» бійця і в русі (число — за чергою анімацій, як у статиці)
+      let a = activeAnim;
+      if (a.kind === 'move' && a.side === 'player') {
+        const ward = fa.shownWard.get(a.unitId) ?? st.units.find((u) => u.id === movingId)?.ward;
+        if (ward !== undefined) a = { ...a, ward };
+      }
+      drawAnimFrame(ctx, a, deps.anim.now, BCELL, 8, cv.width, cv.height, muzzleHint);
     }
   }
 
@@ -1836,7 +1853,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const rAp = rb.querySelector<HTMLElement>('.tb-ap');
     if (rAp !== null) rAp.textContent = rv.role === null ? '' : ROLE_INFO[rv.role].ap + ' AP';
     tileReason(rb, rv.reason);
-    rb.classList.toggle('armed', ui.itemMode === 'precise' || ui.itemMode === 'aid');
+    rb.classList.toggle('armed', roleArmed(ui.itemMode));
 
     // Т.71 (ADR-0075, рішення власника 18.11.2026): плитка «Евакуація» — завжди в бою місії;
     // оперативник не на синій клітинці висадки чи без AP — неактивна з причиною (патерн П6.14).

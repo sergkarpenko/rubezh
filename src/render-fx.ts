@@ -747,6 +747,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
       figure: a.figure, // п23.6: цивільний — свій силует і в русі
       ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
       ...(a.shard === true ? { shard: true } : {}), // п63.3 (Т.616): кристал носія і в русі
+      ward: a.ward, // п73.3: «Оберіг» бійця і в русі
       flip: dir !== 0 && dir !== (a.side === 'player' ? 1 : -1),
     });
     ctx.globalAlpha = 1;
@@ -778,6 +779,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     figure: a.figure, // п23.6: цивільний — свій силует і в русі
     ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
     ...(a.shard === true ? { shard: true } : {}), // п63.3 (Т.616): кристал носія і в русі
+    ward: a.ward, // п73.3: «Оберіг» бійця і в русі
     frame: step === undefined ? 0 : 1, // фолбек без атласа — матриця кроку
     ...(step !== undefined ? { step } : {}), // П14.3: walk1/walk2; п58.4 — між ними стійка
     ...(lift > 0 ? { lift } : {}),

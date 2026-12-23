@@ -1421,6 +1421,9 @@ describe('render.frames: render.p31-6', () => {
       ];
       const anims = animsFromEvents(events, [caster, golem, soldier]);
       expect(anims.map((a) => a.kind)).toEqual(['move', 'ward']);
+      expect(anims[1]).toMatchObject({ side: 'alien' }); // п73.3: колір бульбашки — за стороною цілі
+      const own: GameEvent[] = [{ type: 'ward', unitId: 's1', targetId: 's1', amount: 4 }];
+      expect(animsFromEvents(own, [caster, golem, soldier])).toMatchObject([{ kind: 'ward', side: 'player' }]);
       expect(pendingWard(anims).get('a2')).toBe(0);
       expect(pendingWard(anims.slice(2)).has('a2')).toBe(false); // кадр відіграв — стан ядра
       // ціль у тумані — без кадру
@@ -1462,7 +1465,7 @@ describe('render.frames: render.p31-6', () => {
     });
 
     it('кадр бульбашки росте до WARD_R; «менше руху» — повний радіус одразу', () => {
-      const w = makeWardAnim({ x: 6, y: 3 }, 'a2', 4);
+      const w = makeWardAnim('alien', { x: 6, y: 3 }, 'a2', 4);
       expect(w.dur).toBe(WARD_MS);
       const radii = (a: Anim, t: number): number[] =>
         frame(a, a.dur * t)
