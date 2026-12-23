@@ -846,6 +846,39 @@ describe('П6.14: рамка валідної цілі (drawTargetFrame)', () =>
     drawTargetFrame(b.ctx, { gx: 0, gy: 19, cell: 26 });
     expect(a.ops).toEqual(b.ops);
   });
+
+  // Т.702 (ADR-0344): на світлій денній підлозі лінії підказок — на темній підкладці; уночі операції ті самі, що без дня
+  it('Т.702: удень рамка цілі, зона ходу й шлях — спершу темна підкладка, ширша на 2,5 px, далі та сама лінія', () => {
+    const frame = (day?: number) => (ctx: CanvasRenderingContext2D) => drawTargetFrame(ctx, { gx: 1, gy: 1, cell: 48, day });
+    const reach = (day?: number) => (ctx: CanvasRenderingContext2D) => drawReachZone(ctx, new Set(['1,0']), { x: 0, y: 0 }, 48, day);
+    const path = (day?: number) => (ctx: CanvasRenderingContext2D) =>
+      drawPathPreview(ctx, { from: { x: 0, y: 0 }, path: [{ x: 1, y: 0 }], ap: 1, affordable: true, cell: 48, cw: 960, day });
+    for (const [draw, line] of [
+      [frame, 'strokeRect'],
+      [reach, 'stroke'],
+      [path, 'stroke'],
+    ] as const) {
+      const ops = (day?: number): Op[] => {
+        const s = seqCtx();
+        draw(day)(s.ctx);
+        return s.ops;
+      };
+      const isLine = (o: Op): boolean => 'm' in o && o.m === line;
+      const night = ops();
+      expect(ops(0)).toEqual(night);
+      const noon = ops(1);
+      const first = noon.findIndex(isLine);
+      const casing = noon.slice(0, first).flatMap((o) => ('set' in o ? [[o.set, o.v]] : []));
+      expect(casing).toContainEqual(['strokeStyle', 'rgba(8,14,26,0.6)']);
+      // без підкладки (save … restore довкола неї) кадр — той самий, що вночі
+      const from = noon
+        .slice(0, first)
+        .map((o) => 'm' in o && o.m === 'save')
+        .lastIndexOf(true);
+      const to = noon.findIndex((o, i) => i > first && 'm' in o && o.m === 'restore');
+      expect([...noon.slice(0, from), ...noon.slice(to + 1)]).toEqual(night);
+    }
+  });
 });
 
 describe('П6.14: шанс попадання біля клітинки (drawChanceLabel)', () => {
@@ -1338,7 +1371,7 @@ describe('позафазна лінія «Мегаполіс»: цілісна �
     expect(a.ops).toEqual(b.ops);
   });
 
-  it('п28.6 (ADR-0233): день — відтінок після терену й до туману війни, межі зору й темряви «Нетрів»; day = 0 — кадр як без аргументу', () => {
+  it('Т.702 (ADR-0344): day = 0 — кадр як без аргументу; удень плівки поверх терену немає, туман — тим самим кодом', () => {
     readyMetro();
     const fogged = cells.map((c) => (c.x === 2 ? { ...c, visible: false } : c));
     const night = seqCtx();
@@ -1348,15 +1381,10 @@ describe('позафазна лінія «Мегаполіс»: цілісна �
     expect(zero.ops).toEqual(night.ops);
     const day = seqCtx();
     drawNightTerrain(day.ctx, 144, 96, fogged, 48, 1, undefined, true, false, 1);
-    const at = (ops: Op[], pred: (o: Op) => boolean): number => ops.findIndex(pred);
-    const op = (k: string, v: unknown) => (o: Op) => 'set' in o && o.set === k && o.v === v;
-    const screen = at(day.ops, op('globalCompositeOperation', 'screen'));
-    const lastDraw = day.ops.map((o) => 'm' in o && o.m === 'drawImage').lastIndexOf(true);
-    expect(screen).toBeGreaterThan(lastDraw); // після підлоги, стін і декору
-    expect(screen).toBeLessThan(at(day.ops, op('globalCompositeOperation', 'saturation'))); // до знебарвлення туману
-    expect(screen).toBeLessThan(at(day.ops, op('fillStyle', DARK_FOG))); // до темряви «Нетрів»
-    // після відтінку кадр той самий, що вночі: туман, штрих, темрява, межа зору — тим самим кодом
-    const tail = (ops: Op[]): Op[] => ops.slice(at(ops, op('globalCompositeOperation', 'saturation')) - 1); // від save() туману
+    const modes = (ops: Op[]): unknown[] => ops.flatMap((o) => ('set' in o && o.set === 'globalCompositeOperation' ? [o.v] : []));
+    expect(modes(day.ops)).toEqual(modes(night.ops)); // жодного накладання на весь кадр — лише знебарвлення туману
+    const tail = (ops: Op[]): Op[] =>
+      ops.slice(ops.findIndex((o) => 'set' in o && o.set === 'globalCompositeOperation' && o.v === 'saturation') - 1); // від save() туману
     expect(tail(day.ops)).toEqual(tail(night.ops));
   });
 });
@@ -2039,6 +2067,78 @@ describe('п23.7: тайли й підлога району (assets/district-til
       expect((first.args[0] as { url: string }).url).toContain(r);
       expect(s.ops.some((o) => 'set' in o && o.set === 'fillStyle' && o.v === WATER_FILL)).toBe(false);
     }
+  });
+
+  // Т.702 (ADR-0344): удень — денна підлога й денний атлас, тіні між підлогою і стінами; світанок — суміш
+  describe('Т.702: денні картини району', () => {
+    const dayAtlas = { width: 288, height: 192 } as unknown as CanvasImageSource;
+    const made: { ops: Op[] }[] = []; // offscreen-канваси сумішей
+    const readyDay = (): void => {
+      ready();
+      initDistrictTiles((url, onLoad) => onLoad(url.includes('-day') ? dayAtlas : atlas));
+      made.length = 0;
+      initPixelSprites((w, h) => {
+        const s = seqCtx();
+        made.push(s);
+        return { width: w, height: h, getContext: () => s.ctx };
+      });
+    };
+    const images = (ops: Op[]): unknown[] => ops.flatMap((o) => ('m' in o && o.m === 'drawImage' ? [o.args[0]] : []));
+    const frame = (day: number, r: 'west' | 'south' = 'west'): Op[] => {
+      const s = seqCtx();
+      drawNightTerrain(s.ctx, 48 * 5, 48 * 5, cells, 48, 1, r, false, false, day);
+      return s.ops;
+    };
+
+    it('повний день — лише денні картини свого району; ніч — лише нічні', () => {
+      readyDay();
+      for (const r of ['west', 'south'] as const) {
+        const [floor, ...tiles] = images(frame(1, r));
+        expect((floor as { url: string }).url).toMatch(new RegExp('district-floor-' + r + '-day'));
+        expect(new Set(tiles)).toEqual(new Set([dayAtlas]));
+        const [nightFloor, ...nightTiles] = images(frame(0, r));
+        expect((nightFloor as { url: string }).url).not.toContain('-day');
+        expect(new Set(nightTiles)).toEqual(new Set([atlas]));
+      }
+    });
+
+    it('тіні — лише вдень, одним контуром після підлоги й до стін: стіна — шестикутник, низька — овал, вода — без тіні', () => {
+      readyDay();
+      const shade = (k: string) => (o: Op) => 'set' in o && o.set === 'fillStyle' && o.v === 'rgba(22,26,48,' + k + ')';
+      const ops = frame(1);
+      const at = ops.findIndex(shade('0.420'));
+      const drawn = ops.flatMap((o, i) => ('m' in o && o.m === 'drawImage' ? [i] : []));
+      expect(at).toBeGreaterThan(drawn[0]!);
+      expect(at).toBeLessThan(drawn[1]!);
+      const path = ops.slice(at, drawn[1]!).flatMap((o) => ('m' in o ? [o.m] : []));
+      expect(path.filter((m) => m === 'closePath')).toHaveLength(1);
+      expect(path.filter((m) => m === 'lineTo')).toHaveLength(5);
+      expect(path.filter((m) => m === 'ellipse')).toHaveLength(1);
+      expect(path.filter((m) => m === 'fill')).toHaveLength(1);
+      expect(frame(0.5).some(shade('0.210'))).toBe(true); // світанок — половина сили
+      expect(frame(0).some((o) => 'm' in o && o.m === 'ellipse')).toBe(false);
+    });
+
+    it('світанок — готова суміш: ніч × 0,5, далі «lighter» день × 0,5; друга перемальовка суміші не рахує', () => {
+      readyDay();
+      const first = images(frame(0.5));
+      expect(made).toHaveLength(2); // атлас і підлога
+      for (const m of made) {
+        const seen = m.ops.map((o) => ('set' in o ? o.set + '=' + String(o.v) : o.m));
+        expect(seen).toEqual(['globalAlpha=0.5', 'drawImage', 'globalCompositeOperation=lighter', 'globalAlpha=0.5', 'drawImage']);
+      }
+      expect(images(made[0]!.ops)).toEqual([atlas, dayAtlas]);
+      expect(images(frame(0.5))).toEqual(first);
+      expect(made).toHaveLength(2);
+    });
+
+    it('денна картина ще не завантажилась — нічна, без плівки', () => {
+      ready();
+      initDistrictTiles((url, onLoad) => {
+        if (!url.includes('-day')) onLoad(atlas);
+      });
+      expect(new Set(images(frame(1)).slice(1))).toEqual(new Set([atlas]));
+    });
   });
 
   it('сусідні стіни району — чверті з ряду району (стик ADR-0127 зі зсувом ряду)', () => {

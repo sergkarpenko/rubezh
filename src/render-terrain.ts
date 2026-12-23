@@ -20,14 +20,18 @@ import floorWestUrl from '../assets/district-floor-west.webp';
 import floorNorthUrl from '../assets/district-floor-north.webp';
 import floorEastUrl from '../assets/district-floor-east.webp';
 import floorSouthUrl from '../assets/district-floor-south.webp';
+import districtTilesDayUrl from '../assets/district-tiles-day.png';
+import floorWestDayUrl from '../assets/district-floor-west-day.webp';
+import floorNorthDayUrl from '../assets/district-floor-north-day.webp';
+import floorEastDayUrl from '../assets/district-floor-east-day.webp';
+import floorSouthDayUrl from '../assets/district-floor-south-day.webp';
 import baseTilesUrl from '../assets/base-tiles.png';
 import beyondTilesUrl from '../assets/beyond-tiles.png';
 import beyondFloorUrl from '../assets/beyond-floor.webp';
 import baseFloorUrl from '../assets/base-floor.webp';
 import { baseCellKind } from './core/base-map';
 import type { RegionId } from './core/regions';
-import { paintDaylight } from './ui/daylight';
-import { type LoadMetroAsset, pal, imgSize } from './render-theme';
+import { type LoadMetroAsset, dayArt, pal, imgSize } from './render-theme';
 
 // --- Позафазна лінія «візуальні порівняння» (кандидат «Мегаполіс», крок 2,
 // ADR-0072): терен бою — ЦІЛА картина підлоги + згенеровані об'єкти ---
@@ -126,12 +130,25 @@ const DISTRICT_FLOOR_URL: Readonly<Record<RegionId, string>> = {
   east: floorEastUrl,
   south: floorSouthUrl,
 };
+// Т.702 (ADR-0344): денні підлоги й атлас — перероблені з нічних (convert_day_t702.py), та сама розкладка й альфа
+const DISTRICT_FLOOR_DAY_URL: Readonly<Record<RegionId, string>> = {
+  west: floorWestDayUrl,
+  north: floorNorthDayUrl,
+  east: floorEastDayUrl,
+  south: floorSouthDayUrl,
+};
 let districtTilesImg: CanvasImageSource | null = null;
+let districtTilesDayImg: CanvasImageSource | null = null;
 const districtFloorImg: Partial<Record<RegionId, CanvasImageSource>> = {};
+const districtFloorDayImg: Partial<Record<RegionId, CanvasImageSource>> = {};
 export function initDistrictTiles(load: LoadMetroAsset): void {
   districtTilesImg = null;
+  districtTilesDayImg = null;
   load(districtTilesUrl, (img) => {
     districtTilesImg = img;
+  });
+  load(districtTilesDayUrl, (img) => {
+    districtTilesDayImg = img;
   });
 }
 export function initDistrictFloors(load: LoadMetroAsset): void {
@@ -139,6 +156,10 @@ export function initDistrictFloors(load: LoadMetroAsset): void {
     delete districtFloorImg[r];
     load(DISTRICT_FLOOR_URL[r], (img) => {
       districtFloorImg[r] = img;
+    });
+    delete districtFloorDayImg[r];
+    load(DISTRICT_FLOOR_DAY_URL[r], (img) => {
+      districtFloorDayImg[r] = img;
     });
   }
 }
@@ -192,9 +213,11 @@ export function initBeyondTiles(load: LoadMetroAsset): void {
     beyondFloorImg = img;
   });
 }
-function lookFloor(look: TerrainLook | undefined): CanvasImageSource | undefined {
+function lookFloor(look: TerrainLook | undefined, day: number): CanvasImageSource | undefined {
   if (look === undefined) return undefined;
-  return look === 'beyond' ? (beyondFloorImg ?? undefined) : districtFloorImg[look];
+  if (look === 'beyond') return beyondFloorImg ?? undefined;
+  const night = districtFloorImg[look];
+  return night === undefined ? undefined : dayArt(night, districtFloorDayImg[look], day);
 }
 // п27.7 (ADR-0226, 246 (е)): тайли й підлога мапи штурму бази з аркуша Gemini (конвертер
 // scripts/assets/convert_base_tiles_t276.py). assets/base-tiles.png 288 × 48: стовпці BASE_TILE_COL — скеля,
@@ -258,10 +281,11 @@ function baseArt(base: boolean, cells: readonly TerrainCell[]): BaseArt | null {
 }
 
 // Атлас району для бою: null — тайли як до п23.7.
-function districtAtlas(district: TerrainLook | undefined): { img: CanvasImageSource; sy: number } | null {
+type DistrictAtlas = { img: CanvasImageSource; sy: number };
+function districtAtlas(district: TerrainLook | undefined, day: number): DistrictAtlas | null {
   if (district === 'beyond') return beyondTilesImg === null ? null : { img: beyondTilesImg, sy: 0 }; // п30.9: один ряд
   if (district === undefined || districtTilesImg === null) return null;
-  return { img: districtTilesImg, sy: DISTRICT_ROW[district] * METRO_TILE };
+  return { img: dayArt(districtTilesImg, districtTilesDayImg, day), sy: DISTRICT_ROW[district] * METRO_TILE };
 }
 
 // Прапорець готовності терену «Мегаполіс» (фолбек — !isMetroTerrainReady).
@@ -297,8 +321,8 @@ function drawLowCrates(
   ctx: CanvasRenderingContext2D,
   cells: readonly TerrainCell[],
   cell: number,
-  dimFog = false,
-  district?: TerrainLook,
+  dimFog: boolean,
+  da: DistrictAtlas | null, // п23.7 (ADR-0198): у бою району — тайл району того самого виду
   art: BaseArt | null = null // п27.7: штурм бази — ящики й пульт з атласа бази
 ): void {
   if (!cells.some((c) => c.low === true)) return; // без низьких — потік операцій як до п20.2 (аудит PR #529)
@@ -310,8 +334,6 @@ function drawLowCrates(
     if (c.low !== true) continue;
     ctx.globalAlpha = dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1;
     // п20.5: мальований тайл (клітинка 1:1, як стіна); туман накладе гілка терену поверх
-    // п23.7 (ADR-0198): у бою району — тайл району того самого виду
-    const da = districtAtlas(district);
     if (c.feature === 'barrel') {
       drawFeatureTile(ctx, c, cell, da);
       continue;
@@ -353,12 +375,7 @@ export const BARREL_FILL = '#a8402a';
 export const FEATURE_BRASS = '#b5893a';
 export const LAMP_GLOW = 'rgba(255,179,71,0.11)';
 export const DARK_FOG = 'rgba(2,3,8,0.45)'; // «Нетрі»: туман темніший — ніч без вогнів (неон; п31.2 — pal.darkFog)
-function drawFeatureTile(
-  ctx: CanvasRenderingContext2D,
-  c: TerrainCell,
-  cell: number,
-  da: { img: CanvasImageSource; sy: number } | null
-): void {
+function drawFeatureTile(ctx: CanvasRenderingContext2D, c: TerrainCell, cell: number, da: DistrictAtlas | null): void {
   const x0 = c.x * cell;
   const y0 = c.y * cell;
   if (da !== null) {
@@ -394,11 +411,10 @@ function drawFeatures(
   ctx: CanvasRenderingContext2D,
   cells: readonly TerrainCell[],
   cell: number,
-  district?: TerrainLook,
+  da: DistrictAtlas | null,
   dimFog = false
 ): void {
   if (!cells.some((c) => c.feature === 'balcony' || c.feature === 'lamp')) return; // без особливостей — канва як до п26.5
-  const da = districtAtlas(district);
   const alpha = (c: TerrainCell): number => (dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1);
   ctx.save();
   for (const c of cells) {
@@ -428,12 +444,12 @@ function drawWater(
   ctx: CanvasRenderingContext2D,
   cells: readonly TerrainCell[],
   cell: number,
-  dimFog = false,
-  district?: TerrainLook
+  dimFog: boolean,
+  district: TerrainLook | undefined,
+  da: DistrictAtlas | null
 ): void {
   if (!cells.some((c) => c.water === true)) return;
   // п23.7 (ADR-0198): у бою району — мальований тайл води (ряд Порту атласа районів); п30.9 — безодня «того боку»
-  const da = districtAtlas(district);
   if (da !== null) {
     const img = da.img;
     const sy = district === 'beyond' ? da.sy : DISTRICT_ROW.west * METRO_TILE;
@@ -479,11 +495,12 @@ function drawArtFloor(
   cell: number,
   district: TerrainLook | undefined,
   art: BaseArt | null,
-  metroBg: CanvasImageSource
+  metroBg: CanvasImageSource,
+  day: number
 ): void {
   // цілісна картина підлоги: cover на весь buffer, центр — у центрі канви
   // (квадратний ассет у квадратну канву 960×960 — рівномірний масштаб)
-  const floor = art?.floor ?? lookFloor(district) ?? metroBg;
+  const floor = art?.floor ?? lookFloor(district, day) ?? metroBg;
   const { w: iw, h: ih } = imgSize(floor);
   const scale = Math.max(w / iw, h / ih);
   const dw = iw * scale;
@@ -502,12 +519,45 @@ function drawArtFloor(
     }
 }
 
+// Т.702 (ADR-0344): денні тіні району — сонце ліворуч угорі. Стіна кидає тінь праворуч униз на SHADOW_LEN клітинки,
+// низька перешкода й бочка — овал під собою. Усе — одним контуром (nonzero), тож тіні сусідів не темнішають удвічі.
+// Під стінами, водою й перешкодами; сила — за силою дня. Ліхтар і балкон тіні не кидають: вони не укриття.
+const SHADOW_RGB = '22,26,48';
+const SHADOW_ALPHA = 0.42;
+const SHADOW_LEN = 0.42;
+function drawDayShadows(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, day: number): void {
+  if (day <= 0) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(' + SHADOW_RGB + ',' + (SHADOW_ALPHA * day).toFixed(3) + ')';
+  ctx.beginPath();
+  for (const c of cells) {
+    const x = c.x * cell;
+    const y = c.y * cell;
+    if (c.blocked) {
+      const d = cell * SHADOW_LEN;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + cell, y);
+      ctx.lineTo(x + cell + d, y + d);
+      ctx.lineTo(x + cell + d, y + cell + d);
+      ctx.lineTo(x + d, y + cell + d);
+      ctx.lineTo(x, y + cell);
+      ctx.closePath();
+    } else if (c.low === true || c.feature === 'barrel') {
+      ctx.moveTo(x + cell * 1.06, y + cell * 0.86);
+      ctx.ellipse(x + cell * 0.62, y + cell * 0.86, cell * 0.44, cell * 0.17, 0, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
 // Стіни на blocked-клітинках: тайл цілком або чверті (wallQuads) — район, «той бік», штурм бази.
 function drawArtWalls(
   ctx: CanvasRenderingContext2D,
   cells: readonly TerrainCell[],
   cell: number,
   district: TerrainLook | undefined,
+  da: DistrictAtlas | null,
   art: BaseArt | null,
   metroTiles: CanvasImageSource
 ): void {
@@ -516,7 +566,6 @@ function drawArtWalls(
   const { walls } = cellSets(cells); // #765: кеш між кадрами
   const isWall = (x: number, y: number): boolean => walls.has(x + ',' + y);
   // п23.7 (ADR-0198): у бою району — стіна району (кол. 0 його ряду), стик чвертями — той самий
-  const da = districtAtlas(district);
   const wallImg = art?.tiles ?? da?.img ?? metroTiles;
   const wy = art !== null ? 0 : (da?.sy ?? 0);
   // п31.5: варіант стіни «того боку» — один на суцільну масу
@@ -619,9 +668,10 @@ function drawFallbackTerrain(
     ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible, pal);
     ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
   }
-  drawFeatures(ctx, cells, cell, district, true);
-  drawWater(ctx, cells, cell, true, district);
-  drawLowCrates(ctx, cells, cell, true, district);
+  const da = districtAtlas(district, 0); // фолбек — нічні два тони, день його не міняє
+  drawFeatures(ctx, cells, cell, da, true);
+  drawWater(ctx, cells, cell, true, district, da);
+  drawLowCrates(ctx, cells, cell, true, da);
   // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
   ctx.fillStyle = pal.grid;
   const cols = Math.floor(w / cell);
@@ -674,7 +724,7 @@ export function drawNightTerrain(
   district?: TerrainLook, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; п30.9 — «той бік»; без нього — як до п23.7
   dark = false, // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
   base = false, // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
-  day = 0 // п28.6 (ADR-0233): сила дня 0..1 — відтінок поверх терену, під туманом (0 — ніч, як до п28.6)
+  day = 0 // п28.6 (ADR-0233): сила дня 0..1; Т.702 (ADR-0344) — денні картини району й тіні (0 — ніч)
 ): void {
   // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом); п31.2 — тло теми
   ctx.fillStyle = pal.bg;
@@ -683,14 +733,16 @@ export function drawNightTerrain(
   const vis = visibleKeys(cells);
   const art = baseArt(base, cells);
   if (metroBgImg !== null && metroTilesImg !== null) {
-    drawArtFloor(ctx, w, h, cells, cell, district, art, metroBgImg);
-    drawArtWalls(ctx, cells, cell, district, art, metroTilesImg);
+    // Т.702 (ADR-0344): день — денні картини району (світанок і смеркання — суміш з нічними) і тіні кодом; під туманом:
+    // клітинки поза оглядом знебарвлюються й приглушуються, як уночі
+    const da = districtAtlas(district, day);
+    drawArtFloor(ctx, w, h, cells, cell, district, art, metroBgImg, day);
+    drawDayShadows(ctx, cells, cell, day);
+    drawArtWalls(ctx, cells, cell, district, da, art, metroTilesImg);
     drawArtDecor(ctx, cells, cell, district, art, metroTilesImg);
-    drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
-    drawWater(ctx, cells, cell, false, district);
-    drawLowCrates(ctx, cells, cell, false, district, art);
-    // п28.6 (ADR-0233): денне світло — до туману: клітинки поза оглядом знебарвлюються й приглушуються, як уночі
-    paintDaylight(ctx, 0, 0, w, h, day);
+    drawFeatures(ctx, cells, cell, da); // п26.5: балкони й ліхтарі — під бійцями й туманом
+    drawWater(ctx, cells, cell, false, district, da);
+    drawLowCrates(ctx, cells, cell, false, da, art);
     drawArtFog(ctx, cells, cell, px);
   } else {
     drawFallbackTerrain(ctx, w, h, cells, cell, district);

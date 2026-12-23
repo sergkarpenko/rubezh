@@ -1025,11 +1025,15 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
     f.ui.mission!.state = g;
     f.ui.selectedId = 's1';
-    const frames = (): number[] =>
-      withRecCtx(() => f.battle.renderBattle())
-        .map((o) => /^strokeRect\((\d+),98,44,44\)$/.exec(o))
-        .filter((m) => m !== null)
-        .map((m) => (Number(m[1]) - 2) / 48);
+    // Т.702: удень рамка — двічі (темна підкладка й лінія)
+    const frames = (): number[] => [
+      ...new Set(
+        withRecCtx(() => f.battle.renderBattle())
+          .map((o) => /^strokeRect\((\d+),98,44,44\)$/.exec(o))
+          .filter((m) => m !== null)
+          .map((m) => (Number(m[1]) - 2) / 48)
+      ),
+    ];
     expect(frames()).toEqual([]);
     f.ui.itemMode = 'ward';
     expect(frames(), 'себе й свого за 6 клітинок; не з «Оберегом», не за 7, не демона').toEqual([2, 8]);

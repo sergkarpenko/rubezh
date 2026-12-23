@@ -17,6 +17,7 @@ import {
   type ProbeSprite,
 } from './core/sprites';
 import geoMapUrl from '../assets/geo-map.webp';
+import geoMapDayUrl from '../assets/geo-map-day.webp';
 import geoLights1Url from '../assets/geo-lights-1.webp';
 import geoLights2Url from '../assets/geo-lights-2.webp';
 import geoLights3Url from '../assets/geo-lights-3.webp';
@@ -26,7 +27,7 @@ import geoNodeDawnUrl from '../assets/geo-node-dawn.png';
 import geoNodeBrassUrl from '../assets/geo-node-brass.png';
 import incidentIconsUrl from '../assets/incident-icons.png';
 import { CANVAS_PALETTES, type CanvasPalette, type ThemeId } from './core/canvas-palette';
-import { imgSize, themeOf, pal, drawPixelSprite, type LoadMetroAsset } from './render-theme';
+import { dayArt, imgSize, themeOf, pal, drawPixelSprite, type LoadMetroAsset } from './render-theme';
 import { GATE_COLOR, RELAY_COLOR, SABOTAGE_COLOR, drawRelayMast } from './render-units';
 
 // Прозорість піксель-спрайта зонда (фолбек без аркуша значків).
@@ -46,12 +47,17 @@ const PROBE_SOFT_ALPHA = 0.85;
 // Ліниве завантаження — той самий патерн, що initUnitAtlas (ADR-0072).
 export type LoadGeoAsset = (url: string, onLoad: (img: CanvasImageSource) => void) => void;
 let geoMapImg: CanvasImageSource | null = null;
+let geoMapDayImg: CanvasImageSource | null = null; // Т.702 (ADR-0344): денна мапа — перероблена з нічної, береги ті самі
 let geoTowerImg: CanvasImageSource | null = null;
 
 export function initGeoMap(load: LoadGeoAsset): void {
   geoMapImg = null;
+  geoMapDayImg = null;
   load(geoMapUrl, (img) => {
     geoMapImg = img;
+  });
+  load(geoMapDayUrl, (img) => {
+    geoMapDayImg = img;
   });
 }
 
@@ -481,7 +487,8 @@ export function drawHangarSprite(ctx: CanvasRenderingContext2D, h: { cx: number;
 // Розклад і палітра — чиста логіка src/core/render-core.ts; тут — лише
 // Canvas-виклики. Кадр еквівалентний малюванню з нуля (патерн renderGeo,
 // урок П6.6). Чиста функція без DOM-стану; викликається з src/ui/panels.ts.
-export function drawGeoTerrain(ctx: CanvasRenderingContext2D, w: number, h: number, cell: number): void {
+// Т.702 (ADR-0344): day — сила дня 0..1 (dayLevel): денна картина, на світанку й смерканні — суміш з нічною.
+export function drawGeoTerrain(ctx: CanvasRenderingContext2D, w: number, h: number, cell: number, day = 0): void {
   // фон на весь buffer — краї канви не блимають (і підкладка під cover); п31.2 — тло теми
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, w, h);
@@ -492,12 +499,13 @@ export function drawGeoTerrain(ctx: CanvasRenderingContext2D, w: number, h: numb
   if (geoMapImg !== null) {
     // cover: масштаб по більшій стороні, центр — у центрі канви (ассет
     // 16:9 лягає точно; формула коректна для будь-якого аспекта джерела)
-    const { w: iw, h: ih } = imgSize(geoMapImg);
+    const map = dayArt(geoMapImg, geoMapDayImg, day);
+    const { w: iw, h: ih } = imgSize(map);
     const scale = Math.max(w / iw, h / ih);
     const dw = iw * scale;
     const dh = ih * scale;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(geoMapImg, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
+    ctx.drawImage(map, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
   } else {
     // фолбек: ТОЙ САМИЙ розклад блобів двома тонами — суша GEO_CELL_B,
     // океан GEO_CELL_A (мапа читається і без ассета; behavior не залежить від нього)

@@ -13,7 +13,7 @@ import { completeSeal, enterSecondGoal } from '../core/second-goal';
 import { createParty, type Party } from '../core/save';
 import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
-import { initPixelSprites } from '../render';
+import { initGeoMap, initPixelSprites } from '../render';
 import { fighterLook, makeGeoFxAnim, makeGeoTrailAnim } from '../core/render-core';
 import {
   ROSTER_AVATAR,
@@ -176,7 +176,7 @@ describe('п42.5 (Т.421, ADR-0281): вогні міста й межі райо�
     expect(paintGeoLights.mock.invocationCallOrder[0]!).toBeLessThan(paintRegionBreath.mock.invocationCallOrder[0]!);
   });
 
-  it('удень: сила дня передається, і вогні малюються до відтінку дня (той гасить і їх)', () => {
+  it('удень: сила дня передається вогням (вони гаснуть), і плівки поверх мапи немає (Т.702, ADR-0344)', () => {
     const log: string[] = [];
     const rec = new Proxy(
       {},
@@ -196,10 +196,8 @@ describe('п42.5 (Т.421, ADR-0281): вогні міста й межі райо�
       f.party.geo.minute = DAY_FROM + TWILIGHT / 2; // світанок: сила дня 0,5
       f.panels.renderGeo();
       expect((paintGeoLights.mock.calls[0] as unknown[])[1]).toMatchObject({ day: 0.5 });
-      const lights = log.indexOf('lights');
-      const screen = log.indexOf('globalCompositeOperation=screen');
-      expect(lights).toBeGreaterThanOrEqual(0);
-      expect(screen).toBeGreaterThan(lights);
+      expect(log).toContain('lights');
+      expect(log.filter((l) => l.startsWith('globalCompositeOperation='))).toEqual([]);
     } finally {
       proto.getContext = () => noopCtx;
     }
@@ -1453,22 +1451,33 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     return ops;
   }
 
-  it('п28.6 (ADR-0233): удень мапа міста — відтінок одразу після терену, до меж районів і рамки радара; уночі — без нього', () => {
-    const f = makeFixture();
-    f.party.geo.minute = 2 * 60; // 02:00 — ніч
-    let ops = recordGeo();
-    f.panels.renderGeo();
-    const full = (o: string[]): number => o.filter((x) => x === 'fillRect(0,0,768,432)').length;
-    expect(full(ops)).toBe(1); // лише тло NIGHT_BG, як на main
-    const nightSaves = ops.filter((x) => x === 'save()').length;
-    f.party.geo.minute = 12 * 60; // полудень
-    ops = recordGeo();
-    f.panels.renderGeo();
-    const tint = ops.indexOf('save()');
-    expect(ops.slice(tint, tint + 4)).toEqual(['save()', 'fillRect(0,0,768,432)', 'fillRect(0,0,768,432)', 'restore()']);
-    expect(tint).toBeLessThan(ops.indexOf('setLineDash(5,4)')); // до рамки сенсорної сітки
-    expect(full(ops)).toBe(3);
-    expect(ops.filter((x) => x === 'save()').length).toBe(nightSaves + 1);
+  it('Т.702 (ADR-0344): мапа міста — нічна картина вночі, денна вдень; плівки поверх мапи немає', () => {
+    const maps: { url: string }[] = [];
+    initGeoMap((url, onLoad) => {
+      const img = { width: 1120, height: 630, url, toString: () => url };
+      maps.push(img);
+      onLoad(img as unknown as CanvasImageSource);
+    });
+    try {
+      const f = makeFixture();
+      const frame = (minute: number): string[] => {
+        f.party.geo.minute = minute;
+        const ops = recordGeo();
+        f.panels.renderGeo();
+        return ops;
+      };
+      const pictures = (ops: string[]): string[] =>
+        ops.filter((o) => o.startsWith('drawImage(')).flatMap((o) => maps.filter((m) => o.includes(m.url)).map((m) => m.url));
+      const night = frame(2 * 60);
+      const noon = frame(12 * 60);
+      expect(pictures(night)).toEqual([expect.stringMatching(/geo-map\.webp/)]);
+      expect(pictures(noon)).toEqual([expect.stringMatching(/geo-map-day\.webp/)]);
+      // решта кадру та сама: лише тло на всю канву, без заливок дня
+      expect(noon.map((o) => o.replace('-day', ''))).toEqual(night);
+      expect(noon.filter((o) => o === 'fillRect(0,0,768,432)')).toHaveLength(1);
+    } finally {
+      initGeoMap(() => {});
+    }
   });
 
   it('рамка сенсорної сітки: 4 — як до п18.5; після «Пеленгу брами» — 6, по вертикалі в межах канви', () => {
