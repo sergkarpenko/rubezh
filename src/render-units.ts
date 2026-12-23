@@ -542,11 +542,11 @@ function hpBarColor(hp: number, maxHp: number): string {
   return f > 0.5 ? '#7fe2a0' : f > 0.25 ? '#ffcf5c' : '#ff5c7a';
 }
 
-// Т.704: зброю піднято праворуч угору — там, де число HP
+// Т.704: зброю піднято праворуч угору — там, де число HP (ствол турелі довгий — уже з першого кроку)
 const raisedRight = (u: UnitSpriteView): boolean =>
-  (u.aim ?? 0) >= 2 &&
   u.figure === undefined &&
-  (u.turret === true || hasReadyPose(muzzleKey(u.side, u.kind))) &&
+  u.hp > 0 &&
+  (u.turret === true ? (u.aim ?? 0) >= 1 : (u.aim ?? 0) >= 2 && hasReadyPose(muzzleKey(u.side, u.kind))) &&
   facingSign(u.side, u.flip === true) === 1;
 
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
@@ -572,6 +572,7 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   ctx.fillRect(px, py, w, 11);
   ctx.fillStyle = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
   ctx.font = '10px monospace';
+  ctx.textAlign = 'left'; // «Оберіг» (drawWard) лишає center
   ctx.textBaseline = 'top';
   ctx.fillText(text, px + 1, py + 2);
 }

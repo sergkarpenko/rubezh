@@ -611,7 +611,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // Розрив справа). Ядро і розкладка кадрів не зачіпаються — фліп
   // (scale(-1,1)) робить drawAtlasUnit у render.ts.
   const facing = new Map<string, 1 | -1>();
-  // Т.704 (ADR-0347): за ким юніт стежить стоячи (id ворога) і кут до цілі — зброя дивиться туди ж, куди й фігура
+  // Т.704 (ADR-0347): у кого юніт стріляв останнім (id ворога) — за ним він стежить стоячи; і кут до цілі — зброя дивиться туди ж, куди й фігура
   const watched = new Map<string, string>();
   const aims = new Map<string, AimStep>();
   // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
@@ -1499,7 +1499,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // П14.8: намальовані юніти — сцена ambient-шару (туман врахований:
     // невидимі прибульці сюди не потрапляють — ADR-0006).
     const ambUnits: AmbientUnitView[] = [];
-    // п43.5 (Т.430): вороги, до яких повертається боєць після ходу, — у клітинках, де їх видно на полі: гравцеві —
+    // п43.5 (Т.430): вороги, за якими стежить боєць (Т.704 — і стоячи), — у клітинках, де їх видно на полі: гравцеві —
     // лише видимі демони (туман і невидимість привида, ADR-0006), демонові — бійці загону
     const shownAt = (f: Unit): Vec2 => pendingMove.get(f.id) ?? f.pos;
     // демон намальований на полі — ті самі умови, що пропускають його в статичному проході нижче (аудит PR #813:
@@ -1602,8 +1602,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   // П14.3: напрямок погляду юніта на цей кадр (оновлює facing, watched і aims) — детерміновано:
   // у ході — за відрізком шляху, яким іде зараз (moveFacing, п43.5); постріл — за ціллю трасера; вибраний солдат —
-  // за клітинкою прицілювання (aimCell/tapCell). Т.704 (ADR-0347, вибір власника «Б · точний доворот»): решту часу
-  // стежить за ворогом, у якого стріляв, а загинув він чи зник з очей або сам боєць ходив — за найближчим видимим.
+  // за клітинкою прицілювання чи першого тапу (aimCell/tapCell; зброя — лише зі зведеним пострілом). Т.704 (ADR-0347,
+  // вибір власника «Б · точний доворот»): решту часу стежить за ворогом, у якого стріляв, а загинув він чи зник
+  // з очей або сам боєць ходив — за найближчим видимим.
   function faceUnit(u: Unit, fa: FrameAnims, foesOf: (u: Unit) => Unit[], shownAt: (u: Unit) => Vec2): void {
     const { activeAnim, firingId } = fa;
     if (activeAnim !== null && activeAnim.kind === 'move' && activeAnim.unitId === u.id) {
@@ -1625,19 +1626,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     else if (unitFigure(u) === undefined || facing.has(u.id)) {
       // цивільні й фігури місій, доки не ходили, стоять, як стояли
       const foes = foesOf(u);
-      if (foes.length > 0) {
-        const foe = foes.find((f) => f.id === watched.get(u.id)) ?? foes[nearestFoe(from, foes.map(shownAt))];
-        watched.set(u.id, foe.id);
-        to = shownAt(foe);
-      }
+      const shotAt = foes.find((f) => f.id === watched.get(u.id));
+      if (shotAt === undefined) watched.delete(u.id); // загинув чи зник — пам'ять скінчилась
+      if (foes.length > 0) to = shownAt(shotAt ?? foes[nearestFoe(from, foes.map(shownAt))]);
     }
-    if (to === undefined) {
-      watched.delete(u.id);
-      aims.delete(u.id);
-      return;
-    }
-    if (to.x !== from.x) facing.set(u.id, to.x > from.x ? 1 : -1);
-    aims.set(u.id, aimStep(from, to));
+    if (to !== undefined && to.x !== from.x) facing.set(u.id, to.x > from.x ? 1 : -1);
+    // клітинка ходу, гелю чи гранати — не ціль зброї: боєць лише повертається до неї, як до Т.704
+    if (to === undefined || (to === picked && ui.fireMode === null)) aims.delete(u.id);
+    else aims.set(u.id, aimStep(from, to));
   }
 
   function drawAnimLayer(ctx: CanvasRenderingContext2D, world: World, st: GameState, fa: FrameAnims): void {

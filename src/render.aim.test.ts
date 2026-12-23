@@ -251,10 +251,10 @@ describe('Т.704: довернуті пози', () => {
       if (k !== 'swarm') expect(muzzle[0]![1], k).toBeGreaterThan(muzzle[4]![1]!);
     }
   });
-  it('нахил ствола росте з кроком; боєць по діагоналі — у межах 3° від цілі, вгору — не менше 65° в усіх, крім матки', () => {
+  it('нахил ствола росте з кроком; боєць по діагоналі — у межах 3° від цілі, вгору — не менше 65° в усіх, крім матки й Вартового', () => {
     for (const [k, r] of Object.entries(aimReport)) {
       for (let i = 1; i < 9; i++) expect(r.tilt[i], k).toBeGreaterThanOrEqual(r.tilt[i - 1]!);
-      if (k !== 'queen') expect(r.tilt[8], k).toBeGreaterThanOrEqual(65);
+      if (k !== 'queen') expect(r.tilt[8], k).toBeGreaterThanOrEqual(k === 'warden' ? 50 : 65);
     }
     expect(Math.abs(aimReport.player!.tilt[2]! + 45)).toBeLessThanOrEqual(3);
     expect(Math.abs(aimReport.player!.tilt[6]! - 45)).toBeLessThanOrEqual(3);
@@ -277,6 +277,19 @@ describe('Т.704: довернуті пози', () => {
       { aim: 3, pose: undefined, figure: 'civilian' },
     ];
     for (const v of atlas) expect(calls(v)[0]?.img, JSON.stringify(v)).toBe(atlasImg);
+  });
+  it('ключі поз — ті самі вигляди, що мають кадри пострілу під кутом; без аркуша діагональ — кадр атласа', () => {
+    expect(Object.keys(AIM_ROWS).sort()).toEqual(Object.keys(MUZZLE_AIM).sort());
+    initUnitAim(() => undefined);
+    expect(calls({ aim: 2 })[0]).toMatchObject({ img: atlasImg, sx: ATLAS_AIM_COL.up * ATLAS_FRAME });
+    expect(calls({ aim: -2 })[0]).toMatchObject({ img: atlasImg, sx: ATLAS_AIM_COL.down * ATLAS_FRAME });
+    expect(calls({ aim: 1 })[0]).toMatchObject({ img: atlasImg, sx: ATLAS_POSE_COL.fire * ATLAS_FRAME });
+  });
+  it('Вартовий без пози «наготові» стріляє з дула довернутого кадру', () => {
+    const o = unitFrameOrigin(120, 120);
+    const [mx, my] = aimReport.warden!.muzzle[7]!;
+    const sc = (v: number): number => Math.round((v * UNIT_DRAW) / ATLAS_FRAME);
+    expect(muzzlePoint('alien', false, 120, 120, 0, 'warden', 3)).toEqual({ x: o.x + sc(mx!), y: o.y + sc(my!) });
   });
   it('дуло — з довернутого кадру, дзеркало по x; віддача вздовж ствола', () => {
     const o = unitFrameOrigin(120, 120);
@@ -305,6 +318,12 @@ describe('Т.704: довернуті пози', () => {
     expect(hp({ ...alien, intent: ['watch'] })).toEqual({ left: true, y: 117 });
     expect(hp({ ...alien, intent: ['retreat', 'watch'] })).toEqual(right);
     expect(hp({ ...alien, kind: 'warden' })).toEqual(right);
+    expect(hp({ aim: 2, figure: 'civilian' })).toEqual(right);
+    // ствол турелі довший — уже з першого кроку; загибла ствола не піднімає
+    expect(hp({ aim: 1, turret: true })).toEqual({ left: true, y: 99 });
+    expect(hp({ aim: 2, turret: true, hp: 0 })).toEqual(right);
+    initUnitAim(() => undefined); // аркуша ще немає — зброя стоячи не піднята
+    expect(hp({ aim: 2 })).toEqual(right);
   });
   it('турель: дуло повертається навколо кріплення ствола, довжина та сама; збоку — точка, як була', () => {
     expect(turretMuzzle(false, 120, 120)).toEqual({ x: 146, y: 114 });

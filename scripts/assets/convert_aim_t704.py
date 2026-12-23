@@ -8,7 +8,7 @@
 Кут кадру — крок 22,5° від −4 (рівно вниз) до 4 (рівно вгору), 0 — убік; натив — як в атласі.
 Результат:
   assets/units-aim.webp — 18 стовпців × 13 рядів кадрів 128 × 128 (кадр атласа 96 і поле 16 довкола: ствол виходить
-    за клітинку атласа); стовпці 0–8 — «постріл» (крок + 4), 9–17 — «наготові», без спалаху й іскор;
+    за клітинку атласа); стовпці 0–8 — «постріл» (крок + 4), 9–17 — «наготові», без спалаху довкола дула (світний кінчик самої зброї лишається);
   scripts/assets/aim-t704-report.json — ряд, нахил ствола й точка дула кожного кадру (AIM_ROWS у src/unit-aim.ts).
 Запуск з кореня репозиторію: python3 scripts/assets/convert_aim_t704.py (≈ 30 с; лише numpy і Pillow).
 Новий ряд атласа чи змінений кадр — дописати ROWS і перезапустити.
@@ -36,6 +36,7 @@ STEP = 22.5
 
 # Ряд атласа: s — бік нативу (1 — праворуч); hip — пояс кадрів «угору» / «убік» (для spin — центр фігури);
 # nu, nd — нахил ствола кадрів «угору» / «униз»; mz — дуло кадрів убік / угору / униз (MUZZLE_ANCHOR, MUZZLE_AIM);
+# stand — пояс кадру «стій», коли зброя висить біля пояса кадру «убік»; up — менша межа згину кадру «угору»;
 # flash — спалахи чи іскри (убік не потрібен): угору, униз; ready — чи є пози «наготові» (зброя в руках або око)
 ROWS = {
     'player': dict(row=0, s=1, hip=((50, 62), (50, 62)), nu=47, nd=68, mz=((78, 45), (76, 26), (67, 86)), ready=True,
@@ -50,12 +51,12 @@ ROWS = {
                   flash=([(12, 16), (20, 16), (28, 32), (21, 37), (12, 28)], [(16, 86), (28, 80), (36, 88), (30, 98), (16, 98)])),
     'eye': dict(row=4, s=-1, hip=((52, 68), (48, 64)), spin=(47, 70), nu=43, nd=47, mz=((26, 64), (32, 53), (31, 88)), ready=True),
     'swarm': dict(row=5, s=-1, hip=((48, 82), (48, 82)), spin=(48, 82), nu=45, nd=45, mz=((40, 91), (37, 81), (42, 88))),
-    'shadow': dict(row=7, s=-1, hip=((50, 60), (52, 58)), nu=42, nd=42, mz=((12, 44), (22, 27), (22, 83)), ready=True,
+    'shadow': dict(row=7, s=-1, hip=((50, 60), (52, 58)), stand=(52, 68), nu=42, nd=42, mz=((12, 44), (22, 27), (22, 83)), ready=True,
                    flash=([(18, 22), (26, 22), (31, 29), (26, 35), (18, 32)], [(16, 76), (26, 74), (31, 81), (26, 90), (14, 90)])),
     'caster': dict(row=8, s=-1, hip=((50, 60), (50, 60)), nu=45, nd=51, mz=((10, 48), (20, 17), (17, 91)), ready=True,
                    flash=([(12, 8), (28, 12), (34, 27), (28, 33), (12, 22)], [(8, 88), (22, 70), (30, 77), (24, 98), (8, 98)])),
     'queen': dict(row=9, s=-1, hip=None, nu=45, nd=45, mz=((35, 24), (44, 41), (28, 91))),
-    'warden': dict(row=10, s=-1, hip=((54, 60), (52, 60)), nu=42, nd=58, mz=((2, 44), (12, 7), (13, 91))),
+    'warden': dict(row=10, s=-1, hip=((54, 60), (52, 60)), up=10, nu=42, nd=58, mz=((2, 44), (12, 7), (13, 91))),
     'avatar': dict(row=11, s=-1, hip=((48, 60), (48, 60)), nu=45, nd=90, mz=((3, 40), (17, 12), (39, 91))),
     'cultist': dict(row=14, s=-1, hip=((48, 62), (50, 60)), nu=45, nd=42, mz=((5, 46), (15, 22), (15, 74)), ready=True),
     'blinker': dict(row=15, s=-1, hip=((46, 62), (48, 62)), nu=52, nd=35, mz=((9, 50), (18, 21), (8, 80)), ready=True,
@@ -142,7 +143,7 @@ def pose(c, src, step, ready):
     want, s = step * STEP, c['s']
     kinds = [(0, FIRE, c['mz'][0]), (c['nu'], UP, c['mz'][1]), (-c['nd'], DOWN, c['mz'][2])]
     if ready and abs(step) < RAISE:
-        img = src[IDLE] if step == 0 else turn(src[IDLE], c.get('spin', c['hip'][1]), s * want * 0.7, None if 'spin' in c else 7)
+        img = src[IDLE] if step == 0 else turn(src[IDLE], c.get('spin', c.get('stand', c['hip'][1])), s * want * 0.7, None if 'spin' in c else 7)
         return img, None, want * 0.7
     if ready and 'spin' in c:  # око: променя в кадрі «стій» немає — повертається він
         k = float(np.clip(want, -50, 50))
@@ -161,7 +162,8 @@ def pose(c, src, step, ready):
             return img, mz, native
         k = float(np.clip(left, -30, 30))
         return swing_gun(img, src[UP], c['gun'], s * k), turn_pt(mz, c['gun']['at'], s * k), native + k
-    k, hip = float(np.clip(left, -MAX_BEND, MAX_BEND)), c['hip'][0 if col == UP else 1]
+    lim = c.get('up', MAX_BEND) if col == UP else MAX_BEND
+    k, hip = float(np.clip(left, -lim, lim)), c['hip'][0 if col == UP else 1]
     return turn(img, hip, s * k, 7), turn_pt(mz, hip, s * k), native + k
 
 
