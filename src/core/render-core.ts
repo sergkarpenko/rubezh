@@ -1072,20 +1072,19 @@ export function moveFacing(path: readonly Vec2[], t: number): 1 | -1 | 0 {
   return 0;
 }
 
-// п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026 «не завжди по завершенні переміщення повертається до ворогів
-// в авто режимі»): по завершенні ходу боєць дивиться на найближчого ворога (квадрат евклідової відстані; рівні —
-// перший у переліку, ADR-0003). Ворог рівно над чи під ним або ворогів немає — 0 (напрям не змінюється).
-export function faceNearest(from: Vec2, foes: readonly Vec2[]): 1 | -1 | 0 {
-  let best: Vec2 | null = null;
+// п43.5 (Т.430, ADR-0282), Т.704 (ADR-0347): найближчий ворог — той, на кого боєць дивиться стоячи (квадрат евклідової
+// відстані; рівні — перший у переліку, ADR-0003); -1 — ворогів немає.
+export function nearestFoe(from: Vec2, foes: readonly Vec2[]): number {
+  let best = -1;
   let bestD = Infinity;
-  for (const f of foes) {
+  foes.forEach((f, i) => {
     const d = (f.x - from.x) ** 2 + (f.y - from.y) ** 2;
     if (d < bestD) {
       bestD = d;
-      best = f;
+      best = i;
     }
-  }
-  return best === null ? 0 : (Math.sign(best.x - from.x) as 1 | -1 | 0);
+  });
+  return best;
 }
 
 // П6.13: легка тряска канвасу при влучанні — зсув кадру на фазі спалаху

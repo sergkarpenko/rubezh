@@ -37,6 +37,7 @@ import turretLagoonUrl from '../assets/turret-lagoon.png';
 import turretGardenUrl from '../assets/turret-garden.png';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
+import { AIM_FRAME, AIM_PAD, aimPose, hasReadyPose, type AimStep } from './unit-aim';
 import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
 
 // --- П14.2/П14.3 (ADR-0072): атлас спрайтів юнітів бою — згенеровані кадри ---
@@ -79,10 +80,12 @@ export const ATLAS_WALK2_COL = 2;
 
 // п21.6 (ADR-0180; Supersedes ADR-0171 — промінь з центру на крутих): атлас 672 × 480 — стовпці 5 і 6:
 // «постріл угору» і «постріл униз» (аркуші Gemini, `scripts/assets/convert_aim_t224.py`). Кадр бере
-// стрілець, чия ціль круто вгорі / внизу (steepShot); вигляди без кадрів (гончак — удар упритул,
+// стрілець, чия ціль круто вгорі / внизу; вигляди без кадрів (гончак — удар упритул,
 // турель — силует кодом) лишають бічний кадр і промінь з центру бійця (ADR-0171); голем і око — з Т.226
 // (ADR-0184), до того — з центру за рішенням власника «Два зараз, два пізніше».
-export type ShotAim = 'up' | 'down';
+// Т.704 (ADR-0347): кут — AimStep; довернуті пози — unit-aim.ts, а ці два стовпці — їхній сирець і запас, доки аркуш
+// поз вантажиться (від діагоналі й крутіше).
+type ShotAim = 'up' | 'down';
 export const ATLAS_AIM_COL: Readonly<Record<ShotAim, number>> = { up: 5, down: 6 };
 
 // Фідбек власника 2026-10-22 (юніт-атласи Gemini, PR #241): трасер бою стартує з ДУЛА
@@ -94,7 +97,8 @@ export const ATLAS_AIM_COL: Readonly<Record<ShotAim, number>> = { up: 5, down: 6
 // п17.5 (ADR-0152): атлас п'яти рядів — якір дула за типом ворога (`alien` — демон),
 // поле muzzle звіту `scripts/assets/units-t194-report.json`; у гончака — край риски удару
 // (трасера немає, якір лишається для повноти).
-export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKind, 'demon'>, { x: number; y: number }>> = {
+export type MuzzleKey = 'player' | 'alien' | Exclude<EnemyKind, 'demon'>;
+export const MUZZLE_ANCHOR: Readonly<Record<MuzzleKey, { x: number; y: number }>> = {
   player: { x: 78, y: 45 }, // дуловий спалах АР-14 «Гарт» — правий край кадру fire (Т.134: нові аркуші)
   alien: { x: 4, y: 49 }, // дуло гармати демона — лівий край кадру fire (п17.5: новий аркуш)
   hound: { x: 14, y: 56 }, // край риски кігтів
@@ -116,7 +120,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
 // `scripts/assets/aim-t224-report.json`); вигляд без запису — кадрів немає (гончак — удар упритул).
 // Т.226 (ADR-0184): голем і око — з аркушів Gemini 28.11.2026.
-export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Readonly<Record<ShotAim, { x: number; y: number }>>>>> = {
+export const MUZZLE_AIM: Readonly<Partial<Record<MuzzleKey, Readonly<Record<ShotAim, { x: number; y: number }>>>>> = {
   // п31.5 (Т.330; 214 (б), 218 (б)): кадри «униз» оперативника й демона — ствол майже вертикально (аркуші Gemini 05.12.2026)
   player: { up: { x: 76, y: 26 }, down: { x: 67, y: 86 } }, // кінчик бластера «Гарт» — угору-праворуч / униз біля носків
   alien: { up: { x: 17, y: 12 }, down: { x: 38, y: 84 } }, // дуло гармати демона — угору-ліворуч / униз біля носків
@@ -162,7 +166,7 @@ export function atlasRowOf(kind: EnemyKind | undefined): number {
   return ATLAS_ROW[LOOK_AS[kind ?? 'demon']];
 }
 
-function muzzleKey(side: 'player' | 'alien', kind?: EnemyKind): keyof typeof MUZZLE_ANCHOR {
+function muzzleKey(side: 'player' | 'alien', kind?: EnemyKind): MuzzleKey {
   const look = kind === undefined ? 'demon' : LOOK_AS[kind]; // п29.6: якір вигляду (LOOK_AS)
   return side === 'player' || look === 'demon' ? side : look;
 }
@@ -172,18 +176,17 @@ export function hasAimFrames(side: 'player' | 'alien', kind?: EnemyKind): boolea
   return MUZZLE_AIM[muzzleKey(side, kind)] !== undefined;
 }
 
-// п21.6: напрям кадру пострілу — ціль круто вгорі (менший y) чи внизу; не крутий постріл — бічний кадр.
-export function shotAim(from: { x: number; y: number }, to: { x: number; y: number }): ShotAim | undefined {
-  if (!steepShot(from, to)) return undefined;
-  return to.y < from.y ? 'up' : 'down';
+// Запасний кадр атласа за кроком кута: від діагоналі — «угору» / «униз», ближче до горизонталі — бічний.
+function atlasAim(step: AimStep | undefined): ShotAim | undefined {
+  if (step === undefined || Math.abs(step) < 2) return undefined;
+  return step > 0 ? 'up' : 'down';
 }
 
-// п21.6: віддача кадру «угору» / «униз» — уздовж кадру вниз / вгору (фігура осідає від пострілу),
-// бічного — назад від погляду. Повертає зсув { x, y } у просторі екрана (до дзеркала — dx у нативі).
-function recoilShift(side: 'player' | 'alien', flip: boolean, recoil: number, aim?: ShotAim): { dx: number; dy: number } {
-  if (aim === 'up') return { dx: 0, dy: recoil };
-  if (aim === 'down') return { dx: 0, dy: -recoil };
-  return { dx: -recoil * facingSign(side, flip), dy: 0 };
+// п21.6, Т.704: віддача — назад уздовж ствола (фігура осідає від пострілу вгору, підскакує від пострілу вниз).
+// Повертає зсув у просторі екрана (до дзеркала — dx у нативі).
+function recoilShift(side: 'player' | 'alien', flip: boolean, recoil: number, aim: AimStep = 0): { dx: number; dy: number } {
+  const rad = (aim * Math.PI) / 8;
+  return { dx: -Math.round(recoil * Math.cos(rad)) * facingSign(side, flip), dy: Math.round(recoil * Math.sin(rad)) };
 }
 
 // Точка дула на полі для центру клітинки стрільця (cx, cy); recoil — віддача, px (назад);
@@ -195,23 +198,17 @@ export function muzzlePoint(
   cy: number,
   recoil = 0,
   kind?: EnemyKind,
-  aim?: ShotAim // п21.6: кадр «угору» / «униз»; вигляд без таких кадрів — бічний якір
+  aim?: AimStep // Т.704: кут до цілі; вигляд без кадрів пострілу під кутом — бічний якір
 ): { x: number; y: number } {
   const key = muzzleKey(side, kind);
-  const framed = aim === undefined ? undefined : MUZZLE_AIM[key];
-  const m = framed === undefined ? MUZZLE_ANCHOR[key] : framed[aim!];
+  const step = hasAimFrames(side, kind) ? aim : undefined;
+  const posed = aimPose(key, step, true)?.muzzle;
+  const framed = atlasAim(step);
+  const m = posed !== undefined ? { x: posed[0], y: posed[1] } : framed !== undefined ? MUZZLE_AIM[key]![framed] : MUZZLE_ANCHOR[key];
   const o = unitFrameOrigin(cx, cy);
-  const r = recoilShift(side, flip, recoil, framed === undefined ? undefined : aim);
+  const r = recoilShift(side, flip, recoil, step);
   const mx = flip ? ATLAS_FRAME - m.x : m.x;
   return { x: o.x + Math.round((mx * UNIT_DRAW) / ATLAS_FRAME) + r.dx, y: o.y + Math.round((m.y * UNIT_DRAW) / ATLAS_FRAME) + r.dy };
-}
-
-// Т.218: постріл «крутий» — кут до горизонталі понад 60° (dy² > 3 · dx², цілочисельно; ціль у тій
-// самій клітинці — ні).
-export function steepShot(from: { x: number; y: number }, to: { x: number; y: number }): boolean {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  return dy !== 0 && dy * dy > 3 * dx * dx;
 }
 
 // Напрям погляду: +1 — праворуч; нативи — солдат праворуч, демон ліворуч.
@@ -226,7 +223,7 @@ function facingSign(side: 'player' | 'alien', flip: boolean): 1 | -1 {
 // за напрямком (детерміновано у battle.ts, без RNG; ядро не зачіпається).
 export interface UnitSpriteView extends UnitSprite {
   pose?: 'fire' | 'death';
-  aim?: ShotAim; // п21.6 (ADR-0180): поза «вогонь» — кадр «угору» / «униз» (вигляд без них — бічний)
+  aim?: AimStep; // п21.6, Т.704 (ADR-0347): кут до цілі — у пострілі й стоячи (вигляд без таких поз — бічний кадр)
   step?: 1 | 2;
   flip?: boolean;
   maxHp: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -372,16 +369,24 @@ export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: num
 // Т.132: віддача (recoil) — зсув назад від погляду; дихання (breath) — лише в позі «стій».
 function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: number, img: CanvasImageSource): void {
   const pose = unitPose(u);
-  // п21.6: кадр «угору» / «униз» — лише в позі «вогонь» і лише у вигляду з такими кадрами
-  const aim = pose === 'fire' && u.aim !== undefined && hasAimFrames(u.side, u.kind) ? u.aim : undefined;
+  // Т.704 (ADR-0347): поза, довернута до цілі, — у пострілі й стоячи; фігури місій (figure) у цьому ж атласі не цілять
+  const step = u.figure === undefined && hasAimFrames(u.side, u.kind) ? u.aim : undefined;
+  const fire = pose === 'fire';
+  const posed = fire || pose === 'idle' ? aimPose(muzzleKey(u.side, u.kind), step, fire) : undefined;
+  const aim = fire && posed === undefined ? atlasAim(step) : undefined;
   const col = aim !== undefined ? ATLAS_AIM_COL[aim] : pose === 'walk' && u.step === 2 ? ATLAS_WALK2_COL : ATLAS_POSE_COL[pose];
+  const k = UNIT_DRAW / ATLAS_FRAME;
+  const src =
+    posed === undefined
+      ? { img, sx: col * ATLAS_FRAME, sy: row * ATLAS_FRAME, size: ATLAS_FRAME, pad: 0 }
+      : { ...posed, size: AIM_FRAME, pad: AIM_PAD };
   const o = unitFrameOrigin(u.cx, u.cy);
   // віддача — назад від РІДНОГО напрямку кадру: зсув рахується до дзеркала, і scale(-1,1)
-  // сам перевертає його на екрані (аудит PR #445: зі знаком погляду дзеркальний боєць сіпався вперед);
-  // п21.6: у кадрі «угору» / «униз» — уздовж кадру (вертикально, дзеркало не чіпає)
-  const r = recoilShift(u.side, false, u.recoil ?? 0, aim);
-  const x = o.x + r.dx;
-  const y = o.y + r.dy;
+  // сам перевертає його на екрані (аудит PR #445: зі знаком погляду дзеркальний боєць сіпався вперед)
+  const r = recoilShift(u.side, false, u.recoil ?? 0, fire ? step : 0);
+  const x = o.x + r.dx - src.pad * k;
+  const y = o.y + r.dy - src.pad * k;
+  const draw = (): void => ctx.drawImage(src.img, src.sx, src.sy, src.size, src.size, x, y, src.size * k, src.size * k);
   const breath = pose === 'idle' ? (u.breath ?? 0) : 0;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
@@ -406,7 +411,7 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
     ctx.scale(1, 1 - BREATH_SCALE * breath);
     ctx.translate(0, -feet);
   }
-  ctx.drawImage(img, col * ATLAS_FRAME, row * ATLAS_FRAME, ATLAS_FRAME, ATLAS_FRAME, x, y, UNIT_DRAW, UNIT_DRAW);
+  draw();
   // п43.4 (ADR-0282): спалах на силуеті цілі — кадр поверх себе в режимі «lighter» (світлішає лише фігура) з ореолом
   const flash = u.flash ?? 0;
   if (flash > 0) {
@@ -414,7 +419,7 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
     ctx.globalAlpha = alphaOf(ctx) * Math.min(1, flash);
     ctx.shadowColor = HIT_GLOW;
     ctx.shadowBlur = HIT_GLOW_BLUR;
-    ctx.drawImage(img, col * ATLAS_FRAME, row * ATLAS_FRAME, ATLAS_FRAME, ATLAS_FRAME, x, y, UNIT_DRAW, UNIT_DRAW);
+    draw();
   }
   ctx.restore();
 }
@@ -544,6 +549,12 @@ function hpBarColor(hp: number, maxHp: number): string {
   return f > 0.5 ? '#7fe2a0' : f > 0.25 ? '#ffcf5c' : '#ff5c7a';
 }
 
+// Т.704: зброю піднято праворуч угору — там, де число HP (ствол турелі довгий — уже з першого кроку)
+const raisedRight = (u: UnitSpriteView): boolean =>
+  u.figure === undefined &&
+  (u.turret === true ? u.hp > 0 && (u.aim ?? 0) >= 1 : (u.aim ?? 0) >= 2 && hasReadyPose(muzzleKey(u.side, u.kind))) &&
+  facingSign(u.side, u.flip === true) === 1;
+
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   // смуга HP під ногами: темна підкладка з 1 px облямівкою + заповнення за часткою
   const x = u.cx - HP_BAR_W / 2;
@@ -558,13 +569,17 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   if (u.pose === 'fire') return;
   const text = String(u.hp);
   const w = text.length * 6 + 3;
-  const px = u.cx + 24 - w - 1;
+  // Т.704: зброю піднято праворуч — плашка ліворуч, під знаком дозору чи наміру; два наміри — там місця немає
+  const marks = Math.max(u.intent?.length ?? 0, u.overwatch ? 1 : 0);
+  const left = raisedRight(u) && marks < 2;
+  const px = left ? u.cx - 23 : u.cx + 24 - w - 1;
+  const py = u.cy - 23 + (left ? marks * INTENT_STEP : 0);
   ctx.fillStyle = HP_PLATE_BG;
-  ctx.fillRect(px, u.cy - 23, w, 11);
+  ctx.fillRect(px, py, w, 11);
   ctx.fillStyle = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
   ctx.font = '10px monospace';
   ctx.textBaseline = 'top';
-  ctx.fillText(text, px + 1, u.cy - 21);
+  ctx.fillText(text, px + 1, py + 2);
 }
 
 // Т.129 (ADR-0118): колір кільця за стороною — свій боєць за id, ворог — пурпур.
@@ -624,8 +639,22 @@ function drawFootRing(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
 // unitFrameOrigin + 85 × 68/96 = cx + 26, cy − 47 + 58 × 68/96 = cy − 6 (кодом — та сама точка).
 const TURRET_HEAD_DY = -6; // висота ствола — 6 px вище центру клітинки
 const TURRET_BARREL = 26; // кінчик ствола — 26 px від центру по горизонталі
-export function turretMuzzle(flip: boolean, cx: number, cy: number, recoil = 0): { x: number; y: number } {
+// Т.704 (ADR-0347): ствол повертається навколо кріплення до башти (точка кадру 96, натив) — кут той самий, що в бійців.
+// Кадр малює його нахиленим униз на TURRET_TILT; ціль рівно збоку — кадр без змін.
+const TURRET_PIVOT = { x: 55, y: 51 };
+const TURRET_TIP = { x: 85, y: 58 };
+const TURRET_TILT = Math.atan2(TURRET_TIP.y - TURRET_PIVOT.y, TURRET_TIP.x - TURRET_PIVOT.x);
+const TURRET_GUN: readonly (readonly [number, number])[] = [[57, 45], [64, 45], [90, 54], [90, 63], [79, 62], [57, 58]]; // prettier-ignore
+export function turretMuzzle(flip: boolean, cx: number, cy: number, recoil = 0, aim: AimStep = 0): { x: number; y: number } {
   const dir = flip ? -1 : 1;
+  if (aim !== 0) {
+    const o = unitFrameOrigin(cx, cy);
+    const k = UNIT_DRAW / ATLAS_FRAME;
+    const len = Math.hypot(TURRET_TIP.x - TURRET_PIVOT.x, TURRET_TIP.y - TURRET_PIVOT.y) * k - recoil;
+    const rad = (aim * Math.PI) / 8;
+    const px = o.x + (flip ? ATLAS_FRAME - TURRET_PIVOT.x : TURRET_PIVOT.x) * k;
+    return { x: Math.round(px + dir * len * Math.cos(rad)), y: Math.round(o.y + TURRET_PIVOT.y * k - len * Math.sin(rad)) };
+  }
   return { x: cx + dir * (TURRET_BARREL - recoil), y: cy + TURRET_HEAD_DY };
 }
 // Без атласа і без RNG; загибла турель (hp 0) — лише основа, темніша.
@@ -647,17 +676,34 @@ function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): voi
       ctx.scale(-1, 1);
       ctx.translate(-u.cx, 0);
     }
-    ctx.drawImage(
-      themed ?? missionObjectsImg,
-      col * ATLAS_FRAME,
-      0,
-      ATLAS_FRAME,
-      ATLAS_FRAME,
-      o.x - (u.hp > 0 ? recoil : 0),
-      o.y,
-      UNIT_DRAW,
-      UNIT_DRAW
-    );
+    const src = themed ?? missionObjectsImg;
+    const draw = (x: number): void => ctx.drawImage(src, col * ATLAS_FRAME, 0, ATLAS_FRAME, ATLAS_FRAME, x, o.y, UNIT_DRAW, UNIT_DRAW);
+    const aim = u.hp > 0 ? (u.aim ?? 0) : 0;
+    if (aim === 0) draw(o.x - (u.hp > 0 ? recoil : 0));
+    else {
+      // Т.704: башта без ствола — на місці, ствол — той самий кадр, вирізаний і повернутий; віддача — вздовж ствола
+      const k = UNIT_DRAW / ATLAS_FRAME;
+      const gun = (): void => {
+        TURRET_GUN.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(o.x + x * k, o.y + y * k) : ctx.lineTo(o.x + x * k, o.y + y * k)));
+        ctx.closePath();
+      };
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(o.x, o.y, UNIT_DRAW, UNIT_DRAW);
+      gun();
+      ctx.clip('evenodd');
+      draw(o.x);
+      ctx.restore();
+      const px = o.x + TURRET_PIVOT.x * k;
+      const py = o.y + TURRET_PIVOT.y * k;
+      ctx.translate(px, py);
+      ctx.rotate(-(aim * Math.PI) / 8 - TURRET_TILT);
+      ctx.translate(-px - recoil, -py);
+      ctx.beginPath();
+      gun();
+      ctx.clip();
+      draw(o.x);
+    }
     ctx.restore();
     return;
   }
@@ -680,7 +726,7 @@ function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): voi
     ctx.lineWidth = 1;
     return;
   }
-  const m = turretMuzzle(flip, u.cx, u.cy, recoil);
+  const m = turretMuzzle(flip, u.cx, u.cy, recoil, u.aim);
   const hx = u.cx - (flip ? -1 : 1) * recoil; // башта відходить з віддачею
   const hy = u.cy + TURRET_HEAD_DY;
   ctx.strokeStyle = TURRET_EDGE;
@@ -1100,6 +1146,7 @@ export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('◈' + u.ward, u.cx + WARD_R - 6, u.cy - WARD_R + 4);
+  ctx.textAlign = 'left'; // Т.704: число HP і числа шкоди після «Оберегу» вирівнювання не ставлять
 }
 
 // п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» ставиться — бульбашка виростає з третини до WARD_R і спалахує
