@@ -157,7 +157,6 @@ import {
   drawTargetFrame,
   drawUnitSprite,
   drawSmokeCloud,
-  shotAim,
   unitRing,
   canvasPalette,
   strokeOnDay,
@@ -180,7 +179,7 @@ import {
   shakeOffset,
   shakeCoverScale,
   moveFacing,
-  faceNearest,
+  nearestFoe,
   tracerShare,
   BROOD_COLORS,
   type Anim,
@@ -223,6 +222,7 @@ import {
 } from './battle-feedback';
 import { portraitHtml } from './portrait';
 import { districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
+import { aimStep, type AimStep } from '../unit-aim';
 import { battleDayLevel } from './daylight';
 
 // П15.2 (ADR-0075): третій результат бою «евакуйовано» — той самий виклик
@@ -601,6 +601,8 @@ interface FieldFrame {
   blast: number | undefined;
 }
 
+const atCell = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
+
 export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // П14.3 (фідбек П14.2): напрямок погляду юнітів — суто відображення,
   // детерміновано (без RNG, ADR-0003): напрямок останнього руху/цілі
@@ -609,10 +611,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // Розрив справа). Ядро і розкладка кадрів не зачіпаються — фліп
   // (scale(-1,1)) робить drawAtlasUnit у render.ts.
   const facing = new Map<string, 1 | -1>();
-  // п43.5 (Т.430, ADR-0282): хто закінчив хід і ще не повернувся до ворога (видимого ще немає — чекає на нього)
-  const turnAfterMove = new Set<string>();
+  // Т.704 (ADR-0347): за ким юніт стежить стоячи (id ворога) і кут до цілі — зброя дивиться туди ж, куди й фігура
+  const watched = new Map<string, string>();
+  const aims = new Map<string, AimStep>();
   // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
-  const fireHold = new Map<string, { aim: ReturnType<typeof shotAim>; until: number }>();
+  const fireHold = new Map<string, { aim: AimStep; until: number }>();
   let fireHoldTimer: ReturnType<typeof setTimeout> | null = null;
   // Т.432: вікно результату вже зібране, але черга анімацій останньої дії ще грає — показ після неї (RESULT_HOLD_MS)
   let resultPending = false;
@@ -1251,7 +1254,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const frameNow = clock();
     if (firingId !== null && activeAnim !== null && activeAnim.kind === 'tracer')
       fireHold.set(firingId, {
-        aim: shotAim(activeAnim.from, activeAnim.to),
+        aim: aimStep(activeAnim.from, activeAnim.to),
         until: (activeAnim.start ?? frameNow) + activeAnim.dur + FIRE_HOLD_MS,
       });
     const heldFire = (id: string): boolean => {
@@ -1507,18 +1510,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       if (pendingMove.has(f.id) && veiledStart.has(f.id) && !veiledSeen(at, st.units)) return false;
       return !(activeAnim?.kind === 'move' && activeAnim.veiled === true && activeAnim.unitId === f.id);
     };
-    const foesOf = (u: Unit): Vec2[] =>
-      st.units
-        .filter((f) => f.alive && f.side !== u.side && !appearing.has(f.id))
-        .filter((f) => u.side === 'alien' || alienShown(f))
-        .map(shownAt);
+    const foesOf = (u: Unit): Unit[] =>
+      st.units.filter((f) => f.alive && f.side !== u.side && !appearing.has(f.id)).filter((f) => u.side === 'alien' || alienShown(f));
     const carrierId = shardCarrier(st)?.id; // п63.3 (Т.616)
     for (const u of st.units) {
       if (!u.alive) {
         drawFallen(ctx, u, vis, fa);
         continue;
       }
-      faceUnit(u, fa, foesOf);
+      if (!heldFire(u.id)) faceUnit(u, fa, foesOf, shownAt); // Т.432: тримає постріл — дивиться, куди стріляв
       if (u.id === movingId) {
         fireHold.delete(u.id); // Т.432: пішов — тримання пострілу скінчилось
         continue; // П6.8: його малює анімаційний шар у проміжній позиції
@@ -1553,12 +1553,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(u.courier === true ? { rune: true } : {}), // п51.3 (ADR-0291): руна над кур'єром
         ...(carrierId === u.id ? { shard: true } : {}), // п63.3 (Т.616): кристал над носієм
         pose: u.id === firingId || heldFire(u.id) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
-        aim:
-          u.id === firingId && activeAnim?.kind === 'tracer'
-            ? shotAim(activeAnim.from, activeAnim.to)
-            : heldFire(u.id)
-              ? fireHold.get(u.id)?.aim
-              : undefined, // п21.6: кадр угору / вниз
+        aim: heldFire(u.id) ? fireHold.get(u.id)?.aim : aims.get(u.id), // п21.6, Т.704: кут до цілі — у пострілі й стоячи
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу
         breath: u.id === firingId || heldFire(u.id) ? 0 : (deps.ambient.breath?.(at) ?? 0), // Т.132: дихання у спокої
         ring: unitRing(u.side, u.id, u.kind), // Т.129: кільце кольору бійця; п17.2: ворог — колір типу
@@ -1599,38 +1594,50 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       kind: u.kind, // п17.5: ряд атласа за типом
       turret: u.turret === true, // п18.5: турель — силует кодом
       figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
+      aim: aims.get(u.id), // Т.704: до кадру смерті стоїть, як стояв
+      flip: (facing.get(u.id) ?? (u.side === 'player' ? 1 : -1)) !== (u.side === 'player' ? 1 : -1),
       ...flashOf(u), // п43.4: смертельне влучання — спалах на силуеті до кадру згасання
     });
   }
 
-  // П14.3: напрямок погляду юніта на цей кадр (оновлює facing і turnAfterMove)
-  function faceUnit(u: Unit, fa: FrameAnims, foesOf: (u: Unit) => Vec2[]): void {
-    const { activeAnim, firingId, pendingMove } = fa;
-    // П14.3: напрямок погляду — детерміновано за останнім рухом/ціллю:
-    // активний рух юніта — за шляхом анімації, постріл — за ціллю трасера,
-    // вибраний солдат — за клітинкою прицілювання (aimCell/tapCell).
-    // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у ході — за відрізком шляху, яким іде зараз (moveFacing);
-    // по завершенні ходу — до найближчого видимого ворога (faceNearest), щойно такий є (і в «Авто», де
-    // прицілювання немає); вибраний солдат з клітинкою прицілювання збоку — за нею, як було.
-    let dir: 1 | -1 | 0 = 0;
-    const aim = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
+  // П14.3: напрямок погляду юніта на цей кадр (оновлює facing, watched і aims) — детерміновано:
+  // у ході — за відрізком шляху, яким іде зараз (moveFacing, п43.5); постріл — за ціллю трасера; вибраний солдат —
+  // за клітинкою прицілювання (aimCell/tapCell). Т.704 (ADR-0347, вибір власника «Б · точний доворот»): решту часу
+  // стежить за ворогом, у якого стріляв, а загинув він чи зник з очей або сам боєць ходив — за найближчим видимим.
+  function faceUnit(u: Unit, fa: FrameAnims, foesOf: (u: Unit) => Unit[], shownAt: (u: Unit) => Vec2): void {
+    const { activeAnim, firingId } = fa;
     if (activeAnim !== null && activeAnim.kind === 'move' && activeAnim.unitId === u.id) {
-      dir = moveFacing(activeAnim.path, movePathT(activeAnim, animT(activeAnim, deps.anim.now))); // п58.4: прогрес з розгоном
-      turnAfterMove.add(u.id);
-    } else if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
-      if (activeAnim.to.x !== activeAnim.from.x) dir = activeAnim.to.x > activeAnim.from.x ? 1 : -1;
-      turnAfterMove.delete(u.id); // постріл уже повернув до цілі
-    } else if (aim !== null && aim.x !== u.pos.x) {
-      dir = aim.x > u.pos.x ? 1 : -1;
-      turnAfterMove.delete(u.id);
-    } else if (turnAfterMove.has(u.id)) {
+      const way = moveFacing(activeAnim.path, movePathT(activeAnim, animT(activeAnim, deps.anim.now))); // п58.4: прогрес з розгоном
+      if (way !== 0) facing.set(u.id, way);
+      watched.delete(u.id);
+      aims.delete(u.id);
+      return;
+    }
+    const from = shownAt(u);
+    const picked = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
+    let to: Vec2 | undefined;
+    if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
+      to = activeAnim.to;
+      const hit = foesOf(u).find((f) => atCell(shownAt(f), activeAnim.to));
+      if (hit !== undefined) watched.set(u.id, hit.id);
+      else watched.delete(u.id);
+    } else if (picked !== null && !atCell(picked, from)) to = picked;
+    else if (unitFigure(u) === undefined || facing.has(u.id)) {
+      // цивільні й фігури місій, доки не ходили, стоять, як стояли
       const foes = foesOf(u);
       if (foes.length > 0) {
-        dir = faceNearest(pendingMove.get(u.id) ?? u.pos, foes);
-        turnAfterMove.delete(u.id);
+        const foe = foes.find((f) => f.id === watched.get(u.id)) ?? foes[nearestFoe(from, foes.map(shownAt))];
+        watched.set(u.id, foe.id);
+        to = shownAt(foe);
       }
     }
-    if (dir !== 0) facing.set(u.id, dir);
+    if (to === undefined) {
+      watched.delete(u.id);
+      aims.delete(u.id);
+      return;
+    }
+    if (to.x !== from.x) facing.set(u.id, to.x > from.x ? 1 : -1);
+    aims.set(u.id, aimStep(from, to));
   }
 
   function drawAnimLayer(ctx: CanvasRenderingContext2D, world: World, st: GameState, fa: FrameAnims): void {
@@ -1968,7 +1975,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.resetBattleLog();
     el('bresult').innerHTML = '';
     facing.clear(); // П14.3: бій закрито — напрямки погляду не переносяться
-    turnAfterMove.clear(); // п43.5
+    watched.clear();
+    aims.clear();
     clearHolds(); // Т.432
     deps.renderAll();
   }
@@ -2131,7 +2139,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const all = party.roster.careers;
     squadCareers.set(ui.mission, Object.fromEntries(Object.keys(all).map((id) => [id, { ...all[id] }])));
     facing.clear(); // П14.3: новий бій — напрямки погляду з нуля (дефолти кадрів)
-    turnAfterMove.clear(); // п43.5
+    watched.clear();
+    aims.clear();
     clearHolds(); // Т.432
     dropPlate(); // Т.33
     ui.battleResult = null;

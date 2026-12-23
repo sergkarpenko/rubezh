@@ -87,7 +87,7 @@ import {
   UNIT_TORSO_DY,
   WALL_VARY_SX,
   WALL_VARY_SY,
-  faceNearest,
+  nearestFoe,
   moveFacing,
   shakeCoverScale,
   type TerrainCell,
@@ -2103,16 +2103,16 @@ describe('render-core: render-core.t430', () => {
     });
   });
 
-  describe('п43.5: faceNearest — після ходу до найближчого ворога', () => {
+  describe('п43.5, Т.704: nearestFoe — на кого дивиться боєць', () => {
     const at = { x: 5, y: 5 };
     it('найближчий за евклідовою відстанню, рівні — перший у переліку', () => {
-      expect(faceNearest(at, path('9,5 3,6'))).toBe(-1);
-      expect(faceNearest(at, path('7,5 3,5'))).toBe(1);
-      expect(faceNearest(at, path('3,5 7,5'))).toBe(-1);
+      expect(nearestFoe(at, path('9,5 3,6'))).toBe(1);
+      expect(nearestFoe(at, path('7,5 3,5'))).toBe(0);
+      expect(nearestFoe(at, path('3,5 7,5'))).toBe(0);
+      expect(nearestFoe(at, path('9,9 5,2 1,9'))).toBe(1);
     });
-    it('ворог рівно над бійцем або ворогів немає — 0', () => {
-      expect(faceNearest(at, path('5,2 9,9'))).toBe(0);
-      expect(faceNearest(at, [])).toBe(0);
+    it('ворогів немає — -1', () => {
+      expect(nearestFoe(at, [])).toBe(-1);
     });
   });
 
