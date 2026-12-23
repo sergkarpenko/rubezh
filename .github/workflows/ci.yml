@@ -223,38 +223,6 @@ jobs:
         run: |
           sh scripts/e2e-chromium.sh --self-test
           sh scripts/e2e-chromium.sh
-      - uses: actions/cache/save@v6 # ТИМЧАСОВО: проба Т.700 — кеш цього PR для наступного прогону
-        if: steps.scope.outputs.level == 'full' && matrix.shard == 1
-        with:
-          path: ~/.cache/e2e-fonts
-          key: e2e-fonts-${{ steps.image.outputs.os }}-${{ hashFiles('scripts/e2e-chromium.sh') }}
-      - name: ТИМЧАСОВО — проба шрифтів (Т.700)
-        if: steps.scope.outputs.level == 'full'
-        run: |
-          fc-list | wc -l
-          cat > probe-t700.mjs << 'EOF'
-          import { chromium } from 'playwright';
-          const b = await chromium.launch({ env: { ...process.env, FONTCONFIG_FILE: `${process.cwd()}/e2e/fonts.conf` } });
-          const p = await b.newPage();
-          const cdp = await p.context().newCDPSession(p);
-          await cdp.send('DOM.enable');
-          await cdp.send('CSS.enable');
-          for (const c of ['⌖', '⌗', '⧗', '＋', '🔒', 'Я', '→', '✦']) {
-            await p.setContent(`<div id="d"><span id="s" style="font:16px system-ui, sans-serif">${c}</span></div>`);
-            const { root } = await cdp.send('DOM.getDocument');
-            const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#s' });
-            const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-            const r = await p.evaluate(() => {
-              const s = document.getElementById('s').getBoundingClientRect();
-              const d = document.getElementById('d').getBoundingClientRect();
-              return [s.width.toFixed(2), s.height.toFixed(2), d.height.toFixed(2)];
-            });
-            console.log('PROBE', c, fonts.map((f) => f.familyName).join('+'), ...r);
-          }
-          await b.close();
-          EOF
-          node probe-t700.mjs
-          rm probe-t700.mjs
       - name: Перелік тестів шарда
         if: steps.scope.outputs.level == 'full'
         run: |
