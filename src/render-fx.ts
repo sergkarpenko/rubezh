@@ -51,7 +51,6 @@ import {
   type UnitSpriteView,
   unitRing,
   drawUnitSprite,
-  shotAim,
   hasAimFrames,
   turretMuzzle,
   muzzlePoint,
@@ -62,6 +61,7 @@ import {
   drawWeb,
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
+import { aimStep } from './unit-aim';
 
 // --- п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 ---
 // Кольори: пара — біло-блакитна, дим шашки — сизий, перешкоди глушника — ціан «Рубежу» з фіолетом Розриву.
@@ -817,15 +817,15 @@ function drawTracerFrame(
     return;
   }
   // Т.218 (відгук власника 27.11.2026; рішення «Центр корпусу на крутих»): бічний кадр пострілу на
-  // цілі круто вгорі / внизу (понад 60° від горизонталі) дав би промінь перпендикулярно стволу — з
+  // цілі круто вгорі / внизу (від ≈ 56° над горизонталлю чи під нею, Т.704) дав би промінь перпендикулярно стволу — з
   // центру бійця. п21.6 (ADR-0180): вигляд з кадрами «угору» / «униз» стріляє з дула свого кадру;
   // з центру — лише вигляди без них (гончак; голем і око — з Т.226, ADR-0184).
-  const aim = shotAim(a.from, a.to);
-  const fromCentre = muzzle !== undefined && muzzle.turret !== true && aim !== undefined && !hasAimFrames(muzzle.side, muzzle.kind);
+  const aim = aimStep(a.from, a.to); // Т.704 (ADR-0347): дуло — кадру, довернутого до цілі
+  const fromCentre = muzzle !== undefined && muzzle.turret !== true && Math.abs(aim) >= 3 && !hasAimFrames(muzzle.side, muzzle.kind);
   if (muzzle !== undefined && !fromCentre) {
     const m =
       muzzle.turret === true
-        ? turretMuzzle(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share))
+        ? turretMuzzle(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), aim)
         : muzzlePoint(muzzle.side, muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), muzzle.kind, aim);
     x0 = m.x;
     y0 = m.y;

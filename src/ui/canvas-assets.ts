@@ -20,6 +20,7 @@ import {
   initMetroTiles,
   initUnitAtlas,
 } from '../render';
+import { initUnitAim } from '../unit-aim';
 
 export function loadCanvasAssets(): void {
   // П6.12 (ADR-0031): піксель-арт спрайти — фабрика offscreen-канвасів для
@@ -38,6 +39,15 @@ export function loadCanvasAssets(): void {
   // обов'язковий фолбек, тести від ассета не залежать; без rAF-анімацій
   // (idle → 0 перерисовок, ADR-0029): наступний природний рендер підхопить атлас.
   initUnitAtlas((url, onLoad) => {
+    const probe = new Image();
+    probe.onload = () => {
+      onLoad(probe);
+    };
+    probe.src = url;
+  });
+
+  // Т.704 (ADR-0347): пози, довернуті до цілі, — той самий патерн; доти — кадри атласа
+  initUnitAim((url, onLoad) => {
     const probe = new Image();
     probe.onload = () => {
       onLoad(probe);

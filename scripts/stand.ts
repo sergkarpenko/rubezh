@@ -29,6 +29,7 @@ import {
   isMetroTerrainReady,
   unitRing,
 } from '../src/render';
+import { initUnitAim } from '../src/unit-aim';
 import { makeTestMap } from '../src/core/map';
 import { districtMap } from '../src/core/mission';
 import { baseAssaultMap } from '../src/core/base-map';
@@ -93,7 +94,10 @@ initMetroMap(load);
 initMetroTiles(load);
 const units = num('units', 0) === 1;
 initPixelSprites((w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
-if (units) initUnitAtlas(load);
+if (units) {
+  initUnitAtlas(load);
+  initUnitAim(load);
+}
 if (base) initBaseTiles(load);
 if (beyond) initBeyondTiles(load);
 if (district !== undefined) {

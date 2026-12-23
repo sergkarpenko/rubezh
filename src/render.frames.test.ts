@@ -16,7 +16,6 @@ import {
   drawShotFloorLight,
   initPixelSprites,
   muzzlePoint,
-  steepShot,
   type MakeOffscreen,
   JAM_ALT,
   JAM_COLOR,
@@ -977,13 +976,6 @@ describe('render.frames: render.frames', () => {
   });
 
   describe('Т.218: промінь на крутих кутах — з центру бійця (рішення власника «Центр корпусу на крутих»)', () => {
-    it('steepShot: понад 60° від горизонталі (dy² > 3·dx²); горизонталь і діагональ — ні', () => {
-      expect(steepShot({ x: 2, y: 2 }, { x: 2, y: 7 })).toBe(true); // строго вниз
-      expect(steepShot({ x: 2, y: 7 }, { x: 3, y: 2 })).toBe(true); // 5 > √3 · 1
-      expect(steepShot({ x: 2, y: 2 }, { x: 5, y: 7 })).toBe(false); // 25 < 27 — ≈ 59°
-      expect(steepShot({ x: 2, y: 2 }, { x: 6, y: 2 })).toBe(false);
-      expect(steepShot({ x: 2, y: 2 }, { x: 2, y: 2 })).toBe(false);
-    });
     // п21.6 (ADR-0180): з центру — лише вигляд без кадрів «угору» / «униз» (Т.226: голем і око отримали
     // кадри — тут гончак); решта стріляє з дула свого кадру (src/render.aim.test.ts)
     it('ціль строго вгорі: лінія з центру клітинки стрільця, без спалаху дула; збоку — з дула, як раніше', () => {
