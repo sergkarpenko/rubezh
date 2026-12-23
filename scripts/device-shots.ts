@@ -24,7 +24,8 @@
 // сейву слоту 2, екрани перемоги (victory) і поразки (defeat) зі сейву слоту 3; слоти 1–3 браузера знімків
 // перезаписуються.
 // п73.6 (Т.697): у вікні підвищення обирається «Рунник» (знімок спеціалізацій — з його значками), бій — тією самою
-// партією: ще зведений «Оберіг» із рамками цілей (battle-ward-aim) і бульбашка на собі (battle-ward).
+// партією: ще зведений «Оберіг» із рамками цілей (battle-ward-aim) і бульбашка на собі (battle-ward). Спеціалізація —
+// перша в переліку, «Бастіон», тож «поглинає 6» на цих знімках — не помилка.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -242,7 +243,7 @@ for (const win of windows) {
     role.state.roster.soldiers[0]!.kills = 5;
     localStorage.setItem('rubezh.save.2', JSON.stringify(role));
   });
-  // вікно підвищення: спершу роль, потім спеціалізація (п22.3); далі — назад до партії слоту 1
+  // вікно підвищення: спершу роль, потім спеціалізація (п22.3); далі місія й бій — цією партією (слот 2)
   const load = async (slot: number): Promise<void> => {
     await p.locator('#btn-menu').click();
     await p.locator('#btn-menu-save').click();

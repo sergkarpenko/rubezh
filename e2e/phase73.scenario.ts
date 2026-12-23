@@ -1,8 +1,9 @@
 // e2e/phase73.scenario.ts — п73.6 (Т.697, ADR-0340): гейти «Четверта роль» у справжньому браузері.
 // EARS 1 — вікно вибору з чотирма ролями без прокрутки (до фази на цих вікнах її не було) на семи вікнах п73.1 трьома
 // мовами й трьома темами; ціль на дотику — 44 px. EARS 2 — «Оберіг» мишею, дотиком і клавішею R, страж — дзеркало ядра.
-// EARS 7 — сейв, записаний грою v1.8.0 (save-v1.8.0.json), вантажиться з тими самими ролями й гілками. EARS 12 — після
-// бою «Оберегу» на бійцях немає. Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Слова — літералами.
+// EARS 7 — сейв формату v1.8.0 (save-v1.8.0.json) вантажиться з тими самими ролями й гілками. EARS 12 — після
+// бою «Оберегу» на бійцях немає (поглинання «Бастіону», «двічі» «Хранителя» й наступний бій тримають тести ядра).
+// Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Слова — літералами.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { castRoleWard, type Vec2 } from '../src/core/combat';
@@ -98,15 +99,21 @@ for (const win of WINDOWS) {
               picks: [...d.querySelectorAll<HTMLElement>('.role-pick')].map((b) => {
                 const r = b.getBoundingClientRect();
                 const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+                const pic = b.querySelector('.career-pic')!.getBoundingClientRect();
                 const outside: string[] = [];
+                const onPic: string[] = [];
                 for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
                   const range = document.createRange();
                   range.selectNodeContents(n);
-                  for (const t of range.getClientRects())
+                  for (const t of range.getClientRects()) {
                     if (t.left < r.left - 0.5 || t.right > r.right + 0.5 || t.top < r.top - 0.5 || t.bottom > r.bottom + 0.5)
                       outside.push(n.textContent!);
+                    if (t.left < pic.right - 0.5 && t.right > pic.left + 0.5 && t.top < pic.bottom - 0.5 && t.bottom > pic.top + 0.5)
+                      onPic.push(n.textContent!);
+                  }
                 }
-                return { id: b.id, size: [r.width, r.height], inView: r.top >= 0 && r.bottom <= innerHeight, outside };
+                const inView = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+                return { id: b.id, size: [r.width, r.height], inView, outside, onPic };
               }),
             };
           }, theme);
@@ -118,6 +125,7 @@ for (const win of WINDOWS) {
           for (const p of m.picks) {
             expect(p.inView, `${label}: ${p.id} — у межах вікна`).toBe(true);
             expect(p.outside, `${label}: ${p.id} — слова в межах плитки`).toEqual([]);
+            expect(p.onPic, `${label}: ${p.id} — слова не на малюнку`).toEqual([]);
             if (win.touch) expect(Math.min(...p.size), `${label}: ${p.id} — ціль 44 px`).toBeGreaterThanOrEqual(44);
           }
         }
@@ -206,7 +214,9 @@ async function wardTwice(
   await choose();
   await expect(page.locator('#binfo')).toContainText('повторний тап у цю ціль — «Оберіг» (поглинає 4 шкоди, 2 AP).');
   await choose();
+  const apBefore = caster!.ap;
   castRoleWard(mirror.state, caster!.id, target.id);
+  expect([apBefore - caster!.ap, target.ward], 'ADR-0340 п. 2–3: 2 AP, поглинання 4').toEqual([2, 4]);
   await expect(page.locator('#binfo')).toHaveText(
     `${caster!.name}: «Оберіг» → ${target.name}: поглинає 4 шкоди. AP ${caster!.ap}/${caster!.maxAp}.`
   );
@@ -216,28 +226,32 @@ async function wardTwice(
   await expect(page.locator('#btn-role')).toBeDisabled();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(1000); // анімація появи (WARD_MS 400) догоряє: міряємо бульбашку, що лишилась, а не кадр появи
-  // бульбашка заливає майже всю клітинку цілі (≈ 1900 з 2304 px), сусідня без неї міняється лише значком HP (≈ 100–150)
+  // бульбашка заливає майже всю клітинку цілі (≈ 1900 з 2304 px); сусідня без неї зі спокійним рухом — 95 px (значок HP)
   await expect
     .poll(async () => changed(before, await cellPixels(page, target.pos)), { message: 'бульбашка на цілі' })
     .toBeGreaterThan(1000);
   expect(changed(control, await cellPixels(page, third!.pos)), 'на іншому бійцеві бульбашки немає').toBeLessThan(400);
 }
 
-test('п73.6: «Оберіг» мишею на свого по полю — 1440 × 900', async ({ page }) => {
-  const errors = watchErrors(page);
-  const mirror = await startBattle(page);
-  await selectRunesmith(page, mirror);
-  const cells = await snapCells(page, mirror, 1);
-  await page.locator('#btn-role').click();
-  await expect(page.locator('#btn-role')).toHaveClass(/armed/);
-  await expect(page.locator('#binfo')).toHaveText(ARMED);
-  const ally = mirror.squad()[1]!;
-  await wardTwice(page, mirror, 1, cells, async () => page.locator('#battle').click({ position: await cellPosition(page, ally.pos) }));
-  expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+test.describe('п73.6: «Оберіг» мишею', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } }); // без «дихання» фігур пікселі клітинок не пливуть
+
+  test('п73.6: «Оберіг» мишею на свого по полю — 1440 × 900', async ({ page }) => {
+    const errors = watchErrors(page);
+    const mirror = await startBattle(page);
+    await selectRunesmith(page, mirror);
+    const cells = await snapCells(page, mirror, 1);
+    await page.locator('#btn-role').click();
+    await expect(page.locator('#btn-role')).toHaveClass(/armed/);
+    await expect(page.locator('#binfo')).toHaveText(ARMED);
+    const ally = mirror.squad()[1]!;
+    await wardTwice(page, mirror, 1, cells, async () => page.locator('#battle').click({ position: await cellPosition(page, ally.pos) }));
+    expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+  });
 });
 
 test.describe('п73.6: «Оберіг» пальцем', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 }, contextOptions: { reducedMotion: 'reduce' } });
 
   test('п73.6: «Оберіг» на себе тапом по полю — 375 × 667', async ({ page }) => {
     const errors = watchErrors(page);
@@ -301,7 +315,7 @@ test.describe('п73.6: «Оберіг» клавішею', () => {
 
 // ---------- EARS 7: сейв, записаний до фази ----------
 
-// Файл записано `serializeParty` коду тегу v1.8.0 (сід 42, «норма»): штурмовик із «Проривом», снайпер із «Вартовим» і
+// Файл записано `serializeParty` коду тегу v1.8.0 з партії, складеної скриптом (сід 42, «норма»): штурмовик із «Проривом», снайпер із «Вартовим» і
 // «Тактиком», медик із «Рятівником», четвертий боєць — «Боєць» без ролі. Не перезаписувати новим кодом.
 interface StoredRoster {
   version: number;
