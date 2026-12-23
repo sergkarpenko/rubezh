@@ -25,6 +25,9 @@ import radarTowerUrl from '../assets/radar-tower.png';
 import geoIconsUrl from '../assets/geo-icons.png';
 import geoNodeDawnUrl from '../assets/geo-node-dawn.png';
 import geoNodeBrassUrl from '../assets/geo-node-brass.png';
+import geoNodeNoonUrl from '../assets/geo-node-noon.png';
+import geoNodeLagoonUrl from '../assets/geo-node-lagoon.png';
+import geoNodeGardenUrl from '../assets/geo-node-garden.png';
 import incidentIconsUrl from '../assets/incident-icons.png';
 import { CANVAS_PALETTES, type CanvasPalette, type ThemeId } from './core/canvas-palette';
 import { dayArt, imgSize, themeOf, pal, drawPixelSprite, type LoadMetroAsset } from './render-theme';
@@ -120,23 +123,27 @@ export function isGeoTowerReady(): boolean {
 // зонд-розвідник, зонд-збирач, перехоплювач, вузол, ангар, Брама) — ліниве завантаження, як карта;
 // без аркуша — чинні значки кодом (ADR-0072).
 let geoIconsImg: CanvasImageSource | null = null;
-// п38.3 (ADR-0275): значок вузла тем «Світанок» і «Латунь і пара» — кільце вежі в акценті теми
-// (assets/geo-node-{dawn,brass}.png 96 × 96, scripts/assets/theme_node_icon_t387.py); поки не завантажено — з аркуша
+// п38.3 (ADR-0275): значок вузла тем, крім чинної, — кільце вежі в акценті теми
+// (assets/geo-node-<тема>.png 96 × 96, scripts/assets/theme_node_icon_t387.py); поки не завантажено — з аркуша
+const GEO_NODE_URLS: Readonly<Record<Exclude<ThemeId, 'neon'>, string>> = {
+  dawn: geoNodeDawnUrl,
+  brass: geoNodeBrassUrl,
+  noon: geoNodeNoonUrl,
+  lagoon: geoNodeLagoonUrl,
+  garden: geoNodeGardenUrl,
+};
 const geoNodeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
 
 export function initGeoIcons(load: LoadGeoAsset): void {
   geoIconsImg = null;
-  delete geoNodeImgs.dawn;
-  delete geoNodeImgs.brass;
+  for (const id of Object.keys(geoNodeImgs) as ThemeId[]) delete geoNodeImgs[id];
   load(geoIconsUrl, (img) => {
     geoIconsImg = img;
   });
-  load(geoNodeDawnUrl, (img) => {
-    geoNodeImgs.dawn = img;
-  });
-  load(geoNodeBrassUrl, (img) => {
-    geoNodeImgs.brass = img;
-  });
+  for (const [id, url] of Object.entries(GEO_NODE_URLS) as [ThemeId, string][])
+    load(url, (img) => {
+      geoNodeImgs[id] = img;
+    });
 }
 
 export function isGeoIconsReady(): boolean {

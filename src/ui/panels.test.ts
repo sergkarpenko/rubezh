@@ -125,13 +125,13 @@ beforeEach(() => {
 
 describe('hpColor: колір HP (перенесено з main.test.ts)', () => {
   it('повне HP — зелений, понад половину — жовтий', () => {
-    expect(hpColor(10, 10)).toBe('#7fbf7f');
-    expect(hpColor(9, 10)).toBe('#d8b25a');
+    expect(hpColor(10, 10)).toBe('rgb(var(--ok-74))');
+    expect(hpColor(9, 10)).toBe('rgb(var(--gold-78a))');
   });
 
   it('рівно половина і нижче — червоний (строга межа > maxHp/2)', () => {
-    expect(hpColor(5, 10)).toBe('#ff9c9c');
-    expect(hpColor(1, 10)).toBe('#ff9c9c');
+    expect(hpColor(5, 10)).toBe('rgb(var(--bad-79))');
+    expect(hpColor(1, 10)).toBe('rgb(var(--bad-79))');
   });
 });
 
@@ -871,7 +871,7 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     const box = document.getElementById('roster')!;
     expect(box.textContent).toContain('6 оперативників (5 боєготових)');
     expect(box.innerHTML).toContain('лікарня: 3 тіки');
-    expect(box.innerHTML).toContain('#ff9c9c'); // hpColor(4, 10) — поранений
+    expect(box.innerHTML).toContain('rgb(var(--bad-79))'); // hpColor(4, 10) — поранений
   });
 
   // п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня оперативника — щит із числом у рядку HP (як у смузі бою)

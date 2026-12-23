@@ -1,4 +1,4 @@
-"""п28.4 (ADR-0231): палітри тем «Світанок» і «Латунь і пара» з чинної «Неон + латунь» і рамка панелей під них.
+"""п28.4 (ADR-0231), Т.705 (ADR-0348): палітри тем із чинної «Неон + латунь» і рамка панелей під них.
 
 Джерело — змінні `:root` у src/styles/theme.css (до Т.515 — у <style> index.html; канали «r g b»: accent / cy-* — ціан, action / am-* — бурштин,
 bg / nk-* — тло, рамки й текст). Кожна родина повертається в OKLCH на свій відтінок теми, хрома множиться,
@@ -8,9 +8,15 @@ OKLCH < 0,5) не світліші за чинні, світлі тла й те�
 в чинній темі вони були яскравіші. Тоді пара «світлий акцент на темному тлі до 0,025» має контраст не нижчий, ніж
 у чинній, або не нижчий за 7 : 1; пари «колір і тло одного правила CSS» перевіряє src/ui/theme.test.ts.
 
+Т.705: «Полудень» (світла), «Лагуна» й «Оранжерея» — тло не темне, тож правило «світлота лишається» на них не діє: кожна
+родина має криву CURVES «світлота чинної → світлота й хрома теми». Правило контрасту — на власному тлі: колір тексту
+(світлота чинної ≥ 0,5) відсувається від тла, доки контраст з --bg не менший за min(чинний, 7 : 1), а з панеллю
+--nk-26 і верхом плитки --nk-30 — за min(чинний, 4,5 : 1). Кольори сенсу (блок SENSE_BEGIN: зелений «добре», червоний «небезпека», пурпур
+Розриву, золото, білий) лишають свій відтінок: у трьох чинних темах — як були, у нових — ті самі пороги 4,5 : 1.
+
 Запуск із кореня клону (звичайний python3; режим frame — ще numpy і PIL):
   python3 scripts/assets/theme_palette_t283.py               # переписати блоки тем у src/styles/theme.css
-  python3 scripts/assets/theme_palette_t283.py frame         # ще й assets/panel-frame-{dawn,brass}.webp
+  python3 scripts/assets/theme_palette_t283.py frame         # ще й assets/panel-frame-<тема>.webp (frame noon lagoon — лише названі)
   python3 scripts/assets/theme_palette_t283.py check         # код 1, якщо блоки тем не збігаються з генератором
   python3 scripts/assets/theme_palette_t283.py verify <rev>  # чинна тема (змінні :root) проти <style> index.html ревізії до п28.4; код 1 — різниця, 2 — без <rev>
 """
@@ -31,6 +37,31 @@ THEMES = {
     'dawn': {'cy': (305, 1.15, 0.97), 'am': (38, 1.15, 0.97), 'nk': (318, 1.5, 1.0)},
     'brass': {'cy': (88, 0.95, 0.93), 'am': (55, 1.2, 0.93), 'nk': (62, 1.05, 1.0)},
 }
+# Т.705: тема → родина → (відтінок, [(світлота чинної, світлота теми, хрома)…]); між точками — лінійно
+CURVES = {
+    'noon': {
+        'cy': (221, [(0.25, 0.88, 0.05), (0.42, 0.8, 0.1), (0.8, 0.45, 0.085), (1.0, 0.33, 0.06)]),
+        'am': (41, [(0.18, 0.985, 0.01), (0.26, 0.93, 0.04), (0.55, 0.6, 0.155), (0.82, 0.46, 0.14), (1.0, 0.33, 0.1)]),
+        'nk': (77, [(0.12, 0.957, 0.026), (0.2, 0.945, 0.026), (0.26, 0.915, 0.028), (0.38, 0.82, 0.034), (0.47, 0.67, 0.034), (0.58, 0.5, 0.034), (0.75, 0.385, 0.036), (0.96, 0.215, 0.035)]),
+    },
+    'lagoon': {
+        'cy': (178, [(0.25, 0.44, 0.082), (0.42, 0.515, 0.09), (0.84, 0.921, 0.114), (1.0, 0.98, 0.03)]),
+        'am': (94, [(0.18, 0.24, 0.05), (0.26, 0.4, 0.07), (0.55, 0.7, 0.138), (0.71, 0.824, 0.161), (0.86, 0.915, 0.132), (1.0, 0.98, 0.03)]),
+        'nk': (207, [(0.12, 0.36, 0.062), (0.2, 0.385, 0.066), (0.26, 0.415, 0.07), (0.38, 0.5, 0.076), (0.47, 0.61, 0.078), (0.58, 0.8, 0.03), (0.75, 0.906, 0.03), (0.96, 0.987, 0.012)]),
+    },
+    'garden': {
+        'cy': (125, [(0.25, 0.43, 0.099), (0.42, 0.51, 0.1), (0.84, 0.921, 0.19), (1.0, 0.98, 0.05)]),
+        'am': (61, [(0.18, 0.2, 0.045), (0.26, 0.37, 0.078), (0.55, 0.69, 0.14), (0.71, 0.79, 0.135), (0.86, 0.87, 0.09), (1.0, 0.97, 0.02)]),
+        'nk': (163, [(0.12, 0.33, 0.068), (0.2, 0.355, 0.07), (0.26, 0.395, 0.074), (0.38, 0.485, 0.074), (0.47, 0.6, 0.075), (0.58, 0.79, 0.028), (0.75, 0.9, 0.028), (0.96, 0.987, 0.018)]),
+    },
+}
+# рамка нових тем: родина → (відтінок, множник хроми) — світлота картинки лишається, у світлій — L = a + b·L
+FRAME = {'noon': {'cy': (221, 1.0), 'nk': (77, 2.0), 'L': (0.36, 0.58)}, 'lagoon': {'cy': (178, 1.0), 'nk': (207, 1.4)}, 'garden': {'cy': (125, 1.1), 'nk': (150, 1.4)}}
+LIGHT = ('noon',)  # світлі теми: текст темніший за тло
+PANELS = ('--nk-26', '--nk-30')  # найпомітніші тла тексту: панель і верх плитки кнопки
+SENSE_BEGIN = '/* Т.705: кольори сенсу — '
+SENSE_KEEP = ('field', 'lift', 'shade', 'halo')  # не текст: тло канви, смужки, заглиблення й обвід — значення тем нижче
+SENSE_FIXED = {'noon': {'lift': (74, 58, 34), 'shade': (255, 253, 247), 'halo': (255, 250, 240)}}
 FLOOR = 7 * (0.025 + 0.05) - 0.05  # яскравість кольору з контрастом 7 : 1 на темному тлі з яскравістю до 0,025
 
 
@@ -100,26 +131,124 @@ def themed(rgb, fam, params):
     raise SystemExit('правило контрасту не виконано: %s' % (rgb,))
 
 
+def contrast(a, b):
+    x, y = sorted((lum(a), lum(b)))
+    return (y + 0.05) / (x + 0.05)
+
+
+def pushed(L, C, h, light, refs):
+    """Відсунути світлоту від тла, доки контраст з кожним (тло, поріг) не досягнуто."""
+    for _ in range(400):
+        c = from_oklch(L, C, h)
+        if all(contrast(c, bg) >= need for bg, need in refs):
+            return c
+        L += -0.002 if light else 0.002
+        if not 0 < L < 1:
+            break
+    raise SystemExit('контраст недосяжний: L %.2f C %.2f h %d' % (L, C, h))
+
+
+def curved(rgb, fam, theme):
+    """Т.705: колір родини за кривою теми, без порогу контрасту."""
+    L = to_oklch(rgb)[0]
+    hue, pts = CURVES[theme][fam]
+    L = min(max(L, pts[0][0]), pts[-1][0])
+    for (x0, l0, c0), (x1, l1, c1) in zip(pts, pts[1:]):
+        if L <= x1:
+            k = (L - x0) / (x1 - x0)
+            return l0 + (l1 - l0) * k, c0 + (c1 - c0) * k, hue
+    raise AssertionError
+
+
+def accented(rgb, theme):
+    """Ціан картинки на канві в акценті теми (вузол, турель): канва темна в кожній темі, тож у нових — світлота картинки."""
+    if theme in THEMES:
+        return themed(rgb, 'cy', THEMES[theme])
+    L, C, h = to_oklch(rgb)
+    hue = CURVES[theme]['cy'][0]
+    return from_oklch(L, C * 1.05, (h - CENTER['cy'] + hue) % 360)
+
+
+def surfaces(base, theme):
+    return [from_oklch(*curved(base[n], 'nk', theme)) for n in ('--bg', *PANELS)]
+
+
+def painted(theme, toks):
+    """Т.705: змінні теми з кривих і правило контрасту на власному тлі (докладно — у шапці файлу)."""
+    base = dict(toks)
+    bg, *panels = surfaces(base, theme)
+    out = []
+    for n, rgb in toks:
+        L, C, h = curved(rgb, family(n[2:]), theme)
+        refs = []
+        if to_oklch(rgb)[0] >= 0.5:
+            refs = [(bg, min(contrast(rgb, base['--bg']), 7)), *((s, min(contrast(rgb, base[o]), 4.5)) for s, o in zip(panels, PANELS))]
+        if n == '--action':  # текст обраної кнопки «Мови» й «Теми» — --nk-20 на --action
+            refs.append((from_oklch(*curved(base['--nk-20'], 'nk', theme)), 7))
+        out.append((n, pushed(L, C, h, theme in LIGHT, refs)))
+    return out
+
+
+def sense_tokens(html):
+    at = html.index(SENSE_BEGIN)
+    at = html.index('\n:root {', at)
+    return [(n, tuple(int(v) for v in rgb.split())) for n, rgb in re.findall(r'--([a-z0-9-]+): (\d+ \d+ \d+);', html[at : html.index('\n}', at)])]
+
+
+def sensed(theme, toks, sense):
+    base = dict(toks)
+    refs_bg = list(zip(surfaces(base, theme), ('--bg', *PANELS)))
+    out = []
+    for n, rgb in sense:
+        if n in SENSE_KEEP:
+            if n in SENSE_FIXED.get(theme, {}):
+                out.append((n, SENSE_FIXED[theme][n]))
+            continue
+        L, C, h = to_oklch(rgb)
+        if theme in LIGHT:  # білий текст стає темним, колір сенсу — темнішим тим самим відтінком
+            L = 1.18 - L if C < 0.03 else min(L, 0.52)
+        refs = [(b, min(contrast(rgb, base[o]), 4.5)) for b, o in refs_bg]
+        out.append((n, pushed(L, C, h, theme in LIGHT, refs)))
+    return out
+
+
 def tokens(html):
     root = html[html.index('\n:root {') : html.index('\n}', html.index('\n:root {'))]
     return [(n, tuple(int(v) for v in rgb.split())) for n, rgb in re.findall(r'(--[a-z0-9-]+): (\d+ \d+ \d+);', root)]
 
 
-def blocks(toks):
+def blocks(toks, sense):
     out = BEGIN
     for theme, params in THEMES.items():
         out += ":root[data-theme='%s'] {\n" % theme
         for n, rgb in toks:
             out += '  %s: %d %d %d;\n' % (n, *themed(rgb, family(n[2:]), params))
         out += '}\n'
+    for theme in CURVES:
+        out += ":root[data-theme='%s'] {\n" % theme
+        if theme in LIGHT:
+            out += '  color-scheme: light;\n'
+        for n, rgb in painted(theme, toks):
+            out += '  %s: %d %d %d;\n' % (n, *rgb)
+        out += '  --field: %d %d %d;\n' % field_color(theme)
+        for n, rgb in sensed(theme, toks, sense):
+            out += '  --%s: %d %d %d;\n' % (n, *rgb)
+        out += '}\n'
     return out + END
+
+
+def field_color(theme):
+    """Тло канви нової теми — `bg` її палітри в src/core/canvas-palette.ts (поле бою й мапа темні й у світлій темі)."""
+    ts = open('src/core/canvas-palette.ts', encoding='utf-8').read()
+    h = re.search(r"\n  %s: \{\n    bg: '#([0-9a-f]{6})'" % theme, ts).group(1)
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
 
 
 def recolor_frame(theme):
     import numpy as np
     from PIL import Image
 
-    p = THEMES[theme]
+    p = FRAME.get(theme) or THEMES[theme]
     a = np.asarray(Image.open('assets/panel-frame.webp').convert('RGBA')).astype(np.float64) / 255
     lin_ = np.where(a[..., :3] <= 0.04045, a[..., :3] / 12.92, ((a[..., :3] + 0.055) / 1.055) ** 2.4)
     M1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]])
@@ -131,6 +260,8 @@ def recolor_frame(theme):
     glow = blue & (C > 0.06)
     h2 = np.where(glow, h - CENTER['cy'] + p['cy'][0], np.where(blue, h - CENTER['nk'] + p['nk'][0], h))
     C2 = np.where(glow, C * p['cy'][1], np.where(blue, C * p['nk'][1], C))
+    if 'L' in p:  # світла тема: темне тло кадру світлішає, сяйво лишається сяйвом
+        L = p['L'][0] + p['L'][1] * L
     lab2 = np.stack([L, C2 * np.cos(np.radians(h2)), C2 * np.sin(np.radians(h2))], -1)
     lin2 = ((lab2 @ np.linalg.inv(M2).T) ** 3) @ np.linalg.inv(M1).T
     x = np.clip(lin2, 0, 1)
@@ -190,7 +321,7 @@ def main():
             print('використання: verify <rev> — ревізія до п28.4, напр. e59421e', file=sys.stderr)
             sys.exit(2)
         sys.exit(1 if verify(sys.argv[2]) else 0)
-    new = blocks(tokens(html))
+    new = blocks(tokens(html), sense_tokens(html))
     if sys.argv[1:2] == ['check']:
         same = BEGIN in html and html[html.index(BEGIN) : html.index(END) + len(END)] == new
         print('блоки тем = генератор' if same else 'блоки тем розходяться з генератором')
@@ -202,9 +333,9 @@ def main():
         html = html[:at] + new + html[at:]
     open(INDEX, 'w', encoding='utf-8').write(html)
     if 'frame' in sys.argv[1:]:
-        for theme in THEMES:
+        for theme in [t for t in (*THEMES, *CURVES) if t in sys.argv[2:] or not sys.argv[2:]]:
             recolor_frame(theme)
-    print('теми:', ', '.join(THEMES), '— змінних у кожній:', len(tokens(html)))
+    print('теми:', ', '.join((*THEMES, *CURVES)), '— змінних у кожній:', len(tokens(html)))
 
 
 if __name__ == '__main__':

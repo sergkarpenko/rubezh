@@ -6,7 +6,7 @@
 //   npm run build && npx vite preview --port 4176 --strictPort
 // Запуск із кореня клону:
 //   E2E_CHROME=/шлях/до/chrome node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows 440x956,956x440]
-//     [--tutorial | --no-tutorial]
+//     [--tutorial | --no-tutorial] [--theme noon]   # тема кольору (Т.705), типово — чинна
 // У теці — PNG «<ширина>x<висота>-<номер>-<стан>.png» і report.json; у stdout — рядки з вадами вікна:
 // прокрутка вбік (scrollWidth більший за ширину вікна), верх вікна-оверлея, якого не досягти прокруткою, і оверлей,
 // відкритий прокрученим (низ нижче виду — прокрутка, не вада; числа — у report.json).
@@ -34,10 +34,12 @@ import { launchChrome } from './launch-chrome';
 const args = process.argv.slice(process.argv.findIndex((a) => a.endsWith('.ts')) + 1).filter((a) => a !== '--');
 const winAt = args.indexOf('--windows');
 const winArg = winAt >= 0 ? args[winAt + 1] : undefined;
-const [url, dir] = args.filter((a, i) => !a.startsWith('--') && (winAt < 0 || i !== winAt + 1));
+const themeAt = args.indexOf('--theme');
+const theme = themeAt >= 0 ? args[themeAt + 1] : undefined;
+const [url, dir] = args.filter((a, i) => !a.startsWith('--') && (winAt < 0 || i !== winAt + 1) && (themeAt < 0 || i !== themeAt + 1));
 if (!url || !dir) {
   console.error(
-    'Використання: node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows WxH,…] [--tutorial | --no-tutorial]'
+    'Використання: node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows WxH,…] [--tutorial | --no-tutorial] [--theme <тема>]'
   );
   process.exit(2);
 }
@@ -141,6 +143,7 @@ for (const win of windows) {
   // Т.282: сюжетні картки (п27.3) — вимкнено завжди: картка старту Куратора перехоплювала тапи, і скрипт падав на
   // вікнах після «Нової партії» (знімки карток сюжету — e2e «п27.3»)
   await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.story', 'off'));
+  if (theme) await ctx.addInitScript((t) => localStorage.setItem('rubezh.settings.theme', t), theme);
   const p = await ctx.newPage();
   const errors: string[] = [];
   p.on('pageerror', (e) => errors.push(String(e)));

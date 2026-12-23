@@ -123,7 +123,7 @@ h1 {
   white-space: nowrap;
 }
 .chip b {
-  color: #f2f7ff;
+  color: rgb(var(--ink-97));
   font-variant-numeric: tabular-nums;
 }
 #topbar .actions {
@@ -207,59 +207,59 @@ main#layout {
 }
 .op.op-final,
 .op.op-incident.anchor {
-  border-left-color: #ff2e88;
+  border-left-color: rgb(var(--rift-66));
 }
 .op-final .op-ico,
 .op-incident.anchor .op-ico {
-  color: #ff2e88;
+  color: rgb(var(--rift-66));
 }
 /* п29.10 (280 (а), 278 (е), 279 (е)): рядки нових місій — свій колір риски й значка, як «Якір» (кольори поля бою:
    генератор — латунь, техномант «Ескорту» — зелень лікування, матка — золото боса) */
 .op.op-incident.defense {
-  border-left-color: #c9a24a;
+  border-left-color: rgb(var(--gold-73));
 }
 .op-incident.defense .op-ico {
-  color: #c9a24a;
+  color: rgb(var(--gold-73));
 }
 .op.op-incident.escort {
-  border-left-color: #7fe2a0;
+  border-left-color: rgb(var(--ok-83));
 }
 .op-incident.escort .op-ico {
-  color: #7fe2a0;
+  color: rgb(var(--ok-83));
 }
 .op.op-incident.nest {
-  border-left-color: #ffd23f;
+  border-left-color: rgb(var(--gold-88a));
 }
 .op-incident.nest .op-ico {
-  color: #ffd23f;
+  color: rgb(var(--gold-88a));
 }
 /* п33.5 (Т.347; рішення власника): «Диверсія» — помаранчевий, як значок і заряди на полі */
 .op.op-incident.sabotage {
-  border-left-color: #ff6b35;
+  border-left-color: rgb(var(--orange-70));
 }
 .op-incident.sabotage .op-ico {
-  color: #ff6b35;
+  color: rgb(var(--orange-70));
 }
 /* п51.3 (Т.488, ADR-0291; рішення власника): «Кур'єр Розриву» — фіолетовий, як значок і розлом на полі */
 .op.op-incident.courier {
-  border-left-color: #b36bff;
+  border-left-color: rgb(var(--violet-67));
 }
 .op-incident.courier .op-ico {
-  color: #b36bff;
+  color: rgb(var(--violet-67));
 }
 /* п63.3 (Т.616, ADR-0323): «Уламок Розриву» — блакитний, як значок на мапі й кристал на полі */
 .op.op-incident.shard {
-  border-left-color: #7fe3ff;
+  border-left-color: rgb(var(--sky-86));
 }
 .op-incident.shard .op-ico {
-  color: #7fe3ff;
+  color: rgb(var(--sky-86));
 }
 /* п70.3 (Т.668, ADR-0333): «Ретранслятор» — синій, як значок на мапі й зона на полі (RELAY_COLOR) */
 .op.op-incident.relay {
-  border-left-color: #5c9dff;
+  border-left-color: rgb(var(--blue-70));
 }
 .op-incident.relay .op-ico {
-  color: #5c9dff;
+  color: rgb(var(--blue-70));
 }
 /* п52.3 (Т.497, ADR-0293 п. 3; макет t495/ops-1366): мініатюра сцени місії ліворуч замість значка, значки
    району, премії й вікна, смужка часу вікна під ними */
@@ -436,7 +436,7 @@ body.panel-frame section.panel#goal-panel {
   box-shadow: 0 0 4px rgb(var(--am-83) / 0.7);
 }
 .goal-siege .siege-storm {
-  color: #ff8a7a;
+  color: rgb(var(--bad-76));
   font-size: 13px;
 }
 #campaign-victory .goal-siege {
@@ -549,7 +549,7 @@ body.panel-frame section.panel#goal-panel {
 #log-tabs button.active {
   background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
   border-color: rgb(var(--accent));
-  color: #fff;
+  color: rgb(var(--ink-100));
   box-shadow:
     inset 0 -2px 0 rgb(var(--accent)),
     0 0 14px rgb(var(--accent) / 0.35);
@@ -768,8 +768,9 @@ input:focus,
   border-color: rgb(var(--accent));
   box-shadow: 0 0 10px rgb(var(--accent) / 0.4);
 }
+/* П12.7: фон — збігається з тлом кадру (тряска оголяє край); --field = bg палітри канви теми (Т.705; до того — --bg) */
 canvas {
   display: block;
-  background: rgb(var(--bg)); /* П12.7: фон — збігається з тлом кадру (тряска оголяє край); п31.2 — --bg теми = bg палітри канви */
+  background: rgb(var(--field));
   border-radius: 6px;
 }

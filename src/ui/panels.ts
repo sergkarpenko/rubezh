@@ -120,7 +120,7 @@ export const ROSTER_AVATAR = 40;
 
 // П7: колір HP (чиста функція): повне — зелений, понад половину — жовтий, інакше — червоний.
 export function hpColor(hp: number, maxHp: number): string {
-  return hp >= maxHp ? '#7fbf7f' : hp > maxHp / 2 ? '#d8b25a' : '#ff9c9c';
+  return hp >= maxHp ? 'rgb(var(--ok-74))' : hp > maxHp / 2 ? 'rgb(var(--gold-78a))' : 'rgb(var(--bad-79))';
 }
 
 // П11.6 (ADR-0058): предмети спорядження у картці оперативника — предмет каталогу «Кузні»
@@ -953,7 +953,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (soldiers.length === 0) {
       rosterKey = null;
       box.innerHTML =
-        '<div style="color:#ff9c9c">' +
+        '<div style="color:rgb(var(--bad-79))">' +
         t('roster.lost') +
         '</div>' +
         (party.econ.money >= hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base))

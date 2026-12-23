@@ -18,10 +18,21 @@ import panelFrameUrl from '../../assets/panel-frame.webp';
 // (scripts/assets/theme_palette_t283.py frame — зсув відтінку OKLCH, як у змінних палітри src/styles/theme.css)
 import panelFrameDawnUrl from '../../assets/panel-frame-dawn.webp';
 import panelFrameBrassUrl from '../../assets/panel-frame-brass.webp';
+// Т.705 (ADR-0348): «Полудень», «Лагуна», «Оранжерея» — тим самим генератором
+import panelFrameNoonUrl from '../../assets/panel-frame-noon.webp';
+import panelFrameLagoonUrl from '../../assets/panel-frame-lagoon.webp';
+import panelFrameGardenUrl from '../../assets/panel-frame-garden.webp';
 import type { ThemeId } from './theme';
 
 /** Ассет рамки за темою (п28.4). */
-export const PANEL_FRAME_URLS: Record<ThemeId, string> = { neon: panelFrameUrl, dawn: panelFrameDawnUrl, brass: panelFrameBrassUrl };
+export const PANEL_FRAME_URLS: Record<ThemeId, string> = {
+  neon: panelFrameUrl,
+  dawn: panelFrameDawnUrl,
+  brass: panelFrameBrassUrl,
+  noon: panelFrameNoonUrl,
+  lagoon: panelFrameLagoonUrl,
+  garden: panelFrameGardenUrl,
+};
 
 // Клас-прапорець готовності (друге джерело правди — CSS-селектори в src/styles/).
 export const PANEL_FRAME_CLASS = 'panel-frame';

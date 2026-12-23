@@ -134,7 +134,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: #ff8cc0;
+  color: rgb(var(--rift-78));
 }
 #benemy .em-hpn {
   flex: none;
@@ -160,7 +160,7 @@
 }
 /* п26.5 (ADR-0217): рядок наміру — відтінок кольору значка (дозор — світліший пурпур INTENT_WATCH для читання на склі, відступ — INTENT_RETREAT) */
 #benemy .em-intent[data-intent='watch'] {
-  color: #ff7ab4;
+  color: rgb(var(--rift-75));
 }
 #benemy .em-intent[data-intent='retreat'] {
   color: rgb(var(--am-82));
@@ -192,7 +192,7 @@
   white-space: nowrap;
 }
 #benemy button:disabled .em-meta {
-  color: #ffb3b3;
+  color: rgb(var(--bad-84));
 }
 #battle {
   width: 100%;
@@ -317,7 +317,7 @@
   box-shadow: inset 0 -2px 0 rgb(var(--nk-16c) / 0.35);
 }
 #btoolbar button .tb-cap.tb-why {
-  color: #ff9c9c;
+  color: rgb(var(--bad-79));
   /* Т.117: 10 px, як підпис дії; короткі причини (найдовша — «поза зоною», 56,5 px) вміщуються в 58 px плитки */
   line-height: 1.1; /* як у підпису: плитка не міняє висоту */
 }
@@ -365,7 +365,7 @@
 }
 /* п70.3 (Т.668, ADR-0333 п. 6): лічильник зв'язку «Ретранслятора» */
 #bctx-relay {
-  color: #5c9dff;
+  color: rgb(var(--blue-70));
   font-weight: bold;
 }
 /* Т.130 (кандидат 127): смуга загону — ряд компактних карток над полем (вікна без сітки бою:

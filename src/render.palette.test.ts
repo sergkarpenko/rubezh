@@ -135,9 +135,9 @@ describe('render.palette: render.p31-2', () => {
       ]);
     });
 
-    it('«Світанок» і «Латунь і пара» — кожен колір палітри свій (не неон), форма запису та сама', () => {
+    it('решта тем — кожен колір палітри свій (не неон), форма запису та сама', () => {
       const n = CANVAS_PALETTES.neon;
-      for (const id of ['dawn', 'brass'] as const) {
+      for (const id of ['dawn', 'brass', 'noon', 'lagoon', 'garden'] as const) {
         const p = CANVAS_PALETTES[id];
         for (const k of Object.keys(n) as (keyof CanvasPalette)[]) {
           expect(p[k], id + '.' + k).not.toEqual(n[k]);
@@ -155,7 +155,7 @@ describe('render.palette: render.p31-2', () => {
     });
 
     it('поле бою у фолбеку: тло, тони терену, сітка, край туману, межа зору — кольори теми', () => {
-      for (const id of ['neon', 'dawn', 'brass'] as const) {
+      for (const id of ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden'] as const) {
         setCanvasTheme(id);
         const p = CANVAS_PALETTES[id];
         const s = seqCtx();
@@ -265,7 +265,7 @@ describe('render.palette: render.p38-3', () => {
   const styles = (ops: Rec[]): unknown[] =>
     ops.flatMap((o) => ('p' in o && (o.p === 'fillStyle' || o.p === 'strokeStyle' || o.p === 'shadowColor') ? [o.v] : []));
 
-  const THEMES: readonly ThemeId[] = ['neon', 'dawn', 'brass'];
+  const THEMES: readonly ThemeId[] = ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden'];
   afterEach(() => {
     setCanvasTheme('neon');
     initGeoIcons(() => {});
@@ -406,7 +406,7 @@ describe('render.palette: render.p38-3', () => {
         onLoad(imgs[url] as CanvasImageSource);
       });
       const urls = Object.keys(imgs);
-      expect(urls).toHaveLength(3);
+      expect(urls).toHaveLength(6); // аркуш і п'ять тем, крім чинної
       const sheet = imgs[urls.find((u) => u.includes('geo-icons'))!];
       const node = (id: ThemeId): unknown[] => {
         setCanvasTheme(id);
@@ -417,7 +417,7 @@ describe('render.palette: render.p38-3', () => {
         return (d[0] as { args: unknown[] }).args;
       };
       expect(node('neon').slice(0, 2)).toEqual([sheet, 3 * GEO_ICON_CELL]);
-      for (const id of ['dawn', 'brass'] as const) {
+      for (const id of ['dawn', 'brass', 'noon', 'lagoon', 'garden'] as const) {
         const a = node(id);
         expect(a[0]).toBe(imgs[urls.find((u) => u.includes('geo-node-' + id))!]);
         expect(a.slice(1)).toEqual([0, 0, GEO_ICON_CELL, GEO_ICON_CELL, 384, 192, 48, 48]);

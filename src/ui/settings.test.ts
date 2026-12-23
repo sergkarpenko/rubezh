@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSound, SOUND_KEY, type SoundStore } from './audio';
 // П14.8 (ADR-0073): тумблер «Анімація» — справжній ambient-модуль (єдине
 // джерело стану, патерн звуку); jsdom без rAF — typeof-гейт no-op.
+import type { ThemeId } from './theme';
 import { AMBIENT_KEY, createAmbient, type AmbientStore } from './ambient';
 import {
   createSettings,
@@ -388,7 +389,7 @@ describe('п28.4: перемикач теми у «Налаштуваннях»'
     document.body.innerHTML = SKELETON;
   });
 
-  it('без залежності секції немає; з нею — після «Анімації», три кнопки з назвами тем', () => {
+  it('без залежності секції немає; з нею — після «Анімації», шість кнопок з назвами тем', () => {
     createSettings({ sound: mockSound(true), ambient: mockAmbient(true) });
     expect(document.getElementById('settings-theme')).toBeNull();
     document.body.innerHTML = SKELETON;
@@ -409,23 +410,26 @@ describe('п28.4: перемикач теми у «Налаштуваннях»'
       'Неон + латунь',
       'Світанок',
       'Латунь і пара',
+      'Полудень',
+      'Лагуна',
+      'Оранжерея',
     ]);
   });
 
   it('обрана тема — aria-pressed; клік — set і нова позначка, вікно лишається відкритим', () => {
-    let cur: 'neon' | 'dawn' | 'brass' = 'neon';
+    let cur: ThemeId = 'neon';
     const themeDep: SettingsTheme = { current: () => cur, set: vi.fn((id) => (cur = id)) };
     const s = createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep });
     s.open();
     const pressed = () => [...$('settings-theme').querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
-    expect(pressed()).toEqual(['true', 'false', 'false']);
+    expect(pressed()).toEqual(['true', ...Array(5).fill('false')]);
     btn('settings-theme-brass').click();
     expect(themeDep.set).toHaveBeenCalledWith('brass');
-    expect(pressed()).toEqual(['false', 'false', 'true']);
+    expect(pressed()).toEqual(['false', 'false', 'true', 'false', 'false', 'false']);
     expect(s.isOpen()).toBe(true);
     cur = 'dawn';
     s.open(); // відкриття синхронізує позначку зі станом модуля тем
-    expect(pressed()).toEqual(['false', 'true', 'false']);
+    expect(pressed()).toEqual(['false', 'true', 'false', 'false', 'false', 'false']);
   });
 });
 
@@ -457,7 +461,7 @@ describe('п48.3: «Налаштування» без описів, смужки
   it('кожна кнопка теми — смужка трьох кольорів своєї палітри (aria-hidden), назва — текстом', () => {
     const themeDep: SettingsTheme = { current: () => 'dawn', set: vi.fn() };
     createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep });
-    const ids = ['neon', 'dawn', 'brass'] as const;
+    const ids = ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden'] as const;
     for (const id of ids) {
       const sw = $('settings-theme-' + id).querySelector<HTMLElement>('.theme-swatch')!;
       expect(sw.getAttribute('aria-hidden')).toBe('true');
@@ -466,6 +470,6 @@ describe('п48.3: «Налаштування» без описів, смужки
       expect(colors).toHaveLength(3);
       for (const c of colors) expect(style).toContain(c);
     }
-    expect(new Set(ids.map((id) => themeSwatchColors(id).join()))).toHaveProperty('size', 3); // у кожної теми своя смужка
+    expect(new Set(ids.map((id) => themeSwatchColors(id).join()))).toHaveProperty('size', 6); // у кожної теми своя смужка
   });
 });

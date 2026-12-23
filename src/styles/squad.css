@@ -454,7 +454,7 @@
 }
 #roster .s-path .p-next b {
   font-weight: normal;
-  color: #e6edf3;
+  color: rgb(var(--ink-94));
 }
 #roster .s-path .meta {
   margin-top: 1px;
@@ -479,7 +479,7 @@
   flex: 0 1 120px;
   height: 4px;
   border-radius: 2px;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(var(--lift) / 0.12);
   overflow: hidden;
 }
 #roster .xp-bar i {
@@ -749,7 +749,7 @@
   text-align: center;
   border: 1px solid rgb(var(--nk-32a));
   border-radius: 4px;
-  background: rgb(0 0 0 / 0.2);
+  background: rgb(var(--shade) / 0.2);
 }
 .lo-head {
   display: flex;
@@ -947,8 +947,8 @@ button.itm-tile {
   top: 1px;
   color: rgb(var(--action));
   text-shadow:
-    0 0 2px #000,
-    0 0 2px #000;
+    0 0 2px rgb(var(--halo)),
+    0 0 2px rgb(var(--halo));
 }
 .itm-n {
   bottom: 1px;
@@ -1000,7 +1000,7 @@ button.itm-tile {
   line-height: 1.5;
 }
 .sci-row b {
-  color: #e6e9ee;
+  color: rgb(var(--ink-93a));
 }
 .sci-bar {
   height: 8px;

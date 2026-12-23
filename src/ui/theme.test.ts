@@ -12,8 +12,8 @@ const memStore = (init: Record<string, string> = {}): ThemeStore & { data: Recor
 };
 
 describe('п28.4 theme: вибір теми', () => {
-  it('три теми в порядку кнопок, назви — рішення власника', () => {
-    expect(THEMES.map((t) => t.name)).toEqual(['Неон + латунь', 'Світанок', 'Латунь і пара']);
+  it('шість тем у порядку кнопок, назви — рішення власника', () => {
+    expect(THEMES.map((t) => t.name)).toEqual(['Неон + латунь', 'Світанок', 'Латунь і пара', 'Полудень', 'Лагуна', 'Оранжерея']);
     expect(THEME_KEY).toBe('rubezh.settings.theme');
   });
 
@@ -104,9 +104,22 @@ const FLOOR = 7 * (0.025 + 0.05) - 0.05; // яскравість кольору 
 // контрольна сума значень :root чинної теми (main e59421e); нова змінна чи інше значення — оновити свідомо
 const NEON_SUM = 424521930;
 
+// Т.705: кольори сенсу — другий :root теми (зелений «гаразд», червоний «лихо», золото…)
+const sense = (): [string, RGB][] => {
+  const at = CSS.indexOf('\n:root {', CSS.indexOf('Т.705: кольори сенсу'));
+  return [...CSS.slice(at, CSS.indexOf('\n}', at)).matchAll(/(--[a-z]+-\d+[a-z]?): (\d+) (\d+) (\d+);/g)].map((m) => [
+    m[1]!,
+    [+m[2]!, +m[3]!, +m[4]!],
+  ]);
+};
+
 describe('п28.4 src/styles/theme.css: палітри тем', () => {
   const neon = block('\n:root');
-  const themes = { dawn: block(":root[data-theme='dawn']"), brass: block(":root[data-theme='brass']") };
+  const dark = { dawn: block(":root[data-theme='dawn']"), brass: block(":root[data-theme='brass']") };
+  // Т.705 (ADR-0348): тло не темне; у блоці теми — ще й кольори сенсу (окремий :root), тут — лише палітра
+  const painted = Object.fromEntries((['noon', 'lagoon', 'garden'] as const).map((id) => [id, block(`:root[data-theme='${id}']`)]));
+  const palette = (t: Map<string, RGB>): Map<string, RGB> => new Map([...t].filter(([n]) => neon.has(n)));
+  const themes = { ...dark, ...Object.fromEntries(Object.entries(painted).map(([id, t]) => [id, palette(t)])) };
 
   it('чинна тема — 88 змінних трьох родин; кожна тема перевизначає рівно їх', () => {
     expect(neon.size).toBe(88);
@@ -116,8 +129,8 @@ describe('п28.4 src/styles/theme.css: палітри тем', () => {
     for (const t of Object.values(themes)) expect([...t.keys()].sort()).toEqual([...neon.keys()].sort());
   });
 
-  it('правило контрасту: темні не світліші за чинні, світлі не темніші (акценти — не нижче 7 : 1)', () => {
-    for (const [id, t] of Object.entries(themes))
+  it('правило контрасту «Світанку» й «Латуні»: темні не світліші за чинні, світлі не темніші (акценти — не нижче 7 : 1)', () => {
+    for (const [id, t] of Object.entries(dark))
       for (const [n, base] of neon) {
         const v = t.get(n)!;
         const accent = !n.startsWith('--nk-') && n !== '--bg';
@@ -141,18 +154,84 @@ describe('п28.4 src/styles/theme.css: палітри тем', () => {
     }
   });
 
+  it('Т.705: «Полудень», «Лагуна», «Оранжерея» — кожен колір тексту на тлі, панелі й плитці не нижче порогу генератора', () => {
+    for (const [id, t] of Object.entries(painted))
+      for (const [n, base] of neon) {
+        if (oklchL(base) < 0.5) continue;
+        for (const [surface, floor] of [
+          ['--bg', 7],
+          ['--nk-26', 4.5],
+          ['--nk-30', 4.5],
+        ] as const) {
+          const need = Math.min(contrast(base, neon.get(surface)!), floor);
+          expect(contrast(t.get(n)!, t.get(surface)!), `${id} ${n} на ${surface}`).toBeGreaterThanOrEqual(need - 1e-9);
+        }
+      }
+  });
+
+  it('Т.705: кольори сенсу — нові теми перевизначають усі, читабельні на тлі, панелі й плитці; темні теми — жодного', () => {
+    expect(sense().length).toBeGreaterThanOrEqual(30);
+    for (const [n, base] of sense()) {
+      for (const t of Object.values(dark)) expect(t.has(n), n).toBe(false);
+      for (const [id, t] of Object.entries(painted))
+        for (const surface of ['--bg', '--nk-26', '--nk-30']) {
+          const need = Math.min(contrast(base, neon.get(surface)!), 4.5);
+          expect(contrast(t.get(n)!, t.get(surface)!), `${id} ${n} на ${surface}`).toBeGreaterThanOrEqual(need - 1e-9);
+        }
+    }
+  });
+
+  it('Т.705: «Полудень» — світла схема для системних елементів, решта — темна', () => {
+    const noon = CSS.slice(CSS.indexOf(":root[data-theme='noon'] {"));
+    expect(noon.slice(0, noon.indexOf('}'))).toContain('color-scheme: light;');
+    expect(CSS.match(/color-scheme:/g)).toHaveLength(2);
+  });
+
+  it('Т.705: смужка кнопки нової теми — її --accent, --action і --bg', () => {
+    const hex = (c: RGB): string => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+    for (const { id, swatch } of THEMES)
+      expect(swatch, id).toEqual(id in painted ? ['--accent', '--action', '--bg'].map((n) => hex(painted[id]!.get(n)!)) : undefined);
+  });
+
+  // колір тексту — змінною: літерал лишається світлим і у світлій темі. Виняток — текст поверх картини чи на власному тлі
+  it('Т.705: літерал кольору тексту — лише на власному тлі чи поверх картини', () => {
+    const own = [
+      '#base-view .bv-actions button.danger:not(.bv-icon-btn)',
+      '#bturn .ts-bust::after',
+      '#campaign-victory .btn-play-again',
+      '#campaign-defeat .btn-play-again',
+      '.chain-step.done .chain-pic::after',
+      '.help-district',
+      '#btn-help-close',
+      '.goal-siege .siege-bar i.done',
+      '.lo-brief .lo-cap b',
+      '.lo-brief .lo-cap span',
+      '.itm-n',
+      '.sci-badge.ok',
+    ];
+    const found = [...CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) => /(?<![-\w])color:\s*(#|rgba?\(\s*\d)/.test(m[2]!))
+      .map((m) => m[1]!.trim().replace(/\s+/g, ' '));
+    expect(found.sort()).toEqual(own.sort());
+  });
+
   // аудит PR #605: пари «колір і тло» одного правила CSS — не нижче, ніж у чинній, або не нижче 7 : 1
-  it('текст на тлі в одному правилі CSS — контраст не нижчий за min(чинна, 7 : 1)', () => {
+  it('текст на тлі в одному правилі CSS — контраст не нижчий за min(чинна, 7 : 1; нові теми — 4,5 : 1)', () => {
     const style = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    // кольори сенсу (Т.705): темні теми беруть їх зі спільного :root
+    const base = new Map([...sense(), ...neon]);
     let pairs = 0;
     for (const m of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const fg = /(?<![-\w])color:\s*rgb\(var\((--[\w-]+)\)\)\s*;/.exec(m[2]!)?.[1];
       const bg = /background(?:-color)?:\s*rgb\(var\((--[\w-]+)\)\)\s*;/.exec(m[2]!)?.[1];
       if (!fg || !bg) continue;
       pairs++;
-      const base = Math.min(contrast(neon.get(fg)!, neon.get(bg)!), 7);
-      for (const [id, t] of Object.entries(themes))
-        expect(contrast(t.get(fg)!, t.get(bg)!), `${id} ${m[1]!.trim()}`).toBeGreaterThanOrEqual(base - 0.01);
+      const own = contrast(base.get(fg)!, base.get(bg)!);
+      for (const [id, vars] of Object.entries({ ...dark, ...painted })) {
+        const t = new Map([...base, ...vars]);
+        const need = Math.min(own, id in dark ? 7 : 4.5); // Т.705: на світлішому тлі нових тем — 4,5 : 1 (ADR-0348)
+        expect(contrast(t.get(fg)!, t.get(bg)!), `${id} ${m[1]!.trim()}`).toBeGreaterThanOrEqual(need - 0.01);
+      }
     }
     expect(pairs).toBeGreaterThanOrEqual(9);
   });

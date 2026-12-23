@@ -22,7 +22,7 @@ export function canvasPalette(): CanvasPalette {
   return pal;
 }
 export function themeOf(p: CanvasPalette): ThemeId {
-  return p === CANVAS_PALETTES.dawn ? 'dawn' : p === CANVAS_PALETTES.brass ? 'brass' : 'neon';
+  return (Object.keys(CANVAS_PALETTES) as ThemeId[]).find((id) => CANVAS_PALETTES[id] === p) ?? 'neon';
 }
 
 // --- П6.12 (ADR-0031): піксель-арт — offscreen-канваси ---

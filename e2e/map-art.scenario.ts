@@ -7,7 +7,7 @@
 // і acceptance.scenario.ts (меню з «Журналом», два стовпчики ≤ 420 px).
 import { expect, test, type Page } from '@playwright/test';
 
-const ASSET = /(mission-objects|turret-dawn|turret-brass|geo-icons|geo-node-dawn|geo-node-brass|fighter-cards)[\w.-]*\.png/;
+const ASSET = /(mission-objects|turret-\w+|geo-icons|geo-node-\w+|fighter-cards)[\w.-]*\.png/;
 
 async function startParty(page: Page, theme: string): Promise<{ bad: string[]; seen: Set<string> }> {
   const bad: string[] = [];
@@ -35,7 +35,7 @@ async function startParty(page: Page, theme: string): Promise<{ bad: string[]; s
 
 test.describe('п39.6: мальована графіка п39.5 завантажується в усіх темах', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
-  for (const theme of ['neon', 'dawn', 'brass']) {
+  for (const theme of ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden']) {
     test(`тема ${theme}`, async ({ page }) => {
       const { bad, seen } = await startParty(page, theme);
       await expect.poll(() => seen.size, 'усі п’ять аркушів завантажено').toBeGreaterThanOrEqual(5);

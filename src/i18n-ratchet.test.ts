@@ -118,7 +118,7 @@ const EXCEPTIONS: Readonly<Record<string, { readonly why: string; readonly texts
   },
   './ui/theme.ts': {
     why: 'назви тем — довідка рішення Т.280 (кнопки — `settings.theme.<id>`)',
-    texts: ['Неон + латунь', 'Світанок', 'Латунь і пара'],
+    texts: ['Неон + латунь', 'Світанок', 'Латунь і пара', 'Полудень', 'Лагуна', 'Оранжерея'],
   },
   './ui/i18n/en/shell.ts': { why: 'назва мови — своєю мовою', texts: ['Мова · Language', 'Українська'] },
   './ui/i18n/de/shell.ts': { why: 'назва мови — своєю мовою (п56.2, ADR-0303 п. 13)', texts: ['Мова · Language', 'Українська'] },

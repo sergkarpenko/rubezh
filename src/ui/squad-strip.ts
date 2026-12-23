@@ -129,7 +129,7 @@ export function armorShieldHtml(armor: number): string {
 
 // Колір смуги HP — та сама шкала, що в ростері (hpColor у panels.ts), але яскравіша для смуги
 function hpBarColor(hp: number, maxHp: number): string {
-  return hp >= maxHp ? '#7fe2a0' : hp > maxHp / 2 ? '#f5c86a' : '#ff7a7a';
+  return hp >= maxHp ? 'rgb(var(--ok-83))' : hp > maxHp / 2 ? 'rgb(var(--gold-85))' : 'rgb(var(--bad-73))';
 }
 
 // #rrggbb → rgba(…, a): світіння вибраної картки кольору бійця

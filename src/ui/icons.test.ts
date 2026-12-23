@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { ICONS, createIcon, type IconName } from './icons';
 
 const NAMES = Object.keys(ICONS) as IconName[];
-// п28.4 (ADR-0231): ціан і бурштин — змінні палітри теми (index.html)
-const PALETTE = ['#ffffff', 'rgb(var(--accent))', '#ff2e88', 'rgb(var(--am-82))', '#7fe2a0'];
+// п28.4 (ADR-0231): ціан і бурштин — змінні палітри теми; Т.705 — і білий, пурпур, зелений (src/styles/theme.css)
+const PALETTE = ['rgb(var(--ink-100))', 'rgb(var(--accent))', 'rgb(var(--rift-66))', 'rgb(var(--am-82))', 'rgb(var(--ok-83))'];
 // Т.577 (ADR-0311): currentColor (колір тексту кнопки) — лише значки, що стоять замість підпису кнопки
 const GLYPHS: readonly string[] = [
   'clock',

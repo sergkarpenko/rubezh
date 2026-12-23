@@ -172,7 +172,7 @@ export function esc(s: string): string {
 }
 
 function hpColor(hp: number, maxHp: number): string {
-  return hp >= maxHp ? '#7fe2a0' : hp > maxHp / 2 ? '#f5c86a' : '#ff7a7a';
+  return hp >= maxHp ? 'rgb(var(--ok-83))' : hp > maxHp / 2 ? 'rgb(var(--gold-85))' : 'rgb(var(--bad-73))';
 }
 
 // кнопка — два рядки: назва і «AP · шанс»; недоступна — вимкнена, замість другого рядка причина

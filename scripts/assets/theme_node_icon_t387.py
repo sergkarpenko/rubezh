@@ -1,4 +1,4 @@
-"""п38.3 (ADR-0275, рішення 3): значок вузла геосцени в акценті теми «Світанок» і «Латунь і пара».
+"""п38.3 (ADR-0275, рішення 3): значок вузла геосцени в акценті кожної теми, крім чинної.
 
 Значок вузла — клітинка 3 аркуша assets/geo-icons.png (GEO_ICON_ORDER, src/core/render-core.ts): мальована вежа з
 ціановим кільцем біля підніжжя. Ціанові пікселі (OKLCH: відтінок 150–260°, хрома ≥ 0,04) перераховує функція
@@ -6,7 +6,7 @@ themed генератора тем п28.4 (scripts/assets/theme_palette_t283.py,
 сенсор палітри канви п31.2; альфа й решта пікселів (сірий метал, тінь) — як є. Аркуш неону не змінюється.
 
 Запуск із кореня клону (python3 з PIL):
-  python3 scripts/assets/theme_node_icon_t387.py          # записати assets/geo-node-{dawn,brass}.png (96 × 96)
+  python3 scripts/assets/theme_node_icon_t387.py          # записати assets/geo-node-<тема>.png (96 × 96)
   python3 scripts/assets/theme_node_icon_t387.py check    # код 1, якщо файли не збігаються з генератором
 """
 
@@ -41,7 +41,7 @@ def recolor(img, theme):
             rgb = (r, g, b)
             if rgb not in memo:
                 _, c, h = tp.to_oklch(rgb)
-                memo[rgb] = tp.themed(rgb, 'cy', tp.THEMES[theme]) if c >= MIN_CHROMA and HUE[0] <= h <= HUE[1] else rgb
+                memo[rgb] = tp.accented(rgb, theme) if c >= MIN_CHROMA and HUE[0] <= h <= HUE[1] else rgb
             px[x, y] = memo[rgb] + (a,)
     return out
 
@@ -50,7 +50,7 @@ def main():
     check = sys.argv[1:] == ['check']
     cell = node_cell()
     bad = 0
-    for theme in ('dawn', 'brass'):
+    for theme in (*tp.THEMES, *tp.CURVES):
         path = 'assets/geo-node-%s.png' % theme
         img = recolor(cell, theme)
         if check:

@@ -32,6 +32,9 @@ import unitAtlasUrl from '../assets/units-atlas.png';
 import missionObjectsUrl from '../assets/mission-objects.png';
 import turretDawnUrl from '../assets/turret-dawn.png';
 import turretBrassUrl from '../assets/turret-brass.png';
+import turretNoonUrl from '../assets/turret-noon.png';
+import turretLagoonUrl from '../assets/turret-lagoon.png';
+import turretGardenUrl from '../assets/turret-garden.png';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
 import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
@@ -302,23 +305,27 @@ export const MISSION_OBJECT_COL = {
 } as const;
 export type MissionObject = keyof typeof MISSION_OBJECT_COL;
 let missionObjectsImg: CanvasImageSource | null = null;
-// п39.5 (Т.395; ADR-0275 п. 3 — сенсор турелі в акценті теми): жива турель тем «Світанок» і «Латунь і пара» — кадр
-// з перефарбованими вогнями (assets/turret-{dawn,brass}.png 96 × 96, scripts/assets/theme_turret_t395.py); поки не
+// п39.5 (Т.395; ADR-0275 п. 3 — сенсор турелі в акценті теми): жива турель тем, крім чинної, — кадр
+// з перефарбованими вогнями (assets/turret-<тема>.png 96 × 96, scripts/assets/theme_turret_t395.py); поки не
 // завантажено — кадр неону з аркуша
+const TURRET_URLS: Readonly<Record<Exclude<ThemeId, 'neon'>, string>> = {
+  dawn: turretDawnUrl,
+  brass: turretBrassUrl,
+  noon: turretNoonUrl,
+  lagoon: turretLagoonUrl,
+  garden: turretGardenUrl,
+};
 const turretThemeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
 export function initMissionObjects(load: LoadMetroAsset): void {
   missionObjectsImg = null;
-  delete turretThemeImgs.dawn;
-  delete turretThemeImgs.brass;
+  for (const id of Object.keys(turretThemeImgs) as ThemeId[]) delete turretThemeImgs[id];
   load(missionObjectsUrl, (img) => {
     missionObjectsImg = img;
   });
-  load(turretDawnUrl, (img) => {
-    turretThemeImgs.dawn = img;
-  });
-  load(turretBrassUrl, (img) => {
-    turretThemeImgs.brass = img;
-  });
+  for (const [id, url] of Object.entries(TURRET_URLS) as [ThemeId, string][])
+    load(url, (img) => {
+      turretThemeImgs[id] = img;
+    });
 }
 // кадр фігури — та сама геометрія, що в бійця (unitFrameOrigin: ноги на UNIT_FEET_DY нижче центру клітинки)
 export function drawMissionObject(ctx: CanvasRenderingContext2D, obj: MissionObject, cx: number, cy: number): boolean {

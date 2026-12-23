@@ -25,7 +25,7 @@ export const outWord = (id: RegionId): string => t(`region.out.${id}`);
 // Колір довіри: висока — ціан «Рубіжу», середня — бурштин, низька — червоний (межі — третини шкали).
 // п28.4 (ADR-0231): смуга довіри в картці району (п42.3; була панель «Райони») — кольори теми (змінні src/styles/theme.css); мапа (канва) — trustColor
 export function trustCss(trust: number): string {
-  return trust >= 70 ? 'rgb(var(--accent))' : trust >= 40 ? 'rgb(var(--action))' : '#ff6b6b';
+  return trust >= 70 ? 'rgb(var(--accent))' : trust >= 40 ? 'rgb(var(--action))' : 'rgb(var(--bad-71))';
 }
 
 // п31.2 (ADR-0261 п. 2): висока й середня — кольори палітри канви теми (типово — неон, як було); низька — червона

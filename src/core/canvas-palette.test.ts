@@ -11,12 +11,19 @@ function fnv(s: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
-const THEMES: readonly ThemeId[] = ['neon', 'dawn', 'brass'];
+const THEMES: readonly ThemeId[] = ['neon', 'dawn', 'brass', 'noon', 'lagoon', 'garden'];
 const keysOf = (t: ThemeId): string[] => Object.keys(CANVAS_PALETTES[t]).sort();
 const COLOR = /^(#[0-9a-f]{6}|rgba\(\d{1,3}, ?\d{1,3}, ?\d{1,3}, ?(0|1|0\.\d+)\)|\d{1,3},\d{1,3},\d{1,3})$/;
 
 // Еталон main `ceb182c`: JSON палітри теми з ключами за абеткою.
-const GOLDEN: Record<ThemeId, string> = { neon: '6f267603', dawn: '5cd627aa', brass: '710c8b01' };
+const GOLDEN: Record<ThemeId, string> = {
+  neon: '6f267603',
+  dawn: '5cd627aa',
+  brass: '710c8b01',
+  noon: 'aa8a4ccf',
+  lagoon: '9f1866b0',
+  garden: '86f024b0',
+};
 
 describe('Т.451: палітра канви — таблиця', () => {
   it.each(THEMES)('%s — відбиток усіх кольорів', (t) => {
@@ -41,8 +48,7 @@ describe('Т.451: палітра канви — таблиця', () => {
 
   it('неон — без відтінку туману; теми — з ним; тло кадру — різне в кожній темі', () => {
     expect(CANVAS_PALETTES.neon.fogTint).toBeNull();
-    expect(CANVAS_PALETTES.dawn.fogTint).not.toBeNull();
-    expect(CANVAS_PALETTES.brass.fogTint).not.toBeNull();
-    expect(new Set(THEMES.map((t) => CANVAS_PALETTES[t].bg)).size).toBe(3);
+    for (const t of THEMES.slice(1)) expect(CANVAS_PALETTES[t].fogTint, t).not.toBeNull();
+    expect(new Set(THEMES.map((t) => CANVAS_PALETTES[t].bg)).size).toBe(6);
   });
 });

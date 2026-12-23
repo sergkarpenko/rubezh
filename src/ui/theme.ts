@@ -1,4 +1,5 @@
-// src/ui/theme.ts (п28.4, ADR-0231): теми кольору інтерфейсу — «Неон + латунь» (чинна), «Світанок», «Латунь і пара».
+// src/ui/theme.ts (п28.4, ADR-0231): теми кольору інтерфейсу — «Неон + латунь» (чинна), «Світанок», «Латунь і пара»,
+// з Т.705 (ADR-0348) — «Полудень» (світла), «Лагуна», «Оранжерея».
 // Палітра — змінні CSS у src/styles/theme.css (`:root` — чинна, `:root[data-theme='…']` — інші); модуль лише ставить
 // data-theme на <html>, просить рамку панелей своєї теми і зберігає вибір у localStorage поза сейвом (ADR-0026).
 // Картини й кадри канви (мапа міста, поле бою), портрети, картини бази й аркуші Gemini — без змін; з п31.2 (ADR-0261
@@ -10,10 +11,14 @@ import type { ThemeId } from '../core/canvas-palette';
 export type { ThemeId };
 
 /** Теми в порядку кнопок перемикача; назви — рішення власника Т.280 (ADR-0228 п. 3). */
-export const THEMES: readonly { id: ThemeId; name: string }[] = [
+export const THEMES: readonly { id: ThemeId; name: string; swatch?: readonly string[] }[] = [
   { id: 'neon', name: 'Неон + латунь' },
   { id: 'dawn', name: 'Світанок' },
   { id: 'brass', name: 'Латунь і пара' },
+  // Т.705 (ADR-0348): вибір власника «Б · три схеми»; swatch — --accent, --action, --bg теми (theme.test.ts звіряє)
+  { id: 'noon', name: 'Полудень', swatch: ['#06576b', '#8b3104', '#faeedd'] },
+  { id: 'lagoon', name: 'Лагуна', swatch: ['#8bfee5', '#fbdb67', '#07484f'] },
+  { id: 'garden', name: 'Оранжерея', swatch: ['#c9fa61', '#fec799', '#07422d'] },
 ];
 
 export const THEME_KEY = 'rubezh.settings.theme';
