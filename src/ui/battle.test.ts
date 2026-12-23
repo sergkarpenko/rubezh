@@ -1553,10 +1553,29 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       f.ui.aimCell = at(5, 8);
       expect(cols(f)).toEqual([idle(2)]);
     });
-    it('перший тап ходу зброї не піднімає — бічний кадр', () => {
+    it('перший тап ходу зброї не піднімає — бічний кадр, лише поворот у той бік', () => {
       const { f } = field([soldier(5, 8), demon('a1', 8, 5)]);
+      const mirrored = (): number => withRecCtx(() => f.battle.renderBattle()).filter((o) => o === 'scale(-1,1)').length;
+      expect(mirrored()).toBe(0);
       f.ui.selectedId = 's1';
-      f.ui.tapCell = at(5, 4);
+      f.ui.tapCell = at(2, 4);
+      expect(cols(f)).toEqual([]);
+      expect(mirrored()).toBe(1);
+    });
+    it('постріл не по ворогові (бочка) стирає пам’ять про попередню ціль', () => {
+      const { f } = field([soldier(5, 8), demon('a1', 5, 4), demon('a2', 8, 8)]);
+      const fire = (x: number, y: number, now: number): void => {
+        const shot = makeTracerAnim('player', at(5, 8), at(x, y), false);
+        shot.start = now;
+        (f.deps.anim as { now: number }).now = now;
+        f.deps.anim.active = () => shot;
+        cols(f);
+        f.deps.anim.active = () => null;
+        (f.deps.anim as { now: number }).now = now + 10_000;
+      };
+      fire(5, 4, 0);
+      expect(cols(f)).toEqual([idle(4)]);
+      fire(3, 6, 20_000);
       expect(cols(f)).toEqual([]);
     });
     it('найближчого не запам’ятовує: ближчий ворог перебирає погляд', () => {

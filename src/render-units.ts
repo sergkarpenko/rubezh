@@ -545,8 +545,7 @@ function hpBarColor(hp: number, maxHp: number): string {
 // Т.704: зброю піднято праворуч угору — там, де число HP (ствол турелі довгий — уже з першого кроку)
 const raisedRight = (u: UnitSpriteView): boolean =>
   u.figure === undefined &&
-  u.hp > 0 &&
-  (u.turret === true ? (u.aim ?? 0) >= 1 : (u.aim ?? 0) >= 2 && hasReadyPose(muzzleKey(u.side, u.kind))) &&
+  (u.turret === true ? u.hp > 0 && (u.aim ?? 0) >= 1 : (u.aim ?? 0) >= 2 && hasReadyPose(muzzleKey(u.side, u.kind))) &&
   facingSign(u.side, u.flip === true) === 1;
 
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
@@ -572,7 +571,6 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   ctx.fillRect(px, py, w, 11);
   ctx.fillStyle = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
   ctx.font = '10px monospace';
-  ctx.textAlign = 'left'; // «Оберіг» (drawWard) лишає center
   ctx.textBaseline = 'top';
   ctx.fillText(text, px + 1, py + 2);
 }
@@ -1141,6 +1139,7 @@ export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('◈' + u.ward, u.cx + WARD_R - 6, u.cy - WARD_R + 4);
+  ctx.textAlign = 'left'; // Т.704: число HP і числа шкоди після «Оберегу» вирівнювання не ставлять
 }
 
 // п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» ставиться — бульбашка виростає з третини до WARD_R і спалахує

@@ -322,8 +322,22 @@ describe('Т.704: довернуті пози', () => {
     // ствол турелі довший — уже з першого кроку; загибла ствола не піднімає
     expect(hp({ aim: 1, turret: true })).toEqual({ left: true, y: 99 });
     expect(hp({ aim: 2, turret: true, hp: 0 })).toEqual(right);
+    expect(hp({ aim: 2, hp: 0 })).toEqual({ left: true, y: 99 }); // загиблий до кадру смерті стоїть, як стояв
     initUnitAim(() => undefined); // аркуша ще немає — зброя стоячи не піднята
     expect(hp({ aim: 2 })).toEqual(right);
+  });
+  it('«Оберіг» не лишає вирівнювання по центру: число HP — у своїй плашці', () => {
+    const drawn: string[] = [];
+    const state: Record<string, unknown> = { textAlign: 'left', globalAlpha: 1 };
+    const ctx = new Proxy(state, {
+      get: (t, p) =>
+        typeof p === 'string' && p in t ? t[p] : (...args: unknown[]) => void (p === 'fillText' && drawn.push(`${args[0]} ${t.textAlign}`)),
+      set: (t, p, v) => ((t[p as string] = v), true),
+    }) as unknown as CanvasRenderingContext2D;
+    drawUnitSprite(ctx, view({ pose: undefined, ward: 3 }));
+    expect(drawn).toEqual(['◈3 center', '10 left']);
+    drawUnitSprite(ctx, view({ ward: 3 })); // у пострілі числа HP немає, а стан однаково чистий
+    expect(state.textAlign).toBe('left');
   });
   it('турель: дуло повертається навколо кріплення ствола, довжина та сама; збоку — точка, як була', () => {
     expect(turretMuzzle(false, 120, 120)).toEqual({ x: 146, y: 114 });
