@@ -5,7 +5,7 @@
 
 import type { GameState, Vec2 } from '../core/combat';
 import { el } from './dom';
-import { centerView, clampView, isZoomed, wholeView, type FieldView, type ViewLimits } from './field-zoom';
+import { centerView, clampView, isZoomed, keptSlack, wholeView, type FieldView, type ViewLimits } from './field-zoom';
 import { BCELL } from './grid';
 import { t } from './i18n';
 
@@ -14,14 +14,15 @@ export const LOW_QUERY = '(max-height: 480px) and (orientation: landscape)';
 const KEY = 'rubezh.settings.fullBattle'; // '1' / '0' поза сейвом; у низькому альбомі — свій ключ із «Low»
 const GAP = 6; // px між панелями і краєм мапи
 const DENSITY_MAX = 2; // px буфера на CSS px: малюнки — 48–96 px на клітинку, більша щільність лише повільніша
+const CORNER = 56; // px: кнопка «Усе поле» 44 із проміжками — на стільки нижче сходить верхній край збільшеної мапи
 const START_MAX = 1.5; // найбільший масштаб — не менший за 1,5 масштабу початку (телефон боком: 48 → 72 px)
 
 export interface FullBattle {
   on(): boolean;
-  sync(inBattle: boolean): void; // клас на body і напис кнопки
+  sync(inBattle: boolean): void; // клас на body, напис і місце кнопки
 }
 
-export function createFullBattle(deps: { onChange(): void }): FullBattle {
+export function createFullBattle(deps: { onChange(): void; say(text: string): void }): FullBattle {
   const media = typeof window.matchMedia === 'function' ? window.matchMedia(LOW_QUERY) : null;
   const btn = el<HTMLButtonElement>('btn-bfull');
   const home = btn.parentElement!;
@@ -47,6 +48,17 @@ export function createFullBattle(deps: { onChange(): void }): FullBattle {
     }
     deps.onChange();
   };
+  // телефон: плитки без підписів — причину вимкненої (ADR-0066 п. 4) каже тап по ній: вона дотику не ловить, ловить смуга
+  const bar = el('btoolbar');
+  bar.addEventListener('click', (ev) => {
+    if (ev.target !== bar) return;
+    const tile = [...bar.querySelectorAll<HTMLButtonElement>('button:disabled')].find((b) => {
+      const r = b.getBoundingClientRect();
+      return ev.clientX >= r.left && ev.clientX < r.right && ev.clientY >= r.top && ev.clientY < r.bottom;
+    });
+    const why = tile?.querySelector('.tb-why')?.textContent;
+    if (tile !== undefined && why && !el<HTMLButtonElement>('btn-end').disabled) deps.say(`${tile.getAttribute('aria-label')}: ${why}`);
+  });
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- старий Safari (iOS < 14) не має addEventListener у MediaQueryList
   media?.addEventListener?.('change', () => deps.onChange());
   return {
@@ -57,14 +69,12 @@ export function createFullBattle(deps: { onChange(): void }): FullBattle {
       const name = t(full ? 'shell.fullOff' : 'shell.fullOn');
       btn.title = name;
       btn.setAttribute('aria-label', name);
-      btn.setAttribute('aria-pressed', String(full));
-      // звичайний вигляд низького альбому: стрічка бою — колонка до 105 px (#1158), місце є лише в шапці — біля «Меню»
-      const head = inBattle && !full && low();
-      if (head !== (btn.parentElement !== home)) {
-        if (head) el('btn-menu').before(btn);
-        else home.append(btn);
-        if (inBattle) btn.focus({ preventScroll: true });
-      }
+      // звичайний вигляд низького альбому: стрічка бою — колонка до 105 px (#1158), місце є лише між плитками дій
+      const place = inBattle && !full && low() ? bar : home;
+      if (btn.parentElement === place) return;
+      const focused = document.activeElement === btn;
+      place.append(btn);
+      if (focused) btn.focus({ preventScroll: true });
     },
   };
 }
@@ -72,9 +82,14 @@ export function createFullBattle(deps: { onChange(): void }): FullBattle {
 // межі виду для вікна w × h CSS px: «усе поле» — уся мапа між панелями, початок — мапа на все вікно
 export function fullLimits(w: number, h: number, density: number, map: ViewLimits['map'], pad: ViewLimits['pad']): ViewLimits {
   const p = { left: pad.left * density, top: pad.top * density, right: pad.right * density, bottom: pad.bottom * density };
-  const min = Math.min((w * density - p.left - p.right) / map.width, (h * density - p.top - p.bottom) / map.height);
+  const [fw, fh] = [w * density - p.left - p.right, h * density - p.top - p.bottom]; // вільне місце
+  const corner = CORNER * density;
+  const fit = Math.min(fw / map.width, fh / map.height);
+  // «Усе поле» на майже квадратному вільному місці (iPad 768 × 1024): кнопка накрила б кут мапи — мапа стає під нею
+  const sink = fw - map.width * fit < 2 * corner && fh - map.height * fit < 2 * corner ? corner : 0;
+  const min = Math.max(0.05, Math.min(fit, (fh - sink) / map.height));
   const start = Math.max(min, (w * density) / map.width, (h * density) / map.height);
-  return { min, start, max: Math.max(min * 2.5, start * START_MAX), map, pad: p };
+  return { min, start, max: Math.max(min * 2.5, start * START_MAX), map, pad: p, corner, sink };
 }
 
 // смуги панелей від країв поля, CSS px: угорі — стрічка бою й загін, унизу — дії, з боків — виріз телефона
@@ -116,7 +131,7 @@ export function fitFullBattle(cv: HTMLCanvasElement, ui: FullField): boolean {
     const at = startPoint(st, ui.selectedId);
     ui.view = centerView(next.start, at.x, at.y, w, h, next);
   } else if (!isZoomed(ui.view, old)) ui.view = wholeView(w, h, next);
-  else if (same) ui.view = clampView(ui.view, w, h, next);
+  else if (same) ui.view = clampView(ui.view, w, h, next, keptSlack(ui.view, old));
   else {
     const v = ui.view;
     const x = (v.ox + (old.pad.left + cv.width - old.pad.right) / 2) / v.s;

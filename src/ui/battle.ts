@@ -1050,7 +1050,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (b === null) return;
     const whole = !isZoomed(ui.view, ui.limits);
     b.hidden = whole && ui.limits === undefined; // ADR-0346: на весь екран кнопка й повертає масштаб
-    b.setAttribute('aria-pressed', String(whole));
+    if (ui.limits === undefined) b.removeAttribute('aria-pressed');
+    else b.setAttribute('aria-pressed', String(whole));
     if (b.hidden) return;
     const field = openField(cv, ui.limits);
     b.style.left = field.left + field.width - b.offsetWidth - 6 + 'px';

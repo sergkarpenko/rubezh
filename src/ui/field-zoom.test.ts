@@ -526,10 +526,26 @@ describe('Т.703: межі виду на весь екран', () => {
     max: 2.5,
     map: { width: 960, height: 960 },
     pad: { left: 0, top: 100, right: 0, bottom: 120 },
+    corner: 50,
+    sink: 0,
   };
   it('край мапи відсувається з-під панелей, далі — стоп', () => {
     const s = lim.start; // мапа — 1600 px
     expect(clampView({ s, ox: -500, oy: -500 }, VW, VH, lim)).toEqual({ s, ox: 0, oy: -100 });
+    // палець — ще на 50: кут з-під «Усього поля»; вид сам не сходить нижче, а запас від пальця не відбирає
+    const pulled = panView({ s, ox: 0, oy: 0 }, 0, 900, VW, VH, lim);
+    expect(pulled).toEqual({ s, ox: 0, oy: -150 });
+    expect(followPoint(pulled, 480, 100, 48, VW, VH, lim).oy).toBe(-150);
+    expect(followPoint({ s, ox: 0, oy: 0 }, 480, 0, 96, VW, VH, lim).oy).toBe(-100);
+    expect(centerView(s, 480, 0, VW, VH, lim).oy).toBe(-100);
+    // «усе поле» палець не зсуває; трохи більше за нього — запас ще малий
+    expect(panView(wholeView(VW, VH, lim), 0, 900, VW, VH, lim)).toEqual(wholeView(VW, VH, lim));
+    expect(panView({ s: lim.min * 1.02, ox: 0, oy: 0 }, 0, 900, VW, VH, lim).oy).toBeCloseTo(-110);
+    // кнопка накрила б кут — «усе поле» стоїть нижче за неї
+    expect(wholeView(VW, VH, { ...lim, min: 730 / 960, sink: 50 }).oy).toBeCloseTo(-150);
+    const small = { ...lim, map: { width: 960, height: 300 } }; // мапа нижча за вільне місце — посередині чи нижче кнопки
+    expect(panView({ s: 1, ox: 0, oy: 900 }, 0, 0, VW, VH, small).oy).toBeCloseTo((-100 + 300 - 1000 + 120) / 2);
+    expect(panView({ s: 2.5, ox: 0, oy: -900 }, 0, 0, VW, VH, small).oy).toBeCloseTo(-150);
     const low = clampView({ s, ox: 500, oy: 5000 }, VW, VH, lim);
     expect(low.ox).toBeCloseTo(0);
     expect(low.oy).toBeCloseTo(1600 - 1000 + 120); // низ мапи — над діями

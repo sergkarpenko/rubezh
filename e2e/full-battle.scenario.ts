@@ -56,26 +56,36 @@ for (const [width, height, inset] of [
         .filter((e) => {
           const r = e.getBoundingClientRect();
           const inside = r.left >= 0 && r.top >= strip && r.right <= innerWidth && r.bottom <= innerHeight;
-          return !inside || !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !inside || !(e.contains(top) || (e.matches(':disabled') && top?.id === 'btoolbar')); // вимкнена плитка телефона
         })
         .map((e) => e.id || e.dataset.unit);
     });
     expect(bad, 'за вікном, під рядком стану чи накриті').toEqual([]);
 
-    // палець тягне поле: перший і останній ряди клітинок виходять з-під панелей
+    // палець тягне поле: кожен кут мапи цілою клітинкою виходить з-під панелей і кнопки «Усе поле»
     const mid = { x: width / 2, y: height / 2 };
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }): Promise<unknown> =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p === undefined ? [] : [p] });
-    for (const [dir, cell] of [
-      [1, [0, 0]],
-      [-1, [19, 19]],
+    for (const [dx, dy, x, y] of [
+      [1, 1, 0, 0],
+      [-1, -1, 19, 19],
+      [1, -1, 0, 19],
+      [-1, 1, 19, 0],
     ] as const) {
       for (let i = 0; i < 6; i++) {
-        await touch('touchStart', { x: mid.x - dir * 150, y: mid.y - dir * 150 });
-        for (const k of [-75, 0, 75, 150]) await touch('touchMove', { x: mid.x + dir * k, y: mid.y + dir * k });
+        await touch('touchStart', { x: mid.x - dx * 150, y: mid.y - dy * 150 });
+        for (const k of [-75, 0, 75, 150]) await touch('touchMove', { x: mid.x + dx * k, y: mid.y + dy * k });
         await touch('touchEnd');
       }
-      expect(await onField(page, await cellPoint(page, cell[0], cell[1])), `крайня клітинка ${cell.join(',')} — поза панелями`).toBe(true);
+      for (const [a, b] of [
+        [0, 0],
+        [-0.45, -0.45],
+        [0.45, -0.45],
+        [-0.45, 0.45],
+        [0.45, 0.45],
+      ] as const)
+        expect(await onField(page, await cellPoint(page, x + a, y + b)), `клітинка ${x},${y} (${a}, ${b}) — поза панелями`).toBe(true);
     }
 
     // «Усе поле» — вся мапа між панелями; ще тап — назад
@@ -91,6 +101,16 @@ for (const [width, height, inset] of [
       expect(await onField(page, await cellPoint(page, cell[0], cell[1])), `«Усе поле»: клітинка ${cell.join(',')}`).toBe(true);
     await fit.tap();
     await expect(fit).toHaveAttribute('aria-pressed', 'false');
+
+    // телефон: плитки без підписів — причину вимкненої каже тап по ній
+    const off = page.locator('#btoolbar button:disabled:has(.tb-why)').first();
+    if (width < 600) {
+      await page.locator('#bsquad .sq-card').first().tap();
+      const why = (await off.locator('.tb-why').textContent({ timeout: 5000 }))!;
+      const r = (await off.boundingBox())!;
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+      await expect(page.locator('#binfo')).toHaveText(`${await off.getAttribute('aria-label')}: ${why}`);
+    }
 
     // хід демонів: смуга — між загоном і діями
     await page.locator('#btn-end').tap();
@@ -111,3 +131,62 @@ for (const [width, height, inset] of [
     await context.close();
   });
 }
+
+test('Т.703: «Авто» — поле їде до дії; посунув пальцем — до кінця ходу стоїть', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+  });
+  await page.goto('./');
+  if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').tap();
+  await page.locator('#btn-start-scenarios').tap();
+  await page.locator('.scenario-item[data-scenario="kinds"]').tap();
+  await page.locator('#ops button.mission').first().dispatchEvent('click');
+  await page.locator('#btn-deploy').tap();
+  await expect(page.locator('body')).toHaveClass(/battle-full/);
+  // звичайний вигляд телефона боком: кнопка назад — остання плитка дій, усі плитки у вікні й ≥ 44 px
+  await page.locator('#btn-bfull').tap();
+  await expect(page.locator('body')).not.toHaveClass(/battle-full/);
+  const tiles = await page.locator('#btoolbar > button:visible').evaluateAll((all) =>
+    all.map((b) => {
+      const r = b.getBoundingClientRect();
+      return { id: b.id, ok: r.height >= 44 && r.width >= 44 && r.top >= 0 && r.bottom <= innerHeight };
+    })
+  );
+  expect(tiles.at(-1)?.id).toBe('btn-bfull');
+  expect(tiles.filter((x) => !x.ok)).toEqual([]);
+  await page.locator('#btn-bfull').tap();
+  await expect(page.locator('body')).toHaveClass(/battle-full/);
+  // вид і номер ходу щокадру: номер — з плашки стрічки
+  await page.evaluate(() => {
+    const seen: [string, string][] = [];
+    (window as unknown as { __seen: typeof seen }).__seen = seen;
+    const frame = (): void => {
+      const turn = /\d+/.exec(document.getElementById('bctx-move')!.textContent)?.[0] ?? '';
+      seen.push([turn, document.getElementById('battle')!.dataset.view!]);
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  const views = (turn: string): Promise<string[]> =>
+    page.evaluate(
+      (t) => [...new Set((window as unknown as { __seen: [string, string][] }).__seen.filter((x) => x[0] === t).map((x) => x[1]))],
+      turn
+    );
+  const cdp = await context.newCDPSession(page);
+  // далеко від загону: без тримання перша ж дія «Авто» повела б поле назад
+  for (let i = 0; i < 4; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 600, y: 120 }] });
+    for (const k of [40, 90, 150])
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 600 - 2 * k, y: 120 + k }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  const held = await page.locator('#battle').getAttribute('data-view');
+  await page.evaluate(() => ((window as unknown as { __seen: unknown[] }).__seen.length = 0));
+  await page.locator('#btn-auto-battle').tap();
+  await expect.poll(async () => (await views('2')).length + (await views('3')).length, { timeout: 60_000 }).toBeGreaterThan(1);
+  expect(await views('1'), 'хід, у якому поле посунули, — стоїть').toEqual([held]);
+  await context.close();
+});

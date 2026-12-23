@@ -43,7 +43,7 @@ import {
 } from '../core/render-core';
 import { RELAY_COLOR, WEB_COLOR } from '../render-units';
 import { BCELL } from './grid';
-import { toggleWhole } from './full-battle';
+import { openField, toggleWhole } from './full-battle';
 import { missionSceneUrl } from './mission-scene';
 import {
   battleDemons,
@@ -2362,7 +2362,10 @@ describe('Т.703: бій на весь екран', () => {
     f.deps.autoBusy = () => true;
     f.battle.renderBattle();
     expect(f.ui.view.oy).toBeGreaterThan(at.oy);
-    expect((17.5 * BCELL * f.ui.view.s - f.ui.view.oy) / 300).toBeLessThan(1);
+    const { s, ox, oy } = f.ui.view;
+    const { left, top, width, height } = openField(document.getElementById('battle') as HTMLCanvasElement, f.ui.limits);
+    const [x, y] = [17.5 * BCELL * s - ox - left, 17.5 * BCELL * s - oy - top]; // ціль — у вільному місці між панелями
+    expect(Math.min(x, y, width - x, height - y)).toBeGreaterThan(0);
   });
 
   it('посунув гравець — до кінця ходу вид стоїть, з наступного — знову їде; «Усе поле» — стоїть', () => {

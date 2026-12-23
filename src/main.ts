@@ -1285,6 +1285,7 @@ if (typeof document !== 'undefined') {
       renderAll();
       if (ui.limits === undefined) keepBattleInView(window, true); // звичайний вигляд — знову в полі зору
     },
+    say: battle.binfo,
   });
   app.stopBanner = createStopBanner({ openJournal: () => app.logBadge?.setOpen(true) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —

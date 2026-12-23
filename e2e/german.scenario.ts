@@ -39,6 +39,8 @@ const REASONS_BY_TILE: Record<string, string[]> = Object.fromEntries(Object.entr
 // кожна причина — у підписі своєї плитки тулбара: підпис у межах плитки, висота плитки та сама
 async function checkReasons(page: Page): Promise<void> {
   for (const [id, r] of Object.entries(REASONS_BY_TILE)) expect(r.length, `німецькі причини плитки ${id}`).toBeGreaterThan(0);
+  // Т.703 (ADR-0346): телефон боком відкриває бій на весь екран, плитки там без підписів — підписи звичайного вигляду
+  if (await page.evaluate(() => document.body.classList.contains('battle-full'))) await page.locator('#btn-bfull').click();
   const bad = await page.evaluate((byTile) => {
     const out: string[] = [];
     for (const [id, reasons] of Object.entries(byTile)) {

@@ -9,9 +9,14 @@
 #btn-bfull .glyph {
   display: flex; /* без рядкового проміжку під значком — він посередині кнопки */
 }
-#btn-bfull[aria-pressed='false'] [data-glyph='fullOff'],
-#btn-bfull[aria-pressed='true'] [data-glyph='fullOn'] {
+body:not(.battle-full) #btn-bfull [data-glyph='fullOff'],
+body.battle-full #btn-bfull [data-glyph='fullOn'] {
   display: none;
+}
+/* звичайний вигляд низького альбому: кнопка — остання плитка дій (у стрічці бою місця немає, #1158) */
+#layout.in-battle #btoolbar #btn-bfull {
+  display: inline-flex;
+  justify-content: center;
 }
 /* планшет стоячи: праворуч у рядку плашок; рядок не вищає (низ тулбара — пороги «п31.4», responsive.css) */
 @media (min-width: 600px) and (orientation: portrait) {
@@ -50,7 +55,8 @@ body.battle-full #layout.in-battle #bctx::after {
   display: none;
 }
 /* панелі — рядами поверх поля: плашки, загін, кнопки; контейнери розчинено (display: contents), поле — під ними на все
-   вікно. Поля — виріз телефона й рядок стану. Панель ловить дотик лише елементами: проміжки — поле */
+   вікно. Поля — виріз телефона й рядок стану. Панель ловить дотик лише елементами: проміжки — поле
+   (на телефоні смуга дій — уся, нижче) */
 body.battle-full #layout.in-battle #battle-panel {
   position: fixed;
   inset: 0;
@@ -202,6 +208,9 @@ body.battle-full #bfit[aria-pressed='true'] {
 body.battle-full #battle-stage:has(#bresult > *):not(:has(#bresult.r-wait)) #btoolbar {
   visibility: hidden;
 }
+body.battle-full #battle-stage:has(#bresult > *):not(:has(#bresult.r-wait)) ~ #binfo {
+  visibility: hidden;
+}
 body.battle-full #bresult {
   max-height: calc(100% - var(--bf-top, 0px) - 16px);
   overflow-y: auto;
@@ -302,6 +311,13 @@ body.battle-full #tut-card.top {
     height: 46px;
     padding: 0 0 2px;
   }
+  /* причину вимкненої плитки каже тап: його ловить смуга дій (src/ui/full-battle.ts) */
+  body.battle-full #layout.in-battle #btoolbar {
+    pointer-events: auto;
+  }
+  body.battle-full #layout.in-battle #btoolbar button:disabled {
+    pointer-events: none;
+  }
   body.battle-full #layout.in-battle #btoolbar .tb-cap,
   body.battle-full #layout.in-battle #binfo.bi-idle {
     display: none;
@@ -341,7 +357,7 @@ body.battle-full #tut-card.top {
     padding-top: calc(4px + var(--safe-top, 0px));
   }
   body.battle-full #layout.in-battle #bsquad {
-    flex: 0 1 auto;
+    flex: 0 0 auto; /* один ряд: у хід демонів плашка ходу довша — стискається вона */
     order: 0;
     justify-content: flex-start;
     gap: 2px;

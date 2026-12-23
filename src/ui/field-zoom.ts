@@ -35,6 +35,8 @@ export interface ViewLimits {
   start: number;
   map: Size;
   pad: { left: number; top: number; right: number; bottom: number };
+  corner: number; // px буфера: палець тягне збільшене поле вниз ще на стільки — кут мапи виходить з-під «Усього поля»
+  sink: number; // px буфера: на стільки нижче стоїть «усе поле», коли інакше кнопка накрила б кут мапи (0 — не накриває)
 }
 const NO_PAD = { left: 0, top: 0, right: 0, bottom: 0 };
 const mapLimits = (w: number, h: number): ViewLimits => ({
@@ -43,6 +45,8 @@ const mapLimits = (w: number, h: number): ViewLimits => ({
   start: ZOOM_MAX,
   map: { width: w, height: h },
   pad: NO_PAD,
+  corner: 0,
+  sink: 0,
 });
 
 export function isZoomed(v: FieldView, lim?: ViewLimits): boolean {
@@ -55,17 +59,27 @@ export function wholeView(w: number, h: number, lim?: ViewLimits): FieldView {
 }
 
 // межі: масштаб min…max, зсув — щоб поле не відставало від краю канви (на весь екран — від краю панелей); мапа, вужча
-// за вільне місце, — посередині нього
-export function clampView(v: FieldView, w: number, h: number, lim: ViewLimits = mapLimits(w, h)): FieldView {
+// за вільне місце, — посередині нього; slack — на скільки px верхній край може бути нижче панелей (лише за пальцем)
+export function clampView(v: FieldView, w: number, h: number, lim: ViewLimits = mapLimits(w, h), slack = 0): FieldView {
   const s = Math.min(lim.max, Math.max(lim.min, Number.isFinite(v.s) ? v.s : lim.min));
-  const clamp = (o: number, lo: number, hi: number): number =>
-    lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, Number.isFinite(o) ? o : 0));
+  const clamp = (o: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Number.isFinite(o) ? o : 0));
+  const range = (lo: number, hi: number): [number, number] => (lo > hi ? [(lo + hi) / 2, (lo + hi) / 2] : [lo, hi]);
   const { map, pad } = lim;
-  return {
-    s,
-    ox: clamp(v.ox, 0 - pad.left, map.width * s - w + pad.right),
-    oy: clamp(v.oy, 0 - pad.top, map.height * s - h + pad.bottom),
-  };
+  const padTop = pad.top + (s > lim.min ? 0 : lim.sink);
+  const [left, right] = range(0 - pad.left, map.width * s - w + pad.right);
+  const [top, bottom] = range(0 - padTop, map.height * s - h + pad.bottom);
+  return { s, ox: clamp(v.ox, left, right), oy: clamp(v.oy, Math.min(top, 0 - padTop - slack), bottom) };
+}
+
+// палець: від «усього поля» запас угорі росте разом із масштабом (+10 % — увесь), щоб щипок назад не смикав мапу
+function fingerSlack(s: number, lim?: ViewLimits): number {
+  if (lim === undefined) return 0;
+  return lim.sink > 0 && s > lim.min ? lim.corner : lim.corner * Math.min(1, Math.max(0, (s / lim.min - 1) * 10));
+}
+
+// вид сам нижче не сходить, але й запас, який лишив палець, не відбирає
+export function keptSlack(v: FieldView, lim?: ViewLimits): number {
+  return lim === undefined ? 0 : Math.min(lim.corner, Math.max(0, 0 - lim.pad.top - v.oy));
 }
 
 // точка вікна (CSS px) → точка буфера канви (без виду)
@@ -91,7 +105,7 @@ export function zoomAt(v: FieldView, s: number, bx: number, by: number, w: numbe
 
 // перетягування одним пальцем: зсув у px буфера (палець праворуч — поле праворуч)
 export function panView(v: FieldView, dx: number, dy: number, w: number, h: number, lim?: ViewLimits): FieldView {
-  return clampView({ s: v.s, ox: v.ox - dx, oy: v.oy - dy }, w, h, lim);
+  return clampView({ s: v.s, ox: v.ox - dx, oy: v.oy - dy }, w, h, lim, fingerSlack(v.s, lim));
 }
 
 // щипок: вид на початку жесту v0, середина пальців тоді mid0 і зараз mid (px буфера), ratio — відстань зараз / тоді;
@@ -108,7 +122,7 @@ export function pinchView(
   const s = Math.min(lim?.max ?? ZOOM_MAX, Math.max(lim?.min ?? 1, v0.s * ratio));
   const wx = (mid0.x + v0.ox) / v0.s;
   const wy = (mid0.y + v0.oy) / v0.s;
-  return clampView({ s, ox: wx * s - mid.x, oy: wy * s - mid.y }, w, h, lim);
+  return clampView({ s, ox: wx * s - mid.x, oy: wy * s - mid.y }, w, h, lim, fingerSlack(s, lim));
 }
 
 // колесо: відношення масштабу для щипка (pinchView) за прокруткою; deltaMode 1 — рядки, 2 — сторінки
@@ -145,7 +159,13 @@ export function revealCell(v: FieldView, at: Vec2, cell: number, w: number, h: n
   // краї клітинки з запасом пів клітинки в буфері світу
   const fit = (o: number, a: number, size: number, before: number, after: number): number =>
     fitSpan(o, (a - 0.5) * cell * v.s, (a + 1.5) * cell * v.s, size, before, after);
-  return clampView({ s: v.s, ox: fit(v.ox, at.x, w, pad.left, pad.right), oy: fit(v.oy, at.y, h, pad.top, pad.bottom) }, w, h, lim);
+  return clampView(
+    { s: v.s, ox: fit(v.ox, at.x, w, pad.left, pad.right), oy: fit(v.oy, at.y, h, pad.top, pad.bottom) },
+    w,
+    h,
+    lim,
+    keptSlack(v, lim)
+  );
 }
 
 // п41.5 (ADR-0279, UX 2; 235 (д)): камера за своїм бійцем — точка світу (wx, wy; px буфера при масштабі 1,
@@ -159,7 +179,13 @@ export function followPoint(v: FieldView, wx: number, wy: number, margin: number
     const m = Math.min(margin * v.s, (size - before - after) / 2); // запас не більший за пів виду: точка завжди в полі зору
     return fitSpan(o, a * v.s - m, a * v.s + m, size, before, after);
   };
-  return clampView({ s: v.s, ox: fit(v.ox, wx, w, pad.left, pad.right), oy: fit(v.oy, wy, h, pad.top, pad.bottom) }, w, h, lim);
+  return clampView(
+    { s: v.s, ox: fit(v.ox, wx, w, pad.left, pad.right), oy: fit(v.oy, wy, h, pad.top, pad.bottom) },
+    w,
+    h,
+    lim,
+    keptSlack(v, lim)
+  );
 }
 
 // п41.5 (ADR-0279, UX 3; 235 (а)): видима частина світу (px буфера при масштабі 1) — межі для плашок «N AP» і шансу

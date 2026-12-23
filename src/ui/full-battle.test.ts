@@ -9,9 +9,11 @@ import { LOW_QUERY, createFullBattle, fitFullBattle, fullLimits, openField, togg
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
+const say = vi.fn();
 let low = false;
 let turn: (() => void) | null = null;
 beforeEach(() => {
+  say.mockClear();
   localStorage.clear();
   document.body.innerHTML = BODY;
   document.body.className = '';
@@ -30,7 +32,7 @@ beforeEach(() => {
 describe('Т.703: чи бій на весь екран', () => {
   it('типово — лише в низькому альбомі; кнопка — туди й назад; вибір живе після перезавантаження, окремо для альбому', () => {
     const onChange = vi.fn();
-    const full = createFullBattle({ onChange });
+    const full = createFullBattle({ onChange, say });
     expect(full.on()).toBe(false);
     $('btn-bfull').click();
     expect(full.on()).toBe(true);
@@ -41,7 +43,7 @@ describe('Т.703: чи бій на весь екран', () => {
     expect(full.on()).toBe(true);
     $('btn-bfull').click();
     expect(full.on()).toBe(false); // альбом — свій вибір
-    const again = createFullBattle({ onChange });
+    const again = createFullBattle({ onChange, say });
     expect(again.on()).toBe(false);
     low = false;
     expect(again.on()).toBe(true);
@@ -49,25 +51,45 @@ describe('Т.703: чи бій на весь екран', () => {
 
   it('клас на body — лише в бою; назва й стан кнопки — за режимом', () => {
     low = true;
-    const full = createFullBattle({ onChange: () => {} });
+    const full = createFullBattle({ onChange: () => {}, say });
     full.sync(false);
     expect(document.body.classList.contains('battle-full')).toBe(false);
     full.sync(true);
     expect(document.body.classList.contains('battle-full')).toBe(true);
     expect($('btn-bfull').title).toBe('Звичайний вигляд');
-    expect($('btn-bfull').getAttribute('aria-pressed')).toBe('true');
     $('btn-bfull').click();
     full.sync(true);
     expect(document.body.classList.contains('battle-full')).toBe(false);
     expect($('btn-bfull').getAttribute('aria-label')).toBe('На весь екран');
-    // низький альбом, звичайний вигляд — у шапці біля «Меню»; на весь екран, на іншому вікні й поза боєм — у стрічці
-    expect($('btn-bfull').nextElementSibling?.id).toBe('btn-menu');
+    // низький альбом, звичайний вигляд — остання плитка дій; на весь екран, на іншому вікні й поза боєм — у стрічці
+    expect($('btoolbar').lastElementChild?.id).toBe('btn-bfull');
+    expect(document.activeElement).not.toBe($('btn-bfull')); // фокус сам не переходить
+    $('btn-bfull').focus();
     low = false;
     full.sync(true);
     expect($('btn-bfull').parentElement?.id).toBe('bctx');
+    expect(document.activeElement).toBe($('btn-bfull')); // був на кнопці — лишився
     low = true;
     full.sync(false);
     expect($('btn-bfull').parentElement?.id).toBe('bctx');
+  });
+
+  it('тап по вимкненій плитці (дотик ловить смуга дій) — її причина; повз плитку чи без причини — мовчить', () => {
+    createFullBattle({ onChange: () => {}, say });
+    const bar = $('btoolbar');
+    bar.innerHTML =
+      '<button disabled aria-label="Граната"><span class="tb-cap tb-why">без гранат</span></button><button disabled aria-label="Дозор"><span class="tb-cap">Дозор</span></button><button id="btn-end"></button>';
+    const end = (): HTMLButtonElement => $('btn-end') as HTMLButtonElement;
+    [...bar.children].forEach((b, i) => (b.getBoundingClientRect = () => new DOMRect(i * 50, 0, 50, 46)));
+    const tap = (clientX: number): boolean => bar.dispatchEvent(new MouseEvent('click', { clientX, clientY: 20 }));
+    tap(70);
+    tap(120);
+    expect(say).not.toHaveBeenCalled();
+    tap(20);
+    expect(say.mock.calls).toEqual([['Граната: без гранат']]);
+    end().disabled = true; // хід демонів чи «Авто» — рядок підказки їхній
+    tap(20);
+    expect(say).toHaveBeenCalledTimes(1);
   });
 
   it('сховища немає (приватний режим) — вибір діє до перезавантаження', () => {
@@ -77,7 +99,7 @@ describe('Т.703: чи бій на весь екран', () => {
     const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('denied');
     });
-    const full = createFullBattle({ onChange: () => {} });
+    const full = createFullBattle({ onChange: () => {}, say });
     $('btn-bfull').click();
     expect(full.on()).toBe(true);
     get.mockRestore();
@@ -93,8 +115,13 @@ describe('Т.703: межі й початок виду', () => {
     expect(l.min).toBeCloseTo(((834 - 130) * 2) / 960);
     expect(l.start).toBeCloseTo((1194 * 2) / 960);
     expect(l.max).toBeCloseTo(l.start * 1.5);
+    expect([l.corner, l.sink]).toEqual([112, 0]);
+    const square = fullLimits(768, 900, 1, MAP, PAD); // вільно 752 × 770: кнопка накрила б кут — мапа під нею
+    expect(square.sink).toBe(56);
+    expect(square.min).toBeCloseTo((770 - 56) / 960);
+    expect(fullLimits(100, 100, 1, MAP, PAD).min).toBeGreaterThan(0); // панелі вищі за вікно
     expect(l.pad).toEqual({ left: 16, top: 120, right: 16, bottom: 140 });
-    expect(fullLimits(500, 500, 1, MAP, { left: 0, top: 0, right: 0, bottom: 0 }).max).toBeCloseTo((500 / 960) * 2.5);
+    expect(fullLimits(700, 500, 1, MAP, { left: 0, top: 0, right: 0, bottom: 0 }).max).toBeCloseTo((500 / 960) * 2.5);
   });
 
   function field(): { cv: HTMLCanvasElement; ui: FullField; st: GameState; size(w: number, h: number): void } {
