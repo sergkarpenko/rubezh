@@ -6,13 +6,16 @@
   align-items: center;
   justify-content: center;
 }
+#btn-bfull .glyph {
+  display: flex; /* без рядкового проміжку під значком — він посередині кнопки */
+}
 #btn-bfull[aria-pressed='false'] [data-glyph='fullOff'],
 #btn-bfull[aria-pressed='true'] [data-glyph='fullOn'] {
   display: none;
 }
 /* планшет стоячи: праворуч у рядку плашок; рядок не вищає (низ тулбара — пороги «п31.4», responsive.css) */
 @media (min-width: 600px) and (orientation: portrait) {
-  #bctx #btn-bfull {
+  body:not(.battle-full) #bctx #btn-bfull {
     margin: -8px 0 -8px auto;
   }
 }
@@ -21,6 +24,7 @@
   #layout.in-battle #bctx {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
   #layout.in-battle #bctx > * {
     grid-column: 1 / -1;
@@ -28,7 +32,7 @@
   #layout.in-battle #bctx > #bctx-move {
     grid-column: 1;
   }
-  #layout.in-battle #bctx > #btn-bfull {
+  body:not(.battle-full) #layout.in-battle #bctx > #btn-bfull {
     grid-column: 2;
     grid-row: 2;
     margin: -6px 0; /* на дотику — 44 px: стрічка не вищає (#1158) */
