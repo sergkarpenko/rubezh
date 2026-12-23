@@ -166,12 +166,12 @@ export function initDistrictFloors(load: LoadMetroAsset): void {
 export function isDistrictTilesReady(): boolean {
   return districtTilesImg !== null;
 }
-// Т.702 (ADR-0344 п. 8): сила дня поля — 0, поки немає всіх денних картин району: без однієї з них кадр цілком нічний,
+// Т.702 (ADR-0344 п. 8): сила дня поля — 0, поки немає всіх картин району, нічних і денних: без однієї з них кадр цілком нічний,
 // а не нічна підлога з денними тайлами, тінями й підкладками ліній.
 export function districtDay(district: RegionId | undefined, day: number): number {
-  const ready =
-    district !== undefined && isMetroTerrainReady() && districtTilesDayImg !== null && districtFloorDayImg[district] !== undefined;
-  return ready ? day : 0;
+  if (district === undefined || !isMetroTerrainReady()) return 0;
+  const pictures = [districtTilesImg, districtTilesDayImg, districtFloorImg[district], districtFloorDayImg[district]];
+  return pictures.every((img) => img !== null && img !== undefined) ? day : 0;
 }
 // п30.9 (ADR-0254; рішення власника «Пурпурова пустка»): «той бік» — вилазки й фінал третьої мети. Атлас
 // assets/beyond-tiles.png 240 × 48 у стовпцях атласа районів (BEYOND_TILE_COL: стіна-кристали, три низькі перешкоди,

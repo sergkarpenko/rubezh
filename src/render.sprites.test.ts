@@ -2191,6 +2191,11 @@ describe('п23.7: тайли й підлога району (assets/district-til
         return i < 0 ? [] : [before !== undefined && 'set' in before && before.set === 'globalAlpha' ? before.v : 1];
       };
       expect([glow(0), glow(0.25), glow(1)]).toEqual([[1], [0.75], []]);
+      // сам ліхтар на світанку — непрозорий
+      const s = seqCtx();
+      drawNightTerrain(s.ctx, 240, 240, lamp, 48, 1, 'south', false, false, 0.25);
+      const alphas = s.ops.flatMap((o) => ('set' in o && o.set === 'globalAlpha' ? [o.v] : []));
+      expect(alphas).toEqual([0.75, 1]);
     });
 
     it('фолбек без метро — нічний атлас і вдень', () => {
@@ -2209,6 +2214,14 @@ describe('п23.7: тайли й підлога району (assets/district-til
         if (!url.includes('west-day')) onLoad({ width: 1, height: 1 } as unknown as CanvasImageSource);
       });
       expect([districtDay('west', 1), districtDay('north', 1)]).toEqual([0, 1]);
+      initDistrictFloors((url, onLoad) => {
+        if (!/west-(?!day)/.test(url) && !url.endsWith('west.webp')) onLoad({ width: 1, height: 1 } as unknown as CanvasImageSource);
+      });
+      expect([districtDay('west', 1), districtDay('north', 1)], 'немає нічної підлоги').toEqual([0, 1]);
+      initDistrictTiles((url, onLoad) => {
+        if (url.includes('-day')) onLoad(dayAtlas);
+      });
+      expect(districtDay('north', 1), 'немає нічного атласа').toBe(0);
       initDistrictTiles((url, onLoad) => {
         if (!url.includes('-day')) onLoad(atlas);
       });

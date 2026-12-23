@@ -1030,13 +1030,16 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const loadAll = (_url: string, onLoad: (i: CanvasImageSource) => void): void => onLoad(img);
     const inits = [initMetroMap, initMetroTiles, initDistrictTiles, initDistrictFloors];
     inits.forEach((init) => init(loadAll));
-    // кольори ліній, перед якими така сама лінія підкладки
+    let shades = 0; // заливок денної тіні в останньому кадрі
+    // лінії підкладки в кадрі
     const cased = (render: () => void): string[] => {
       let state: Record<string, unknown> = {};
       const stack: Record<string, unknown>[] = [];
       const lines: string[] = [];
+      shades = 0;
       const call = (name: string, a: unknown[]): void => {
         if (name === 'save') stack.push({ ...state });
+        if (name === 'fill' && String(state.fillStyle).startsWith('rgba(22,26,48,')) shades++;
         if (name === 'restore') state = stack.pop() ?? {};
         if (name.startsWith('stroke')) lines.push(String(state.strokeStyle) + '|' + name + a.join());
       };
@@ -1064,7 +1067,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       const minute = (hour: number): void => void Object.assign(m.briefing, { minute: hour * 60, region: 'north' });
       const at = (id: string, x: number, side: 'player' | 'alien', hp = 10): Unit =>
         makeUnit({ id, side, pos: { x, y: 2 }, hp, maxHp: 10 });
-      m.state = createGame({ map: { width: 20, height: 20, blocked: new Set<string>() }, units: [at('s1', 2, 'player'), at('s2', 1, 'player', 4), at('a1', 5, 'alien')] }); // prettier-ignore
+      m.state = createGame({ map: { width: 20, height: 20, blocked: new Set<string>(), barrels: new Set(['2,4']) }, units: [at('s1', 2, 'player'), at('s2', 1, 'player', 4), at('a1', 5, 'alien')] }); // prettier-ignore
       f.ui.selectedId = 's1';
       const shown = (over: Partial<BattleUIState>): string[] => {
         Object.assign(f.ui, { hoverPath: null, fireMode: null, itemMode: null, tapCell: null }, over);
@@ -1077,6 +1080,10 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(shown({ hoverPath: [{ x: 2, y: 3 }], hoverAp: 1 }).filter((l) => l === 'stroke'), 'і шлях').toHaveLength(2); // prettier-ignore
       expect(shown({ fireMode: 'snap' }), 'ціль пострілу').toContain('strokeRect242,98,44,44');
       expect(shown({ itemMode: 'medkit' }), 'ціль гелю').toContain('strokeRect50,98,44,44');
+      expect(shown({ fireMode: 'snap' }), 'бочка').toContain('strokeRect98,194,44,44');
+      expect(shades, 'тіні').toBe(1);
+      m.state.roles = { s1: { role: 'runesmith', used: false } };
+      expect(shown({ itemMode: 'ward' }), 'ціль «Оберегу»').toContain('strokeRect50,98,44,44');
       const tapCell = { x: 10, y: 2 };
       expect(shown({ itemMode: 'grenade', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'вибух').toBeGreaterThan(landing); // prettier-ignore
       expect(shown({ itemMode: 'jet', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'струмінь').toBeGreaterThan(landing); // prettier-ignore
@@ -1085,6 +1092,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       minute(12);
       initDistrictTiles((url, onLoad) => (url.includes('-day') ? undefined : onLoad(img)));
       expect(shown({ fireMode: 'snap' }), 'без денного атласа — кадр нічний').toEqual([]);
+      expect(shades, 'без денного атласа — і без тіней').toBe(0);
     } finally {
       inits.forEach((init) => init(() => undefined));
     }
