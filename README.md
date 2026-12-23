@@ -403,7 +403,7 @@ npm run dev            # локальний сервер розробки (vite)
 npm run lint           # ESLint з правилами на типах (src/, scripts/, e2e/, playwright*.config.ts)
 npm run knip           # нічиї експорти й файли (knip, ADR-0295)
 npm run format:check   # Prettier (src/, index.html, scripts/**/*.{ts,mjs}, e2e/, playwright*.config.ts, AGENTS.md, README.md, docs/adr-index.md)
-npx tsc --noEmit       # типи з тестами; ядро без DOM — -p tsconfig.core.json, скрипти, playwright*.config.ts і e2e/smoke.e2e.ts — -p tsconfig.scripts.json
+npx tsc --noEmit       # типи з тестами; ядро без DOM — -p tsconfig.core.json, скрипти, playwright*.config.ts і e2e/smoke.e2e.ts — -p tsconfig.scripts.json, сценарії e2e — -p tsconfig.e2e.json
 npm run build          # прод-збірка (vite → dist/)
 npm run docs           # TypeDoc-довідка API (HTML у dist/api)
 npm run test:e2e       # сценарій приймання в браузері (Playwright, ADR-0080)
