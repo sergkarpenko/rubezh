@@ -1509,7 +1509,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   function drawFallen(ctx: CanvasRenderingContext2D, u: Unit, vis: ReadonlySet<string>, fa: FrameAnims): void {
-    const { movingId, pendingMove, pendingDeath, shownHp, appearing, flashOf } = fa;
+    const { movingId, pendingMove, pendingDeath, shownHp, shownWard, appearing, flashOf } = fa;
     // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
     // силует стоїть до свого кадру згасання (анімаційний шар далі
     // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
@@ -1527,6 +1527,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       r: 8,
       hp: shownHp.get(u.id) ?? 0, // Т.218: до кадру влучання — HP до нього
       maxHp: u.maxHp, // П14.4: смуга за HP; Т.218 — до кадру влучання HP до нього, далі порожня
+      ...(u.side === 'player' ? { ward: shownWard.get(u.id) } : {}), // п73.3: «Оберіг» бійця — до кадру смертельного влучання
       selected: false,
       overwatch: false,
       kind: u.kind, // п17.5: ряд атласа за типом

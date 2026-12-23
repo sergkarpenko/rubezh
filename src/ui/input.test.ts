@@ -121,13 +121,14 @@ function makeFixture(autoBusy = false, queue: Anim[] = []): Fixture {
   const battle = createBattleUI(ui, battleDeps);
   const busy = vi.fn(() => autoBusy);
   const confirmLastEvac = vi.fn(); // Т.71: вікно підтвердження — у тестах лише виклик
-  const input = createInput(ui, battle, { renderAll: vi.fn(), autoBusy: busy, confirmLastEvac, overlayOpen: () => false });
+  const deps = { renderAll: vi.fn(), autoBusy: busy, confirmLastEvac, overlayOpen: () => false };
+  const input = createInput(ui, battle, deps);
   return {
     party,
     ui,
     battle,
     input,
-    deps: { renderAll: vi.fn(), autoBusy: busy, confirmLastEvac, overlayOpen: () => false },
+    deps,
     binfo: () => document.getElementById('binfo')!.textContent ?? '',
   };
 }
@@ -1629,11 +1630,22 @@ describe('п16.4: дія ролі (плитка «Роль», клавіша R)'
     const { f, s, mate } = roleSetup('runesmith');
     const slot = f.ui.mission!.state.roles![s.id];
     slot.spec = 'bastion';
-    f.input.useRole();
+    f.input.armFire('snap');
+    f.input.useRole(); // зведений постріл R знімає
+    expect([f.ui.fireMode, f.ui.itemMode]).toEqual([null, 'ward']);
     expect(f.binfo()).toContain('поглинає 6 шкоди');
+    const drawn = vi.spyOn(f.battle, 'renderBattle');
     clickAt(f, s.pos.x, s.pos.y);
+    expect(f.binfo()).toContain('«Оберіг» (поглинає 6 шкоди, 2 AP)');
+    expect(drawn).toHaveBeenCalledTimes(1);
+    const shown = vi.spyOn(f.battle, 'enqueueAnims');
+    const from = f.ui.mission!.state.log.length;
+    vi.mocked(f.deps.renderAll).mockClear();
     clickAt(f, s.pos.x, s.pos.y);
     expect([s.ward, s.ap]).toEqual([6, 8]);
+    expect(f.binfo()).toContain(': поглинає 6 шкоди. AP 8/10.');
+    expect(shown).toHaveBeenCalledWith(from); // кадр появи бульбашки
+    expect(f.deps.renderAll).toHaveBeenCalled();
     Object.assign(slot, { spec: 'keeper', used: false, extraUses: 1 });
     delete s.ward;
     for (const tg of [mate, s]) {
@@ -1642,6 +1654,34 @@ describe('п16.4: дія ролі (плитка «Роль», клавіша R)'
       clickAt(f, tg.pos.x, tg.pos.y);
     }
     expect([mate.ward, s.ward, slot.used, s.ap]).toEqual([4, 4, true, 4]);
+  });
+
+  it('аудит PR #1197: постріл після R чи гелю знімає стару дію — тап-тап по демону стріляє', () => {
+    for (const role of ['runesmith', 'medic'] as const) {
+      const { f, a } = roleSetup(role);
+      f.input.useRole();
+      f.input.onKeyDown({ code: 'Digit1', key: '1' } as KeyboardEvent);
+      expect([f.ui.itemMode, f.ui.fireMode]).toEqual([null, 'snap']);
+      clickAt(f, a.pos.x, a.pos.y);
+      clickAt(f, a.pos.x, a.pos.y);
+      expect(f.ui.mission!.state.log.some((e) => e.type === 'shot' && e.targetId === a.id)).toBe(true);
+    }
+  });
+
+  it('п73.3: рядок зведення «Оберегу» англійською й німецькою — за таблицею ADR-0340', () => {
+    const { f } = roleSetup('runesmith');
+    try {
+      setLang('en');
+      f.input.useRole();
+      expect(f.binfo()).toBe('‘Ward’: tap yourself or an ally up to 6 cells away — tap the target again to ward (absorbs 4 damage, 2 AP).');
+      setLang('de');
+      f.input.useRole();
+      expect(f.binfo()).toBe(
+        '„Bann“: Tippe dich selbst oder einen Verbündeten im Umkreis von 6 Feldern an — noch einmal tippen für den Bann (fängt 4 Schaden ab, 2 AP).'
+      );
+    } finally {
+      setLang('uk');
+    }
   });
 
   it('п73.3: хибна ціль «Оберегу» — причина ядра, режим і дія лишаються; демон у тумані — як порожня клітинка', () => {

@@ -1055,6 +1055,20 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(labels()[0]).toMatch(/^fillText\(◈3,/);
     f.deps.anim.queued = () => [move];
     expect(labels()).toEqual([]);
+    // «менше руху» — та сама бульбашка на спокійному кадрі ходу
+    u.ward = 4;
+    f.deps.anim.active = () => ({ ...move, calm: true });
+    expect(labels()).toHaveLength(1);
+    // аудит PR #1197: смертельне влучання летить — «Оберіг» ще стоїть; смерть у черзі без влучання — вже ні
+    delete u.ward;
+    u.alive = false;
+    const death = makeDeathAnim(u);
+    f.deps.anim.active = () => hit;
+    f.deps.anim.queued = () => [hit, death];
+    expect(labels()[0]).toMatch(/^fillText\(◈3,/);
+    f.deps.anim.active = () => death;
+    f.deps.anim.queued = () => [death];
+    expect(labels()).toEqual([]);
   });
 
   it('#638: боєць, що загинув від реакційного вогню посеред ходу, у кадрі руху — один силует (анімаційний шар)', () => {

@@ -438,6 +438,7 @@ describe('п73.2: «Оберіг» рунника', () => {
     refuse((g) => (g.units[1].objective = true), 's2', 'Генератор «Оберегом» не прикрити');
     refuse(() => {}, 'a1', '«Оберіг» можливий лише своїм');
     refuse((g) => Object.assign(g.units[1], { hp: 0, alive: false }), 's2', 'Ціль уже мертва');
+    refuse((g) => Object.assign(g.units[2], { hp: 0, alive: false }), 'a1', 'Ціль уже мертва'); // раніше за «не свій»
     refuse((g) => (g.units[0].ap = ROLE_WARD_AP_COST - 1), 's2', 'Недостатньо очок дій: «Оберіг» — 2 AP');
     refuse((g) => endTurn(g), 's2', 'Зараз хід демонів Розриву');
     refuse((g) => (g.roles = { s1: slot('medic') }), 's2', '«Оберіг» — дія ролі рунника');
