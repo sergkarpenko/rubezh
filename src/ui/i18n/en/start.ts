@@ -67,7 +67,7 @@ export const START_EN: Dict<typeof START_UK> = {
   'settings.theme.brass': 'Brass and Steam',
   'settings.theme.noon': 'Noon',
   'settings.theme.lagoon': 'Lagoon',
-  'settings.theme.garden': 'Greenhouse',
+  'settings.theme.garden': 'Green\u00ADhouse',
   'save.busy': 'Saving is unavailable during battle',
   'save.noStorage': 'Storage unavailable (private mode?) — saving is off.',
   'save.broken': 'corrupted slot',

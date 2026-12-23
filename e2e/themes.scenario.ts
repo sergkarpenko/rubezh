@@ -103,6 +103,14 @@ for (const [id, name, scheme] of NEW) {
     await expect(root).toHaveAttribute('data-theme', id);
     await expect(root).toHaveCSS('color-scheme', scheme);
     expect(await page.evaluate(() => document.body.style.getPropertyValue('--panel-frame-url'))).toContain('panel-frame-' + id);
+    // смуга під рядком стану встановленої гри: годинник системи білий, тож смуга темна; у світлій темі — ще й над вікнами
+    const strip = await page.evaluate(() => {
+      const cs = getComputedStyle(document.body, '::after');
+      const z = [...document.querySelectorAll('body *')].map((e) => Number(getComputedStyle(e).zIndex) || 0);
+      return { light: Math.max(...cs.backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number)), over: Number(cs.zIndex) > Math.max(...z) };
+    });
+    expect(strip.light, 'смуга рядка стану темна').toBeLessThan(120);
+    if (scheme === 'light') expect(strip.over, 'вікно не накриває смугу').toBe(true);
   });
 
   test(`Т.705: «${name}» — бій удень і вночі, звичайний і на весь екран: текст панелей читається`, async ({ page }) => {
