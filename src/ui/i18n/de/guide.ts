@@ -66,7 +66,7 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
     'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge; alle vier zusammen — in „Vor dem Tor“ (Tag 30)',
   'scenario.kinds.short': 'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge',
   'scenario.shard.title': 'Splitter und Flimmerer',
-  'scenario.shard.desc': 'Zwischenfall „Splitter des Risses“ in den Operationen: Im Kampf ist ein Flimmerer sicher (Tag 33)',
+  'scenario.shard.desc': 'Zwischenfall „Splitter des Risses“ in den Operationen: Im Kampf ist ein Flimmerer sicher (Tag 41)',
   'scenario.shard.short': 'Zwischenfall „Splitter des Risses“ in den Operationen',
   'scenario.arsenal.title': 'Volles Arsenal',
   'scenario.arsenal.desc':
@@ -87,11 +87,11 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.ace.desc': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft — „Abfangen“ öffnet den Luftkampf (Tag 8)',
   'scenario.ace.short': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft',
   'scenario.heart.title': 'Nach dem „Herzen“',
-  'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 41)',
+  'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 37)',
   'scenario.heart.short': 'Das Herz des Risses ist zerstört',
   'scenario.source.title': 'Vor der Quelle',
   'scenario.source.desc':
-    'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 44)',
+    'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 43)',
   'scenario.source.short': 'Drei Vorstöße ins Jenseits sind gewonnen',
   'scenario.avatar.title': 'Verrat oder Belagerung',
   'scenario.avatar.desc':

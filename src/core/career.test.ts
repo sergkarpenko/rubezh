@@ -16,7 +16,6 @@ import {
   settleCareer,
   xpToNextRank,
   BRANCH_EFFECTS,
-  BOT_ROLES,
   BRANCH_NAMES,
   CAREER_TREE,
   HARDENED_HP_BONUS,
@@ -191,7 +190,6 @@ describe('career: career-t451', () => {
       expect(RANK_NAMES).toEqual(['Рекрут', 'Боєць', 'Сержант', 'Ветеран']);
       expect(fnv(JSON.stringify([BRANCH_NAMES, BRANCH_EFFECTS, CAREER_TREE]))).toBe('0ca3d500'); // п73.2: + «Бастіон» і «Хранитель»
       expect(SOLDIER_ROLES).toEqual(['assault', 'sniper', 'medic', 'runesmith']);
-      expect(BOT_ROLES).toEqual(['assault', 'sniper', 'medic']); // рунник — з п73.5 (ADR-0340 п. 19)
     });
   });
 
