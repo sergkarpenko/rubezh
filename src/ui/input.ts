@@ -64,7 +64,7 @@ import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
 import { t } from './i18n';
 import { broodEffectText, broodText, unitNameText, weaponNameText } from './core-names';
-import { sniperDesc } from './roles';
+import { roleDesc, sniperDesc } from './roles';
 import { errorText, ruleUiText } from './rule-text';
 import { byGender } from './text';
 import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
@@ -872,6 +872,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen);
       battle.binfo(t('in.role.dash', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
       deps.renderAll();
+      return;
+    }
+    // п73.2: ролі ще не вибрати (кнопка — п73.3), тож плитка лише описує дію; режим цілі `ward` — п73.3 (ADR-0340 п. 18)
+    if (role === 'runesmith') {
+      battle.binfo(roleDesc(role, st.roles?.[sel.id]?.spec));
       return;
     }
     ui.tapCell = null;

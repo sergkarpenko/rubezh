@@ -17,6 +17,7 @@ import {
   STIM_AP_BONUS,
   endTurn,
   evacuate,
+  castRoleWard,
   fieldAid,
   hasLineOfSight,
   seenEnemies,
@@ -164,7 +165,12 @@ function build(a: Arena): GameState {
       units.map((u, i) => [u.id, { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0, smoke: true, jammer: true }])
     ),
     evacZone: units.filter((u) => u.side === 'player').map((u) => u.pos),
-    roles: Object.fromEntries(units.filter((u) => u.side === 'player').map((u, i) => [u.id, { role: ROLES[i % 3], used: false }])),
+    // п73.2 (ADR-0340): у третині арен замість снайпера (другий оперативник) — рунник
+    roles: Object.fromEntries(
+      units
+        .filter((u) => u.side === 'player')
+        .map((u, i) => [u.id, { role: i === 1 && a.seed % 3 === 0 ? 'runesmith' : ROLES[i % 3], used: false }])
+    ),
   });
   startOf.set(state, start.get(units)!);
   return state;
@@ -187,6 +193,7 @@ const actArb = fc.record({
     'dash',
     'precise',
     'aid',
+    'ward', // п73.2: «Оберіг» рунника
     'stim',
     'launch', // п29.8: снаряд «Грому»
     'jet', // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
@@ -263,9 +270,21 @@ function broken(s: GameState, ids: string): string[] {
   // п16.3: дія ролі — раз за бій: прапорець «використано» ⇔ рівно одна подія ролі юніта
   for (const [id, r] of Object.entries(s.roles ?? {})) {
     const n = s.log.filter(
-      (e) => ((e.type === 'dash' || e.type === 'field_aid') && e.unitId === id) || (e.type === 'precise_shot' && e.shooterId === id)
+      (e) =>
+        ((e.type === 'dash' || e.type === 'field_aid' || e.type === 'ward') && e.unitId === id) ||
+        (e.type === 'precise_shot' && e.shooterId === id)
     ).length;
     if (n !== (r.used ? 1 : 0)) bad.push(id + ': дія ролі ' + n + ' разів, used ' + r.used);
+  }
+  // п73.2 (ADR-0340 п. 3), п29.3: залишок «Оберегу» — поставлене мінус поглинуте; ставить — лише свій
+  for (const u of all(s)) {
+    const left = s.log.reduce(
+      (n, e) => n + (e.type === 'ward' && e.targetId === u.id ? e.amount : e.type === 'ward_hit' && e.unitId === u.id ? -e.absorbed : 0),
+      0
+    );
+    if (left !== (u.ward ?? 0) || (u.ward !== undefined) !== (u.wardBy !== undefined))
+      bad.push(u.id + ': «Оберіг» ' + u.ward + ', за журналом ' + left);
+    if (u.wardBy !== undefined && sideOf.get(u.wardBy) !== u.side) bad.push(u.id + ': «Оберіг» чужої сторони');
   }
   // п17.2 (ADR-0149, «Наслідки»): позиції — відтворенням журналу від старту; кожен постріл —
   // режимом своєї зброї і в межах її дальності (гончак — не далі 1 клітинки); влучання — не
@@ -460,6 +479,16 @@ function act(s: GameState, a: Act, check: boolean): void {
       fieldAid(
         s,
         u.id,
+        pick(
+          s.units.filter((x) => x.alive && x.side === u.side),
+          a.v
+        ).id
+      );
+    else if (a.t === 'ward')
+      // половина — від рунника загону, інакше — від u (відмова)
+      castRoleWard(
+        s,
+        (a.x % 2 === 0 ? (s.units.find((x) => x.alive && s.roles?.[x.id]?.role === 'runesmith') ?? u) : u).id,
         pick(
           s.units.filter((x) => x.alive && x.side === u.side),
           a.v

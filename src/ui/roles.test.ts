@@ -2,7 +2,7 @@
 // src/ui/roles.test.ts
 // п16.4 (ADR-0147 п. 5–8, 13; EARS 4, 6, 8; рішення власника Т.186 «А»): шар відображення кар'єри й ролей —
 // шеврон, рядки ростера, вікно вибору ролі, плитка дії ролі, рядки журналу дій ролей.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   createGame,
   DASH_AP_BONUS,
@@ -14,7 +14,11 @@ import {
   type UnitRole,
 } from '../core/combat';
 import { newCareer, RANK_THRESHOLDS, type SoldierCareer } from '../core/career';
+import { ruleRef } from '../core/rules';
+import { branchFxText, branchText } from './core-names';
+import { setLang } from './i18n';
 import { battleEventText } from './journal';
+import { ruleUiText } from './rule-text';
 import {
   branchDialogHtml,
   branchDialogNote,
@@ -249,5 +253,72 @@ describe('п22.3 (ADR-0185): смуга шляху в ростері і вікн
     document.body.innerHTML = branchDialogHtml(c, 'veteran');
     expect(document.querySelector('p.meta')!.textContent).toBe('Навичка — назавжди. Діє в кожному бою.');
     expect([...document.querySelectorAll('.role-pick')].map((b) => b.textContent)).toEqual(['Загартований+2 HP', 'Тактик+1 AP щоходу']);
+  });
+});
+
+// п73.2 (ADR-0340, таблиця «Тексти»; EARS 8): рядки рунника трьома мовами — дослівно; кнопка у вікні — з п73.3.
+describe('п73.2: тексти рунника (ADR-0340)', () => {
+  afterEach(() => setLang('uk'));
+
+  const lines = (): string[] => {
+    const i = ROLE_INFO.runesmith;
+    const c = { action: 'runesmith', roleOf: 'runesmith' } as const;
+    return [
+      [i.name, i.action, i.tile, i.glyph, String(i.ap)].join(' · '),
+      i.desc,
+      branchText('bastion') + ' — ' + branchFxText('bastion'),
+      branchText('keeper') + ' — ' + branchFxText('keeper'),
+      ruleUiText(ruleRef('role.other', c)),
+      ruleUiText(ruleRef('ward.range', { n: 6 })),
+      ruleUiText(ruleRef('ward.has')),
+      ruleUiText(ruleRef('ward.generator')),
+      ruleUiText(ruleRef('ward.own')),
+    ];
+  };
+
+  it('українською', () => {
+    expect(lines()).toEqual([
+      'Рунник · Оберіг · Оберіг · ◆ · 2',
+      'поглинає 4 шкоди — собі чи своєму до 6 клітинок, 2 AP',
+      'Бастіон — «Оберіг» поглинає 6',
+      'Хранитель — «Оберіг» двічі за бій',
+      '«Оберіг» — дія ролі рунника',
+      'Ціль поза радіусом «Оберегу» (6 клітинок)',
+      'На цілі вже є «Оберіг»',
+      'Генератор «Оберегом» не прикрити',
+      '«Оберіг» можливий лише своїм',
+    ]);
+    expect(roleDesc('runesmith', 'bastion')).toBe('поглинає 6 шкоди — собі чи своєму до 6 клітинок, 2 AP');
+    expect(roleLabel(career(6, 'runesmith'))).toBe('◆ рунник');
+  });
+
+  it('англійською', () => {
+    setLang('en');
+    expect(lines()).toEqual([
+      'Runesmith · Ward · Ward · ◆ · 2',
+      'absorbs 4 damage — on self or an ally up to 6 cells away, 2 AP',
+      'Bastion — Ward absorbs 6',
+      'Keeper — Ward twice per battle',
+      '‘Ward’ is the Runesmith role’s action',
+      'The target is beyond Ward range (6 cells)',
+      'The target already has a Ward',
+      'The generator cannot be warded',
+      'Ward is only for allies',
+    ]);
+  });
+
+  it('німецькою', () => {
+    setLang('de');
+    expect(lines()).toEqual([
+      'Runenschmied · Bann · Bann · ◆ · 2',
+      'fängt 4 Schaden ab — für sich oder Verbündete im Umkreis von 6 Feldern, 2 AP',
+      'Bastion — Bann fängt 6 ab',
+      'Hüter — Bann zweimal pro Kampf',
+      '„Bann“ ist die Aktion der Rolle Runenschmied',
+      'Das Ziel ist außerhalb der Bann-Reichweite (6 Felder)',
+      'Das Ziel hat schon einen Bann',
+      'Der Generator kann keinen Bann erhalten',
+      'Bann nur für Verbündete',
+    ]);
   });
 });

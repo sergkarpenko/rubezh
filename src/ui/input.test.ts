@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EYE_BEAM, GOLEM_CANNON, HOUND_CLAWS } from '../core/enemies';
 import { advanceTime, missionTargets } from '../core/geo';
-import { STIM_AP_BONUS, distance, hasLineOfSight, hasTerrainLine, type Unit } from '../core/combat';
+import { STIM_AP_BONUS, distance, hasLineOfSight, hasTerrainLine, type BattleRole, type Unit } from '../core/combat';
 import { findPath } from '../core/map';
 import { missionOutcome } from '../core/mission';
 import { SHOTGUN } from '../core/weapons';
@@ -1513,7 +1513,7 @@ describe('Т.131: меню на ворогові', () => {
 // п16.4 (ADR-0147 п. 3, 11; EARS 5, 6; рішення власника «А»): плитка «Роль» і клавіша R —
 // «Ривок» одразу, «Точний постріл» і «Польова допомога» — зведення й тап-тап по цілі.
 describe('п16.4: дія ролі (плитка «Роль», клавіша R)', () => {
-  function roleSetup(role: 'assault' | 'sniper' | 'medic'): { f: Fixture; s: Unit; mate: Unit; a: Unit } {
+  function roleSetup(role: BattleRole): { f: Fixture; s: Unit; mate: Unit; a: Unit } {
     const f = makeFixture();
     launchMission(f);
     const st = f.ui.mission!.state;
@@ -1604,6 +1604,13 @@ describe('п16.4: дія ролі (плитка «Роль», клавіша R)'
     expect(s.ap).toBe(10 - 2);
     expect(f.ui.mission!.state.log.some((e) => e.type === 'field_aid')).toBe(true);
     expect(f.binfo()).toContain('«Польова допомога» → ');
+  });
+
+  it('п73.2: рунник — плитка лише описує «Оберіг»: ні режиму, ні допомоги медика (режим цілі — п73.3)', () => {
+    const { f, s } = roleSetup('runesmith');
+    f.input.useRole();
+    expect(f.binfo()).toBe('поглинає 4 шкоди — собі чи своєму до 6 клітинок, 2 AP');
+    expect([f.ui.itemMode, f.ui.fireMode, s.ap]).toEqual([null, null, 10]);
   });
 
   it('аудит PR #501: «Точний постріл» знімає тап у порожню клітинку (прев\u2019ю шляху), як звичайний режим', () => {

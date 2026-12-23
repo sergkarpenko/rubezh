@@ -109,8 +109,10 @@ export const ROLE_RANK = 1;
 
 // Роль — той самий тип, що в ядрі бою (combat.ts, п16.3): копію на місію дає deployRoles (squad.ts).
 export type SoldierRole = BattleRole;
-// Порядок ролей — рівність у правилі бота (ADR-0147 п. 12): штурмовик → снайпер → медик.
-export const SOLDIER_ROLES: readonly SoldierRole[] = ['assault', 'sniper', 'medic'];
+export const SOLDIER_ROLES: readonly SoldierRole[] = ['assault', 'sniper', 'medic', 'runesmith'];
+// Ролі, які обирає бот партії; порядок — рівність у його правилі (ADR-0147 п. 12): штурмовик → снайпер → медик.
+// п73.2 (ADR-0340 п. 19): без рунника до п73.5 — партії бота на сідах гейтів ті самі.
+export const BOT_ROLES: readonly SoldierRole[] = ['assault', 'sniper', 'medic'];
 
 // п22.2 (ADR-0182 п. 1, 7; ADR-0183 — рішення власника «А. Підсилення дії ролі»):
 // розвилка на кожному званні понад «Рекрута». «Боєць» — роль (як досі), «Сержант» —
@@ -126,7 +128,12 @@ export const CAREER_TREE: {
   sergeant: Record<SoldierRole, readonly [SergeantSpec, SergeantSpec]>;
   veteran: readonly [VeteranSkill, VeteranSkill];
 } = {
-  sergeant: { assault: ['breakthrough', 'plating'], sniper: ['hunter', 'sentinel'], medic: ['surgeon', 'rescuer'] },
+  sergeant: {
+    assault: ['breakthrough', 'plating'],
+    sniper: ['hunter', 'sentinel'],
+    medic: ['surgeon', 'rescuer'],
+    runesmith: ['bastion', 'keeper'],
+  },
   veteran: ['hardened', 'tactician'],
 };
 // Назви й ефекти — тексти власника (кнопка п22.2); ефекти бою — константи combat.ts.
@@ -137,6 +144,8 @@ export const BRANCH_NAMES: Record<CareerBranch, string> = {
   sentinel: 'Вартовий',
   surgeon: 'Хірург',
   rescuer: 'Рятівник',
+  bastion: 'Бастіон',
+  keeper: 'Хранитель',
   hardened: 'Загартований',
   tactician: 'Тактик',
 };
@@ -147,6 +156,8 @@ export const BRANCH_EFFECTS: Record<CareerBranch, string> = {
   sentinel: 'дозор без штрафу точності',
   surgeon: '«Польова допомога» +5 HP',
   rescuer: '«Польова допомога» двічі за бій',
+  bastion: '«Оберіг» поглинає 6',
+  keeper: '«Оберіг» двічі за бій',
   hardened: '+2 HP',
   tactician: '+1 AP щоходу',
 };

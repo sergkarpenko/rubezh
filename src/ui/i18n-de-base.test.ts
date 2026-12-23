@@ -80,6 +80,7 @@ const SAME_AS_EN = new Set([
   'forge.stockShort',
   'ops.incident.title',
   'branchFx.hardened',
+  'branch.bastion', // п73.2 (ADR-0340, «Тексти»): «Bastion» — однаково
   'region.bonusLine',
   'lab.group.arsenal',
 ]);

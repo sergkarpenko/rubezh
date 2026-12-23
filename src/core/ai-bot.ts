@@ -32,6 +32,7 @@ import {
   pickShard,
   shardBlock,
   shardCell,
+  castRoleWard,
   fieldAid,
   preciseShot,
   roleActionBlock,
@@ -60,6 +61,7 @@ import {
   OVERWATCH_AP_COST,
   MOVE_AP_PER_CELL,
   EVAC_AP_COST,
+  CAST_RANGE,
   GRENADE_RANGE,
   HEAL_AP_COST,
   GRENADE_AP_COST,
@@ -745,6 +747,11 @@ function soldierStep(
     const r = relayStep(state, u);
     if (r !== null) return r;
   }
+  const warded = wardTarget(state, u, enemies);
+  if (warded) {
+    castRoleWard(state, u.id, warded.id);
+    return true;
+  }
   if (items?.grenade && u.ap >= GRENADE_AP_COST && enemies.length > 0) {
     const center = grenadeTarget(state, u, enemies);
     if (center) {
@@ -882,6 +889,25 @@ function aidTarget(state: GameState, u: Unit): Unit | null {
   for (const t of state.units) {
     if (!t.alive || t.objective || t.side !== u.side || t.hp >= t.maxHp || distance(u.pos, t.pos) > 1) continue;
     if (best === null || t.maxHp - t.hp > best.maxHp - best.hp) best = t;
+  }
+  return best;
+}
+
+// п73.2 (ADR-0340 п. 10): ціль «Оберегу» для бота й «Авто» — рунник із доступною дією, ворога видно: свій у радіусі без
+// «Оберегу» (зокрема сам рунник), найближчий до видимого ворога; рівність — порядок масиву юнітів. Цивільних, генератор
+// і турелі бот не прикриває. null — прикривати нікого чи нічим.
+function wardTarget(state: GameState, u: Unit, enemies: Unit[]): Unit | null {
+  if (enemies.length === 0 || roleActionBlock(state, u.id, 'runesmith') !== null) return null;
+  let best: Unit | null = null;
+  let bestDist = Infinity;
+  for (const t of state.units) {
+    if (!t.alive || t.side !== u.side || t.civilian || t.objective || t.turret) continue;
+    if ((t.ward ?? 0) > 0 || distance(u.pos, t.pos) > CAST_RANGE) continue;
+    const d = Math.min(...enemies.map((e) => distance(t.pos, e.pos)));
+    if (d < bestDist) {
+      best = t;
+      bestDist = d;
+    }
   }
   return best;
 }

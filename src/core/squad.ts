@@ -22,7 +22,7 @@
 // відлік веде hospitalTick(roster) — 1 тік геосцени, HEAL_TICKS_PER_HP тиків на HP.
 
 import { RuleError } from './rules';
-import { RESCUER_EXTRA_USES, type GameState, type Unit, type UnitRole } from './combat';
+import { KEEPER_EXTRA_USES, RESCUER_EXTRA_USES, type GameState, type Unit, type UnitRole } from './combat';
 import { hirePrice, spend, type EconomyState } from './economy';
 import type { Regions } from './regions';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
@@ -31,6 +31,7 @@ import {
   applyBranchBonus,
   awaitingBranch,
   awaitingRole,
+  BOT_ROLES,
   branchOptions,
   type BranchTier,
   type CareerBranch,
@@ -365,6 +366,8 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
       rec.ap = rec.maxAp;
       rec.overwatch = false;
       delete rec.shells; // п29.8 (ADR-0242): снаряди «Грому» — лічильник бою, не ростеру
+      delete rec.ward; // п73.2 (ADR-0340 п. 3): «Оберіг» рунника — до кінця бою, і в евакуйованого
+      delete rec.wardBy;
       if (settleCareer(rec, career, rangeXp) > 0) promoted.push(rec);
       if (rec.hp < rec.maxHp) {
         const ticks = (rec.maxHp - rec.hp) * HEAL_TICKS_PER_HP;
@@ -393,6 +396,7 @@ export function deployRoles(roster: Roster, squad: Unit[]): Record<string, UnitR
     const spec = career.branches?.sergeant;
     roles[u.id] = spec === undefined ? { role, used: false } : { role, used: false, spec };
     if (spec === 'rescuer') roles[u.id].extraUses = RESCUER_EXTRA_USES;
+    if (spec === 'keeper') roles[u.id].extraUses = KEEPER_EXTRA_USES;
   }
   return Object.keys(roles).length > 0 ? roles : null;
 }
@@ -412,13 +416,13 @@ export function chooseRole(roster: Roster, id: string, role: SoldierRole): void 
 // ростеру зі званням (від «Боєць», зокрема в лікарні); рівність — штурмовик →
 // снайпер → медик. Без RNG (ADR-0003).
 export function botRole(roster: Roster): SoldierRole {
-  const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0 };
+  const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0, runesmith: 0 };
   for (const s of roster.soldiers) {
     const c = careerOf(roster, s.id);
     if (c && c.role !== null && rankOf(c.xp) >= ROLE_RANK) count[c.role] += 1;
   }
-  let best = SOLDIER_ROLES[0];
-  for (const r of SOLDIER_ROLES) if (count[r] < count[best]) best = r;
+  let best = BOT_ROLES[0];
+  for (const r of BOT_ROLES) if (count[r] < count[best]) best = r;
   return best;
 }
 

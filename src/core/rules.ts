@@ -16,9 +16,15 @@ export const RULE_ACTION_UK: Readonly<Record<BattleRole, string>> = {
   assault: '«Ривок»',
   sniper: '«Точний постріл»',
   medic: '«Польова допомога»',
+  runesmith: '«Оберіг»',
 };
 // «дія ролі штурмовика» — родовий відмінок назви ролі
-export const RULE_ROLE_OF_UK: Readonly<Record<BattleRole, string>> = { assault: 'штурмовика', sniper: 'снайпера', medic: 'медика' };
+export const RULE_ROLE_OF_UK: Readonly<Record<BattleRole, string>> = {
+  assault: 'штурмовика',
+  sniper: 'снайпера',
+  medic: 'медика',
+  runesmith: 'рунника',
+};
 
 export const RULE_TEXT = {
   'watch.civilian': 'Цивільний не стає в дозор',
@@ -88,6 +94,11 @@ export const RULE_TEXT = {
   'role.ap': 'Недостатньо очок дій: {action} — {n} AP',
   'aid.own': 'Допомога можлива лише своїм',
   'aid.range': 'Ціль поза межами допомоги (відстань ≤1)',
+  // п73.2 (ADR-0340, «Тексти»): «Оберіг» рунника
+  'ward.own': '«Оберіг» можливий лише своїм',
+  'ward.generator': 'Генератор «Оберегом» не прикрити',
+  'ward.range': 'Ціль поза радіусом «Оберегу» ({n} клітинок)',
+  'ward.has': 'На цілі вже є «Оберіг»',
   'stim.absent': 'Юніта немає в бою',
   'stim.turn': 'Зараз не хід цього юніта',
   'stim.none': 'Стимулятора немає у юніта',
