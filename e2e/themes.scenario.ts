@@ -87,7 +87,8 @@ const faint = (page: Page, selector: string): Promise<{ n: number; bad: string[]
     return { n: texts.length, bad };
   }, selector);
 
-const TEXTS = '#bsquad .sq-card:not(.dead) :is(b, .sq-name, .sq-hp, .sq-ap), #btoolbar button:not(:disabled), #bctx > .chip';
+const TEXTS =
+  '#bsquad .sq-card:not(.dead) :is(b, .sq-name, .sq-hpn), #btoolbar button:not(:disabled) :is(.tb-cap, .tb-ap, .tb-key), #bctx > .chip';
 
 for (const [id, name, scheme] of NEW) {
   test(`Т.705: «${name}» — кнопка перефарбовує сторінку, вибір переживає перезавантаження`, async ({ page }) => {
@@ -95,7 +96,7 @@ for (const [id, name, scheme] of NEW) {
     if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').click();
     await page.locator('#btn-start-settings').click();
     await expect(page.locator('#settings-theme button')).toHaveCount(6);
-    await page.getByRole('button', { name, exact: true }).click();
+    await page.locator('#settings-theme-' + id).click();
     await expect(page.locator('#settings-theme-' + id)).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
     const root = page.locator('html');
@@ -130,6 +131,10 @@ for (const [id, name, scheme] of NEW) {
         const m = await faint(page, TEXTS);
         expect(m.n, 'текстів знайдено').toBeGreaterThanOrEqual(12);
         expect(m.bad, `${hour}:00, ${full ? 'на весь екран' : 'звичайний'}: нижче 4,5 : 1`).toEqual([]);
+        // зведена плитка — класом: ціль поруч є не в кожному бою, а міряємо лише вигляд
+        await page.locator('#btn-aimed').evaluate((b) => b.classList.add('armed'));
+        expect((await faint(page, TEXTS)).bad, `${hour}:00, зведена плитка: нижче 4,5 : 1`).toEqual([]);
+        await page.locator('#btn-aimed').evaluate((b) => b.classList.remove('armed'));
       }
     }
   });

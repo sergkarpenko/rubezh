@@ -773,10 +773,10 @@
 .lo-hp > i {
   display: block;
   height: 100%;
-  background: #5fd38a;
+  background: rgb(var(--ok-78));
 }
 .lo-hp.low > i {
-  background: #ff6b35;
+  background: rgb(var(--orange-70));
 }
 .lo-row {
   margin-top: 4px;

@@ -228,7 +228,7 @@
   box-sizing: border-box;
   /* Т.124: плитка — об'ємна, з бірюзовим світлом зверху і тінню всередині знизу */
   background:
-    radial-gradient(120% 80% at 50% 0%, rgb(var(--accent) / 0.18), transparent 62%),
+    radial-gradient(120% 80% at 50% 0%, rgb(var(--accent) / var(--tile-glow, 0.18)), transparent 62%),
     linear-gradient(180deg, rgb(var(--nk-30)) 0%, rgb(var(--nk-22b)) 100%);
   border: 1px solid rgb(var(--nk-43));
   border-radius: 10px;
@@ -323,7 +323,7 @@
 }
 #btoolbar button.armed {
   background:
-    radial-gradient(120% 90% at 50% 0%, rgb(var(--accent) / 0.45), transparent 65%),
+    radial-gradient(120% 90% at 50% 0%, rgb(var(--accent) / var(--armed-glow, 0.45)), transparent 65%),
     linear-gradient(180deg, rgb(var(--cy-37)), rgb(var(--cy-26)));
   border-color: rgb(var(--accent));
   box-shadow:

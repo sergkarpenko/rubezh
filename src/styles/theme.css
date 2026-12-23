@@ -105,6 +105,7 @@
   --halo: 0 0 0; /* #000000 */
   --ok-83: 127 226 160; /* #7fe2a0 */
   --ok-81: 127 214 155; /* #7fd69b */
+  --ok-78: 95 211 138; /* #5fd38a */
   --ok-74: 127 191 127; /* #7fbf7f */
   --bad-79: 255 156 156; /* #ff9c9c */
   --bad-84: 255 179 179; /* #ffb3b3 */
@@ -413,6 +414,7 @@
   --halo: 255 250 240;
   --ok-83: 14 107 58;
   --ok-81: 15 107 58;
+  --ok-78: 10 108 58;
   --ok-74: 44 106 47;
   --bad-79: 153 65 69;
   --bad-84: 140 74 76;
@@ -536,6 +538,7 @@
   --field: 0 28 31;
   --ok-83: 127 226 160;
   --ok-81: 134 221 162;
+  --ok-78: 110 225 151;
   --ok-74: 154 219 153;
   --bad-79: 253 186 184;
   --bad-84: 253 187 187;
@@ -659,6 +662,7 @@
   --field: 11 28 15;
   --ok-83: 127 226 160;
   --ok-81: 128 215 156;
+  --ok-78: 103 219 145;
   --ok-74: 147 212 147;
   --bad-79: 255 177 176;
   --bad-84: 255 179 179;
@@ -715,4 +719,43 @@
 /* картка машини над темним небом: на 0,72 крізь кремове тло проступала б сіра пляма */
 :root[data-theme='noon'] #air-field .air-card {
   background: rgb(var(--nk-14) / 0.94);
+}
+/* смуга під рядком стану встановленої гри: годинник і батарея системи білі (black-translucent) — темна, як поле */
+:root[data-theme='noon'] body::after {
+  background: rgb(var(--field));
+}
+/* бліде на світлому: вимкнені кнопки, закриті протоколи, зірки, «＋» перехоплювача, стрілки схем, шапка «Лабораторії» */
+:root[data-theme='noon'] {
+  --off: 0.62;
+  --off-in: 0.68;
+}
+:root[data-theme='noon'] #base-view .rc-tile.lock {
+  opacity: 0.85;
+}
+:root[data-theme='noon'] .fighter-card .fc-stars {
+  color: rgb(var(--am-97));
+}
+:root[data-theme='noon'] .hs-arr {
+  opacity: 1;
+}
+:root[data-theme='noon'] #fighter .fc-forge .fc-slot::after {
+  font-weight: 500;
+}
+:root[data-theme='noon'] #log-backdrop {
+  background: rgb(var(--nk-14) / 0.65);
+}
+@media (max-height: 599px) {
+  :root[data-theme='noon'] #base-view .bv-card.wide .bv-head-pic::after {
+    background: linear-gradient(to right, rgb(var(--nk-17a) / 0.94), rgb(var(--nk-17a) / 0.6));
+  }
+}
+/* плитка дії: ціна й підпис читаються і на найяснішій точці сяйва */
+:root:is([data-theme='noon'], [data-theme='lagoon'], [data-theme='garden']) {
+  --tile-glow: 0.1;
+  --armed-glow: 0.1;
+}
+/* зведена плитка: сяйво акценту під ціною й підписом того самого акценту — у нових темах вони кольору тексту */
+:root:is([data-theme='noon'], [data-theme='lagoon'], [data-theme='garden']) #btoolbar button.armed :is(.tb-ap, .tb-cap) {
+  color: rgb(var(--nk-95));
+  text-shadow: none;
 }

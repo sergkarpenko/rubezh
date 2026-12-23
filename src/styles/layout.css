@@ -694,7 +694,7 @@ button:active:not(:disabled) {
   transform: translateY(1px);
 }
 button:disabled {
-  opacity: 0.45;
+  opacity: var(--off, 0.45);
   cursor: default;
   box-shadow: none;
 }

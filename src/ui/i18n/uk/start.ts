@@ -67,7 +67,7 @@ export const START_UK = {
   'settings.theme.brass': 'Латунь і пара',
   'settings.theme.noon': 'Полудень',
   'settings.theme.lagoon': 'Лагуна',
-  'settings.theme.garden': 'Оранжерея',
+  'settings.theme.garden': 'Оранже\u00ADрея',
   'save.busy': 'Під час бою збереження недоступне',
   'save.noStorage': 'Сховище недоступне (приватний режим?) — збереження вимкнено.',
   'save.broken': 'пошкоджений слот',

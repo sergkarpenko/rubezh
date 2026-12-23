@@ -102,6 +102,7 @@ const oklchL = (c: RGB): number => oklab(c)[0];
 const hue = (c: RGB): number => (Math.atan2(oklab(c)[2], oklab(c)[1]) * 180) / Math.PI;
 const FLOOR = 7 * (0.025 + 0.05) - 0.05; // яскравість кольору з контрастом 7 : 1 на темному тлі до 0,025 (генератор)
 // контрольна сума значень :root чинної теми (main e59421e); нова змінна чи інше значення — оновити свідомо
+const SENSE_SUM = 45042675; // кольори сенсу спільного :root (Т.705)
 const NEON_SUM = 424521930;
 
 // Т.705: кольори сенсу — другий :root теми (зелений «гаразд», червоний «лихо», золото…)
@@ -240,6 +241,11 @@ describe('п28.4 src/styles/theme.css: палітри тем', () => {
   it('чинна тема — значення main (88 змінних)', () => {
     const sum = [...neon].reduce((a, [n, [r, g, b]], i) => (a * 31 + i + r * 7 + g * 13 + b * 17 + n.length) % 1_000_000_007, 0);
     expect(sum).toBe(NEON_SUM);
+    // Т.705: кольори сенсу — колишні літерали (hex у коментарі рядка), тож темні теми не змінились
+    const at = CSS.indexOf('\n:root {', CSS.indexOf('Т.705: кольори сенсу'));
+    const lines = CSS.slice(at, CSS.indexOf('\n}', at)).match(/--[a-z]+-\d+[a-z]?: .*/g)!;
+    const text = lines.map((l) => l.replace(/\s+/g, ' ')).join('\n');
+    expect([...text].reduce((a, c) => (a * 31 + c.codePointAt(0)!) % 1_000_000_007, 0)).toBe(SENSE_SUM);
   });
 
   it('скрипт у <head> знає всі теми, крім чинної', () => {

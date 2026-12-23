@@ -38,7 +38,6 @@ import {
 import { INCIDENT_WINDOW_MINUTES, PAIR_CHANCE, REWARD_TROPHY_MULT } from '../core/incidents';
 import { SENSOR_RANGE, TICK_MINUTES } from '../core/geo';
 import { bonusText } from './regions-panel';
-import { THEMES as COLOR_THEMES } from './theme';
 import { THEMES as MUSIC_THEMES } from './music';
 import { DAY_FROM, DAY_TO } from './daylight';
 import {
@@ -772,7 +771,7 @@ function cityHtml(): string {
     // Т.414 (ADR-0280): журнал — вікно поверх гри, клавіша L; «До події» і «+1 доба» на події — плашка під шапкою
     li(glued(t('help.journal', { logIcon: btnIcon('journal'), menuIcon: btnIcon('menu') }))) +
     li(t('help.daylight', { from: clock(DAY_FROM), to: clock(DAY_TO) })) +
-    li(t('help.colorTheme', { list: COLOR_THEMES.map((th) => quoted(t(`settings.theme.${th.id}`))).join(', ') })) +
+    li(t('help.colorTheme')) + // Т.705: без назв — шість тем не вміщались у рядок, вкладка прокручувалась
     '</ul></div>' +
     '</div>'
   );
