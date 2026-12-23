@@ -169,48 +169,10 @@ jobs:
       # Типи сценарію і дзеркала: Playwright, як і vitest, типів не перевіряє
       - run: npx tsc --noEmit -p tsconfig.e2e.json
         if: steps.scope.outputs.level == 'full'
-      # ADR-0341: без --with-deps — apt не запускається. Бібліотеки Chromium уже є в образі раннера,
-      # а apt доставляв лише запасні шрифти (≈ 22 МБ) і в 2 % джоб качав їх від 1 до 20 хв.
-      # Шрифт гейтів — DejaVu Sans (e2e/fonts.conf, ADR-0139) — теж з образу раннера: зникне звідти —
-      # червоний тест «Т.171» у e2e/acceptance.scenario.ts, а не гейти, що тихо міряють інший шрифт.
-      - run: npx playwright install chromium
+      # --with-deps лишається (ADR-0341 п. 3): apt ставить запасні шрифти, якими малюються символи гри поза
+      # DejaVu Sans («＋» — WenQuanYi Zen Hei, 16 px і рядок 21 px; без них — порожня рамка 9,6 px і рядок 19 px).
+      - run: npx playwright install --with-deps chromium
         if: steps.scope.outputs.level == 'full'
-      # ТИМЧАСОВО (Т.699, пробний прогін): чим малюються символи поза DejaVu Sans без пакунків apt і з ними
-      - name: Проба шрифтів
-        if: steps.scope.outputs.level == 'full' && matrix.shard == 1
-        env:
-          FONTCONFIG_FILE: ${{ github.workspace }}/e2e/fonts.conf
-        run: |
-          cat > font-probe.mjs <<'JS'
-          import { chromium } from '@playwright/test';
-          const browser = await chromium.launch();
-          const page = await browser.newPage();
-          const chars = ['⌖', '⌗', '⧗', '＋', '🔒', 'Я', '→', '✦', '⚙', '◇', '✝'];
-          await page.setContent('<body style="margin:0;font:16px system-ui, sans-serif">' + chars.map((c, i) => `<div id="d${i}"><span id="s${i}">${c}</span></div>`).join('') + '</body>');
-          const cdp = await page.context().newCDPSession(page);
-          await cdp.send('DOM.enable');
-          await cdp.send('CSS.enable');
-          const { root } = await cdp.send('DOM.getDocument');
-          for (let i = 0; i < chars.length; i++) {
-            const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: `#s${i}` });
-            const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-            const box = await page.evaluate((n) => {
-              const s = document.getElementById('s' + n).getBoundingClientRect();
-              const d = document.getElementById('d' + n).getBoundingClientRect();
-              return `ширина ${s.width.toFixed(2)}, висота рядка ${d.height.toFixed(2)}`;
-            }, i);
-            console.log(`U+${chars[i].codePointAt(0).toString(16).toUpperCase()} ${chars[i]}: ${fonts.map((f) => f.familyName).join(' + ') || 'немає'}; ${box}`);
-          }
-          await browser.close();
-          JS
-          echo '--- лише образ раннера'
-          node font-probe.mjs
-          fc-list | wc -l
-          sudo npx playwright install-deps chromium > /dev/null
-          echo '--- з пакунками apt (--with-deps)'
-          node font-probe.mjs
-          fc-list | wc -l
-          rm font-probe.mjs
       - name: Перелік тестів шарда
         if: steps.scope.outputs.level == 'full'
         run: |
