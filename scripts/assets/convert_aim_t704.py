@@ -183,7 +183,8 @@ def main():
                     report[name]['muzzle'].append([round(float(v)) for v in mz])
                     report[name]['tilt'].append(round(float(tilt)))
     Image.fromarray(sheet, 'RGBA').save(OUT, quality=90, alpha_quality=100, method=6)
-    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    lines = ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in report.items())  # вигляд — рядок
+    REPORT.write_text('{\n' + lines + '\n}\n', encoding='utf-8')
     print(OUT.name, sheet.shape[1], '×', sheet.shape[0], OUT.stat().st_size, 'байтів')
 
 
