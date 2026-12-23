@@ -6,7 +6,7 @@
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
 import { itemAt } from '../core/lookup';
-import { dayLevel, paintDaylight } from './daylight';
+import { dayLevel } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
@@ -263,12 +263,11 @@ export function createPanels(deps: PanelsDeps): Panels {
 
     // П12.7 (ADR-0064): терен геосцени — двотоновий синьо-чорний з неоновою
     // сіткою (ціан «Рубіжу»); кадр малюється з нуля (урок П6.6).
-    drawGeoTerrain(ctx, cv.width, cv.height, GCELL);
+    // Т.702 (ADR-0344): удень — денна картина міста, світанок і смеркання — суміш з нічною, за хвилиною гри
     const day = dayLevel(party.geo.minute);
+    drawGeoTerrain(ctx, cv.width, cv.height, GCELL, day);
     // п42.5 (Т.421, ADR-0281): вогні нічного міста — кадри Gemini, що проступають (ambient; удень гаснуть)
     deps.ambient.paintGeoLights?.(ctx, { cw: cv.width, ch: cv.height, day });
-    // п28.6 (ADR-0233): удень мапа міста світліша — відтінок за хвилиною гри під межами районів, значками й радаром
-    paintDaylight(ctx, 0, 0, cv.width, cv.height, day);
     // п19.4 (ADR-0159 п. 15): межі регіонів пунктиром і підписи з довірою — під радаром і спрайтами
     drawRegionsLayer(ctx, party, GCELL);
     // п42.5: межа району з довірою нижче за 70 «дихає» (район, що вийшов, — ні)

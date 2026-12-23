@@ -2,7 +2,7 @@
 // зона досяжності, прев'ю шляху, щит укриття, рамка цілі і шанс попадання.
 
 import { PATH_LABEL_CHAR_W, pathLabelBox, type LabelArea, pathLabelScale, zoneOutlineSegments } from './core/render-core';
-import { pal } from './render-theme';
+import { pal, strokeOnDay } from './render-theme';
 
 // --- П6.14: UX прицілювання — обведення валідних цілей і шанс попадання ---
 
@@ -18,7 +18,8 @@ export function drawReachZone(
   ctx: CanvasRenderingContext2D,
   keys: ReadonlySet<string>,
   origin: { x: number; y: number },
-  cell: number
+  cell: number,
+  day = 0 // Т.702 (ADR-0344): сила дня — темна підкладка контуру (strokeOnDay)
 ): void {
   if (keys.size === 0) return;
   const zone = new Set(keys).add(origin.x + ',' + origin.y);
@@ -35,7 +36,7 @@ export function drawReachZone(
     ctx.moveTo(e.x1 * cell + e.nx, e.y1 * cell + e.ny - e.e1);
     ctx.lineTo(e.x2 * cell + e.nx, e.y2 * cell + e.ny + e.e2);
   }
-  ctx.stroke();
+  strokeOnDay(ctx, day, () => ctx.stroke());
   ctx.restore();
 }
 
@@ -58,6 +59,7 @@ export interface PathPreview {
   cw: number; // ширина buffer'а канви, px
   px?: number; // px buffer'а на CSS px (> 1 — канву показано зменшеною); 1 — без масштабу
   area?: LabelArea; // п41.5 (ADR-0279; 235 (а)): видима частина світу збільшеного поля — плашка «N AP» у її межах
+  day?: number; // Т.702 (ADR-0344): сила дня — темна підкладка лінії
   cover?: 'half' | 'full' | null; // п20.5: щиток укриття на клітинці цілі (previewCover); без поля — без щитка
 }
 export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): void {
@@ -77,7 +79,7 @@ export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): 
   ctx.beginPath();
   ctx.moveTo(...mid(p.from));
   for (const c of p.path) ctx.lineTo(...mid(c));
-  ctx.stroke();
+  strokeOnDay(ctx, p.day ?? 0, () => ctx.stroke());
   const [gx, gy] = mid(goal);
   // п20.5: укриття на цілі — щиток замість кола (колір шляху лишається на лінії й плашці)
   if (p.cover) drawCoverShield(ctx, gx, gy, p.cover, Math.max(1, (3.5 * px) / PATH_END_R));
@@ -150,6 +152,7 @@ export interface TargetFrame {
   gx: number; // клітинка цілі
   gy: number;
   cell: number;
+  day?: number; // Т.702 (ADR-0344): сила дня — темна підкладка рамки
 }
 
 // Обведення клітинки валідної цілі у зведеному режимі пострілу: пунктирна рамка
@@ -160,7 +163,7 @@ export function drawTargetFrame(ctx: CanvasRenderingContext2D, f: TargetFrame): 
   ctx.setLineDash([4, 3]);
   ctx.strokeStyle = TARGET_FRAME_COLOR;
   ctx.lineWidth = 2;
-  ctx.strokeRect(f.gx * f.cell + 2, f.gy * f.cell + 2, f.cell - 4, f.cell - 4);
+  strokeOnDay(ctx, f.day ?? 0, () => ctx.strokeRect(f.gx * f.cell + 2, f.gy * f.cell + 2, f.cell - 4, f.cell - 4));
   ctx.restore();
 }
 

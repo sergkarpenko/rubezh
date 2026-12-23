@@ -44,6 +44,47 @@ let makeOffscreen: MakeOffscreen | null = null;
 export function initPixelSprites(make: MakeOffscreen): void {
   makeOffscreen = make;
   spriteCache.clear();
+  dayMix = new WeakMap();
+}
+
+// Т.702 (ADR-0344): картина за силою дня `k` (0 — ніч, 1 — день). Уночі й удень — сама картина; світанок і смеркання —
+// точна суміш обох (ніч × (1 − k) + день × k, разом з альфою тайлів) в offscreen-канвасі, раз на пару картин і силу:
+// сила міняється лише з тіком гри, тож кадр малює готову суміш. Денна картина ще не завантажена — нічна, без плівки;
+// немає канвасу — ближча з двох.
+let dayMix = new WeakMap<object, { day: CanvasImageSource; k: number; img: CanvasImageSource }>();
+export function dayArt(night: CanvasImageSource, day: CanvasImageSource | null | undefined, k: number): CanvasImageSource {
+  if (day === null || day === undefined || k <= 0) return night;
+  if (k >= 1) return day;
+  const cached = dayMix.get(night);
+  if (cached !== undefined && cached.day === day && cached.k === k) return cached.img;
+  const { w, h } = imgSize(night);
+  const cv = makeOffscreen?.(w, h) ?? null;
+  const g = cv?.getContext('2d') ?? null;
+  if (g === null) return k < 0.5 ? night : day;
+  g.globalAlpha = 1 - k;
+  g.drawImage(night, 0, 0, w, h);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = k;
+  g.drawImage(day, 0, 0, w, h);
+  const img = cv as unknown as CanvasImageSource;
+  dayMix.set(night, { day, k, img });
+  return img;
+}
+
+// Т.702 (ADR-0344): тонкі лінії підказок розраховано на темну підлогу; на світлій денній — та сама лінія на темній
+// підкладці, ширшій на DAY_CASING_W. Колір і товщина самої лінії — без змін, уночі (day = 0) підкладки немає.
+const DAY_CASING = 'rgba(8,14,26,0.6)';
+const DAY_CASING_W = 2.5;
+export function strokeOnDay(ctx: CanvasRenderingContext2D, day: number, stroke: () => void): void {
+  if (day > 0) {
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, day);
+    ctx.strokeStyle = DAY_CASING;
+    ctx.lineWidth += DAY_CASING_W;
+    stroke();
+    ctx.restore();
+  }
+  stroke();
 }
 
 // Кеш розгорнутих спрайтів: матриця → offscreen-канвас (ліниво, один раз на

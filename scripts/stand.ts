@@ -10,7 +10,7 @@
 // темрява «Нетрів»); base=1 (п27.7, ADR-0226) — мапа штурму бази (`baseAssaultMap`, план з п'ятьма приміщеннями, пост
 // біля шахти) з тайлами й підлогою бази; units=1 — зразки бійців і ворогів зі значками наміру (око, стрілка) і ⚑ розриву на краю;
 // п30.9 (ADR-0254): beyond=1 — мапа «того боку» (`beyondMap`, seed — сід мапи) з тайлами й підлогою «того боку»; з units=1 — і Аватар
-// п28.6 (ADR-0233): day=0..1 — сила денного відтінку (як `battleDayLevel`), sky=clear|fog|rain|downpour і t=<мс> —
+// п28.6 (ADR-0233): day=0..1 — сила дня (як `battleDayLevel`; Т.702, ADR-0344 — денні картини й тіні), sky=clear|fog|rain|downpour і t=<мс> —
 // погода місії й риса району ambient-шаром на кадрі t (без `sky` і `t` — терен без ambient, як до п28.6); geo=1 — мапа міста (`drawGeoTerrain`, 768 × 432) з тим самим day. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
 import {
   initBaseTiles,
@@ -38,7 +38,6 @@ import { REGION_IDS, type RegionId } from '../src/core/regions';
 import type { TerrainCell } from '../src/core/render-core';
 import { BCELL, GCELL } from '../src/ui/grid';
 import { districtFeature, paintBattleAmbient, SKIES, type Sky } from '../src/ui/ambient';
-import { paintDaylight } from '../src/ui/daylight';
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number): number => {
@@ -93,10 +92,8 @@ const load = (url: string, onLoad: (img: CanvasImageSource) => void): void => {
 initMetroMap(load);
 initMetroTiles(load);
 const units = num('units', 0) === 1;
-if (units) {
-  initUnitAtlas(load);
-  initPixelSprites((w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
-}
+initPixelSprites((w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
+if (units) initUnitAtlas(load);
 if (base) initBaseTiles(load);
 if (beyond) initBeyondTiles(load);
 if (district !== undefined) {
@@ -118,8 +115,7 @@ const draw = (): void => {
     return;
   }
   if (geo) {
-    drawGeoTerrain(ctx, canvas.width, canvas.height, GCELL);
-    paintDaylight(ctx, 0, 0, canvas.width, canvas.height, day);
+    drawGeoTerrain(ctx, canvas.width, canvas.height, GCELL, day);
     document.body.dataset.ready = '1';
     return;
   }

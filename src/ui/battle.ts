@@ -143,6 +143,7 @@ import {
   drawSabotageCharge,
   drawRitualCircle,
   drawBlastLabel,
+  districtDay,
   drawNightTerrain,
   drawPathPreview,
   drawReachZone,
@@ -159,6 +160,7 @@ import {
   shotAim,
   unitRing,
   canvasPalette,
+  strokeOnDay,
 } from '../render';
 import {
   animT,
@@ -581,6 +583,7 @@ interface FrameAnims {
 interface FieldFrame {
   cells: TerrainCell[];
   px: number; // px буфера на CSS px у координатах світу
+  day: number; // Т.702 (ADR-0344): сила дня поля — картини терену й підкладка ліній підказок
   area: LabelArea;
   blast: number | undefined;
 }
@@ -1287,6 +1290,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п41.5 (ADR-0279, UX 3; 235 (а)): видима частина світу — межі плашок «N AP» і шансу
     const vw = visibleWorld(view, cv.width, cv.height);
     const area = { x: vw.left, y: vw.top, w: vw.width, h: vw.height };
+    // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою; Т.702 — коли є денні картини району
+    const day = districtDay(mission.briefing.region, battleDayLevel(mission.briefing));
     // п23.7: тайли району; п26.5 (ADR-0217): «Нетрі» (огляд мапи менший) — темніший туман
     drawNightTerrain(
       ctx,
@@ -1298,7 +1303,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       mission.briefing.region ?? (opView?.beyond === true ? 'beyond' : undefined), // п30.9
       st.map.vision !== undefined,
       opView?.baseMap === true, // п40.3: «Остання оборона» — мапа бази
-      battleDayLevel(mission.briefing) // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
+      day
     );
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
     // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само. Т.319 (#642): ⚑ — там, де юніти справді з'являться
@@ -1334,9 +1339,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       opView?.noZone === true // п30.8; п36.7: без евакуації
         ? []
         : (st.evacZone ?? st.homeZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length));
-    for (const p of zone) ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5);
+    for (const p of zone) strokeOnDay(ctx, day, () => ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5));
     ctx.setLineDash([]);
-    return { cells, px, area, blast };
+    return { cells, px, day, area, blast };
   }
 
   // п53.11 (Т.513): підказки наказу вибраному — зона ходу, прев'ю шляху, цілі пострілу й витратників
@@ -1346,7 +1351,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     st: GameState,
     sel: Unit | undefined,
     vis: ReadonlySet<string>,
-    { px, area }: FieldFrame,
+    { px, day, area }: FieldFrame,
     activeAnim: Anim | null
   ): Unit[] {
     // Т.44: зона ходу вибраного оперативника — у хід гравця, поки не зведено ні постріл,
@@ -1355,7 +1360,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // і не під час анімації (рух, постріл)
     const calm = !deps.autoBusy() && activeAnim === null;
     if (calm && sel && !sel.turret && playerTurnActive() && ui.fireMode === null && ui.itemMode === null) {
-      drawReachZone(ctx, reachableCells(st, sel.pos, sel.ap, vis), sel.pos, BCELL);
+      drawReachZone(ctx, reachableCells(st, sel.pos, sel.ap, vis), sel.pos, BCELL, day);
     }
 
     // Т.44: прев'ю шляху під курсором — лінія від оперативника і ціна «<число> AP» біля цілі:
@@ -1372,6 +1377,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         cell: BCELL,
         cw: cv.width,
         px,
+        day,
         area, // п41.5 (235 (а)): плашка «N AP» у межах збільшеного виду
         // п20.5 (EARS 4; рішення власника «А. Найслабше»): щиток укриття на клітинці цілі ходу
         cover,
@@ -1383,32 +1389,32 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // не підсвічуються (ADR-0006) — підказка лише про те, що гравець бачив.
     let targets: Unit[] = [];
     if (ui.fireMode !== null && sel && playerTurnActive()) targets = validFireTargets(st, sel, vis);
-    for (const tg of targets) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
+    for (const tg of targets) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL, day });
     if (ui.fireMode !== null && ui.itemMode !== 'precise' && sel && playerTurnActive())
-      for (const c of validBarrelTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL }); // п26.5: бочки
+      for (const c of validBarrelTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL, day }); // п26.5: бочки
 
-    drawItemZones(ctx, st, sel);
+    drawItemZones(ctx, st, sel, day);
     return targets;
   }
 
   // П11.6 (ADR-0058): зони й цілі зведеного витратника вибраного
-  function drawItemZones(ctx: CanvasRenderingContext2D, st: GameState, sel: Unit | undefined): void {
+  function drawItemZones(ctx: CanvasRenderingContext2D, st: GameState, sel: Unit | undefined, day: number): void {
     // П11.6 (ADR-0058): обведення валідних цілей гелю (поранені союзники
     // поруч) і прев'ю зони вибуху гранати (епіцентр + хрест) після першого тапу.
     if ((ui.itemMode === 'medkit' || ui.itemMode === 'aid') && sel && playerTurnActive()) {
-      for (const tg of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
+      for (const tg of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL, day });
     }
     // п73.3: цілі «Оберегу» — кожен, на кого його можна поставити (правило ядра)
     if (ui.itemMode === 'ward' && sel && playerTurnActive()) {
       for (const tg of st.units)
-        if (roleWardTargetRule(sel, tg) === null) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
+        if (roleWardTargetRule(sel, tg) === null) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL, day });
     }
     // п29.10 (ADR-0244): та сама зона — для снаряда «Грому»; хмара шашки — сизим пунктиром; струмінь — ціаном
     if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke') && ui.tapCell) {
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = ui.itemMode === 'smoke' ? 'rgba(190,200,214,0.9)' : 'rgba(255,159,64,0.8)';
       for (const c of grenadeZone(ui.tapCell)) {
-        ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5);
+        strokeOnDay(ctx, day, () => ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5));
       }
       ctx.setLineDash([]);
     }
@@ -1417,7 +1423,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = 'rgba(125,249,255,0.85)';
       for (const c of dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range))
-        ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5);
+        strokeOnDay(ctx, day, () => ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5));
       ctx.setLineDash([]);
     }
   }

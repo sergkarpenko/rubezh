@@ -17,7 +17,7 @@
 // render-units.ts — юніти й об'єкти поля, render-terrain.ts — терен бою, render-geo.ts — геосцена,
 // render-aim.ts — підказки прицілювання, render-fx.ts — кадри анімацій); зовнішній код імпортує звідси.
 
-export { setCanvasTheme, canvasPalette, type MakeOffscreen, initPixelSprites } from './render-theme';
+export { setCanvasTheme, canvasPalette, type MakeOffscreen, initPixelSprites, strokeOnDay } from './render-theme';
 export {
   ATLAS_FRAME,
   ATLAS_UNIT,
@@ -100,6 +100,7 @@ export {
   initDistrictTiles,
   initDistrictFloors,
   isDistrictTilesReady,
+  districtDay,
   BEYOND_TILE_COL,
   BEYOND_WALL_COLS,
   beyondWallCol,

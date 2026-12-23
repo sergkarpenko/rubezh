@@ -1,7 +1,8 @@
-// п28.6 (ADR-0233): день і ніч — сила дня за хвилиною гри, відтінок мапи й поля, межі спільні з музикою п28.5.
+// п28.6 (ADR-0233): день і ніч — сила дня за хвилиною гри, межі спільні з музикою п28.5; картини — Т.702 (ADR-0344).
 import { describe, expect, it } from 'vitest';
-import { battleDayLevel, DAY_FROM, DAY_TO, dayLevel, DISTRICT_DAY, isDay, paintDaylight, TWILIGHT } from './daylight';
+import { battleDayLevel, DAY_FROM, DAY_TO, dayLevel, isDay, TWILIGHT } from './daylight';
 import { TICK_MINUTES } from '../core/geo';
+import { REGION_IDS } from '../core/regions';
 import { DAY_FROM as MUSIC_DAY_FROM, DAY_TO as MUSIC_DAY_TO, geoThemeIndex } from './music';
 
 const hm = (h: number, m = 0): number => h * 60 + m;
@@ -29,42 +30,9 @@ describe('п28.6: день і ніч за хвилиною гри', () => {
       expect(Math.abs(dayLevel(m + TICK_MINUTES) - dayLevel(m))).toBeLessThanOrEqual(TICK_MINUTES / TWILIGHT + 1e-9);
     expect(TICK_MINUTES / TWILIGHT).toBeLessThan(1);
   });
-  it('поле бою: година старту місії; «Нетрі» тьмяніші; без району (штурм бази, Брама, «Серце») — як уночі', () => {
-    expect(battleDayLevel({ minute: hm(12), region: 'west' })).toBe(1);
-    expect(battleDayLevel({ minute: hm(12), region: 'south' })).toBe(DISTRICT_DAY.south);
-    expect(DISTRICT_DAY.south).toBeLessThan(1);
+  it('поле бою: година старту місії; усі чотири райони — повний день (Т.702: «Нетрі» тьмяніші самою картиною); без району (штурм бази, Брама, «Серце») — як уночі', () => {
+    for (const region of REGION_IDS) expect(battleDayLevel({ minute: hm(12), region }), region).toBe(1);
     expect(battleDayLevel({ minute: hm(23), region: 'west' })).toBe(0);
     expect(battleDayLevel({ minute: hm(12) })).toBe(0);
-  });
-});
-
-describe('п28.6: малювальник відтінку', () => {
-  const rec = (): { ctx: CanvasRenderingContext2D; ops: string[] } => {
-    const ops: string[] = [];
-    const ctx = new Proxy(
-      {},
-      {
-        get:
-          (_t, p) =>
-          (...a: unknown[]) =>
-            ops.push(String(p) + '(' + a.join(',') + ')'),
-        set: (_t, p, v) => (ops.push(String(p) + '=' + String(v)), true),
-      }
-    ) as unknown as CanvasRenderingContext2D;
-    return { ctx, ops };
-  };
-  it('сила 0 (ніч) — жодного виклику канви: кадр як на main', () => {
-    const r = rec();
-    paintDaylight(r.ctx, 0, 0, 960, 960, 0);
-    expect(r.ops).toEqual([]);
-  });
-  it('вдень — висвітлення «screen» і тепле «soft-light» на весь прямокутник, режим накладання повертає restore', () => {
-    const r = rec();
-    paintDaylight(r.ctx, 0, 0, 960, 640, 1);
-    expect(r.ops[0]).toBe('save()');
-    expect(r.ops).toContain('globalCompositeOperation=screen');
-    expect(r.ops).toContain('globalCompositeOperation=soft-light');
-    expect(r.ops.filter((o) => o === 'fillRect(0,0,960,640)')).toHaveLength(2);
-    expect(r.ops[r.ops.length - 1]).toBe('restore()');
   });
 });
