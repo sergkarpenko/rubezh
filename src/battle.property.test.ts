@@ -74,6 +74,8 @@ const DIRS8: Vec2[] = [
 const SHELLS_MIN = 75;
 const JETS_MIN = 100;
 const SHIELDS_MIN = 60;
+const WARDS_MIN = 130; // п73.2: виміряно 265
+const WARD_HITS_MIN = 13; // виміряно 27
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
   { x: -1, y: 0 },
@@ -100,7 +102,7 @@ type Arena = typeof arenaArb extends fc.Arbitrary<infer T> ? T : never;
 const start = new WeakMap<object, Map<string, Vec2>>();
 const startOf = new WeakMap<GameState, Map<string, Vec2>>();
 
-function build(a: Arena): GameState {
+function build(a: Arena, roles: readonly BattleRole[] = ROLES): GameState {
   const n = a.w * a.h;
   const at = (c: number): Vec2 => ({ x: c % a.w, y: Math.floor(c / a.w) });
   const taken = new Set<number>();
@@ -165,11 +167,8 @@ function build(a: Arena): GameState {
       units.map((u, i) => [u.id, { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0, smoke: true, jammer: true }])
     ),
     evacZone: units.filter((u) => u.side === 'player').map((u) => u.pos),
-    // п73.2 (ADR-0340): у третині арен замість снайпера (другий оперативник) — рунник
     roles: Object.fromEntries(
-      units
-        .filter((u) => u.side === 'player')
-        .map((u, i) => [u.id, { role: i === 1 && a.seed % 3 === 0 ? 'runesmith' : ROLES[i % 3], used: false }])
+      units.filter((u) => u.side === 'player').map((u, i) => [u.id, { role: roles[i % roles.length], used: false }])
     ),
   });
   startOf.set(state, start.get(units)!);
@@ -193,7 +192,6 @@ const actArb = fc.record({
     'dash',
     'precise',
     'aid',
-    'ward', // п73.2: «Оберіг» рунника
     'stim',
     'launch', // п29.8: снаряд «Грому»
     'jet', // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
@@ -206,7 +204,8 @@ const actArb = fc.record({
   y: fc.integer({ min: -1, max: 9 }),
   m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
 });
-type Act = typeof actArb extends fc.Arbitrary<infer T> ? T : never;
+type RawAct = typeof actArb extends fc.Arbitrary<infer T> ? T : never;
+type Act = Omit<RawAct, 't'> & { t: RawAct['t'] | 'ward' }; // п73.2: «Оберіг» — лише в арені з рунником
 
 // --- Оракули ---
 
@@ -485,10 +484,9 @@ function act(s: GameState, a: Act, check: boolean): void {
         ).id
       );
     else if (a.t === 'ward')
-      // половина — від рунника загону, інакше — від u (відмова)
       castRoleWard(
         s,
-        (a.x % 2 === 0 ? (s.units.find((x) => x.alive && s.roles?.[x.id]?.role === 'runesmith') ?? u) : u).id,
+        u.id,
         pick(
           s.units.filter((x) => x.alive && x.side === u.side),
           a.v
@@ -501,8 +499,8 @@ function act(s: GameState, a: Act, check: boolean): void {
   }
 }
 
-function play(arena: Arena, acts: Act[], check: boolean): GameState {
-  const s = build(arena);
+function play(arena: Arena, acts: Act[], check: boolean, roles?: readonly BattleRole[]): GameState {
+  const s = build(arena, roles);
   const ids = all(s)
     .map((u) => u.id)
     .sort()
@@ -728,6 +726,33 @@ describe('property: бій на випадковому бойовищі', () => 
       RUN
     );
     expect(shields, 'подій щита Вартового на 150 боях').toBeGreaterThanOrEqual(SHIELDS_MIN);
+  });
+
+  // п73.2 (ADR-0340 п. 3, аудит PR #1195): рунник — в окремій арені (загальний property — з трьома ролями, як був): кожен
+  // оперативник ставить «Оберіг», оракул «залишок = поставлене − поглинуте» працює не вакуально
+  it('арена з рунниками: «Оберіг» ставиться й поглинає, оракул залишку не порушено; той самий бій — двічі', async () => {
+    let wards = 0;
+    let absorbed = 0;
+    const wardAct = fc.record({
+      t: fc.constantFrom<Act['t']>('ward', 'ward', 'bot', 'end', 'go', 'shoot', 'grenade', 'jet', 'evac'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.integer({ min: 0, max: 9 }),
+      y: fc.integer({ min: 0, max: 9 }),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    await fc.assert(
+      fc.property(arenaArb, fc.array(wardAct, { minLength: 10, maxLength: 50, size: 'max' }), (arena, acts) => {
+        const s = play(arena, acts, true, ['runesmith']);
+        expect(snap(play(arena, acts, false, ['runesmith']))).toBe(snap(s));
+        const own = new Set(all(s).flatMap((u) => (u.side === 'player' ? [u.id] : [])));
+        wards += s.log.filter((e) => e.type === 'ward' && own.has(e.unitId)).length;
+        absorbed += s.log.filter((e) => e.type === 'ward_hit' && own.has(e.unitId)).length;
+      }),
+      RUN
+    );
+    expect(wards, '«Оберегів» рунників на 150 боях').toBeGreaterThanOrEqual(WARDS_MIN);
+    expect(absorbed, 'влучань в «Оберіг» рунника на 150 боях').toBeGreaterThanOrEqual(WARD_HITS_MIN);
   });
 
   // Т.18 (ADR-0087): найменший приклад знахідки Т.15. Лінія (2,0)→(0,1) проходить

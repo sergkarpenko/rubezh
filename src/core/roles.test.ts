@@ -434,6 +434,7 @@ describe('п73.2: «Оберіг» рунника', () => {
     };
     refuse((g) => (g.units[1].pos = lateral(CAST_RANGE + 1)), 's2', 'Ціль поза радіусом «Оберегу» (6 клітинок)');
     refuse((g) => (g.units[1].ward = 1), 's2', 'На цілі вже є «Оберіг»');
+    refuse((g) => Object.assign(g.units[1], { pos: lateral(CAST_RANGE + 1), ward: 1 }), 's2', 'Ціль поза радіусом'); // порядок причин
     refuse((g) => (g.units[1].objective = true), 's2', 'Генератор «Оберегом» не прикрити');
     refuse(() => {}, 'a1', '«Оберіг» можливий лише своїм');
     refuse((g) => Object.assign(g.units[1], { hp: 0, alive: false }), 's2', 'Ціль уже мертва');
@@ -591,6 +592,25 @@ describe('п73.2: рунник у бота бою й «Авто» (ADR-0340 п. 
     far.units[1].pos = { x: 2 + CAST_RANGE + 1, y: 5 };
     botTurn(far);
     expect(wards(far)).toEqual(['s1']);
+  });
+
+  it('місце правила (п. 10): до гранати, але після «Уламка» й «Диверсії»', () => {
+    const boom = roleGame({ s1: slot('runesmith') });
+    boom.units[2].pos = { x: 7, y: 2 };
+    boom.units[3].pos = { x: 7, y: 3 }; // двоє в хресті — граната вигідна
+    boom.items = { s1: { medkit: false, grenade: true } };
+    botTurn(boom);
+    expect(boom.log.filter((e) => 'unitId' in e && e.unitId === 's1').map((e) => e.type)).toEqual(['ward', 'grenade']);
+
+    const firstOf = (objective: NonNullable<GameState['objective']>): string => {
+      const g = roleGame({ s1: slot('runesmith') });
+      g.objective = objective;
+      botTurn(g);
+      return g.log[0].type;
+    };
+    const at = { x: 2, y: 2 }; // клітинка s1
+    expect(firstOf({ kind: 'shard', pos: at, zone: [{ x: 0, y: 0 }] })).toBe('shard_pick');
+    expect(firstOf({ kind: 'sabotage', charges: [at], planted: [false], fuse: 5 })).toBe('charge_planted');
   });
 
   it('«Хранитель» прикриває двох; рівно 2 AP — ще ставить, 1 AP — ні; ворога не видно — ні', () => {

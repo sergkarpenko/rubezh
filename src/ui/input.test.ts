@@ -1611,6 +1611,9 @@ describe('п16.4: дія ролі (плитка «Роль», клавіша R)'
     f.input.useRole();
     expect(f.binfo()).toBe('поглинає 4 шкоди — собі чи своєму до 6 клітинок, 2 AP');
     expect([f.ui.itemMode, f.ui.fireMode, s.ap]).toEqual([null, null, 10]);
+    f.ui.mission!.state.roles![s.id].spec = 'bastion';
+    f.input.useRole();
+    expect(f.binfo()).toContain('поглинає 6 шкоди');
   });
 
   it('аудит PR #501: «Точний постріл» знімає тап у порожню клітинку (прев\u2019ю шляху), як звичайний режим', () => {
