@@ -1532,7 +1532,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const visible = vis.has(at.x + ',' + at.y);
       if (u.side === 'alien' && (!visible || hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид
       if (pend !== undefined && veiledStart.has(u.id) && !veiledSeen(pend, st.units)) continue; // п31.6 (284 (а))
-      if (activeAnim?.kind === 'move' && activeAnim.veiled === true && activeAnim.unitId === u.id) continue; // і в ході — лише шаром анімації
+      // у ході — лише шаром анімації (п31.6 — привид); Т.716: ворог, що саме йде клітинками в тумані, на полі не стоїть —
+      // інакше гончак на кілька кадрів повертався на початок шляху й вистрибував далі
+      if (activeAnim?.kind === 'move' && activeAnim.unitId === u.id) continue;
       const native: 1 | -1 = u.side === 'player' ? 1 : -1;
       const hp = shownHp.get(u.id) ?? u.hp; // Т.218: HP за чергою анімацій
       ambUnits.push({ at: { x: at.x, y: at.y }, hp, maxHp: u.maxHp }); // П14.8: сцена ambient
@@ -1577,6 +1579,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // #638: загиблий посеред свого ходу (реакційний вогонь) — під час кадру руху його малює анімаційний шар,
     // а не ще й клітинка смерті (подвійний силует); хід демона ще в черзі — стоїть на початку шляху, як живий
     if (u.id === movingId || appearing.has(u.id)) return;
+    if (fa.activeAnim?.kind === 'move' && fa.activeAnim.unitId === u.id) return; // Т.716: іде в тумані — не на початку шляху
     const death = pendingDeath.get(u.id);
     if (death === undefined) return;
     const at = pendingMove.get(u.id) ?? death;
