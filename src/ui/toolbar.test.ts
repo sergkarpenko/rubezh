@@ -25,6 +25,8 @@ import {
   SMOKE_AP_COST,
   distance,
   hasTerrainLine,
+  hiddenFrom,
+  isImpassable,
   isBlocked,
   isLow,
   jetCells,
@@ -35,10 +37,14 @@ import {
 import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId } from './toolbar';
 import { advanceTime, missionTargets, geoDay } from '../core/geo';
 import { WEAPONS } from '../core/weapons';
-import { makeEnemy } from '../core/enemies';
+import { BLINK_AP, BLINK_RANGE, makeEnemy } from '../core/enemies';
+import { blinkCells, placeTactics } from './loot-battle';
+import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
 import type { Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
-import { initPixelSprites } from '../render';
+import { OWN_WEB_COLOR, initPixelSprites } from '../render';
+import { CLOAK_COLOR, WEB_COLOR } from '../render-units';
+import type { LootItemId } from '../core/workshop';
 import { createBattleUI, heavyTileView, jetDir, tacticReason, type BattleDeps, type BattleUIState } from './battle';
 import { createInput } from './input';
 import { campaignTick } from '../core/campaign';
@@ -106,6 +112,8 @@ describe('toolbar: toolbar', () => {
       expect(card).toEqual([
         ['btn-smoke', SMOKE_AP_COST + ' AP', 'D'],
         ['btn-jammer', JAM_AP_COST + ' AP', 'J'],
+        ['btn-web', GRENADE_AP_COST + ' AP', 'T'], // п75.4 (ADR-0352 п. 11, 22)
+        ['btn-blink', BLINK_AP + ' AP', 'B'],
       ]);
     });
   });
@@ -118,7 +126,12 @@ describe('toolbar: toolbar', () => {
       // той самий порядок; п29.10 — далі кнопки картки «Тактика» (#btactics, прихована)
       expect(buttons.map((b) => b.id)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.btnId));
       expect(document.querySelector('#btactics')?.hasAttribute('hidden')).toBe(true);
-      expect([...document.querySelectorAll('#btactics button')].map((b) => b.id)).toEqual(['btn-smoke', 'btn-jammer']);
+      expect([...document.querySelectorAll('#btactics button')].map((b) => b.id)).toEqual([
+        'btn-smoke',
+        'btn-jammer',
+        'btn-web',
+        'btn-blink',
+      ]);
       expect(TOOLBAR_ACTIONS.map((a) => a.id)).toEqual([
         'snap',
         'aimed',
@@ -428,6 +441,176 @@ describe('toolbar: gear-p29-10', () => {
       b.alive = false;
       f.battle.renderBattle();
       expect(btn('btn-heavy').hidden).toBe(true);
+    });
+  });
+
+  describe('п75.4 (ADR-0352): вироби зі здобичі в бою', () => {
+    // вибраний боєць з виробом loot, решта загону — без нічого
+    function withLoot(loot: LootItemId, grenade = false): { f: Fixture; st: GameState; u: Unit } {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      st.items = { [u.id]: { medkit: false, grenade, loot } };
+      f.ui.selectedId = u.id;
+      f.battle.renderBattle();
+      return { f, st, u };
+    }
+    const vis = (f: Fixture): ReadonlySet<string> => f.battle.visibleCells();
+
+    it('картка «Тактика» — і без шашки та глушника; кнопка лише взятого виробу; причини — немає, витрачено, мало AP', () => {
+      const { f, st, u } = withLoot('web');
+      expect(btn('btn-tactics').hidden).toBe(false);
+      expect([btn('btn-web').hidden, btn('btn-blink').hidden]).toEqual([false, true]);
+      expect(btn('btn-web').disabled).toBe(false);
+      expect(tacticReason(st, u, 'blink')).toBe('немає');
+      u.ap = GRENADE_AP_COST - 1;
+      expect(tacticReason(st, u, 'web')).toBe('мало AP');
+      key(f, 'KeyT');
+      expect([f.ui.itemMode, f.binfo()]).toEqual([null, 'Не вистачає AP: кидок коштує 4, є 3.']);
+      u.ap = 10;
+      st.items![u.id].lootUsed = true;
+      expect(tacticReason(st, u, 'web')).toBe('витрачено');
+      key(f, 'KeyT');
+      expect(f.binfo()).toBe('✗ «Тенета» вже кинуто в цьому бою');
+      key(f, 'KeyB');
+      expect(f.binfo()).toContain('виробу «Стрибок» немає');
+      st.items![u.id] = { medkit: false, grenade: false, loot: 'venom' }; // пасивний виріб картки не відкриває
+      f.battle.renderBattle();
+      expect(btn('btn-tactics').hidden).toBe(true);
+    });
+
+    it('T — «Тенета»: Ctrl+T не зводить; перший тап — сітка 3 × 3, повторний — кидок; кадр своєї сітки', () => {
+      const { f, st, u } = withLoot('web');
+      f.input.onKeyDown({ code: 'KeyT', key: 't', ctrlKey: true } as KeyboardEvent);
+      expect(f.ui.itemMode).toBeNull();
+      key(f, 'KeyT');
+      expect(f.ui.itemMode).toBe('web');
+      expect(btn('btn-tactics').classList.contains('armed')).toBe(true);
+      const c = freeCell(f, u, GRENADE_RANGE);
+      click(f, c);
+      expect(f.binfo()).toContain('Сітка 3 × 3 на 2 ходи');
+      ops.length = 0;
+      f.battle.renderBattle();
+      const zone = ops.filter((o) => /^strokeRect\(\d+,\d+,43,43\)$/.test(o));
+      expect(ops).toContain('strokeStyle=' + OWN_WEB_COLOR);
+      expect(zone.length).toBeGreaterThan(5); // хрест гранати — щонайбільше п'ять
+      click(f, c);
+      expect([f.ui.itemMode, st.items![u.id].lootUsed, st.webs?.[0].side, u.ap]).toEqual([null, true, 'player', 10 - GRENADE_AP_COST]);
+      expect(f.binfo()).toContain('«Тенета» кинуто');
+      expect(f.pushed.find((a) => a.kind === 'web')).toMatchObject({ phase: 'cast', own: true });
+      ops.length = 0;
+      f.battle.renderBattle(); // черга порожня — сітка стоїть своїм виглядом
+      expect(ops).toContain('strokeStyle=' + OWN_WEB_COLOR);
+      expect(ops).not.toContain('strokeStyle=' + WEB_COLOR);
+    });
+
+    it('B — «Стрибок»: відмова лишає режим; тап-тап переносить, крізь туман і стіни-клітинки — ні', () => {
+      const { f, st, u } = withLoot('blink');
+      key(f, 'KeyB');
+      expect(f.ui.itemMode).toBe('blink');
+      const cells = blinkCells(st, u, vis(f));
+      expect(cells.size).toBeGreaterThan(0);
+      const at = (k: string): { x: number; y: number } => ({ x: Number(k.split(',')[0]), y: Number(k.split(',')[1]) });
+      for (const k of cells) {
+        expect(vis(f).has(k)).toBe(true);
+        expect(distance(u.pos, at(k))).toBeLessThanOrEqual(BLINK_RANGE);
+        expect(isImpassable(st.map, at(k))).toBe(false);
+      }
+      const far = { x: u.pos.x, y: u.pos.y + BLINK_RANGE + 1 < st.map.height ? u.pos.y + BLINK_RANGE + 1 : u.pos.y - BLINK_RANGE - 1 };
+      click(f, far);
+      expect(f.binfo()).toBe('✗ Клітинка поза дальністю «Стрибка» (5 клітинок)');
+      expect(f.ui.itemMode).toBe('blink');
+      const to = at([...cells][0]);
+      click(f, to);
+      expect(f.binfo()).toContain('Повторний тап');
+      expect(u.pos).not.toEqual(to);
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(ops.some((o) => o.startsWith('fillRect('))).toBe(true);
+      click(f, to);
+      expect([u.pos, u.ap, st.items![u.id].lootUsed, f.ui.itemMode]).toEqual([to, 10 - BLINK_AP, true, null]);
+      expect(f.binfo()).toContain('«Стрибок»');
+    });
+
+    it('невидимий привид: підсвітка «Стрибка» його клітинки не вирізає, спроба — «зайнята»; видимий ворог — вирізає', () => {
+      const { f, st, u } = withLoot('blink');
+      const k = [...blinkCells(st, u, vis(f))].find((c) => {
+        const [x, y] = c.split(',').map(Number);
+        return st.units.filter((p) => p.side === 'player').every((p) => distance(p.pos, { x, y }) > 1);
+      })!;
+      const [x, y] = k.split(',').map(Number);
+      const ghost = makeEnemy('shadow', 'g1', 0, { x, y });
+      st.units.push(ghost);
+      expect(hiddenFrom(st, ghost, 'player')).toBe(true);
+      expect(blinkCells(st, u, vis(f)).has(k)).toBe(true);
+      key(f, 'KeyB');
+      click(f, { x, y });
+      expect(f.binfo()).toContain('Повторний тап'); // перший тап його не видає
+      click(f, { x, y });
+      expect(f.binfo()).toBe('✗ Клітинка зайнята');
+      expect(st.items![u.id].lootUsed).toBeUndefined();
+      ghost.revealed = true;
+      expect(blinkCells(st, u, vis(f)).has(k)).toBe(false);
+      key(f, 'KeyB');
+      click(f, { x, y });
+      expect([f.binfo(), f.ui.tapCell]).toEqual(['✗ Клітинка зайнята', null]);
+    });
+
+    it('прев’ю бонусу: «Вибухова суміш» — у підтвердженні гранати, «Отрута рою» — в меню на ворогові; вжито — без нього', () => {
+      const { f, st, u } = withLoot('fuse', true);
+      key(f, 'KeyG');
+      click(f, freeCell(f, u, GRENADE_RANGE));
+      expect(f.binfo()).toMatch(/кидок \(4 AP\)\. «Вибухова суміш»: \+2 шкоди\.$/);
+      const foe = st.units.find((x) => x.side === 'alien')!;
+      const line = (): string | undefined => {
+        const d = document.createElement('div');
+        d.innerHTML = enemyMenuHtml(enemyMenuView(st, foe, u));
+        return d.querySelector('.em-loot')?.textContent ?? undefined;
+      };
+      expect(line()).toBeUndefined();
+      st.items![u.id] = { medkit: false, grenade: false, loot: 'venom' };
+      expect(line()).toBe('✦ «Отрута рою»: +3 шкоди');
+      st.items![u.id].lootUsed = true;
+      expect(line()).toBeUndefined();
+    });
+
+    it('«Плащ тіні»: боєць напівпрозорий із пунктиром, доки плащ не знято', () => {
+      const { f, u } = withLoot('cloak');
+      const drawn = (): boolean => ops.includes('strokeStyle=' + CLOAK_COLOR);
+      u.cloak = true;
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(drawn()).toBe(true);
+      u.revealed = true;
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(drawn()).toBe(false);
+    });
+
+    it('#1231: картка «Тактика» не виходить за правий край — стовпчик: ліворуч від тулбара, ряд: зсув уліво', () => {
+      const box = (o: Partial<Record<'offsetWidth' | 'offsetHeight' | 'offsetLeft' | 'offsetTop', number>>, right = 0): HTMLElement => {
+        const e = document.createElement('div');
+        for (const [k, v] of Object.entries(o)) Object.defineProperty(e, k, { value: v });
+        e.getBoundingClientRect = () => ({ right }) as DOMRect;
+        return e;
+      };
+      const vw = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(834);
+      const tile = box({ offsetTop: 200, offsetHeight: 60, offsetLeft: 100 });
+      const place = (right: number, bar: HTMLElement): string[] => {
+        const card = box({ offsetWidth: 288, offsetHeight: 72 }, right);
+        placeTactics(card, tile, bar);
+        return [card.style.left, card.style.top];
+      };
+      const column = box({ offsetWidth: 130, offsetHeight: 600 });
+      const row = box({ offsetWidth: 600, offsetHeight: 200 });
+      expect(place(800, column)).toEqual(['', '200px']);
+      expect(place(946, column)).toEqual(['-294px', '200px']);
+      expect(place(800, row)).toEqual(['100px', '266px']);
+      expect(place(858, row)).toEqual(['70px', '266px']);
+      document.body.classList.add('battle-full'); // дії внизу вікна — картка над плиткою
+      expect(place(800, row)).toEqual(['100px', '122px']);
+      document.body.classList.remove('battle-full');
+      vw.mockRestore();
     });
   });
 

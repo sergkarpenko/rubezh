@@ -77,6 +77,8 @@ export {
   drawShardOnCell,
   drawRelayZone,
   drawWeb,
+  OWN_WEB_COLOR,
+  drawOwnWeb,
   JAM_COLOR,
   JAM_ALT,
   drawJammedMark,

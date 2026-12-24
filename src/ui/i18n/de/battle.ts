@@ -135,7 +135,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'tb.heavy': 'Geschoss',
   'tb.heavyHint': 'Schwere Waffe des gewählten Kämpfers: Flächengeschoss des „Donner“ oder Dampfstrahl des „Geysir“ · Taste H',
   'tb.tactics': 'Taktik',
-  'tb.tacticsHint': 'Taktische Ausrüstung: Rauchbombe und Störsender',
+  'tb.tacticsHint': 'Taktische Ausrüstung: Rauchbombe, Störsender, Netz, Sprung',
+  'tb.key': ' · Taste {key}', // п75.4: хвіст підказки плитки
   'tb.plantLabel': 'Ladung',
   'tb.evac': 'Evakuieren',
   'tb.evacHint':

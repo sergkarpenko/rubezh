@@ -25,6 +25,8 @@ import {
   type Weapon,
 } from '../core/combat';
 import { PATROL_QUIET_TURNS } from '../core/ai-bot';
+import { BLINK_AP } from '../core/enemies';
+import { itemEffect } from './effects';
 import { createIcon, type IconName } from './icons';
 import { t, type Key } from './i18n';
 
@@ -52,6 +54,8 @@ export type ToolbarActionId =
   | 'tactics'
   | 'smoke'
   | 'jammer'
+  | 'web'
+  | 'blink'
   | 'role'
   | 'plant'
   | 'evac'
@@ -129,6 +133,9 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
 export const TACTICS_ACTIONS: readonly ToolbarAction[] = [
   act('smoke', 'tb.smoke', () => t('tb.smokeHint', { ap: SMOKE_AP_COST, range: SMOKE_RANGE, n: SMOKE_TURNS }), 'smoke'),
   act('jammer', 'tb.jammer', () => t('tb.jammerHint', { ap: JAM_AP_COST, r: JAM_RADIUS }), 'jammer'),
+  // п75.4 (ADR-0352 п. 11, 22): вироби зі здобичі
+  act('web', 'item.web', () => itemEffect('web') + t('tb.key', { key: 'T' }), 'web'),
+  act('blink', 'item.blink', () => itemEffect('blink') + t('tb.key', { key: 'B' }), 'blink'),
 ];
 
 // Т.33: клавіша і ціна в AP — у кутках плитки (висота плитки без змін); ціни — з констант ядра.
@@ -143,6 +150,8 @@ export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   heavy: 'H', // п29.10
   smoke: 'D',
   jammer: 'J',
+  web: 'T', // п75.4 (ADR-0352 п. 11)
+  blink: 'B', // ADR-0352 п. 22
   role: 'R',
   plant: 'C', // п33.5
   evac: 'V',
@@ -156,6 +165,8 @@ const ITEM_AP: Partial<Record<ToolbarActionId, number>> = {
   stim: 0,
   smoke: SMOKE_AP_COST,
   jammer: JAM_AP_COST,
+  web: GRENADE_AP_COST,
+  blink: BLINK_AP,
   plant: PLANT_AP_COST,
   evac: EVAC_AP_COST,
 };

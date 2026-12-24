@@ -387,6 +387,7 @@ export interface MoveAnim extends CalmFlag {
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» — силует кодом і в русі
   rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — руна над головою і в русі
   shard?: boolean; // п63.3 (Т.616): носій «Уламка Розриву» — кристал над головою і в русі
+  cloak?: true; // п75.4: боєць у «Плащі тіні» — напівпрозорий і в русі (ставить кадр поля)
   ward?: number; // п73.3 (ADR-0340 п. 12): «Оберіг» бійця — бульбашка їде разом із ним (число ставить кадр поля)
   path: Vec2[]; // [from, to1, ...] — клітинкові координати
   hp: number; // знімок стану на момент постановки в чергу
@@ -670,18 +671,20 @@ export interface WebAnim extends CalmFlag {
   kind: 'web';
   phase: 'cast' | 'caught' | 'end';
   by?: string; // cast: чиї тенета — статичну сітку поле показує після кадру (shownWebs)
+  own?: true; // п75.4: тенета бійця — свій вигляд (drawOwnWeb)
   from?: Vec2;
   cells: Vec2[];
   dur: number;
   start: number | null;
 }
 export const WEB_MS = 520;
-export function makeWebAnim(phase: WebAnim['phase'], cells: readonly Vec2[], cast: { by?: string; from?: Vec2 } = {}): WebAnim {
+export function makeWebAnim(phase: WebAnim['phase'], cells: readonly Vec2[], cast: { by?: string; from?: Vec2; own?: true } = {}): WebAnim {
   return {
     kind: 'web',
     phase,
     ...(cast.by !== undefined ? { by: cast.by } : {}),
     ...(cast.from !== undefined ? { from: { ...cast.from } } : {}),
+    ...(cast.own === true ? { own: true } : {}),
     cells: cells.map((c) => ({ ...c })),
     dur: WEB_MS,
     start: null,
@@ -689,10 +692,15 @@ export function makeWebAnim(phase: WebAnim['phase'], cells: readonly Vec2[], cas
 }
 // Сітки, які поле малює статично (патерн pendingDeathStarts): тенета ядра, крім тих, чий кадр кидка ще в черзі, і ті, що
 // вже скінчились у ядрі, а кадр зникнення ще чекає (активний, перший у черзі, малює їх сам) — інакше сітка блимала б
-export function shownWebs(webs: readonly { by: string; cells: readonly Vec2[] }[], queue: readonly Anim[]): (readonly Vec2[])[] {
+// п75.4: own — сітки бійців («Тенета» зі здобичі), без нього — Ткача: вигляд різний
+export function shownWebs(
+  webs: readonly { by: string; side?: 'player'; cells: readonly Vec2[] }[],
+  queue: readonly Anim[],
+  own = false
+): (readonly Vec2[])[] {
   const casting = new Set(queue.flatMap((a) => (a.kind === 'web' && a.phase === 'cast' ? [a.by] : [])));
-  const ending = queue.flatMap((a, i) => (i > 0 && a.kind === 'web' && a.phase === 'end' ? [a.cells] : []));
-  return [...webs.filter((w) => !casting.has(w.by)).map((w) => w.cells), ...ending];
+  const ending = queue.flatMap((a, i) => (i > 0 && a.kind === 'web' && a.phase === 'end' && (a.own === true) === own ? [a.cells] : []));
+  return [...webs.filter((w) => (w.side === 'player') === own && !casting.has(w.by)).map((w) => w.cells), ...ending];
 }
 
 // Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
@@ -1745,7 +1753,7 @@ export function animsFromEvents(
       // п70.3 (Т.668): тенета видно обом сторонам, як хмару шашки; нитка — лише від видимого Ткача (туман його не видає)
       const u = byId.get(e.unitId);
       const at = u === undefined ? undefined : posAt(u, i);
-      anims.push(makeWebAnim('cast', e.cells, { by: e.unitId, ...(u && at && seenUnit(u, at) ? { from: at } : {}) }));
+      anims.push(makeWebAnim('cast', e.cells, { by: e.unitId, own: e.own, ...(u && at && seenUnit(u, at) ? { from: at } : {}) }));
       i++;
       continue;
     }
@@ -1756,12 +1764,12 @@ export function animsFromEvents(
       // п75.3: ворог у тенетах бійця — лише видимий загонові: туман і невидимість його не видають (ADR-0006)
       const shown = u !== undefined && (e.own !== true || (seenUnit(u, posAt(u, i)) && !veiledAt(u, i)));
       if (shown && events[i - 1]?.type === 'web_caught' && last?.kind === 'web') last.cells.push({ ...posAt(u, i) });
-      else if (shown) anims.push(makeWebAnim('caught', [posAt(u, i)]));
+      else if (shown) anims.push(makeWebAnim('caught', [posAt(u, i)], { own: e.own }));
       i++;
       continue;
     }
     if (e.type === 'web_end') {
-      anims.push(makeWebAnim('end', e.cells));
+      anims.push(makeWebAnim('end', e.cells, { own: e.own }));
       i++;
       continue;
     }

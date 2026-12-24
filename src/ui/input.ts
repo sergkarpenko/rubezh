@@ -51,6 +51,8 @@ import {
   SMOKE_TURNS,
   JAM_AP_COST,
   JAM_RADIUS,
+  WEB_AP,
+  WEB_TURNS,
   useDash,
   useStim,
   stimRule,
@@ -62,15 +64,18 @@ import {
   type Unit,
   type Vec2,
 } from '../core/combat';
+import { BLINK_AP, BLINK_RANGE } from '../core/enemies';
+import { throwWeb, useBlink } from '../core/loot';
 import { findPath, pathApCost } from '../core/map';
 import { aliensTurn } from '../core/ai-bot';
 import { el } from './dom';
 import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
 import { t } from './i18n';
-import { broodEffectText, broodText, unitNameText, weaponNameText } from './core-names';
+import { broodEffectText, broodText, itemText, unitNameText, weaponNameText } from './core-names';
 import { sniperDesc } from './roles';
 import { errorText, ruleUiText } from './rule-text';
+import { blinkBlock, lootNote } from './loot-battle';
 import { byGender } from './text';
 import { aimsOwn, evacBlockReason, jetDir, roleArmed, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
@@ -130,6 +135,7 @@ export interface InputUI {
   armHeavy(): void; // п29.10 (ADR-0244): снаряд «Грому» чи струмінь «Гейзера» вибраного (плитка зброї, клавіша H)
   toggleTactics(): void; // п29.10: картка «Тактика» (плитка)
   armSmoke(): void; // п29.10: «Димова шашка» (кнопка картки, клавіша D)
+  armLoot(id: 'web' | 'blink'): void; // п75.4 (ADR-0352): «Тенета» (T) чи «Стрибок» (B) вибраного
   useJammerSelected(): void; // п29.10: «Глушник» вибраного (кнопка картки, клавіша J)
   useRole(): void; // п16.4 (ADR-0147): дія ролі вибраного (плитка «Роль», клавіша R)
   evacuateSelected(): void; // Т.71 (ADR-0075): евакуація вибраного (клавіша V)
@@ -319,7 +325,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       clickGrenade(st, sel, cell, u);
       return;
     }
-    if (ui.itemMode === 'shell' || ui.itemMode === 'smoke') {
+    if (ui.itemMode === 'blink') {
+      clickBlink(st, sel, cell);
+      return;
+    }
+    if (ui.itemMode === 'shell' || ui.itemMode === 'smoke' || ui.itemMode === 'web') {
       clickShellOrSmoke(st, sel, cell, u);
       return;
     }
@@ -468,7 +478,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (!sameCell(ui.tapCell, cell)) {
       // П6.14: той самий тап-тап
       ui.tapCell = cell;
-      battle.binfo(t('in.gren.confirm', { ap: GRENADE_AP_COST }));
+      battle.binfo(t('in.gren.confirm', { ap: GRENADE_AP_COST }) + lootNote(st, sel, 'fuse'));
       battle.renderBattle();
       return;
     }
@@ -496,7 +506,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
     if (battle.animating() && !visibleUnit) return;
     const shell = ui.itemMode === 'shell';
-    const range = shell ? (sel.weapon.launcher?.range ?? 0) : SMOKE_RANGE;
+    const web = ui.itemMode === 'web'; // п75.4 (ADR-0352 п. 7): ті самі перевірки, що в throwWeb ядра
+    const range = shell ? (sel.weapon.launcher?.range ?? 0) : web ? GRENADE_RANGE : SMOKE_RANGE;
     if (distance(sel.pos, cell) > range) {
       battle.binfo(t(shell ? 'in.shell.far' : 'in.throw.far', { n: range }));
       return;
@@ -513,8 +524,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.tapCell = cell;
       battle.binfo(
         shell
-          ? t('in.shell.confirm', { ap: sel.weapon.launcher?.apCost ?? 0 })
-          : t('in.smoke.confirm', { n: SMOKE_TURNS, ap: SMOKE_AP_COST })
+          ? t('in.shell.confirm', { ap: sel.weapon.launcher?.apCost ?? 0 }) + lootNote(st, sel, 'fuse')
+          : web
+            ? t('in.web.confirm', { n: WEB_TURNS, w: WEB_AP, ap: GRENADE_AP_COST })
+            : t('in.smoke.confirm', { n: SMOKE_TURNS, ap: SMOKE_AP_COST })
       );
       battle.renderBattle();
       return;
@@ -538,9 +551,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
             })
           );
       } else {
-        throwSmoke(st, sel.id, cell);
+        (web ? throwWeb : throwSmoke)(st, sel.id, cell);
         battle.enqueueAnims(prevLen);
-        battle.binfo(t(`in.smoke.done.${g(sel.name)}`, { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
+        battle.binfo(
+          t(web ? 'in.web.done' : `in.smoke.done.${g(sel.name)}`, { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp })
+        );
       }
       deps.renderAll();
     } catch (e) {
@@ -548,6 +563,33 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       deps.renderAll();
     }
     return;
+  }
+
+  // п75.4 (ADR-0352 п. 22): «Стрибок» — тап-тап у клітинку; відмова за видимим гравцеві, режим лишається
+  function clickBlink(st: GameState, sel: Unit, cell: Vec2): void {
+    if (battle.animating()) return;
+    const block = blinkBlock(st, sel, cell, battle.visibleCells());
+    if (block !== null) {
+      battle.binfo('✗ ' + block);
+      return;
+    }
+    if (!sameCell(ui.tapCell, cell)) {
+      ui.tapCell = cell;
+      battle.binfo(t('in.blink.confirm', { ap: BLINK_AP }));
+      battle.renderBattle();
+      return;
+    }
+    ui.itemMode = null;
+    ui.tapCell = null;
+    try {
+      const prevLen = st.log.length;
+      useBlink(st, sel.id, cell);
+      battle.enqueueAnims(prevLen);
+      battle.binfo(t('in.blink.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
+    } catch (e) {
+      battle.binfo('✗ ' + errorText(e));
+    }
+    deps.renderAll();
   }
 
   function clickJet(st: GameState, sel: Unit, cell: Vec2): void {
@@ -640,7 +682,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         t('in.target.confirm', {
           p: Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade, shotBonus(st, sel)) * 100), // п20.2: з укриттям цілі; п22.6: «Тінь»
           mode: ui.itemMode === 'precise' ? t('in.precise') : modeText(ui.fireMode), // аудит PR #501
-        })
+        }) + lootNote(st, sel, 'venom')
       );
       battle.renderBattle();
       return;
@@ -1177,7 +1219,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return sel;
   }
 
-  function armMode(mode: 'shell' | 'jet' | 'smoke', text: string): void {
+  function armMode(mode: 'shell' | 'jet' | 'smoke' | 'web' | 'blink', text: string): void {
     ui.fireMode = null;
     ui.itemMode = mode;
     ui.tapCell = null;
@@ -1220,6 +1262,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (has !== true) return battle.binfo(t(has === false ? 'in.smoke.spent' : 'in.smoke.none', { name: unitNameText(sel.name) }));
     if (sel.ap < SMOKE_AP_COST) return battle.binfo(t('in.item.noApThrow', { cost: SMOKE_AP_COST, ap: sel.ap }));
     armMode('smoke', t('in.smoke.arm', { n: SMOKE_RANGE, ap: SMOKE_AP_COST }));
+  }
+
+  // п75.4 (ADR-0352 п. 7, 22): виріб зі здобичі — «Тенета» чи «Стрибок»
+  function armLoot(id: 'web' | 'blink'): void {
+    const sel = armable();
+    if (sel === null) return;
+    const it = ui.mission?.state.items?.[sel.id];
+    const item = itemText(id);
+    if (it?.loot !== id) return battle.binfo(t('in.loot.none', { name: unitNameText(sel.name), item }));
+    if (it.lootUsed === true) return battle.binfo('✗ ' + ruleUiText({ code: `${id}.used`, params: {} }));
+    const cost = id === 'web' ? GRENADE_AP_COST : BLINK_AP;
+    if (sel.ap < cost) return battle.binfo(t(id === 'web' ? 'in.item.noApThrow' : 'in.blink.noAp', { cost, ap: sel.ap }));
+    armMode(id, id === 'web' ? t('in.web.arm', { n: GRENADE_RANGE, ap: cost }) : t('in.blink.arm', { n: BLINK_RANGE, ap: cost }));
   }
 
   function useJammerSelected(): void {
@@ -1358,6 +1413,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     else if (ev.code === 'KeyH' || ev.code === 'KeyD') {
       // п29.10 (ADR-0244; аудит PR #619): Ctrl/Alt/Meta+H / D (історія, закладка) дії не зводять (урок Т.117)
       if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) (ev.code === 'KeyH' ? armHeavy : armSmoke)();
+    } else if (ev.code === 'KeyT' || ev.code === 'KeyB') {
+      // п75.4: Ctrl/Alt/Meta+T / B (нова вкладка, закладки) дії не зводять
+      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) armLoot(ev.code === 'KeyT' ? 'web' : 'blink');
     } else if (ev.code === 'KeyJ') {
       // п29.10: утримана J і Ctrl/Alt/Meta+J «Глушник» не вмикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useJammerSelected();
@@ -1392,6 +1450,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     armHeavy,
     toggleTactics,
     armSmoke,
+    armLoot,
     useJammerSelected,
     useRole,
     useStimSelected,

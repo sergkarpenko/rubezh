@@ -135,7 +135,8 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'tb.heavy': 'Shell',
   'tb.heavyHint': 'Heavy weapon of the selected fighter: a ‘Thunder’ area shell or a ‘Geyser’ steam jet · key H',
   'tb.tactics': 'Tactics',
-  'tb.tacticsHint': 'Tactical gear: Smoke Bomb and Jammer',
+  'tb.tacticsHint': 'Tactical gear: Smoke Bomb, Jammer, Web, Blink',
+  'tb.key': ' · key {key}', // п75.4: хвіст підказки плитки
   'tb.plantLabel': 'Charge',
   'tb.evac': 'Evacuate',
   'tb.evacHint':
