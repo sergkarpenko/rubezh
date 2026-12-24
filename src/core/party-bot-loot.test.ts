@@ -10,9 +10,10 @@ import {
   simulateParty,
   type PartyBotPolicy,
 } from './party-bot';
+import { PROJECT_CATALOG } from './research';
 import { createParty, type Party } from './save';
 import { readySoldiers } from './squad';
-import { LOOT_IDS, WORKSHOP_CATALOG, equipmentOf, isLootItem, type LootItemId } from './workshop';
+import { WORKSHOP_CATALOG, equipmentOf, isLootItem, type LootItemId } from './workshop';
 import { forgePrice } from './campaign';
 
 const LOOT: PartyBotPolicy = { ...DEFAULT_PARTY_POLICY, name: 'loot', loot: ['cloak', 'fuse', 'venom'] };
@@ -71,6 +72,35 @@ describe('п75.6: замовлення виробів зі здобичі (party
     expect(queue(q)).toEqual([]);
   });
 
+  it('трофеї незапущених ключових протоколів — у резерві (reserveTrophies)', () => {
+    const key = PROJECT_CATALOG['gate-key'];
+    const was = key.trophies;
+    try {
+      key.trophies = { swarm: 1 }; // нині жоден протокол нових трофеїв не просить
+      const p = rich();
+      const pol: PartyBotPolicy = { ...LOOT, reserveTrophies: true, projects: ['gate-key'] };
+      p.research.trophies.swarm = cost('venom')!.swarm!;
+      partyBotLootStep(p, pol);
+      expect(queue(p)).toEqual([]);
+      p.research.trophies.swarm += 1;
+      partyBotLootStep(p, pol);
+      expect(queue(p)).toEqual(['venom']);
+      expect(p.research.trophies.swarm).toBe(1);
+    } finally {
+      key.trophies = was;
+    }
+  });
+
+  it('виріб — раніше за перехоплювач: на обидва замовлення грошей досить, черга одна', () => {
+    const p = rich();
+    Object.assign(p.research.trophies, cost('venom'));
+    partyBotScienceStep(p, { ...LOOT, interceptorsUpTo: 2 });
+    expect(queue(p)).toEqual(['venom']);
+    const q = rich(); // без трофеїв — перехоплювач
+    partyBotScienceStep(q, { ...LOOT, interceptorsUpTo: 2 });
+    expect(queue(q)).toEqual(['interceptor']);
+  });
+
   it('«Вибухова суміш» — лише коли в загоні є кому: граната чи «Грім»', () => {
     const p = rich();
     Object.assign(p.research.trophies, cost('fuse'));
@@ -119,7 +149,7 @@ describe('п75.6: видача виробів загонові', () => {
 });
 
 it('п75.6: партія кампанії — виріб замовлено, викувано й видано; «Стрибка» бот не бере («Авто» ним не користується)', () => {
-  expect([...CAMPAIGN_POLICY.loot!].sort()).toEqual(LOOT_IDS.filter((id) => id !== 'blink').sort());
+  expect(CAMPAIGN_POLICY.loot).toEqual(['cloak', 'rune', 'web', 'fuse', 'venom']); // порядок — частина виміру Т.725: рідкісна здобич першою
   let last: Readonly<Party> | null = null;
   simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, incidents: true, onTick: (p) => (last = p) });
   const log = (last as unknown as Party).workshop.log.flatMap((e) => ('id' in e && isLootItem(e.id) ? [e.type + ' ' + e.id] : []));
