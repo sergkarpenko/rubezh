@@ -26,7 +26,7 @@ function watchSheets(page: Page): string[] {
   const bad: string[] = [];
   page.on('response', (r) => {
     if (
-      /(item-icons|project-icons|enemy-portraits)[\w.-]*\.png/.test(r.url()) &&
+      /(item-icons|project-icons|enemy-portraits|loot-icons)[\w.-]*\.(png|webp)/.test(r.url()) &&
       (r.status() !== 200 || !(r.headers()['content-type'] ?? '').startsWith('image/'))
     )
       bad.push(`${r.url()} → ${r.status()}`);
@@ -125,12 +125,6 @@ for (const win of SIZES) {
           const what = `${base}${g < 0 ? '' : ', вкладка ' + g}`;
           const m = await card.evaluate((c) => {
             // Т.636: велика картинка обраного в альбомі схована (display: none) — рахуються лише показані
-            // п75.4: виріб зі здобичі — флакон кодом: показане обличчя зі свого аркуша, на порожній плитці — зірка в SVG
-            const flask = (p: Element): boolean => {
-              const face = p.querySelector('.loot-flask > i');
-              if (face === null) return p.querySelector('.loot-flask svg path') !== null;
-              return face.getBoundingClientRect().width >= 8 && getComputedStyle(face).backgroundImage !== 'none';
-            };
             const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')].filter((p) => p.getClientRects().length > 0);
             const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
             const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
@@ -138,8 +132,9 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && !flask(p));
+                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
               }).length,
+              big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
               // п75.4: п'ять вкладок — підпис не обрізаний (320 px і альбом телефона, де підписів немає, — поза перевіркою)
               cut: [...c.querySelectorAll<HTMLElement>('.rc-tab-l')]
@@ -159,6 +154,8 @@ for (const win of SIZES) {
           const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
+          // п75.4: на найвужчому телефоні опис виробу зі здобичі — без великої картинки (`[data-loot]` у base-view.css)
+          if (win.width === 320 && g === 4) expect(m.big, `${what}: велика картинка`).toBe(false);
           // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь
           // Т.636: «Кузня» в альбомі — плитки по чотири (спорядження — два ряди)
           if (kind !== 'forge') expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
@@ -229,12 +226,8 @@ for (const win of SIZES) {
       const dlg = page.locator('#loadout-dialog');
       await expect(dlg).toBeVisible();
       const m = await dlg.evaluate((d) => {
-        // п75.4: виріб зі здобичі — флакон кодом: показане обличчя зі свого аркуша, на порожній плитці — зірка в SVG
-        const flask = (p: Element): boolean => {
-          const face = p.querySelector('.loot-flask > i');
-          if (face === null) return p.querySelector('.loot-flask svg path') !== null;
-          return face.getBoundingClientRect().width >= 8 && getComputedStyle(face).backgroundImage !== 'none';
-        };
+        // п75.4: порожня плитка «Здобич» — флакон із зіркою в SVG; самі вироби — спрайт (п75.5)
+        const flask = (p: Element): boolean => p.querySelector('.loot-flask svg path') !== null;
         const pics = [...d.querySelectorAll<HTMLElement>('.itm-icon')];
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
@@ -284,9 +277,18 @@ test('п44.5: аркуші предметів завантажуються, де
       { timeout: 15_000 }
     )
     .toEqual(['item-icons', 'project-icons']);
+  // п75.5 (ADR-0355): аркуш виробів зі здобичі — значок вкладки «Здобич» «Кузні»
+  await page.locator('#bv-close').click(); // картка «Лабораторії» закриває «Кузню» на розрізі
+  await page.locator('#bv-place-1').click();
+  await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'forge');
+  await expect
+    .poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('loot-icons'))), {
+      timeout: 15_000,
+    })
+    .toBe(true);
   const sheets = await page.evaluate(async () => {
     const out: Record<string, number[]> = {};
-    for (const name of ['item-icons', 'project-icons']) {
+    for (const name of ['item-icons', 'project-icons', 'loot-icons']) {
       const src = performance
         .getEntriesByType('resource')
         .map((e) => e.name)
@@ -299,7 +301,12 @@ test('п44.5: аркуші предметів завантажуються, де
     }
     return out;
   });
-  expect(Object.keys(sheets).sort(), 'обидва аркуші завантажено з «Лабораторією»').toEqual(['item-icons', 'project-icons']);
+  expect(Object.keys(sheets).sort(), 'аркуші завантажено з «Лабораторією» і «Кузнею»').toEqual([
+    'item-icons',
+    'loot-icons',
+    'project-icons',
+  ]);
+  expect(sheets['loot-icons'], 'loot-icons — шість клітинок').toEqual([576, 96]);
   for (const [name, wh] of Object.entries(sheets)) {
     expect(wh[0]! % 96, `${name}: ширина кратна клітинці`).toBe(0);
     expect(wh[1]! % 96, `${name}: висота кратна клітинці`).toBe(0);
@@ -309,7 +316,8 @@ test('п44.5: аркуші предметів завантажуються, де
 
 test('п44.5: вага assets — аркуші предметів і вся тека не ростуть непомітно', () => {
   const size = (f: string): number => statSync(new URL('../assets/' + f, import.meta.url)).size;
-  expect(size('item-icons.png'), 'item-icons.png ≤ 60 КБ (на п44.5 — 45 КБ)').toBeLessThanOrEqual(60 * 1024);
+  // п75.5 (ADR-0355): вироби зі здобичі — окремий аркуш, межа 60 КБ — спільна на обидва (на п75.5 — 59,7 КБ)
+  expect(size('item-icons.png') + size('loot-icons.webp'), 'item-icons.png і loot-icons.webp разом ≤ 60 КБ').toBeLessThanOrEqual(60 * 1024);
   expect(size('project-icons.png'), 'project-icons.png ≤ 30 КБ (на п44.5 — 22 КБ)').toBeLessThanOrEqual(30 * 1024);
   const dir = new URL('../assets/', import.meta.url);
   let total = 0;

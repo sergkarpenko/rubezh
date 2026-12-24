@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_BREW_IDS, LOOT_IDS, isLootItem, itemName } from '../core/workshop';
 import { isForgeWeapon } from '../core/weapons';
-import { FACE_ORDER } from '../core/render-core';
 import { ITEM_ICON_IDS, hasItemIcon, itemIconHtml } from './item-icon';
 import { WORKSHOP_UI_ITEMS } from './workshop-panel';
 
@@ -26,22 +25,21 @@ describe('п44.2: картинки предметів', () => {
     expect(hasItemIcon('thunder')).toBe(false);
   });
 
-  // п75.4 (ADR-0352 п. 14): до п75.5 — значок кодом: флакон свого кольору з обличчям ворога, без клітинки аркуша
-  it('виріб зі здобичі — флакон з обличчям свого ворога; розмір, назва й aria — ті самі, що в мальованого', () => {
-    const kinds = LOOT_IDS.map((id) => {
+  // п75.5 (Т.724, ADR-0355): вироби зі здобичі — свій аркуш loot-icons.webp, клітинка на кожен у порядку LOOT_IDS
+  it('виріб зі здобичі — клітинка аркуша здобичі; розмір, назва й aria — ті самі, що в решти предметів', () => {
+    expect([...LOOT_IDS]).toEqual(['venom', 'fuse', 'web', 'cloak', 'rune', 'blink']); // порядок конвертера convert_p75_t724.py
+    LOOT_IDS.forEach((id, k) => {
       expect(hasItemIcon(id)).toBe(true);
       const e = el(itemIconHtml(id, 52));
       expect([e.style.width, e.style.height, e.title, e.getAttribute('aria-label')]).toEqual(['52px', '52px', itemName(id), itemName(id)]);
-      expect(e.style.backgroundImage).toBe('');
-      const face = e.querySelector<HTMLElement>('.loot-flask > i')!;
-      expect(parseFloat(face.style.backgroundPosition.split(' ')[1])).toBeCloseTo(
-        (100 * FACE_ORDER.indexOf(face.dataset.kind as 'swarm')) / (FACE_ORDER.length - 1),
-        2
-      );
-      return face.dataset.kind;
+      expect(e.style.backgroundImage).toContain('loot-icons');
+      expect(e.style.backgroundSize).toBe(52 * 6 + 'px 52px');
+      expect(e.style.backgroundPosition).toBe((k === 0 ? 0 : -52 * k) + 'px 0px');
+      expect(e.dataset.loot).toBe('');
     });
-    expect(kinds).toEqual(['swarm', 'bomber', 'weaver', 'shadow', 'caster', 'blinker']);
-    expect(new Set(LOOT_IDS.map((id) => el(itemIconHtml(id, 20)).querySelector<HTMLElement>('.loot-flask')!.style.color)).size).toBe(6);
+    const old = el(itemIconHtml('jammer', 52));
+    expect(old.style.backgroundImage).toContain('item-icons');
+    expect(old.dataset.loot).toBeUndefined();
   });
 
   it('спрайт: розмір, зсув клітинки, назва в підказці й aria-label; декоративна — aria-hidden без назви', () => {

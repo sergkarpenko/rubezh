@@ -34,7 +34,7 @@ import { callsignText, itemText, soldierNameText, weaponText } from './core-name
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml } from './item-toggle';
-import { lootFlaskHtml } from './loot-icon';
+import { LOOT_EMPTY_HTML } from './loot-icon';
 import { portraitHtml } from './portrait';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -240,13 +240,9 @@ function lootTileHtml(party: Party, s: Unit): string {
     '',
     label,
     ' class="itm-tile" aria-pressed="' + (held !== undefined) + '" aria-label="' + esc(label) + '"',
-    '<span class="itm-icon" style="width:' +
-      LOADOUT_TILE_PX +
-      'px;height:' +
-      LOADOUT_TILE_PX +
-      'px">' +
-      lootFlaskHtml(held ?? null) +
-      '</span>',
+    held !== undefined
+      ? itemIconHtml(held, LOADOUT_TILE_PX, 'itm-icon', true)
+      : '<span class="itm-icon" style="width:' + LOADOUT_TILE_PX + 'px;height:' + LOADOUT_TILE_PX + 'px">' + LOOT_EMPTY_HTML + '</span>',
     held !== undefined ? '<span class="itm-mark" aria-hidden="true">✓</span>' : '<span class="itm-n" aria-hidden="true">×' + n + '</span>'
   );
 }

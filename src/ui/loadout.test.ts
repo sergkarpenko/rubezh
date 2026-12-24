@@ -162,6 +162,7 @@ describe('контролер вікна', () => {
     expect(document.querySelectorAll('.lo-card, .lo-pickrow, #btn-deploy')).toHaveLength(0);
     rows()[1].click();
     expect(party.workshop.equipped[a.id]?.loot).toBe('web');
+    expect(tile().querySelector<HTMLElement>('.itm-icon')!.dataset.item).toBe('web'); // п75.5: малюнок саме виданого виробу
     expect([tile().getAttribute('aria-pressed'), tile().textContent, tile().title]).toEqual([
       'true',
       '✓',

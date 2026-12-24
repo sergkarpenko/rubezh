@@ -110,8 +110,8 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     b('rc-fgrp-4').click();
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(LOOT_IDS.map((id) => 'rc-itm-' + id));
     expect(document.querySelectorAll('.rc-tile.lock')).toHaveLength(0);
-    expect(document.querySelectorAll('.rc-tile .loot-flask')).toHaveLength(6);
-    expect(document.querySelectorAll('#rc-fgrp-4 .loot-flask')).toHaveLength(1);
+    expect(document.querySelectorAll('.rc-tile .itm-icon[data-loot]')).toHaveLength(6);
+    expect(document.querySelectorAll('#rc-fgrp-4 .itm-icon[data-loot]')).toHaveLength(1);
     b('rc-itm-cloak').click();
     const cost = q('.rc-detail .tr-faces');
     expect(cost.getAttribute('aria-label')).toBe('Трофеї: привид ' + WORKSHOP_CATALOG.cloak.trophies!.shadow);

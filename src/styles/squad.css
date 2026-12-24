@@ -838,9 +838,8 @@ button.lo-loot-row {
 .lo-loot-row[aria-pressed='true'] {
   border-color: rgb(var(--action));
 }
-/* п75.4 (ADR-0352 п. 14): значок виробу кодом — флакон з обличчям ворога; масштаб — за обгорткою */
+/* п75.4: порожня плитка «Здобич» — флакон із зіркою кодом; масштаб — за обгорткою */
 .loot-flask {
-  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -849,16 +848,6 @@ button.lo-loot-row {
   display: block;
   width: 100%;
   height: 100%;
-}
-.loot-flask i {
-  position: absolute;
-  left: 24%;
-  top: 37%;
-  width: 52%;
-  height: 52%;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background-size: 400% auto;
 }
 .lo-slot {
   width: 44px;
