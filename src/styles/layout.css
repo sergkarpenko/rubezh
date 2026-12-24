@@ -518,6 +518,26 @@ body.panel-frame section.panel#goal-panel {
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 2px #ff2e88;
 }
+/* п75.4 (ADR-0352 п. 13): трофеї обличчями з числом — рядок «Мети» і ціна виробу в «Кузні» й «Алхімічній» */
+.lack-face.champ {
+  display: grid;
+  place-items: center;
+  background: #1e0f24;
+  color: #ffd76a;
+  font-size: 22px;
+  font-style: normal;
+  box-shadow: inset 0 0 0 2px #ffd76a;
+}
+.tr-faces {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  vertical-align: middle;
+}
+.tr-faces .lack-face {
+  zoom: 0.55;
+}
 @media (max-height: 480px) {
   .lack-face {
     zoom: 0.55; /* 22 px — як картинки ланцюжка в низькому вікні */

@@ -148,6 +148,7 @@
 | хід демонів Розриву · загін · боєць · оперативник | Zug der Dämonen des Risses · Trupp · Kämpfer · Agent |
 | вогонь з дозору · лінія вогню · лінія кидка · у полі зору | Reaktionsfeuer · Schusslinie · Wurflinie · in Sicht |
 | граната · снаряд («Грім») · струмінь («Гейзер») · димова шашка · глушник · стимулятор · щит · гель | Granate · Geschoss · (Dampf-)Strahl · Rauchbombe · Störsender · Stimulans · Schild · Gel |
+| «Здобич» (вкладка й плитка, п75.4): Отрута рою · Вибухова суміш · Тенета · Плащ тіні · Руна оберегу · Стрибок | Beute: Schwarmgift · Sprengmischung · Netz · Schattenmantel · Bannrune · Sprung |
 | точка падіння · зона (хрест) · клітинка | Einschlagpunkt · Fläche (Kreuz) · Feld |
 | синя клітинка висадки · зона висадки · точка евакуації | blaues Landefeld · Landezone · Evakuierungspunkt |
 | бочка · заряд · коло (ритуалу) | Fass · Ladung · Kreis |

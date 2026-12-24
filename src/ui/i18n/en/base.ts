@@ -216,6 +216,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.group.weapons': 'Weapons',
   'forge.group.mods': 'Mods',
   'forge.group.fighter': 'Interceptor', // Т.636: четверта вкладка «Кузні»
+  'forge.group.loot': 'Loot', // п75.4: п'ята вкладка — вироби з трофеїв
   'forge.notResearched': 'not researched',
   'forge.stock': ' · have {n}',
   'forge.stockShort': ' · ×{n}',
@@ -270,6 +271,12 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'loadout.deploy': 'Deploy squad',
   'loadout.deployTitle': 'Start the battle with this squad',
   'loadout.cancelTitle': 'Close without a battle · Esc',
+  // п75.4 (ADR-0352 п. 23): плитка «Здобич» бійця і список виробів
+  'loadout.loot.none': 'Loot: choose an item · in storage {n}',
+  'loadout.loot.held': 'Loot: {item} — change or remove',
+  'loadout.loot.cap': 'Loot · {name}',
+  'loadout.loot.back': 'Back',
+  'loadout.loot.backTitle': 'Back to the squad · Esc',
   'tile.on': ': carried, remove to storage',
   'tile.off': ': issue, in storage {n}',
 };

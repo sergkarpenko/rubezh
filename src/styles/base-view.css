@@ -894,9 +894,14 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 }
 /* п45.3 (ADR-0285, #826): склад «Кузні» — дрібніше (картинки 20 і 30 px з workshop-panel.ts, число 11 px, рядки щільніші) */
 #base-view .rc-store.sm {
-  gap: 0 6px;
+  gap: 0 5px;
   font-size: 11px;
   line-height: 20px;
+}
+/* п75.4: шість виробів зі здобичі — ще шість значків; щільніше, щоб повний склад лишився в тих самих рядках */
+#base-view .rc-store.sm .rc-chip {
+  gap: 1px;
+  margin-right: 0;
 }
 #base-view .rc-fighter {
   width: 28px;
@@ -917,6 +922,16 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 }
 #base-view .rc-detail button {
   margin-top: 4px;
+}
+/* п75.4: ціна трофеями — обличчя 22 px у рядку 18 px: не розсуває опис; найвужчий телефон — опис виробу на всю ширину,
+   без великої картинки (вона ж у плитці над ним), щоб картка не прокручувалась */
+#base-view .rc-detail .tr-faces {
+  margin: -3px 0;
+}
+@media (max-width: 359px) {
+  #base-view .rc-detail:has(.loot-flask) .rc-big {
+    display: none;
+  }
 }
 /* вузьке вікно з мишею (до 699 px): картка static на місці картини — поверх картини 380 × 211 вона виходила за неї */
 @media (max-width: 699px) {
@@ -1269,6 +1284,10 @@ body.geo-tabbed #base-view .bv-card {
   /* «Зброя» (п'ять виробів) — одним рядом: двома з повним складом прокручувалось на 23 px */
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles.pics:has(> :nth-child(5):last-child) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  /* п75.4: «Здобич» (шість виробів) — теж одним рядом */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles.pics:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tile.pic :is(.itm-icon, .rc-fighter.tile, .plates-icon) {
     zoom: 0.78;

@@ -115,8 +115,8 @@ for (const win of SIZES) {
         await tap('#bv-place-' + place);
         const card = page.locator('#bv-card');
         await expect(card).toHaveAttribute('data-room', kind);
-        // Т.636: «Кузня» — усі чотири вкладки смуги (спорядження, зброя, модулі, перехоплювач)
-        const groups: readonly number[] = kind === 'forge' ? [0, 1, 2, 3] : [-1];
+        // Т.636: «Кузня» — усі вкладки смуги (спорядження, зброя, модулі, перехоплювач, п75.4 — здобич)
+        const groups: readonly number[] = kind === 'forge' ? [0, 1, 2, 3, 4] : [-1];
         for (const g of groups) {
           if (g >= 0) await tap('#rc-fgrp-' + g);
           const what = `${base}${g < 0 ? '' : ', вкладка ' + g}`;
@@ -129,7 +129,10 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
+                // п75.4: виріб зі здобичі — значок кодом (SVG-флакон), без аркуша
+                return (
+                  r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && p.querySelector('.loot-flask') === null)
+                );
               }).length,
               rows: new Set(tops).size,
               maxRight: Math.max(...boxes.map((b) => b.right)),
@@ -139,8 +142,8 @@ for (const win of SIZES) {
               vw: document.documentElement.clientWidth,
             };
           });
-          // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі)
-          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2][g];
+          // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
           // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь
@@ -178,7 +181,11 @@ for (const win of SIZES) {
         return {
           row: row !== null,
           pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+          empty: pics.filter(
+            (p) =>
+              p.getBoundingClientRect().width < 8 ||
+              (getComputedStyle(p).backgroundImage === 'none' && p.querySelector('.loot-flask') === null)
+          ).length,
           docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» першого бійця — розміри й ряди
           tiles: [...(document.querySelector('#roster .eq-row')?.querySelectorAll('button.itm-tile') ?? [])].map((b) => {
@@ -216,7 +223,11 @@ for (const win of SIZES) {
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
           pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+          empty: pics.filter(
+            (p) =>
+              p.getBoundingClientRect().width < 8 ||
+              (getComputedStyle(p).backgroundImage === 'none' && p.querySelector('.loot-flask') === null)
+          ).length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: document.documentElement.clientWidth,

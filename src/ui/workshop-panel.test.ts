@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { sciencePrice } from '../core/campaign';
-import { HEAVY_ARMOR_AP_PENALTY, INTERCEPTOR_COST, WORKSHOP_CATALOG, workshopTick } from '../core/workshop';
+import { HEAVY_ARMOR_AP_PENALTY, INTERCEPTOR_COST, LOOT_IDS, WORKSHOP_CATALOG, workshopTick } from '../core/workshop';
 import { HEAL_AMOUNT } from '../core/combat';
 import { REGION_IDS } from '../core/regions';
 import { addFighter } from '../core/intercept';
@@ -72,8 +72,9 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
       'Зброя',
       'Модулі',
       'Перехоплювач',
+      'Здобич', // п75.4
     ]);
-    expect(document.querySelectorAll('.rc-ftabs [role="tab"] .rc-tab-ic > *')).toHaveLength(4);
+    expect(document.querySelectorAll('.rc-ftabs [role="tab"] .rc-tab-ic > *')).toHaveLength(5);
     expect(document.querySelectorAll('.rc-ftabs .rc-tab-sep + #rc-fgrp-3')).toHaveLength(1);
     expect(document.querySelectorAll('[role="tablist"]')).toHaveLength(1);
     expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'light-armor', 'breach-charge', 'jammer']);
@@ -100,6 +101,29 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     b('rc-fgrp-2').click();
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-scope', 'rc-itm-mag', 'rc-itm-long-barrel']); // п65.3: «Бронеплити» — у «Перехоплювачі»
     expect(document.getElementById('workshop')).toBeNull();
+  });
+
+  // п75.4 (ADR-0352 п. 20–21): п'ята вкладка — шість виробів; ціна в трофеях — обличчями, слова — aria-label
+  it('«Здобич»: шість плиток без замків, ціна обличчям із числом, бракує трофеїв — словами; є — замовляється', () => {
+    openForge();
+    b('rc-fgrp-4').click();
+    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(LOOT_IDS.map((id) => 'rc-itm-' + id));
+    expect(document.querySelectorAll('.rc-tile.lock')).toHaveLength(0);
+    expect(document.querySelectorAll('.rc-tile .loot-flask')).toHaveLength(6);
+    b('rc-itm-cloak').click();
+    const cost = q('.rc-detail .tr-faces');
+    expect(cost.getAttribute('aria-label')).toBe('Трофеї: привид ' + WORKSHOP_CATALOG.cloak.trophies!.shadow);
+    expect(cost.textContent).toBe('×' + WORKSHOP_CATALOG.cloak.trophies!.shadow);
+    expect(b('btn-order-cloak').disabled).toBe(true);
+    expect(q('.rc-detail .btn-why').textContent).toContain('привид 0 з');
+    party.research.trophies.shadow = 2;
+    party.econ.money = 500;
+    b('rc-fgrp-0').click();
+    b('rc-fgrp-4').click();
+    b('rc-itm-cloak').click();
+    b('btn-order-cloak').click();
+    expect(party.workshop.queue.map((o) => o.id)).toEqual(['cloak']);
+    expect(party.research.trophies.shadow).toBe(0);
   });
 
   it('обраний — ефект числом до замовлення, час готовності, «Замовити — C кр.»; не досліджено — вимкнено без повтору причини', () => {
@@ -349,7 +373,7 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     expect(b('rc-brw-shield').getAttribute('aria-pressed')).toBe('true');
     expect(q('#brew-detail b').textContent).toBe('Щит');
     expect(q('#brew-detail .meta').textContent).toBe(
-      ticksText(brewTicksFor(party, 'shield')) + ' · трофеї: ' + trophyListText(WORKSHOP_CATALOG.shield.trophies) + ' · алхімік 2'
+      ticksText(brewTicksFor(party, 'shield')) + ' · ×' + WORKSHOP_CATALOG.shield.trophies!.hound + ' · алхімік 2' // п75.4: ціна обличчями
     );
     expect(b('btn-brew-shield').disabled).toBe(true);
     // з алхіміком і трофеєм: обране гравцем лишається після перемальовки (аудит PR #832); у новому виді — перший,

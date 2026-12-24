@@ -94,11 +94,19 @@ describe('п18.5: панель «Мета кампанії»', () => {
     expect(lines).toEqual([
       'Наступний крок до Брами: «Анатомія Розриву»',
       'Бракує трофеїв: демон 0 з 6, гончак 0 з 30/60/3', // #1166: слова — розгорнутій смузі, «0/6» біля облич — згорнутій
-      'Трофеї: демон 0 · гончак 0 · голем 0 · око 0 · чемпіон 0',
+      '0000★0', // п75.4 (ADR-0352 п. 21): обличчя з числами; слова — aria-label
       'Ланцюжок: Анатомія→→→', // п71.2: словом — лише поточний крок, решта — картинки (назви — aria-label)
       'Штурми вузла: 0 з 3 (наступний — на загрозі 60)',
     ]);
     expect($('campaign-goal').lastElementChild!.classList.contains('meta')).toBe(true);
+    const faces = $('campaign-goal').querySelector('.goal-trophies .tr-faces')!;
+    expect(faces.getAttribute('aria-label')).toBe('Трофеї: демон 0 · гончак 0 · голем 0 · око 0 · чемпіон 0');
+    expect([...faces.children].map((c) => (c as HTMLElement).title)).toEqual(['демон', 'гончак', 'голем', 'око', 'чемпіон']);
+    // нові типи — лише здобуті, у порядку TROPHY_KINDS, чемпіон — останнім
+    p.research.trophies = { ...p.research.trophies, demon: 12, weaver: 4, swarm: 3, champion: 1 };
+    renderGoalPanel(p);
+    const now = [...$('campaign-goal').querySelectorAll<HTMLElement>('.tr-faces > .lack-pic')].map((c) => c.title + ' ' + c.textContent);
+    expect(now).toEqual(['демон 12', 'гончак 0', 'голем 0', 'око 0', 'трутень 3', 'ткач 4', 'чемпіон ★1']);
   });
 
   it('#1166: «Бракує» мініатюрами — обличчя й «зібрано/треба» лише трофеїв, яких бракує; слова — aria-label і title', () => {

@@ -222,6 +222,7 @@ export const BASE_UK = {
   'forge.group.weapons': 'Зброя',
   'forge.group.mods': 'Модулі',
   'forge.group.fighter': 'Перехоплювач', // Т.636: четверта вкладка «Кузні»
+  'forge.group.loot': 'Здобич', // п75.4: п'ята вкладка — вироби з трофеїв
   'forge.notResearched': 'не досліджено',
   'forge.stock': ' · є {n}',
   'forge.stockShort': ' · ×{n}',
@@ -276,6 +277,12 @@ export const BASE_UK = {
   'loadout.deploy': 'Висадити загін',
   'loadout.deployTitle': 'Почати бій цим загоном',
   'loadout.cancelTitle': 'Закрити вікно без бою · Esc',
+  // п75.4 (ADR-0352 п. 23): плитка «Здобич» бійця і список виробів
+  'loadout.loot.none': 'Здобич: обрати виріб · на складі {n}',
+  'loadout.loot.held': 'Здобич: {item} — змінити чи зняти',
+  'loadout.loot.cap': 'Здобич · {name}',
+  'loadout.loot.back': 'Назад',
+  'loadout.loot.backTitle': 'Назад до загону · Esc',
   'tile.on': ' — при бійцеві, зняти на склад',
   'tile.off': ' — видати, на складі {n}',
 } as const satisfies Readonly<Record<string, Entry>>;
