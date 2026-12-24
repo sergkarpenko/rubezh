@@ -1350,21 +1350,28 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     };
   }
 
+  // Т.715: мапа, як її видно зараз: підірвана в стані бочка стоїть — і прикриває, — доки її вибух чекає в черзі
+  function shownMap(map: GameState['map']): GameState['map'] {
+    const waiting = waitingBarrels(deps.anim.queued());
+    if (waiting.size === 0) return map;
+    return { ...map, low: new Set([...(map.low ?? []), ...waiting]), barrels: new Set([...(map.barrels ?? []), ...waiting]) };
+  }
+
   // п53.11 (Т.513): терен, мітки мети бою й рамки висадки — під юнітами
   function drawField(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, mission: Mission, vis: ReadonlySet<string>): FieldFrame {
     const st = mission.state;
     const view = ui.view;
     const opView = mission.briefing.op === undefined ? undefined : OP_VIEW[mission.briefing.op]; // п53.10 (Т.512): сцена поля
-    const waiting = waitingBarrels(deps.anim.queued()); // Т.715: бочка стоїть, доки її вибух чекає в черзі
+    const { low, barrels } = shownMap(st.map);
     // П14.8: клітинки кадру — спільні для терену і ambient-сцени (стіни wall-pulse)
     const cells: TerrainCell[] = Array.from({ length: st.map.height }, (_, y) =>
       Array.from({ length: st.map.width }, (_, x): TerrainCell => {
         const k2 = x + ',' + y;
         const cell: TerrainCell = { x, y, blocked: st.map.blocked.has(k2), visible: vis.has(k2) };
-        if (st.map.low?.has(k2) === true || waiting.has(k2)) cell.low = true; // п20.2: без поля — клітинка як досі
+        if (low?.has(k2) === true) cell.low = true; // п20.2: без поля — клітинка як досі
         if (st.map.water?.has(k2) === true) cell.water = true; // п23.3: вода Порту
         // п26.5 (ADR-0217): особливості мапи району — бочка, балкон, ліхтар
-        if (st.map.barrels?.has(k2) === true || waiting.has(k2)) cell.feature = 'barrel';
+        if (barrels?.has(k2) === true) cell.feature = 'barrel';
         else if (st.map.balconies?.has(k2) === true) cell.feature = 'balcony';
         else if (st.map.lamps?.has(k2) === true) cell.feature = 'lamp';
         return cell;
@@ -1533,6 +1540,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // П14.8: намальовані юніти — сцена ambient-шару (туман врахований:
     // невидимі прибульці сюди не потрапляють — ADR-0006).
     const ambUnits: AmbientUnitView[] = [];
+    const map = shownMap(st.map);
+    const coverSt = map === st.map ? st : { ...st, map }; // копія лише тоді: огляд кешовано за станом
     // п43.5 (Т.430): вороги, за якими стежить боєць (Т.704 — і стоячи), — у клітинках, де їх видно на полі: гравцеві —
     // лише видимі демони (туман і невидимість привида, ADR-0006), демонові — бійці загону
     const shownAt = (f: Unit): Vec2 => pendingMove.get(f.id) ?? f.pos;
@@ -1553,7 +1562,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         continue;
       }
       if (!heldFire(u.id)) faceUnit(u, fa, foesOf, shownAt); // Т.432: тримає постріл — дивиться, куди стріляв
-      crouchUnit(st, u, shownAt(u), activeAnim, () => foesOf(u).map((f) => ({ ...f, pos: shownAt(f) })));
+      crouchUnit(coverSt, u, shownAt(u), activeAnim, () => foesOf(u).map((f) => ({ ...f, pos: shownAt(f) })));
       if (u.id === movingId) {
         fireHold.delete(u.id); // Т.432: пішов — тримання пострілу скінчилось
         continue; // П6.8: його малює анімаційний шар у проміжній позиції

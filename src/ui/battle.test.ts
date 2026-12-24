@@ -1902,6 +1902,18 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(shot([], makeBoomAnim(at(8, 8)), makeBoomAnim(at(9, 8), true))).toEqual(before);
         expect(shot([], makeBoomAnim(at(8, 8)))).not.toEqual(before);
       });
+      it('товариш за бочкою сидить, доки вона стоїть, і встає з її вибухом', () => {
+        const { f, g } = field([soldier(5, 8), { ...soldier(12, 8), id: 's2' }, demon('a1', 17, 8)]);
+        g.cover = true; // бочку 13,8 у стані вже підірвано
+        const boom = makeBoomAnim(at(13, 8), true);
+        toss(f, at(9, 8), 100, makeBoomAnim(at(9, 8)), boom);
+        expect(kadr(f)).toEqual(['1:0', '0:0']);
+        boom.start = THROW_MS + 430;
+        quiet(f, THROW_MS + 440);
+        f.deps.anim.active = () => boom;
+        f.deps.anim.queued = () => [boom];
+        expect(kadr(f)).toEqual([]);
+      });
       it('кинув собі під ноги й загинув — кидок видно; далі чекає смерті, як стояв', () => {
         const { f, g } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(19, 8), id: 's2' }]);
         const me = g.units[0]!;
