@@ -324,7 +324,7 @@ function pickRowHtml(party: Party, squad: readonly Unit[]): string {
 }
 
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — chosenSquad чи вибір гравця у вікні).
-// lootFor — боєць, якому обирають виріб зі здобичі: замість карток — список виробів, внизу лише «Скасувати» (назад до карток)
+// lootFor — боєць, якому обирають виріб зі здобичі: замість карток — список виробів, внизу лише «Назад» (до карток)
 export function loadoutHtml(party: Party, squad: readonly Unit[], brief: MissionBrief | null = null, lootFor?: Unit): string {
   const cards = squad.map((s) => {
     const eq = equipmentOf(party.workshop, s.id);

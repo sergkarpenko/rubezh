@@ -750,6 +750,18 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
     max-width: 180px;
     text-align: right;
   }
+  /* п75.4 (аудит Т.728): виріб за трофеї — «Бракує трофеїв…» поруч зі строком і складом, а не рядком під ними */
+  #base-view .rc-dtx:has(.tr-faces) > button.research {
+    grid-area: 1 / 2 / span 2;
+  }
+  #base-view .rc-dtx:has(.tr-faces) > .btn-why {
+    grid-area: 3 / 2 / span 2;
+    max-width: 142px;
+  }
+  #base-view .rc-dtx:has(.tr-faces) > .sci-eff {
+    font-size: 11px;
+    line-height: 14px;
+  }
   #base-view #interceptor-order .rc-dtx > button.research {
     grid-area: 4 / 2;
   }
@@ -788,20 +800,36 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 #interceptor-order button.research {
   margin-top: 6px;
 }
-/* картка в одну колонку (телефон у портреті): черга й склад — над вкладками; вкладки — картинка над підписом, чотири
-   рівні клітинки */
+/* п75.4: п'ять вкладок у картці до 570 px (iPad Pro 11″ в альбомі) — картинка над підписом: поруч підписи обрізались */
+@container (min-width: 471px) and (max-width: 570px) {
+  #base-view .rc-ftabs > button {
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0;
+    padding: 2px 4px;
+    font-size: 11px;
+    line-height: 13px;
+  }
+}
+/* картка в одну колонку (телефон у портреті): черга й склад — над вкладками; вкладки — картинка над підписом */
 @container (max-width: 470px) {
   #base-view .rc-forge > .rc-side {
     order: -1;
   }
   #base-view .rc-ftabs > button {
-    flex: 1 1 0;
+    flex: 1 1 auto; /* п75.4: п'ять вкладок — ширина за підписом, щоб довгі не обрізались */
     flex-direction: column;
     gap: 0;
-    min-width: 0;
-    padding: 2px;
+    min-width: 44px;
+    padding: 2px 1px;
     font-size: 10px;
     line-height: 12px;
+  }
+  #base-view .rc-ftabs {
+    gap: 2px;
+  }
+  #base-view .rc-ftabs .rc-tab-sep {
+    margin-inline: 0;
   }
   #base-view .rc-ftabs .rc-tab-l {
     max-width: 100%;
@@ -926,11 +954,14 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 /* п75.4: ціна трофеями — обличчя 22 px у рядку 18 px: не розсуває опис; найвужчий телефон — опис виробу на всю ширину,
    без великої картинки (вона ж у плитці над ним), щоб картка не прокручувалась */
 #base-view .rc-detail .tr-faces {
-  margin: -3px 0;
+  margin: -5px 0 -4px;
 }
 @media (max-width: 359px) {
   #base-view .rc-detail:has(.loot-flask) .rc-big {
     display: none;
+  }
+  #base-view .rc-detail:has(.loot-flask) .sci-eff {
+    margin: 1px 0;
   }
 }
 /* вузьке вікно з мишею (до 699 px): картка static на місці картини — поверх картини 380 × 211 вона виходила за неї */

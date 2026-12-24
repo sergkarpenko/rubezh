@@ -3,6 +3,7 @@
 // П11.6 (замовлення, черга з одним активним, склад), П12.5 (числовий ефект до замовлення), Т.29 (ціни за пресетом),
 // п18.5 («Пробивний заряд»), п19.4 (перехоплювач з вибором ангара), п22.7 (казан → «Алхімічна»), п23.2 (бонуси
 // «Порт» і «Промзона»): ті самі правила, тепер — у картках. Справжнє ядро і справжня картина (createBaseView).
+import { enemyFaceStyle } from './enemy-menu';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { sciencePrice } from '../core/campaign';
@@ -103,17 +104,19 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(document.getElementById('workshop')).toBeNull();
   });
 
-  // п75.4 (ADR-0352 п. 20–21): п'ята вкладка — шість виробів; ціна в трофеях — обличчями, слова — aria-label
+  // п75.4 (ADR-0352 п. 8, 13): п'ята вкладка — шість виробів; ціна в трофеях — обличчями, слова — aria-label
   it('«Здобич»: шість плиток без замків, ціна обличчям із числом, бракує трофеїв — словами; є — замовляється', () => {
     openForge();
     b('rc-fgrp-4').click();
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(LOOT_IDS.map((id) => 'rc-itm-' + id));
     expect(document.querySelectorAll('.rc-tile.lock')).toHaveLength(0);
     expect(document.querySelectorAll('.rc-tile .loot-flask')).toHaveLength(6);
+    expect(document.querySelectorAll('#rc-fgrp-4 .loot-flask')).toHaveLength(1);
     b('rc-itm-cloak').click();
     const cost = q('.rc-detail .tr-faces');
     expect(cost.getAttribute('aria-label')).toBe('Трофеї: привид ' + WORKSHOP_CATALOG.cloak.trophies!.shadow);
     expect(cost.textContent).toBe('×' + WORKSHOP_CATALOG.cloak.trophies!.shadow);
+    expect(q('.rc-detail .lack-face').getAttribute('style')).toBe(enemyFaceStyle('shadow', ''));
     expect(b('btn-order-cloak').disabled).toBe(true);
     expect(q('.rc-detail .btn-why').textContent).toContain('привид 0 з');
     party.research.trophies.shadow = 2;

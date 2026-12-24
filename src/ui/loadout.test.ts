@@ -141,7 +141,7 @@ describe('контролер вікна', () => {
     expect(deps.closed).not.toHaveBeenCalled();
   });
 
-  // п75.4 (ADR-0352 п. 6, 23): одна плитка «Здобич» на бійця; тап — список виробів замість карток
+  // п75.4 (ADR-0352 п. 7, 9, 23): одна плитка «Здобич» на бійця; тап — список виробів замість карток
   it('«Здобич»: плитки без складу немає; тап — список з ефектами; вибір міняє виріб, тап по виданому знімає, «Назад» — до карток', () => {
     const [a, c] = missionSquad(party.roster);
     const lo = createLoadout(deps);
@@ -180,7 +180,16 @@ describe('контролер вікна', () => {
     rows()[0].click(); // той самий — зняти
     expect(party.workshop.equipped[a.id]?.loot).toBeUndefined();
     expect(party.workshop.store.venom).toBe(2);
-    expect(btn('btn-lo-loot-' + c.id).textContent).toBe('×3');
+    // другий боєць: список — його, фокус — на виданому виробі, а не на першому рядку
+    const second = (): HTMLButtonElement => btn('btn-lo-loot-' + c.id);
+    expect(second().textContent).toBe('×3');
+    second().click();
+    expect(document.getElementById('lo-loot-cap')!.textContent).toContain(party.roster.careers[c.id].callsign);
+    rows()[1].click();
+    expect([party.workshop.equipped[a.id]?.loot, party.workshop.equipped[c.id]?.loot]).toEqual([undefined, 'web']);
+    second().click();
+    expect(document.activeElement).toBe(rows()[1]);
+    btn('btn-deploy-cancel').click();
     expect(deps.journal).not.toHaveBeenCalled();
   });
 
