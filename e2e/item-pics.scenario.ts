@@ -87,6 +87,8 @@ const SIZES = [
   { width: 1194, height: 834, touch: true, lang: 'de', cardsOnly: true },
   { width: 1194, height: 834, touch: true, lang: 'uk', cardsOnly: true }, // п75.4: iPad Pro 11″ — п'ять вкладок українською
   { width: 568, height: 320, touch: true, lang: 'de', cardsOnly: true },
+  // п75.4: з мишею п'ять вкладок ширші за картку; прокрутка вниз — 11 px, як була до п'ятої вкладки
+  { width: 1280, height: 800, touch: false, lang: 'uk', cardsOnly: true, scroll: 11 },
 ] as const;
 
 const ROOMS = [
@@ -166,7 +168,7 @@ for (const win of SIZES) {
           expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
           expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
           // висота: без прокрутки всередині картки (п45.3)
-          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual('scroll' in win ? win.scroll : 0);
         }
         await tap('#bv-close');
         await expect(card).toBeHidden();

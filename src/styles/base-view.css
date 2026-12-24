@@ -800,8 +800,9 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 #interceptor-order button.research {
   margin-top: 6px;
 }
-/* п75.4: п'ять вкладок у картці до 570 px (iPad Pro 11″ в альбомі) — картинка над підписом: поруч підписи обрізались */
-@container (min-width: 471px) and (max-width: 570px) {
+/* п75.4: п'ять вкладок у картці до 604 px (iPad Pro 11″ в альбомі, 1280 px з мишею) — картинка над підписом: поруч вони
+   обрізались */
+@container (min-width: 471px) and (max-width: 604px) {
   #base-view .rc-ftabs > button {
     flex: 1 1 auto;
     flex-direction: column;
@@ -813,12 +814,15 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 }
 /* з мишею висота картки — за картиною бази: ряд вкладок не вищий, ніж був (32 px), — картинка дрібніша */
 @media (pointer: fine) {
-  @container (min-width: 471px) and (max-width: 570px) {
+  @container (min-width: 471px) and (max-width: 604px) {
     #base-view .rc-ftabs > button {
       padding-block: 1px;
     }
     #base-view .rc-ftabs .rc-tab-ic {
       zoom: 0.54;
+    }
+    #base-view .rc-ftabs .wpn-icon {
+      zoom: 1.35;
     }
   }
 }
