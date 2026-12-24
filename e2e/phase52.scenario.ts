@@ -112,8 +112,8 @@ test.describe('п52.4: журнал — значки Gemini', () => {
 
 const BRIEFING_WINDOWS = [
   { width: 1366, height: 768, touch: false, maxScroll: 0 },
-  { width: 375, height: 667, touch: true, maxScroll: 310 },
-  { width: 320, height: 568, touch: true, maxScroll: 490 },
+  { width: 375, height: 667, touch: true, maxScroll: 0 },
+  { width: 320, height: 568, touch: true, maxScroll: 0 },
 ] as const;
 
 for (const win of BRIEFING_WINDOWS) {
@@ -202,9 +202,8 @@ for (const win of BRIEFING_WINDOWS) {
       expect(m.maxRight, `${label}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.cardRight, `${label}: плитка бійця за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.xOver, `${label}: прокрутка вбік у брифінгу`).toBeLessThanOrEqual(0);
-      // висота (виміри п52.5): вікно — в межах екрана; на 1366 × 768 картки загону 5 без прокрутки, на телефонах прокручуються
-      // `.lo-cards` (заголовок і кнопки на місці), не більше виміру + запас (375 × 667: 178 px, 320 × 568: 354 px;
-      // п58.2, ADR-0307 п. 1: рядок вибору загону над картками — 288 і 464 px)
+      // висота: вікно — в межах екрана; картка одна (ADR-0354), тож прокрутки `.lo-cards` немає і на телефонах
+      // (загін із п'яти картками поруч прокручувався на 288 і 464 px)
       expect(m.boxTop, `${label}: вікно брифінгу не вище за екран`).toBeGreaterThanOrEqual(0);
       expect(m.boxBottom, `${label}: вікно брифінгу не нижче за екран`).toBeLessThanOrEqual(m.vh);
       expect(m.cOver, `${label}: прокрутка карток брифінгу за виміром (${win.maxScroll} px)`).toBeLessThanOrEqual(win.maxScroll);

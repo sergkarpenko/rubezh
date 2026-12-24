@@ -2,6 +2,7 @@
 // (і «Атакувати Браму Розриву») та боєм. Картка на бійця загону: зброя — «Гарт» і наявна на складі
 // «Кузні», предмети — плитки-перемикачі (п45.2, item-toggle.ts); «Висадити загін» запускає бій, «Скасувати» і Esc
 // закривають вікно без бою (рішення власника п20.4 «А. Як запропоновано»). Штурм бази вікна не має.
+// ADR-0354: картки — каруселлю: видно одну, стрілки гортають загін; зброя — значками, назва — рядком під ними.
 // Без графіки (іконки зброї — п20.5). Дані ядра → HTML; DOM чіпає лише контролер нижче.
 import type { Unit } from '../core/combat';
 import { chosenSquad, careerOf, hospitalTicks, readySoldiers } from '../core/squad';
@@ -34,7 +35,7 @@ import { callsignText, itemText, soldierNameText, weaponText } from './core-name
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml } from './item-toggle';
-import { lootFlaskHtml } from './loot-icon';
+import { LOOT_EMPTY_HTML } from './loot-icon';
 import { portraitHtml } from './portrait';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -166,6 +167,8 @@ function storedMod(party: Party, id: Exclude<WeaponId, 'rifle'>): WeaponModId | 
   return WEAPON_MOD_IDS.find((m) => stockOf(party.workshop, id, m) > 0);
 }
 
+const weaponPickText = (p: WeaponPick): string => weaponText(p.id) + (p.mod !== undefined ? ' · ' + itemText(p.mod) : '');
+
 // Т.319 (#648): id кнопки копії — зброя, а з модулем — ще й модуль
 function weaponPickId(soldier: Unit, p: WeaponPick): string {
   return 'btn-lo-w-' + soldier.id + '-' + p.id + (p.mod !== undefined ? '-' + p.mod : '');
@@ -240,13 +243,9 @@ function lootTileHtml(party: Party, s: Unit): string {
     '',
     label,
     ' class="itm-tile" aria-pressed="' + (held !== undefined) + '" aria-label="' + esc(label) + '"',
-    '<span class="itm-icon" style="width:' +
-      LOADOUT_TILE_PX +
-      'px;height:' +
-      LOADOUT_TILE_PX +
-      'px">' +
-      lootFlaskHtml(held ?? null) +
-      '</span>',
+    held !== undefined
+      ? itemIconHtml(held, LOADOUT_TILE_PX, 'itm-icon', true)
+      : '<span class="itm-icon" style="width:' + LOADOUT_TILE_PX + 'px;height:' + LOADOUT_TILE_PX + 'px">' + LOOT_EMPTY_HTML + '</span>',
     held !== undefined ? '<span class="itm-mark" aria-hidden="true">✓</span>' : '<span class="itm-n" aria-hidden="true">×' + n + '</span>'
   );
 }
@@ -281,8 +280,9 @@ function lootPickHtml(party: Party, s: Unit): string {
   );
 }
 
-// п20.5: ширина іконки зброї на кнопці вікна, CSS px (48 × 16)
-export const LOADOUT_WEAPON_W = 48;
+// Ширина іконки зброї на плитці вікна, CSS px (висота — третина): без назви поруч — якнайбільша, що влазить у плитку на 320 px
+export const LOADOUT_WEAPON_W = 56;
+const WEAPON_MOD_PX = 20;
 // п52.3 (Т.497, ADR-0293 п. 4): бюст на плитці бійця і число гнізд предметів (порожні — рамкою, як на макеті)
 const LOADOUT_BUST = 36;
 export const LOADOUT_SLOTS = 2;
@@ -290,9 +290,16 @@ export const LOADOUT_SLOTS = 2;
 // п58.2 (ADR-0307 п. 1; макет t568/pick.jpg): рядок вибору загону — бюст і позивний кожного оперативника ростеру;
 // обраний — aria-pressed, поранений — сірий з часом лікарні й вимкнений; повний загін — решта вимкнена.
 const PICK_BUST = 24;
+const PICK_WEAPON_W = 40;
+
+// ADR-0354: скільки речей зі складу при бійцеві — зброя «Кузні», модуль, броня, предмети й виріб зі здобичі. Позначка на
+// бюсті каже, кого вже споряджено, не гортаючи карток.
+function issuedCount(party: Party, id: string): number {
+  return Object.values(equipmentOf(party.workshop, id) ?? {}).filter((v) => v !== undefined && v !== false).length;
+}
 export const pickId = (id: string): string => 'btn-lo-pick-' + id;
 
-function pickRowHtml(party: Party, squad: readonly Unit[]): string {
+function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | undefined): string {
   const max = squadSize(party.research);
   const on = new Set(squad.map((s) => s.id));
   const busts = party.roster.soldiers.map((s) => {
@@ -302,16 +309,27 @@ function pickRowHtml(party: Party, squad: readonly Unit[]): string {
     const hurt = heal === undefined ? '' : t('roster.hospital', { ticks: ticksText(heal) });
     const chosen = on.has(s.id);
     const off = heal !== undefined || (!chosen && on.size >= max);
+    const issued = chosen ? issuedCount(party, s.id) : 0;
     return button(
       pickId(s.id),
       label,
       soldierNameText(s.name) +
         (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '') +
         (hurt ? ' · ' + hurt : '') +
+        (issued > 0 ? ' · ' + t('loadout.issued', { n: issued }) : '') +
         (heal === undefined && off ? ' · ' + t('loadout.pickFull') : ''), // аудит PR #993: чому вимкнено
-      ' class="lo-pick' + (heal !== undefined ? ' hurt' : '') + '" aria-pressed="' + chosen + '"' + (off ? ' disabled' : ''),
+      ' class="lo-pick' +
+        (heal !== undefined ? ' hurt' : '') +
+        '" aria-pressed="' +
+        chosen +
+        '"' +
+        (s.id === shownId ? ' aria-current="true"' : '') +
+        (off ? ' disabled' : ''),
       portraitHtml(s.id, PICK_BUST, 'lp' + s.id + '-'),
-      heal === undefined ? '' : '<small>✚ ' + esc(ticksText(heal)) + '</small>'
+      (heal === undefined ? '' : '<small>✚ ' + esc(ticksText(heal)) + '</small>') +
+        // зброя обраного бійця — під іменем: хто з чим летить, видно, не гортаючи карток
+        (chosen ? weaponIconHtml(equipmentOf(party.workshop, s.id)?.weapon ?? 'rifle', PICK_WEAPON_W, 'wpn-icon', true) : '') +
+        (issued > 0 ? '<span class="itm-n lo-issued" aria-hidden="true">✓' + issued + '</span>' : '')
     );
   });
   return (
@@ -323,9 +341,27 @@ function pickRowHtml(party: Party, squad: readonly Unit[]): string {
   );
 }
 
+// Знак клавіші — лише в підказці: читачеві екрана клавішу каже aria-keyshortcuts
+const arrowHtml = (id: string, sign: string, label: string, key: 'ArrowLeft' | 'ArrowRight', squad: number): string =>
+  button(
+    id,
+    sign,
+    label + (key === 'ArrowLeft' ? ' · ←' : ' · →'),
+    ' class="lo-arrow" aria-label="' + esc(label) + '" aria-keyshortcuts="' + key + '"' + (squad < 2 ? ' disabled' : '')
+  );
+
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — chosenSquad чи вибір гравця у вікні).
 // lootFor — боєць, якому обирають виріб зі здобичі: замість карток — список виробів, внизу лише «Назад» (до карток)
-export function loadoutHtml(party: Party, squad: readonly Unit[], brief: MissionBrief | null = null, lootFor?: Unit): string {
+// shownId — чия картка перед гравцем (решта — невидимі в тій самій клітинці: вікно не міняє висоти, коли гортаєш);
+// note — назва натиснутого предмета, броні чи модуля на цій картці: на дотику підказок немає
+export function loadoutHtml(
+  party: Party,
+  squad: readonly Unit[],
+  brief: MissionBrief | null = null,
+  lootFor?: Unit,
+  shownId: string | undefined = squad[0]?.id,
+  note = ''
+): string {
   const cards = squad.map((s) => {
     const eq = equipmentOf(party.workshop, s.id);
     const heldW: WeaponId = eq?.weapon ?? 'rifle';
@@ -338,10 +374,12 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         const store = w === 'rifle' || held ? '' : t('loadout.inStore', { n: stockOf(party.workshop, w, p.mod) });
         return button(
           weaponPickId(s, p),
-          weaponText(w) + (p.mod !== undefined ? ' · ' + itemText(p.mod) : ''),
-          weaponEffect(w) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + store,
-          ' class="lo-weapon" aria-pressed="' + held + '"',
-          weaponIconHtml(w, LOADOUT_WEAPON_W, 'wpn-icon', true) // п20.5: іконка зброї перед назвою (ADR-0169)
+          '',
+          weaponPickText(p) + ': ' + weaponEffect(w) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + store,
+          ' class="lo-weapon" aria-pressed="' + held + '" aria-label="' + esc(weaponPickText(p)) + '"',
+          weaponIconHtml(w, LOADOUT_WEAPON_W, 'wpn-icon', true), // п20.5 (ADR-0169); назва — рядком під значками (ADR-0354)
+          // копії тієї самої зброї різнить лише модуль — його картинка в куті плитки
+          p.mod === undefined ? '' : itemIconHtml(p.mod, WEAPON_MOD_PX, 'itm-icon lo-wmod', true)
         );
       })
       .join('');
@@ -398,7 +436,9 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       // п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): плитка бійця — бюст, ім'я з позивним, смужка HP, зброя
       // плитками; підписи рядків («Зброя:», «HP», «на складі нічого») — для зчитувача, приховані; гнізда предметів
       // без предмета — порожні рамки (до LOADOUT_SLOTS)
-      '<div class="lo-card" data-unit="' +
+      '<div class="lo-card' +
+      (s.id === shownId ? ' on' : '') +
+      '" data-unit="' +
       s.id +
       '"><div class="lo-head">' +
       portraitHtml(s.id, LOADOUT_BUST, 'lo' + s.id + '-') +
@@ -422,6 +462,8 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       t('loadout.sr.weapon') +
       '</span> ' +
       weapons +
+      '</div><div class="lo-note lo-wname" aria-hidden="true">' +
+      esc(weaponPickText({ id: heldW, mod: eq?.mod })) +
       '</div>' +
       (mods === '' ? '' : '<div class="lo-row"><span class="sr-only">' + t('loadout.sr.mod') + '</span> ' + mods + '</div>') +
       (armors.length > 1
@@ -433,6 +475,8 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       '</span> ' +
       items.join('') +
       '<span class="lo-slot" aria-hidden="true"></span>'.repeat(Math.max(0, LOADOUT_SLOTS - items.length)) +
+      '</div><div class="lo-note" aria-hidden="true">' +
+      (s.id === shownId ? esc(note) : '') +
       '</div></div>'
     );
   });
@@ -441,11 +485,18 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
     t('loadout.title') +
     '</h2>' +
     briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
-    (lootFor !== undefined ? '' : pickRowHtml(party, squad)) + // п58.2 (ADR-0307 п. 1): хто летить
+    (lootFor !== undefined ? '' : pickRowHtml(party, squad, shownId)) + // п58.2 (ADR-0307 п. 1): хто летить
     // п24.2 (ADR-0201; 220 (г)): картки прокручуються, «Висадити загін» і «Скасувати» закріплені внизу вікна
-    '<div class="lo-cards">' +
-    (lootFor !== undefined ? lootPickHtml(party, lootFor) : cards.join('')) +
-    '</div><div class="lo-actions">' +
+    (lootFor !== undefined
+      ? '<div class="lo-cards">' + lootPickHtml(party, lootFor) + '</div>'
+      : '<div class="lo-carousel">' +
+        arrowHtml('btn-lo-prev', '‹', t('loadout.prev'), 'ArrowLeft', squad.length) +
+        '<div class="lo-cards">' +
+        cards.join('') +
+        '</div>' +
+        arrowHtml('btn-lo-next', '›', t('loadout.next'), 'ArrowRight', squad.length) +
+        '</div>') +
+    '<div class="lo-actions">' +
     (lootFor !== undefined
       ? button('btn-deploy-cancel', t('loadout.loot.back'), t('loadout.loot.backTitle'))
       : button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle'), squad.length === 0 ? ' disabled' : '') +
@@ -474,6 +525,39 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   let picked: string[] = [];
   let changed = false;
   let lootFor: string | null = null; // п75.4: кому обирають виріб зі здобичі
+  let shown: string | undefined; // ADR-0354: чия картка перед гравцем
+  let note = ''; // назва останньої натиснутої речі на цій картці
+
+  function show(id: string | undefined): void {
+    shown = id;
+    note = '';
+  }
+
+  // Перемалювати вікно й повернути фокус на ту саму кнопку; з картки, яку відгорнули (from), — на таку саму кнопку нової.
+  // Кнопки більше немає — на стрілку: фокус поза вікном лишив би гравця без клавіш
+  function refresh(from?: string): void {
+    const was = document.activeElement?.id ?? '';
+    render();
+    const id = from === undefined || shown === undefined || was.startsWith(pickId('')) ? was : was.replace(from, shown);
+    if (id !== '') (document.getElementById(id) ?? document.getElementById('btn-lo-next'))?.focus();
+  }
+
+  // Гортати загін по колу
+  function turn(step: 1 | -1): void {
+    const ids = squadNow().map((s) => s.id);
+    if (go === null || lootFor !== null || ids.length < 2) return;
+    const from = shown;
+    show(ids[(ids.indexOf(shown ?? '') + step + ids.length) % ids.length]);
+    refresh(from);
+  }
+  deps.box.tabIndex = -1; // клік по порожньому місцю чи тлу лишає фокус у вікні — ← → працюють далі
+  deps.box.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowLeft') turn(-1);
+    if (ev.key === 'ArrowRight') turn(1);
+  });
+
+  // п58.2: загін — обрані у вікні, у порядку ростеру (висадка й ролі — як у бою)
+  const squadNow = (): Unit[] => readySoldiers(deps.getParty().roster).filter((s) => picked.includes(s.id));
 
   function act(f: () => void): void {
     try {
@@ -481,10 +565,14 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     } catch (e) {
       deps.journal('✗ ' + errorText(e), 'lose');
     }
-    const focused = document.activeElement?.id;
     deps.renderAll();
-    render();
-    if (focused) document.getElementById(focused)?.focus();
+    refresh();
+  }
+
+  // Дія на картці: назва натиснутої речі — рядком під плитками
+  function actOn(name: string, f: () => void): void {
+    note = name;
+    act(f);
   }
 
   // п72.2 (ADR-0339 EARS 1): смуга брифінгу та сама — її вузол лишається на місці, міняється решта вікна: знятий зі сторінки
@@ -515,6 +603,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     for (const id of lootChoices(party, s)) {
       (document.getElementById(lootPickId(s, id)) as HTMLButtonElement).onclick = () => {
         const held = equipmentOf(party.workshop, s.id)?.loot;
+        note = itemText(id);
         act(() => {
           if (held !== undefined) unequipItem(party.workshop, s, held);
           if (held !== id) equipItem(party.workshop, s, id);
@@ -535,10 +624,9 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   function render(): void {
     if (go === null) return;
     const party = deps.getParty();
-    // п58.2: загін — обрані у вікні, у порядку ростеру (висадка й ролі — як у бою)
-    const squad = readySoldiers(party.roster).filter((s) => picked.includes(s.id));
+    const squad = squadNow();
     const looter = squad.find((s) => s.id === lootFor);
-    paint(loadoutHtml(party, squad, target === null ? null : missionBrief(party, target), looter));
+    paint(loadoutHtml(party, squad, target === null ? null : missionBrief(party, target), looter, shown, note));
     if (looter !== undefined) {
       renderLootPick(party, looter);
       return;
@@ -549,19 +637,20 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
         b.onclick = () => {
           // Т.319 (#648): саме ця копія — без модуля чи з ним; та, що вже в бійця, — нічого
           const eq = equipmentOf(party.workshop, s.id);
-          if ((eq?.weapon ?? 'rifle') !== p.id || eq?.mod !== p.mod) act(() => equipWeapon(party.workshop, s, p.id, p.mod));
+          if ((eq?.weapon ?? 'rifle') !== p.id || eq?.mod !== p.mod) actOn('', () => equipWeapon(party.workshop, s, p.id, p.mod));
         };
       }
       // п29.10: модуль — тап по стоїть знімає, по іншому — міняє (старий — на склад); Т.319 (#648): одним кроком ядра
       for (const m of modChoices(party, s)) {
         const b = document.getElementById('btn-lo-m-' + s.id + '-' + m) as HTMLButtonElement;
-        b.onclick = () => act(() => swapWeaponMod(party.workshop, s, m));
+        b.onclick = () => actOn(itemText(m), () => swapWeaponMod(party.workshop, s, m));
       }
       // броня: чинна на склад, обрана зі складу — одним кроком ядра (Т.319, #648)
       for (const a of ['none', 'light', 'heavy'] as const) {
         const b = document.getElementById('btn-lo-a-' + s.id + '-' + a) as HTMLButtonElement | null;
         if (b === null) continue;
-        b.onclick = () => act(() => swapArmor(party.workshop, s, a === 'none' ? 'none' : a === 'light' ? 'light-armor' : 'armor'));
+        const armor = a === 'none' ? 'none' : a === 'light' ? 'light-armor' : 'armor';
+        b.onclick = () => actOn(armor === 'none' ? '' : itemText(armor), () => swapArmor(party.workshop, s, armor));
       }
       const loot = document.getElementById(lootBtnId(s));
       if (loot !== null) loot.onclick = () => openLoot(s);
@@ -569,23 +658,34 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
         const b = document.getElementById('btn-lo-i-' + s.id + '-' + item) as HTMLButtonElement | null;
         if (b === null) continue;
         b.onclick = () =>
-          act(() => (equipmentOf(party.workshop, s.id)?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item));
+          actOn(itemText(item), () =>
+            (equipmentOf(party.workshop, s.id)?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item)
+          );
       }
     }
     const max = squadSize(party.research);
     for (const s of party.roster.soldiers) {
       const b = document.getElementById(pickId(s.id)) as HTMLButtonElement;
       b.onclick = () => {
-        // ADR-0307 EARS 2: торкання — прибрати обраного чи додати, поки загін менший за ліміт
-        if (picked.includes(s.id)) picked = picked.filter((id) => id !== s.id);
-        else if (picked.length < max) picked = [...picked, s.id];
-        else return;
-        changed = true;
-        const focused = document.activeElement?.id;
-        render();
-        if (focused) document.getElementById(focused)?.focus();
+        // ADR-0307 EARS 2, ADR-0354: торкання обраного показує його картку, торкання показаного — прибирає (далі —
+        // сусід праворуч); іншого — додає й показує, поки загін менший за ліміт
+        if (picked.includes(s.id) && shown !== s.id) show(s.id);
+        else if (picked.includes(s.id)) {
+          const at = squad.findIndex((u) => u.id === s.id);
+          const rest = squad.filter((u) => u.id !== s.id);
+          picked = picked.filter((id) => id !== s.id);
+          changed = true;
+          show(rest.at(Math.min(at, rest.length - 1))?.id);
+        } else if (picked.length < max) {
+          picked = [...picked, s.id];
+          changed = true;
+          show(s.id);
+        } else return;
+        refresh();
       };
     }
+    (document.getElementById('btn-lo-prev') as HTMLButtonElement).onclick = () => turn(-1);
+    (document.getElementById('btn-lo-next') as HTMLButtonElement).onclick = () => turn(1);
     (document.getElementById('btn-deploy') as HTMLButtonElement).onclick = () => {
       if (squad.length === 0) return; // EARS 3: без жодного обраного не висаджуємо
       if (changed) party.roster.pick = squad.map((s) => s.id); // п58.2: бій бере chosenSquad — саме цих
@@ -612,6 +712,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       target = null;
       return;
     }
+    show(squadNow()[0]?.id);
     deps.box.classList.remove('hidden');
     render();
     deps.box.querySelector<HTMLElement>('#loadout-title')?.focus();

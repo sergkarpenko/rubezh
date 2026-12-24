@@ -1,0 +1,54 @@
+{
+  "venom": {
+    "source": "venom.png",
+    "quadrant": 0,
+    "size": [
+      82,
+      85
+    ]
+  },
+  "fuse": {
+    "source": "icons-a.png",
+    "quadrant": 0,
+    "size": [
+      64,
+      85
+    ]
+  },
+  "web": {
+    "source": "icons-a.png",
+    "quadrant": 1,
+    "size": [
+      82,
+      85
+    ]
+  },
+  "cloak": {
+    "source": "icons-a.png",
+    "quadrant": 2,
+    "size": [
+      78,
+      85
+    ]
+  },
+  "rune": {
+    "source": "icons-a.png",
+    "quadrant": 3,
+    "size": [
+      85,
+      85
+    ]
+  },
+  "blink": {
+    "source": "icons-b.png",
+    "quadrant": 0,
+    "size": [
+      85,
+      72
+    ]
+  },
+  "bytes": {
+    "loot-icons.webp": 13678,
+    "item-icons.png": 47504
+  }
+}
