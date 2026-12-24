@@ -1285,7 +1285,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const g = createGame({
       // стіна між бійцем і серединою шляху: початок і кінець шляху видно, середину — ні
       map: { width: 20, height: 20, blocked: new Set(['5,7', '6,7', '7,7']) },
-      units: [makeUnit({ id: 's1', side: 'player', pos: { x: 6, y: 9 } }), makeEnemy('hound', 'a1', 0, { x: 12, y: 5 })],
+      units: [makeUnit({ id: 's1', side: 'player', pos: { x: 6, y: 9 }, hp: 9, maxHp: 10 }), makeEnemy('hound', 'a1', 0, { x: 12, y: 5 })],
     });
     f.ui.mission!.state = g;
     const hound = g.units[1]!;
@@ -1296,14 +1296,20 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const move = makeMoveAnim(hound, path, false);
     move.start = 0;
     f.deps.anim.active = () => move;
-    f.deps.anim.queued = () => [move, makeDeathAnim(hound)];
-    // клітинки силуету гончака — за числом HP 7 на його плашці
+    const kill = makeTracerAnim('player', { x: 6, y: 9 }, { x: 12, y: 5 }, true);
+    kill.hpFx = [{ unitId: 'a1', before: 7, after: 0 }]; // загиблий до свого кадру — теж з HP 7
+    f.deps.anim.queued = () => [move, kill, makeDeathAnim(hound)];
+    // клітинки силуету — за числом HP на його плашці: гончак — 7, боєць — 9
+    const cellsOf = (ops: string[], hp: number): string[] =>
+      ops
+        .filter((o) => o.startsWith(`fillText(${hp},`))
+        .map((o) => o.slice(`fillText(${hp},`.length, -1).split(',').map(Number))
+        .map(([x, y]) => Math.floor(x! / BCELL) + ',' + Math.floor(y! / BCELL));
     const cellsAt = (t: number): string[] => {
       f.deps.anim.now = t * move.dur;
-      return withRecCtx(() => f.battle.renderBattle())
-        .filter((o) => o.startsWith('fillText(7,'))
-        .map((o) => o.slice('fillText(7,'.length, -1).split(',').map(Number))
-        .map(([x, y]) => Math.floor(x! / BCELL) + ',' + Math.floor(y! / BCELL));
+      const ops = withRecCtx(() => f.battle.renderBattle());
+      expect(cellsOf(ops, 9), 'боєць на місці, t = ' + t).toEqual(['6,9']);
+      return cellsOf(ops, 7);
     };
     for (const alive of [true, false]) {
       hound.alive = alive;
@@ -1685,6 +1691,26 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         f.battle.close();
         vi.useRealTimers();
       }
+    });
+    // Т.716 (аудит PR #1221): ворог посеред ходу зник у тумані — боєць не відвертається до іншого й не повертається назад
+    it('Т.716: гончак проходить туман посеред ходу — боєць дивиться туди ж увесь цей час', () => {
+      const { f, g } = field([soldier(6, 9), makeEnemy('hound', 'a1', 0, at(12, 5)), demon('a2', 14, 9)]);
+      g.map = { ...g.map, blocked: new Set(['5,7', '6,7', '7,7']) }; // стіна: середини шляху не видно
+      const move = makeMoveAnim(
+        g.units[1]!,
+        Array.from({ length: 13 }, (_, x) => at(x, 5)),
+        false
+      );
+      move.start = 0;
+      f.deps.anim.active = () => move;
+      f.deps.anim.queued = () => [move];
+      const looks = [0, 0.25, 0.5, 0.75].map((t) => {
+        f.deps.anim.now = t * move.dur;
+        return cols(f);
+      });
+      expect(f.battle.visibleCells().has('6,5')).toBe(false);
+      expect(looks[0]).toHaveLength(1);
+      expect(looks).toEqual(looks.map(() => looks[0]));
     });
     it('цивільний, доки не ходив, до ворога не повертається', () => {
       const { f, g } = field([soldier(5, 8), demon('a1', 8, 5)]);

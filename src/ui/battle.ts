@@ -1508,7 +1508,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const at = shownAt(f);
       if (!vis.has(at.x + ',' + at.y) || hiddenFrom(st, f, 'player')) return false;
       if (pendingMove.has(f.id) && veiledStart.has(f.id) && !veiledSeen(at, st.units)) return false;
-      return !(activeAnim?.kind === 'move' && activeAnim.unitId === f.id && (activeAnim.veiled === true || movingId !== f.id)); // Т.716: іде в тумані
+      return !(activeAnim?.kind === 'move' && activeAnim.veiled === true && activeAnim.unitId === f.id);
     };
     const foesOf = (u: Unit): Unit[] =>
       st.units.filter((f) => f.alive && f.side !== u.side && !appearing.has(f.id)).filter((f) => u.side === 'alien' || alienShown(f));
