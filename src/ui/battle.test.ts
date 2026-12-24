@@ -2014,7 +2014,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       const ops = atlasOps(withRecCtx(() => f.battle.renderBattle()));
       // гончак (3,2) у кадрі «вогонь» (колонка 3, ряд 2): x = 3·48 + 24 − 34 = 134, без зсуву віддачі
       expect(ops.find((o) => sy(o) === 192)).toMatch(/^drawImage\(ATLAS,288,192,96,96,134,/);
-      const shot = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false, 'a1');
+      const shot = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false, 'a2');
       shot.enemyKind = 'golem';
       shot.start = 0;
       f.deps.anim.now = 0;
