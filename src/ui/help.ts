@@ -409,6 +409,7 @@ function battleHtml(): string {
     keysHtml() +
     // field-zoom.ts: подвійний тап у клітинку з прев’ю (зона ходу, ціль) — тап-тап дії, а не масштаб (аудит PR #570)
     li(glued(t('help.touch', { zoom: dec(ZOOM_MAX), fitIcon: btnIcon('fitAll') }))) +
+    li(glued(t('help.full', { fullIcon: btnIcon('fullOn') }))) + // #1212: кнопка бою на весь екран (ADR-0346)
     '</ul></div>' +
     '<div><h3>' +
     t('help.h.turn') +

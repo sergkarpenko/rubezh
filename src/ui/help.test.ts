@@ -635,6 +635,15 @@ describe('п31.7: тема на полі й мапі, значки союзу й
   });
 });
 
+// Т.717 (#1212): рядок власника («А», 24.12.2026) — останній у «Керуванні»; значок і перше слово назви — разом
+it('#1212: «Керування» кінчається рядком про бій на весь екран зі значком кнопки', () => {
+  freshHelp();
+  const line = document.querySelector('#help-battle ul')!.lastElementChild!;
+  expect(line.textContent).toBe('«На весь екран» — поле на все вікно, палець його тягне.');
+  expect(line.querySelector('.nobr > svg.btn-word-icon')!.innerHTML).toContain('M9 3H3v6'); // значок `fullOn`
+  expect(line.querySelector('.nobr')!.textContent).toBe('«На');
+});
+
 // п32.7 (Т.341, ADR-0263, правила 1 і 12): стеля загрози за вилазку і масштаб колесом миші й трекпадом
 describe('п32.7: стеля загрози вилазки, масштаб мишею', () => {
   const pane = (id: string): string => $(id).textContent ?? '';

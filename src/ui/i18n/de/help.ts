@@ -71,6 +71,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.key.cancel': 'abbrechen',
   'help.touch':
     '<b>Touch</b>: dasselbe mit Tippen (Tippen — Vorschau, noch einmal — Aktion); zwei Finger spreizen oder doppelt tippen außerhalb der Zugzone — Zoom bis ×{zoom}, Ziehen verschiebt, {fitIcon}„Ganzes Feld“ — zurück; ungezoomt scrollt ein Finger die Seite.',
+  'help.full': '{fullIcon}„Vollbild“ — das Feld füllt das Fenster, der Finger zieht es.',
   'help.h.turn': 'Zug und Feuer',
   'help.overwatch':
     '<b>Lauerstellung</b> (O): Im Zug der Dämonen schießt der Kämpfer einmal (Treffsicherheit {acc}) auf einen Dämon, der sich in Reichweite auf der Schusslinie bewegt.',

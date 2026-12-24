@@ -1849,6 +1849,30 @@ describe('render-core: render-core', () => {
       expect('fog' in animsFromEvents(ev2, [hid, target], vis)[0]).toBe(false);
     });
 
+    // #1220: `shooter.pos` — клітинка після всієї пачки; промінь — з тієї, де стояв стрілець, коли стріляв
+    it('#1220: постріл, потім рух — промінь із клітинки пострілу, стрілець — за id', () => {
+      const gone = unit('a1', 'alien', 9, 13); // стріляв з (9,14), пішов на (9,13) і далі
+      const target = unit('s1', 'player', 8, 15);
+      const mv = (y: number): GameEvent => ({ type: 'move', unitId: 'a1', from: { x: 9, y }, to: { x: 9, y: y - 1 } });
+      const start = (ev: GameEvent[], u: Unit): unknown => {
+        const tr = animsFromEvents(ev, [u, target], new Set(['9,13', '9,14', '9,15'])).find((a) => a.kind === 'tracer');
+        return tr?.kind === 'tracer' && [tr.from, tr.to, tr.shooterId, tr.fog];
+      };
+      const want = [{ x: 9, y: 14 }, { x: 8, y: 15 }, 'a1', undefined];
+      expect(start([shot(true), mv(14)], gone)).toEqual(want);
+      expect(start([mv(15), shot(true), mv(14)], gone)).toEqual(want); // прийшов, вистрілив, пішов
+      expect(start([mv(15), shot(true)], unit('a1', 'alien', 9, 14))).toEqual(want); // лише прийшов — як раніше
+      expect(start([{ type: 'death', unitId: 's1', killerId: 'a1' }, shot(true), mv(14)], gone)).toEqual(want); // смертельний
+      const blink: GameEvent = { type: 'blink', unitId: 'a1', from: { x: 9, y: 14 }, to: { x: 9, y: 13 } };
+      expect(start([shot(true), blink], gone)).toEqual(want); // стрибок Мерехтуна — теж рух
+      // клітинка, куди пішов, — у тумані: промінь її не видає
+      expect(
+        start([shot(true), { type: 'move', unitId: 'a1', from: { x: 9, y: 14 }, to: { x: 10, y: 14 } }], unit('a1', 'alien', 10, 14))
+      ).toEqual(want);
+      const barrel: GameEvent = { type: 'barrel_shot', shooterId: 'a1', pos: { x: 8, y: 15 }, mode: 'snap', hit: false };
+      expect(start([barrel, mv(14)], gone)).toEqual(want);
+    });
+
     it('у межах огляду 12 туману немає (ціль бачить стрільця сама) — демон як раніше', () => {
       const d = unit('a1', 'alien', 0, 0);
       const near = unit('s1', 'player', 12, 0);

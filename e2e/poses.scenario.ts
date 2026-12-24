@@ -336,7 +336,7 @@ function shots(mirror: CoreMirror, from: number, before: Map<string, Vec2>, cove
   const at = new Map(before);
   const seen = mirror.seen();
   const batch = mirror.state.log.slice(from);
-  for (const [i, e] of batch.entries()) {
+  for (const e of batch) {
     if (e.type === 'move' || e.type === 'blink') at.set(e.unitId, e.to); // мерехтун стрибає подією blink
     if (e.type !== 'shot') continue;
     const u = mirror.state.units.find((x) => x.id === e.shooterId)!;
@@ -346,10 +346,8 @@ function shots(mirror: CoreMirror, from: number, before: Map<string, Vec2>, cove
     if (row === undefined || (u.side === 'alien' && !seen.has(s.x + ',' + s.y))) continue;
     const side = vertical(s, t);
     if (side === null) {
-      // Issue #1220: стрілець, що в тій самій пачці потім іде, дістає кут від кінцевої клітинки — чинний кадр не звіряємо
-      const walks = batch.slice(i + 1).some((m) => (m.type === 'move' || m.type === 'blink') && m.unitId === u.id);
       const aim = aimKey(row, s, t, true, s);
-      if (!walks && aim !== null) {
+      if (aim !== null) {
         aims.push(aim);
         covered.add('aside');
       }

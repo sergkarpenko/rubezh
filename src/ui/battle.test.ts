@@ -6,7 +6,7 @@
 import { SORTIES, SORTIE_TURN_LIMIT, completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, geoDay, missionTargets } from '../core/geo';
-import { createGame, endTurn, makeUnit, moveUnit, type GameState, type Unit } from '../core/combat';
+import { createGame, endTurn, makeUnit, moveUnit, type GameEvent, type GameState, type Unit, type Vec2 } from '../core/combat';
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
 import { missionSeed } from '../core/mission';
 import { createParty, type Party } from '../core/save';
@@ -33,6 +33,7 @@ import {
   ALIEN_RING,
   RING_DY,
   RING_RX,
+  animsFromEvents,
   fighterLook,
   makeDeathAnim,
   makeJetAnim,
@@ -1017,7 +1018,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const victim = g.units[1]!;
     victim.alive = false; // стан ядра фінальний
     f.ui.mission!.state = g;
-    const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 3, y: 2 }, true);
+    const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 3, y: 2 }, true, 's1');
     const death = makeDeathAnim(victim);
     f.deps.anim.active = () => tracer;
     f.deps.anim.queued = () => [tracer, death];
@@ -1143,7 +1144,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(labels()[0]).toMatch(/^fillText\(◈4,/);
     // реакційний вогонь посеред ходу розбив «Оберіг»: до кадру влучання — старе число
     delete u.ward;
-    const hit = makeTracerAnim('alien', { x: 5, y: 2 }, { x: 4, y: 2 }, true);
+    const hit = makeTracerAnim('alien', { x: 5, y: 2 }, { x: 4, y: 2 }, true, 'a1');
     hit.wardFx = [{ unitId: 's3', before: 3, after: 0 }];
     f.deps.anim.queued = () => [move, hit];
     expect(labels()[0]).toMatch(/^fillText\(◈3,/);
@@ -1189,12 +1190,12 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     mover.alive = false; // стан ядра фінальний: загинув у клітинці 4,2
     f.ui.mission!.state = g;
     f.deps.anim.active = () => move;
-    f.deps.anim.queued = () => [move, makeTracerAnim('alien', { x: 8, y: 2 }, { x: 4, y: 2 }, true), makeDeathAnim(mover)];
+    f.deps.anim.queued = () => [move, makeTracerAnim('alien', { x: 8, y: 2 }, { x: 4, y: 2 }, true, 'a1'), makeDeathAnim(mover)];
     const ops = withRecCtx(() => f.battle.renderBattle());
     expect(ops.some((o) => o.startsWith('fillText(7,'))).toBe(true); // силует у русі — анімаційний шар
     expect(ops.some((o) => o.startsWith('fillText(0,'))).toBe(false); // і не ще один у клітинці смерті
     // кадр руху відіграно (далі трасер) — загиблий стоїть у клітинці смерті до свого кадру
-    const tracer = makeTracerAnim('alien', { x: 8, y: 2 }, { x: 4, y: 2 }, true);
+    const tracer = makeTracerAnim('alien', { x: 8, y: 2 }, { x: 4, y: 2 }, true, 'a1');
     f.deps.anim.active = () => tracer;
     f.deps.anim.queued = () => [tracer, makeDeathAnim(mover)];
     const ops2 = withRecCtx(() => f.battle.renderBattle());
@@ -1233,7 +1234,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       false
     );
     f.deps.anim.active = () => other;
-    f.deps.anim.queued = () => [other, move, makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true), makeDeathAnim(demon)];
+    f.deps.anim.queued = () => [other, move, makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true, 's1'), makeDeathAnim(demon)];
     // клітинка силуету загиблого — за числом HP 0 на його плашці
     const cellsOf0 = (ops: string[]): string[] =>
       ops
@@ -1242,7 +1243,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         .map(([x, y]) => Math.floor(x! / BCELL) + ',' + Math.floor(y! / BCELL));
     expect(cellsOf0(withRecCtx(() => f.battle.renderBattle()))).toEqual(['3,4']);
     // хід відіграно — до кадру згасання в клітинці смерті
-    const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+    const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true, 's1');
     f.deps.anim.active = () => tracer;
     f.deps.anim.queued = () => [tracer, makeDeathAnim(demon)];
     expect(cellsOf0(withRecCtx(() => f.battle.renderBattle()))).toEqual(['6,2']);
@@ -1260,7 +1261,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
     f.ui.mission!.state = g;
     const soldier = g.units[0]!;
-    const tracer = makeTracerAnim('alien', { x: 9, y: 2 }, { x: 4, y: 2 }, true); // дозор влучив на (4,2)
+    const tracer = makeTracerAnim('alien', { x: 9, y: 2 }, { x: 4, y: 2 }, true, 'a1'); // дозор влучив на (4,2)
     const rest = makeMoveAnim(
       soldier,
       [
@@ -1303,7 +1304,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const move = makeMoveAnim(hound, path, false);
     move.start = 0;
     f.deps.anim.active = () => move;
-    const kill = makeTracerAnim('player', { x: 6, y: 9 }, { x: 12, y: 5 }, true);
+    const kill = makeTracerAnim('player', { x: 6, y: 9 }, { x: 12, y: 5 }, true, 's1');
     kill.hpFx = [{ unitId: 'a1', before: 7, after: 0 }]; // загиблий до свого кадру — теж з HP 7
     f.deps.anim.queued = () => [move, kill, makeDeathAnim(hound)];
     // клітинки силуету — за числом HP на його плашці: гончак — 7, боєць — 9
@@ -1339,9 +1340,9 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
     g.units[2]!.alive = false;
     f.ui.mission!.state = g;
-    const hit = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+    const hit = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true, 's1');
     hit.hpFx = [{ unitId: 'a1', before: 7, after: 4 }];
-    const kill = makeTracerAnim('player', { x: 2, y: 2 }, { x: 3, y: 3 }, true);
+    const kill = makeTracerAnim('player', { x: 2, y: 2 }, { x: 3, y: 3 }, true, 's1');
     kill.hpFx = [{ unitId: 'a2', before: 3, after: 0 }];
     f.deps.anim.queued = () => [makeMoveAnim(g.units[0]!, [{ x: 2, y: 2 }], false), hit, kill, makeDeathAnim(g.units[2]!)];
     const ops = withRecCtx(() => f.battle.renderBattle());
@@ -1399,7 +1400,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
     f.ui.mission!.state = g;
     // натив: демон (5,5) стріляє вліво по солдату (3,5) — facing −1, без дзеркала
-    const left = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false);
+    const left = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false, 'a1');
     left.start = 0;
     f.deps.anim.active = () => left;
     f.deps.anim.queued = () => [left];
@@ -1407,7 +1408,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     // п17.5: дуло кадру 68 px — (264 − 34) + round(4 · 68 / 96) = 233, (264 − 47) + round(49 · 68 / 96) = 252 (центр був би 264,264)
     expect(ops).toContain('moveTo(233,252)');
     // дзеркало: той самий демон стріляє вправо (5,5)→(7,5) — facing +1, дзеркало
-    const right = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 7, y: 5 }, false);
+    const right = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 7, y: 5 }, false, 'a1');
     right.start = 0;
     f.deps.anim.active = () => right;
     f.deps.anim.queued = () => [right];
@@ -1428,7 +1429,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       ],
     });
     f.ui.mission!.state = g;
-    const hit = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+    const hit = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true, 's1');
     hit.start = 0;
     f.deps.anim.active = () => hit;
     f.deps.anim.queued = () => [hit];
@@ -1476,7 +1477,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     f.deps.anim.active = () => null;
     f.deps.anim.queued = () => [];
     withRecCtx(() => f.battle.renderBattle()); // хід скінчено — до демона праворуч
-    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false);
+    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false, 's1');
     up.start = 0;
     f.deps.anim.active = () => up;
     f.deps.anim.queued = () => [up];
@@ -1526,7 +1527,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     f.deps.anim.active = () => null;
     f.deps.anim.queued = () => [ghost];
     withRecCtx(() => f.battle.renderBattle()); // хід скінчено — видимого демона немає, поворот чекає
-    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false);
+    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false, 's1');
     up.start = 0;
     f.deps.anim.active = () => up;
     f.deps.anim.queued = () => [up];
@@ -1578,7 +1579,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     it('стежить за ворогом, у якого стріляв, а не за найближчим; той зник — за найближчим', () => {
       const { f, g } = field([soldier(5, 8), demon('a1', 5, 4), demon('a2', 8, 8)]);
       expect(cols(f)).toEqual([]); // найближчий — збоку, a2
-      const shot = makeTracerAnim('player', at(5, 8), at(5, 4), false);
+      const shot = makeTracerAnim('player', at(5, 8), at(5, 4), false, 's1');
       shot.start = 0;
       f.deps.anim.active = () => shot;
       f.deps.anim.queued = () => [shot];
@@ -1631,7 +1632,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     it('постріл не по ворогові (бочка) стирає пам’ять про попередню ціль', () => {
       const { f } = field([soldier(5, 8), demon('a1', 5, 4), demon('a2', 8, 8)]);
       const fire = (x: number, y: number, now: number): void => {
-        const shot = makeTracerAnim('player', at(5, 8), at(x, y), false);
+        const shot = makeTracerAnim('player', at(5, 8), at(x, y), false, 's1');
         shot.start = now;
         (f.deps.anim as { now: number }).now = now;
         f.deps.anim.active = () => shot;
@@ -1652,7 +1653,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
     it('сам ходив — забуває, у кого стріляв; у ході — кадр ходи, без пози', () => {
       const { f, g } = field([soldier(5, 8), demon('a1', 5, 4), demon('a2', 7, 6)]);
-      const shot = makeTracerAnim('player', at(5, 8), at(5, 4), false);
+      const shot = makeTracerAnim('player', at(5, 8), at(5, 4), false, 's1');
       shot.start = 0;
       f.deps.anim.active = () => shot;
       expect(cols(f)).toEqual([8]);
@@ -1678,7 +1679,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         });
         f.ui.mission!.state = g;
         f.ui.selectedId = null;
-        const shot = makeTracerAnim('player', at(5, 8), at(5, 4), true);
+        const shot = makeTracerAnim('player', at(5, 8), at(5, 4), true, 's1');
         shot.start = 0;
         f.deps.anim.active = () => shot;
         f.deps.anim.queued = () => [shot];
@@ -1753,7 +1754,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         f.ui.fireMode = 'snap';
         expect(pose(f)).toEqual(['ATLAS:0']);
         f.ui.fireMode = null;
-        const shot = makeTracerAnim('player', at(5, 8), at(10, 8), false);
+        const shot = makeTracerAnim('player', at(5, 8), at(10, 8), false, 's1');
         shot.start = 0;
         f.deps.anim.active = () => shot;
         f.deps.anim.queued = () => [shot];
@@ -1812,7 +1813,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         const me = g.units[0]!;
         const move = makeMoveAnim(me, [at(5, 8), at(5, 3)], false);
         me.pos = at(5, 3);
-        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(19, 19), false), move];
+        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(19, 19), false, 'a1'), move];
         expect(pose(f)).toEqual(['LOW:0']);
       });
       it('вибіг з укриття й загинув посеред ходу — у клітинці смерті стоїть', () => {
@@ -1820,7 +1821,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
         const me = g.units[0]!;
         Object.assign(me, { alive: false, hp: 0, pos: at(5, 3) });
-        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 3), true), makeDeathAnim(me)];
+        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 3), true, 'a1'), makeDeathAnim(me)];
         expect(pose(f)).toEqual(['ATLAS:0', 'ATLAS:0']);
       });
       it('загиблий, чия смерть ще в черзі, сидить, як сидів', () => {
@@ -1829,7 +1830,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         const me = g.units[0]!;
         me.alive = false;
         me.hp = 0;
-        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 8), true), makeDeathAnim(me)];
+        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 8), true, 'a1'), makeDeathAnim(me)];
         expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
       });
     });
@@ -1986,7 +1987,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         map: { width: 20, height: 20, blocked: new Set<string>() },
         units: [makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 2 }, hp: 10, maxHp: 10 }), golem, eye],
       });
-      const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, false);
+      const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, false, 's1');
       f.deps.anim.active = () => tracer;
       f.deps.anim.queued = () => [tracer, makeDeathAnim(eye)];
       const ops = atlasOps(withRecCtx(() => f.battle.renderBattle()));
@@ -2003,7 +2004,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         map: { width: 20, height: 20, blocked: new Set<string>() },
         units: [makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 2 }, hp: 10, maxHp: 10 }), hound, golem],
       });
-      const claw = makeTracerAnim('alien', { x: 3, y: 2 }, { x: 2, y: 2 }, true);
+      const claw = makeTracerAnim('alien', { x: 3, y: 2 }, { x: 2, y: 2 }, true, 'a1');
       claw.enemyKind = 'hound';
       claw.melee = true;
       claw.start = 0;
@@ -2013,7 +2014,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       const ops = atlasOps(withRecCtx(() => f.battle.renderBattle()));
       // гончак (3,2) у кадрі «вогонь» (колонка 3, ряд 2): x = 3·48 + 24 − 34 = 134, без зсуву віддачі
       expect(ops.find((o) => sy(o) === 192)).toMatch(/^drawImage\(ATLAS,288,192,96,96,134,/);
-      const shot = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false);
+      const shot = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false, 'a2');
       shot.enemyKind = 'golem';
       shot.start = 0;
       f.deps.anim.now = 0;
@@ -2036,13 +2037,13 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         units: [makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 6 }, hp: 10, maxHp: 10 }), golem],
       });
       const sx = (o: string): number => Number(o.split(',')[1]);
-      const up = makeTracerAnim('player', { x: 2, y: 6 }, { x: 2, y: 2 }, false);
+      const up = makeTracerAnim('player', { x: 2, y: 6 }, { x: 2, y: 2 }, false, 's1');
       up.start = 0;
       f.deps.anim.active = () => up;
       f.deps.anim.queued = () => [up];
       const ops = atlasOps(withRecCtx(() => f.battle.renderBattle()));
       expect(sx(ops.find((o) => sy(o) === 0)!)).toBe(5 * 96);
-      const down = makeTracerAnim('alien', { x: 2, y: 2 }, { x: 2, y: 6 }, false);
+      const down = makeTracerAnim('alien', { x: 2, y: 2 }, { x: 2, y: 6 }, false, 'a1');
       down.enemyKind = 'golem';
       (f.deps.anim as { now: number }).now = 10_000; // Т.432: постріл угору давно відіграв — тримання пози минуло
       down.start = 10_000;
@@ -2055,6 +2056,44 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     });
   });
 
+  // #1220: стан — уже після ходу демонів: стрілець пішов, а на його клітинку став інший
+  it('#1220: стріляв і пішов — поза «вогонь» і дуло в клітинці пострілу, а не в того, хто став там потім', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 3, y: 5 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 5, y: 5 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a2', side: 'alien', name: 'Тлін', pos: { x: 6, y: 4 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    const step = (unitId: string, from: Vec2, to: Vec2): GameEvent => ({ type: 'move', unitId, from, to });
+    const queue = animsFromEvents(
+      [
+        { type: 'shot', shooterId: 'a2', targetId: 's1', mode: 'snap', hit: false, damage: 0 },
+        step('a2', { x: 5, y: 5 }, { x: 6, y: 4 }),
+        step('a1', { x: 5, y: 7 }, { x: 5, y: 6 }),
+        step('a1', { x: 5, y: 6 }, { x: 5, y: 5 }),
+      ],
+      g.units
+    );
+    const shot = queue[0]!;
+    expect(shot).toMatchObject({ kind: 'tracer', shooterId: 'a2' });
+    shot.start = 0;
+    f.deps.anim.active = () => shot;
+    f.deps.anim.queued = () => queue;
+    const breath = vi.fn(() => 0.5);
+    f.deps.ambient.breath = breath;
+    const ops = withRecCtx(() => f.battle.renderBattle());
+    expect(ops).toContain('moveTo(233,252)'); // дуло демона в (5,5), натив ліворуч
+    // дихають усі, крім стрільця: a1 ще чекає на своєму початку шляху
+    const asked = breath.mock.calls.map((c) => (c as unknown as [Vec2])[0]);
+    expect(asked).toContainEqual({ x: 5, y: 7 });
+    expect(asked).not.toContainEqual({ x: 5, y: 5 });
+  });
+
   it('трасер з туману: юніт у клітинці from — не стрілець, старт від центру', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));
@@ -2065,7 +2104,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 5, y: 5 }, hp: 10, maxHp: 10 }),
       ],
     });
-    const fog = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false);
+    const fog = makeTracerAnim('alien', { x: 5, y: 5 }, { x: 3, y: 5 }, false, 'a1');
     fog.fog = true;
     fog.start = 0;
     f.deps.anim.active = () => fog;
@@ -2094,7 +2133,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(asked).toContainEqual({ x: 3, y: 5 });
     expect(asked).toContainEqual({ x: 3, y: 7 });
     breath.mockClear();
-    const shot = makeTracerAnim('player', { x: 3, y: 5 }, { x: 5, y: 5 }, true);
+    const shot = makeTracerAnim('player', { x: 3, y: 5 }, { x: 5, y: 5 }, true, 's1');
     shot.start = 0;
     f.deps.anim.active = () => shot;
     f.deps.anim.queued = () => [shot];
@@ -2120,7 +2159,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       f.ui.mission!.state = g;
       // у позі «вогонь» число HP стрільця не малюється (render.ts, аудит PR #445) — за ним і видно позу
       const firing = (): boolean => !withRecCtx(() => f.battle.renderBattle()).some((o) => o.startsWith('fillText(10,'));
-      const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, false);
+      const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, false, 's1');
       tracer.start = 0;
       f.deps.anim.active = () => tracer;
       f.deps.anim.queued = () => [tracer];
@@ -2135,7 +2174,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(firing()).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
       // новий постріл і одразу хід того самого бійця — тримання знімається
-      const again = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+      const again = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true, 's1');
       again.start = now;
       f.deps.anim.active = () => again;
       expect(firing()).toBe(true);
@@ -2501,7 +2540,7 @@ describe('Т.44: зона ходу вибраного оперативника �
     expect(shown(draw({ autoBusy: () => true }))).toEqual({ zone: 0, path: false });
     const move = makeMoveAnim(makeUnit({ id: 's1', side: 'player', pos: { x: 5, y: 5 } }), [{ x: 5, y: 4 }], true);
     move.start = 0;
-    const tracer = makeTracerAnim('player', { x: 5, y: 5 }, { x: 15, y: 15 }, false);
+    const tracer = makeTracerAnim('player', { x: 5, y: 5 }, { x: 15, y: 15 }, false, 's1');
     tracer.start = 0;
     for (const a of [move, tracer]) {
       const base = makeFixture().deps.anim;
@@ -2833,7 +2872,7 @@ describe('Т.703: бій на весь екран', () => {
   it('«Авто»: постріл поза вікном — вид зсувається до цілі; хід гравця — ні', () => {
     const { f } = full();
     const at = f.ui.view;
-    const shot = makeTracerAnim('player', { x: 2, y: 2 }, { x: 17, y: 17 }, true);
+    const shot = makeTracerAnim('player', { x: 2, y: 2 }, { x: 17, y: 17 }, true, 's1');
     f.deps.anim.active = () => shot;
     f.battle.renderBattle();
     expect(f.ui.view).toEqual(at);
@@ -2860,7 +2899,7 @@ describe('Т.703: бій на весь екран', () => {
   it('посунув гравець — до кінця ходу вид стоїть, з наступного — знову їде; «Усе поле» — стоїть', () => {
     const { f, g, cv } = full({ autoBusy: () => true });
     const at = f.ui.view;
-    f.deps.anim.active = () => makeTracerAnim('player', { x: 2, y: 2 }, { x: 17, y: 17 }, true);
+    f.deps.anim.active = () => makeTracerAnim('player', { x: 2, y: 2 }, { x: 17, y: 17 }, true, 's1');
     f.ui.heldTurn = g.turn;
     f.battle.renderBattle();
     expect(f.ui.view).toEqual(at);

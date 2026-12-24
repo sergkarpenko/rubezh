@@ -411,6 +411,7 @@ export interface TracerAnim extends CalmFlag, HpFxFlag {
   fog?: true; // п17.3: стрілець у тумані — from = перша видима клітинка лінії, пози «вогонь» і спалаху дула немає
   enemyKind?: EnemyKind; // п17.5: тип стрільця-ворога — ряд атласа і якір дула (без поля — демон)
   melee?: true; // п17.5 (рішення власника «А. Удар без трасера»): удар гончака — риски кігтів на цілі, без кулі
+  shooterId?: string; // #1220: хто стріляв — `from` може бути вже чужою клітинкою (стрілець пішов у тій самій пачці)
   targetId?: string; // п43.4 (ADR-0282): ціль пострілу — підсвічування її силуета у фазі влучання
   still?: true; // п43.4: тумблер «Анімація» вимкнено — без підсвічування силуета (трасер і кільце — як були)
 }
@@ -819,8 +820,10 @@ export function makeMoveAnim(u: Unit, path: Vec2[], selected: boolean): MoveAnim
   if (u.courier === true) anim.rune = true; // п51.3 (аудит PR #887): руна кур'єра — і на кадрах руху
   return anim;
 }
-export function makeTracerAnim(side: Side, from: Vec2, to: Vec2, hit: boolean): TracerAnim {
-  return { kind: 'tracer', side, from, to, hit, dur: TRACER_MS + (hit ? IMPACT_MS : 0), start: null };
+export function makeTracerAnim(side: Side, from: Vec2, to: Vec2, hit: boolean, shooterId?: string): TracerAnim {
+  const a: TracerAnim = { kind: 'tracer', side, from, to, hit, dur: TRACER_MS + (hit ? IMPACT_MS : 0), start: null };
+  if (shooterId !== undefined) a.shooterId = shooterId;
+  return a;
 }
 export function makeDeathAnim(u: Unit): DeathAnim {
   const a: DeathAnim = { kind: 'death', unitId: u.id, side: u.side, at: { ...u.pos }, hpMax: u.maxHp, dur: DEATH_MS, start: null };
@@ -1477,11 +1480,11 @@ export function animsFromEvents(
   const tracer = (shooter: Unit, to: Vec2, hit: boolean, at: number, targetSees = true): void => {
     const p = posAt(shooter, at);
     if (shooter.side === 'player' || (targetSees && distance(p, to) <= view) || seen(p)) {
-      anims.push(typed(makeTracerAnim(shooter.side, { ...shooter.pos }, { ...to }, hit), shooter));
+      anims.push(typed(makeTracerAnim(shooter.side, { ...p }, { ...to }, hit, shooter.id), shooter)); // #1220: не `shooter.pos` — та вже після ходу
       return;
     }
     const from = lineCells(p, to).find((c) => seen(c) || (c.x === to.x && c.y === to.y)) ?? to;
-    const a = typed(makeTracerAnim(shooter.side, { ...from }, { ...to }, hit), shooter);
+    const a = typed(makeTracerAnim(shooter.side, { ...from }, { ...to }, hit, shooter.id), shooter);
     a.fog = true;
     anims.push(a);
   };
