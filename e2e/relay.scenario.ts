@@ -207,7 +207,9 @@ async function passTurn(page: Page, s: GameState, skip = true): Promise<GameEven
   endTurn(s);
   aliensTurn(s);
   if (skip) await page.keyboard.press('Space');
-  await expect(page.locator('#bturn')).toHaveClass('done', { timeout: 30_000 });
+  // Без пропуску кадри ходу ворогів грають цілком: на навантаженій машині — довше за 30 с (#1239). Чекаємо стану плашки,
+  // межа — із запасом.
+  await expect(page.locator('#bturn')).toHaveClass('done', { timeout: skip ? 30_000 : 120_000 });
   return s.log.slice(from);
 }
 
@@ -435,6 +437,7 @@ for (const reduce of [false, true]) {
   test(`п70.6: тенета — кидок, два ходи з −4 AP, зникли; нитка — лише від видимого Ткача${reduce ? ' («менше руху» — без неї)' : ''}`, async ({
     browser,
   }) => {
+    test.setTimeout(360_000); // два ходи без пропуску чекають до 120 с кожен (#1239)
     const context = await browser.newContext({
       viewport: { width: 1366, height: 768 },
       reducedMotion: reduce ? 'reduce' : 'no-preference',
