@@ -1254,9 +1254,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     let firingId: string | null = null;
     // п17.3: трасер з туману (`fog`) стрільця на полі не має — і пози «вогонь» теж
     if (activeAnim !== null && activeAnim.kind === 'tracer' && activeAnim.fog !== true) {
-      const shooter = st.units.find(
-        (u) => u.alive && u.side === activeAnim.side && u.pos.x === activeAnim.from.x && u.pos.y === activeAnim.from.y
-      );
+      const shooter = st.units.find((u) => u.alive && u.id === activeAnim.shooterId); // #1220: за id, а не за клітинкою
       if (shooter !== undefined) firingId = shooter.id;
     }
     // Т.432 (фідбек власника 10.12.2026): після трасера кадр «вогонь» ще FIRE_HOLD_MS — стрілець «досиджує» постріл,

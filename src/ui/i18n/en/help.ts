@@ -70,6 +70,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.key.cancel': 'cancel',
   'help.touch':
     '<b>Touch</b>: the same with taps (tap — preview, tap again — action); spread two fingers or double-tap outside the move zone — zoom up to ×{zoom}, drag to pan, {fitIcon}“Whole Field” — back; unzoomed, a finger on the field scrolls the page.',
+  'help.full': '{fullIcon}“Full Screen” — the field fills the window, a finger drags it.',
   'help.h.turn': 'Turn and fire',
   'help.overwatch':
     '<b>Overwatch</b> (O): during the demons’ turn the fighter fires once (accuracy {acc}) at a demon that moves within range on the line of fire.',

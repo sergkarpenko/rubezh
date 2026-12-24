@@ -119,16 +119,19 @@ describe('п70.5: «Джерело Голосу» — число «складн�
 
 describe('п60.2: значки кнопок у «Як грати»', () => {
   const icons = (id: string): number => document.getElementById('help-' + id)!.querySelectorAll('svg.btn-word-icon').length;
-  it.each(['uk', 'en', 'de'] as const)('%s: «Час і старт» — 3, «Бій» — 1, «Місто» — 2; без {параметрів}', (lang) => {
-    setLang(lang);
-    createHelp({ storageOk: () => true, slotsEmpty: () => true });
-    expect([icons('basics'), icons('battle'), icons('city')]).toEqual([3, 1, 2]);
-    for (const id of ['basics', 'battle', 'city']) expect(pane(id)).not.toMatch(/\{\w+Icon\}/);
-    const svg = document.querySelector('#help-basics svg.btn-word-icon')!;
-    expect(svg.getAttribute('aria-hidden')).toBe('true');
-    expect(svg.nextSibling?.textContent?.charAt(0)).toMatch(/[«“„]/); // значок — перед назвою в лапках
-    for (const id of ['basics', 'battle', 'city'])
-      for (const ic of document.querySelectorAll(`#help-${id} svg.btn-word-icon`))
-        expect(ic.parentElement!.classList.contains('nobr')).toBe(true); // glued
-  });
+  it.each(['uk', 'en', 'de'] as const)(
+    '%s: «Час і старт» — 3, «Бій» — 2 (Т.717: і «На весь екран»), «Місто» — 2; без {параметрів}',
+    (lang) => {
+      setLang(lang);
+      createHelp({ storageOk: () => true, slotsEmpty: () => true });
+      expect([icons('basics'), icons('battle'), icons('city')]).toEqual([3, 2, 2]);
+      for (const id of ['basics', 'battle', 'city']) expect(pane(id)).not.toMatch(/\{\w+Icon\}/);
+      const svg = document.querySelector('#help-basics svg.btn-word-icon')!;
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.nextSibling?.textContent?.charAt(0)).toMatch(/[«“„]/); // значок — перед назвою в лапках
+      for (const id of ['basics', 'battle', 'city'])
+        for (const ic of document.querySelectorAll(`#help-${id} svg.btn-word-icon`))
+          expect(ic.parentElement!.classList.contains('nobr')).toBe(true); // glued
+    }
+  );
 });
