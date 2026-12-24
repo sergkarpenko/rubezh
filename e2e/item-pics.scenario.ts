@@ -125,8 +125,6 @@ for (const win of SIZES) {
           const what = `${base}${g < 0 ? '' : ', вкладка ' + g}`;
           const m = await card.evaluate((c) => {
             // Т.636: велика картинка обраного в альбомі схована (display: none) — рахуються лише показані
-            // п75.4: порожня плитка «Здобич» — флакон із зіркою в SVG; самі вироби — спрайт (п75.5)
-            const flask = (p: Element): boolean => p.querySelector('.loot-flask svg path') !== null;
             const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')].filter((p) => p.getClientRects().length > 0);
             const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
             const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
@@ -134,8 +132,9 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && !flask(p));
+                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
               }).length,
+              big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
               // п75.4: п'ять вкладок — підпис не обрізаний (320 px і альбом телефона, де підписів немає, — поза перевіркою)
               cut: [...c.querySelectorAll<HTMLElement>('.rc-tab-l')]
@@ -155,6 +154,8 @@ for (const win of SIZES) {
           const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
+          // п75.4: на найвужчому телефоні опис виробу зі здобичі — без великої картинки (`[data-loot]` у base-view.css)
+          if (win.width === 320 && g === 4) expect(m.big, `${what}: велика картинка`).toBe(false);
           // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь
           // Т.636: «Кузня» в альбомі — плитки по чотири (спорядження — два ряди)
           if (kind !== 'forge') expect(m.rows, `${what}: плитки в один ряд`).toBe(1);

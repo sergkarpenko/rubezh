@@ -7,7 +7,7 @@ Python-скрипти, якими агенти аналізували згене
 ## Запуск
 
 ```bash
-pip install pillow numpy scipy    # convert_p75_t724.py — ще zopfli; перевірено: Pillow 12.3, numpy 2.2, Python 3.10; scipy — лише для convert_units_t133.py
+pip install pillow numpy scipy    # convert_p75_t724.py — ще zopfli; перевірено: Pillow 12.3, numpy 2.2, Python 3.10; scipy — для convert_units_t133.py і конвертерів, що його імпортують
 python3 scripts/assets/convert_units_t133.py   # чинний атлас юнітів (Т.133); з кореня репозиторію
 # convert_units.py — історичний (П14.3): пише в той самий assets/units-atlas.png і поверне старий піксель-арт
 python3 scripts/assets/convert_terrain_t135.py  # чинні тайли терену (Т.135); теку сирців можна дати аргументом
