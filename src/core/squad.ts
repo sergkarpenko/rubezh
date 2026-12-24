@@ -367,6 +367,8 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
       delete rec.shells; // п29.8 (ADR-0242): снаряди «Грому» — лічильник бою, не ростеру
       delete rec.ward; // п73.2 (ADR-0340 п. 3): «Оберіг» рунника — до кінця бою, і в евакуйованого
       delete rec.wardBy;
+      delete rec.cloak; // п75.3 (ADR-0352 п. 6): дія виробу зі здобичі — лише на бій
+      delete rec.revealed;
       if (settleCareer(rec, career, rangeXp) > 0) promoted.push(rec);
       if (rec.hp < rec.maxHp) {
         const ticks = (rec.maxHp - rec.hp) * HEAL_TICKS_PER_HP;

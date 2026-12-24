@@ -47,6 +47,7 @@ import {
   shellsLeft,
   throwSmoke,
   useJammer,
+  webHolds,
   sideSees,
   JAM_AP_COST,
   JAM_KINDS,
@@ -88,6 +89,7 @@ import {
   reachable,
 } from './ai-utils';
 import { aiStep } from './ai';
+import { throwWeb } from './loot';
 import { objectiveOf, type ObjectiveKind } from './objective';
 import { ALIEN_SPAWN, SQUAD_SPAWN, missionOutcome } from './mission';
 
@@ -698,6 +700,29 @@ function anchorPushed(u: Unit, target: Unit, hold: HoldMode, tactics: BotTactics
   return hold !== false && tactics.anchorPush === true && target.anchor === true && !u.turret;
 }
 
+// п75.3 (ADR-0352 п. 11): центр «Тенет» бійця — у межах кидка гранати, сітка накриває найбільше видимих ворогів, яких
+// вона тримає (`webHolds`) і які ще не в тенетах загону; менше двох чи виробу немає — null. Рівність — порядок рядків.
+// Без RNG.
+function webReady(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  const items = state.items?.[u.id];
+  if (items?.loot !== 'web' || items.lootUsed) return null;
+  const held = (state.webs ?? []).filter((w) => w.side === 'player').flatMap((w) => w.cells);
+  const on = (e: Unit, cells: readonly Vec2[]): boolean => cells.some((c) => c.x === e.pos.x && c.y === e.pos.y);
+  const targets = enemies.filter((e) => webHolds(e) && !on(e, held));
+  let best: Vec2 | null = null;
+  let most = 1;
+  // ADR-0320: межа — квадрат (2·GRENADE_RANGE + 1)² клітинок
+  for (let y = u.pos.y - GRENADE_RANGE; y <= u.pos.y + GRENADE_RANGE; y++)
+    for (let x = u.pos.x - GRENADE_RANGE; x <= u.pos.x + GRENADE_RANGE; x++) {
+      const c = { x, y };
+      const near = targets.filter((e) => distance(e.pos, c) <= 1).length;
+      if (near <= most || !isInside(state.map, c) || !hasTerrainLine(state, u.pos, c)) continue;
+      best = c;
+      most = near;
+    }
+  return best;
+}
+
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 function soldierStep(
   state: GameState,
@@ -758,6 +783,12 @@ function soldierStep(
       throwGrenade(state, u.id, center);
       return true;
     }
+  }
+  // п75.3 (ADR-0352 п. 11): «Тенета» — після гранати, коли в сітку потрапляє щонайменше двоє; «Стрибка» «Авто» не вживає
+  const net = u.ap >= GRENADE_AP_COST ? webReady(state, u, enemies) : null;
+  if (net) {
+    throwWeb(state, u.id, net);
+    return true;
   }
   // п29.11 (ADR-0245): глушник, шашка й снаряд «Грому» — після гранати; без предмета чи зброї бій байт-у-байт як до п29.11.
   if (items?.jammer && u.ap >= JAM_AP_COST && jamTargets(u, enemies) > 0) {
@@ -1104,7 +1135,7 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   // аудит PR: глушник і шашка беруть AP раніше за струмінь — тоді «Ривок» і «Стимулятор» дали б AP не струменю
   const items = state.items?.[u.id];
   const smoke = tactics.smokeAllies ? smokeCenter(state, u, enemies) !== null : smokeWanted(state, u, enemies); // аудит PR п37.3
-  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smoke);
+  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smoke) || webReady(state, u, enemies) !== null;
   if (dir && !before && roleActionBlock(state, u.id, 'assault') === null) {
     useDash(state, u.id);
     return true;

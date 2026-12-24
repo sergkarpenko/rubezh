@@ -114,6 +114,7 @@ import {
 import {
   createWorkshop,
   emptyStore,
+  isLootItem,
   isBrewItem,
   migrateCompositeArmor,
   type ItemId,
@@ -1186,6 +1187,7 @@ function checkWorkshop(ws: unknown, fighters: number): void {
     (modded !== undefined && !validModded(modded)) ||
     !validWeaponMods(equipped) ||
     !validArmor(equipped) ||
+    !validLoot(equipped) ||
     !validInterceptorOrders(queue, fighters)
   ) {
     fail('Пошкоджені дані збереження: Кузня');
@@ -1225,6 +1227,11 @@ function validModded(m: unknown): boolean {
 // п29.9 (ADR-0243): боєць носить одну броню — легку або важку.
 function validArmor(equipped: Readonly<Record<string, SoldierEquipment | null>> | undefined): boolean {
   return Object.values(equipped ?? {}).every((eq) => !(eq?.armor && eq.light));
+}
+
+// п75.3 (ADR-0352 п. 7, 17): виріб зі здобичі — один із шести, поле лише за наявності.
+function validLoot(equipped: Readonly<Record<string, SoldierEquipment | null>> | undefined): boolean {
+  return Object.values(equipped ?? {}).every((eq) => eq?.loot === undefined || isLootItem(eq.loot));
 }
 
 // п29.8: модуль у записі екіпірування — лише на зброї «Кузні», якій пасує.

@@ -27,6 +27,7 @@
 import type { EnemyKind } from './enemies';
 import type { BroodId } from './broods';
 import type { WeaponModId } from './weapons';
+import type { LootItemId } from './workshop';
 import { objectiveOf, objectiveWaves, type BattleObjective, type ObjectiveOf } from './objective';
 import { RuleError, ruleRef, ruleText, type RuleRef } from './rules';
 
@@ -104,6 +105,9 @@ export interface Unit {
   blasted?: boolean;
   // п29.3 (ADR-0237 п. 4): привид уже стріляв у цьому бою — видимий до кінця бою (`hiddenFrom`)
   revealed?: boolean;
+  // п75.3 (ADR-0352 п. 20): «Плащ тіні» на бійцеві — невидимий ворогам за правилом привида (`hiddenFrom`), доки не
+  // атакував (`revealed`); обидва поля — лише на бій (ставить createGame, знімає applyMissionResult)
+  cloak?: true;
   // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача на юніті — скільки шкоди ще поглине і хто його поставив;
   // п73.2 (ADR-0340 п. 3): і рунника — на своєму бійцеві, до кінця бою (знімає applyMissionResult)
   ward?: number;
@@ -135,6 +139,8 @@ export interface UnitItems {
   elixir?: boolean; // п22.7 (ADR-0189): позначка «Еліксиру чемпіона» — stim і shield узято з нього
   smoke?: boolean; // п29.9 (ADR-0243): «Димова шашка» — дія «Кидок шашки» (throwSmoke)
   jammer?: boolean; // п29.9 (ADR-0243): «Глушник» — дія «Глушник» (useJammer)
+  loot?: LootItemId; // п75.3 (ADR-0352): виріб зі здобичі — постійний, бій його не витрачає
+  lootUsed?: true; // п75.3: одноразову за бій дію виробу («Отрута», «Суміш», «Тенета», «Стрибок») уже вжито
   gift?: true; // п30.3 (ADR-0248): «Регенеративний гель» дала доктрина на цей бій — після бою на складі й при бійці його немає
 }
 
@@ -191,6 +197,7 @@ export type GameEvent =
   | { type: 'dash'; unitId: string; bonus: number } // bonus — додані AP (не підсумок)
   | { type: 'precise_shot'; shooterId: string; targetId: string }
   | { type: 'field_aid'; unitId: string; targetId: string; healed: number }
+  | { type: 'loot'; unitId: string; id: 'venom' | 'fuse'; bonus: number } // п75.3: виріб додав шкоди (перед подією шкоди)
   | { type: 'charge'; shooterId: string; targetId: string } // п18.5 (ADR-0157): «Пробивний заряд» витрачено
   // п22.5 (ADR-0187): витратники алхіміка; «Щит» — мітка перед подією шкоди (shot / grenade з 0)
   | { type: 'stim'; unitId: string; bonus: number }
@@ -203,7 +210,7 @@ export type GameEvent =
   | { type: 'reinforce'; unitId: string; pos: Vec2; seen?: boolean } // Т.319 (#642): seen — загін бачить клітинку появи
   // п29.3 (ADR-0237 п. 4–5): привид вистрілив із невидимості (перед подією пострілу); заклинач поставив
   // «Оберіг» / підлікував свого; «Оберіг» поглинув шкоду (перед подією шкоди, left — скільки лишилось)
-  | { type: 'unveil'; unitId: string }
+  | { type: 'unveil'; unitId: string; own?: true } // п75.3 (ADR-0352): own — дія чи тенета бійця з виробом зі здобичі
   | { type: 'ward'; unitId: string; targetId: string; amount: number }
   | { type: 'ward_hit'; unitId: string; absorbed: number; left: number }
   | { type: 'mend'; unitId: string; targetId: string; healed: number }
@@ -223,21 +230,22 @@ export type GameEvent =
   | { type: 'jammed'; unitId: string }
   | { type: 'smoke_end'; cells: Vec2[] }
   // п63.2 (ADR-0323 п. 2, 9): стрибок Мерехтуна — перенесення, не рух клітинками: дозор не стріляє (from — клітинка до)
-  | { type: 'blink'; unitId: string; from: Vec2; to: Vec2 }
+  | { type: 'blink'; unitId: string; from: Vec2; to: Vec2; own?: true }
   | { type: 'shard_pick'; unitId: string; pos: Vec2 } // п63.2 (ADR-0323 п. 5, 14): боєць підібрав уламок
   // п70.2 (ADR-0333 п. 2, 9–10): тенета Ткача — кидок, юніт почав хід у них (−WEB_AP), зникли
-  | { type: 'web'; unitId: string; center: Vec2; cells: Vec2[] }
-  | { type: 'web_caught'; unitId: string }
+  | { type: 'web'; unitId: string; center: Vec2; cells: Vec2[]; own?: true }
+  | { type: 'web_caught'; unitId: string; own?: true }
   | { type: 'web_end'; cells: Vec2[] }
   // п70.2 (ADR-0333 п. 5, 14): рахунок «Ретранслятора» — виріс до held або зірвано (був більший за 0)
   | { type: 'relay_link'; held: number; need: number }
   | { type: 'relay_lost' };
 
-// п70.2 (ADR-0333 п. 2, 10): тенета — клітинки, хто кинув і скільки ще ходів загону вони простоять.
+// п70.2 (ADR-0333 п. 2, 10): тенета — клітинки, хто кинув і скільки ще ходів іншої сторони вони простоять.
 export interface Web {
   cells: Vec2[];
   left: number;
-  by: string; // id Ткача
+  by: string; // id Ткача чи бійця
+  side?: 'player'; // п75.3 (ADR-0352 п. 18): тенета бійця — ловлять ворогів; без поля — тенета Ткача
 }
 
 // п29.9 (ADR-0243): хмара «Димової шашки» — клітинки й скільки ще початків ходу сторони кидача вона простоїть.
@@ -373,7 +381,7 @@ export interface GameState {
   landing?: Vec2[];
   // п29.9 (ADR-0243): хмари «Димової шашки» (огляд — `hasLineOfSight`); без поля — огляд як до п29.9
   smoke?: SmokeCloud[];
-  webs?: Web[]; // п70.2 (ADR-0333): тенета Ткача на полі; без поля — бій як до п70.2
+  webs?: Web[]; // п70.2 (ADR-0333): тенета на полі (п75.3: і бійців); без поля — бій як до п70.2
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -441,6 +449,10 @@ export const WEB_CAST_AP = 4;
 export const WEB_RANGE = 8;
 export const WEB_TURNS = 2;
 export const WEB_AP = 4;
+// п75.3 (ADR-0352 п. 5, 19): вироби зі здобичі — «Отрута рою»: + до шкоди першого влучного пострілу за бій; «Вибухова
+// суміш»: + до шкоди першого вибуху (граната чи снаряд «Грому»). Решта чисел — чинні: WARD_AMOUNT, WEB_TURNS, WEB_AP.
+export const VENOM_DAMAGE = 3;
+export const FUSE_DAMAGE = 2;
 export const PLANT_AP_COST = 2; // п33.4 (ADR-0265 п. 5): «Закласти заряд» — дія бійця, ціна як в евакуації (кандидат п33.6)
 
 // п17.2: назви режимів у повідомленнях ядра (як підписи плиток UI)
@@ -557,7 +569,7 @@ export function getUnit(state: GameState, id: string): Unit {
   if (!u) throw new Error('Невідомий юніт: ' + id);
   return u;
 }
-function requireActive(state: GameState, u: Unit): void {
+export function requireActive(state: GameState, u: Unit): void {
   if (!u.alive) throw new Error('Юніт ' + u.id + ' мертвий');
   if (u.side !== state.activeSide) throw new Error('Зараз хід не сторони ' + u.side);
 }
@@ -676,9 +688,11 @@ function firstPassSees(
 }
 
 // п29.3 (ADR-0237 п. 4; ADR-0235 п. 12, EARS 4): привид невидимий для сторони side, доки не стріляв у цьому бою
-// (`revealed`) і жоден живий юніт side не стоїть до нього впритул (Чебишев 1). Решта юнітів — не приховані.
+// (`revealed`) і жоден живий юніт side не стоїть до нього впритул (Чебишев 1). п75.3 (ADR-0352 п. 20): так само боєць у
+// «Плащі тіні» — для ворогів. Решта юнітів — не приховані.
+const veils = (u: Unit): boolean => u.kind === 'shadow' || u.cloak === true;
 export function hiddenFrom(state: { readonly units: readonly Unit[] }, u: Unit, side: Side): boolean {
-  if (!u.alive || u.kind !== 'shadow' || u.side === side || u.revealed) return false;
+  if (!u.alive || !veils(u) || u.side === side || u.revealed) return false;
   return !state.units.some((o) => o.alive && o.side === side && distance(o.pos, u.pos) <= 1);
 }
 
@@ -823,7 +837,23 @@ export function createGame(opts: CreateGameOptions): GameState {
   if (opts.flankCover) state.flankCover = true; // п26.6: без опції — стан як досі
   if (opts.doctrine) state.doctrine = opts.doctrine; // п30.3: без опції — стан як досі
   for (const u of state.units) if (u.side === state.activeSide) u.ap = turnAp(state, u);
+  for (const u of state.units) lootStart(u, state.items?.[u.id]?.loot);
   return state;
+}
+
+// п75.3 (ADR-0352 п. 20–21): початок бою — «Плащ тіні» ховає бійця, «Руна оберегу» ставить на нього «Оберіг».
+function lootStart(u: Unit, loot: LootItemId | undefined): void {
+  if (loot === 'cloak') u.cloak = true;
+  if (loot === 'rune') u.ward = WARD_AMOUNT;
+}
+
+// п75.3 (ADR-0352 п. 19): перша нагода виробу id додати шкоди за бій — bonus і подія; далі й без виробу — 0. Без RNG.
+function lootBonus(state: GameState, u: Unit, id: 'venom' | 'fuse', bonus: number): number {
+  const items = state.items?.[u.id];
+  if (items?.loot !== id || items.lootUsed) return 0;
+  items.lootUsed = true;
+  state.log.push({ type: 'loot', unitId: u.id, id, bonus });
+  return bonus;
 }
 
 // --- Дії ---
@@ -839,7 +869,7 @@ export function endTurn(state: GameState): void {
   if (next === 'player' && obj?.kind === 'voice') voiceWave(state, obj); // п30.8: кінець ходу ворогів
   if (next === 'player' && obj?.kind === 'sabotage') sabotageBlast(state, obj); // п33.4: вибух — на початку ходу загону
   if (next === 'player' && obj?.kind === 'relay') relayCount(state, obj); // п70.2: кінець ходу ворогів
-  if (next === 'alien' && state.webs) webExpire(state, state.webs); // п70.2: кінець ходу загону
+  if (state.webs) webExpire(state, state.webs, next); // п70.2: кінець ходу загону; п75.3: і ворогів — тенета бійців
   state.activeSide = next;
   if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
@@ -852,7 +882,7 @@ export function endTurn(state: GameState): void {
   const carrier = shard?.carrier === undefined ? undefined : state.units.find((u) => u.id === shard.carrier);
   if (carrier?.alive && carrier.side === next) carrier.ap = Math.max(0, carrier.ap - SHARD_CARRY_AP);
   state.log.push({ type: 'turn', turn: state.turn, side: next });
-  if (next === 'player' && state.webs) webCatch(state, state.webs); // п70.2: початок ходу загону
+  if (state.webs) webCatch(state, state.webs, next); // п70.2: початок ходу загону; п75.3: і ворогів
   // п29.9 (ADR-0243): заглушений «Глушником» пропускає цей хід — AP 0
   for (const u of state.units)
     if (u.side === next && u.jammed) {
@@ -867,20 +897,26 @@ export function endTurn(state: GameState): void {
 
 // п70.2 (ADR-0333 п. 10): початок ходу загону — кожен його живий юніт у тенетах (і цивільний; крім генератора — він не
 // діє) має −WEB_AP, не менше 0, раз на хід, хоч би тенета перекрились; тенетам лишилось на хід менше.
-function webCatch(state: GameState, webs: Web[]): void {
+// п75.3 (ADR-0352 п. 5, 18): тенета бійця — так само на початку ходу ворогів, крім босів, якоря й вузлів щита.
+const webThreatens = (w: Web, side: Side): boolean => (w.side === 'player' ? 'alien' : 'player') === side;
+export const webHolds = (u: Unit): boolean =>
+  !u.objective && !u.anchor && !u.node && u.kind !== 'queen' && u.kind !== 'warden' && u.kind !== 'avatar';
+function webCatch(state: GameState, all: Web[], side: Side): void {
+  const webs = all.filter((w) => webThreatens(w, side));
   for (const u of state.units) {
-    if (u.side !== 'player' || !u.alive || u.objective || !webs.some((w) => inCells(u.pos, w.cells))) continue;
+    if (u.side !== side || !u.alive || !webHolds(u) || !webs.some((w) => inCells(u.pos, w.cells))) continue;
     u.ap = Math.max(0, u.ap - WEB_AP);
-    state.log.push({ type: 'web_caught', unitId: u.id });
+    state.log.push({ type: 'web_caught', unitId: u.id, ...(side === 'alien' ? { own: true as const } : {}) });
   }
   for (const w of webs) w.left -= 1;
 }
 
 // п70.2 (ADR-0333 п. 9–10): кінець ходу загону — тенета, що простояли WEB_TURNS його ходів, зникають (і коли Ткача
-// вбито — стоять свій строк); далі Ткач може кинути нові.
-function webExpire(state: GameState, webs: Web[]): void {
-  for (const w of webs) if (w.left <= 0) state.log.push({ type: 'web_end', cells: w.cells.map((c) => ({ ...c })) });
-  const rest = webs.filter((w) => w.left > 0);
+// вбито — стоять свій строк); далі Ткач може кинути нові. п75.3: тенета бійця — у кінці ходу ворогів (next — чий далі).
+function webExpire(state: GameState, webs: Web[], next: Side): void {
+  const over = (w: Web): boolean => w.left <= 0 && !webThreatens(w, next);
+  for (const w of webs) if (over(w)) state.log.push({ type: 'web_end', cells: w.cells.map((c) => ({ ...c })) });
+  const rest = webs.filter((w) => !over(w));
   if (rest.length > 0) state.webs = rest;
   else delete state.webs;
 }
@@ -1003,7 +1039,12 @@ function voiceWave(state: GameState, rule: VoiceRule): void {
   if (!a?.alive) return;
   if (!a.raged && rule.turns % rule.every !== 0) return;
   const targets = state.units.filter(
-    (t) => t.alive && t.side !== a.side && inView(state, a, t.pos) && hasLineOfSight(state, a.pos, t.pos, a.side)
+    (t) =>
+      t.alive &&
+      t.side !== a.side &&
+      !hiddenFrom(state, t, a.side) &&
+      inView(state, a, t.pos) &&
+      hasLineOfSight(state, a.pos, t.pos, a.side)
   );
   if (targets.length === 0) return;
   const hits = targets.map((t) => ({ unitId: t.id, damage: useShield(state, t) ? 0 : rule.damage }));
@@ -1168,6 +1209,7 @@ function fireOnce(
     const dmin = shooter.weapon.damage[0],
       dmax = shooter.weapon.damage[1];
     damage = Math.floor((dmin + Math.floor(state.rng() * (dmax - dmin + 1))) * mult) + (shooter.dmgBonus ?? 0); // п22.6: «Попіл»
+    damage += lootBonus(state, shooter, 'venom', VENOM_DAMAGE); // п75.3: після множника «Точного пострілу», до броні
     if (!pierce && target.armor !== undefined && target.armor > 0) damage = Math.max(1, damage - target.armor);
     if (useShield(state, target)) damage = 0; // п22.5: кидки RNG ті самі — щит лише обнуляє шкоду
     damage = bossShieldAbsorb(state, target, damage); // п29.5: щит Вартового — до «Оберегу» (аудит PR #614: заряди не марнуються)
@@ -1397,11 +1439,13 @@ function wardAbsorb(state: GameState, t: Unit, damage: number): number {
 // Перший постріл привида (по юніту, з дозору чи по бочці) розкриває його до кінця бою; подія — перед пострілом.
 // Подія — лише коли привид у мить пострілу справді невидимий для іншої сторони (аудит PR #612: поруч із бійцем його
 // видно — «з невидимості» було б хибно).
+// п75.3 (ADR-0352 п. 20, рішення власника «Будь-яка атака»): «Плащ тіні» знімають і граната, снаряд «Грому» та струмінь;
+// подія — завжди, і коли ворог упритул: плаща немає до кінця бою, гравець мусить про це знати (аудит PR #1236).
 function unveil(state: GameState, s: Unit): void {
-  if (s.kind !== 'shadow' || s.revealed) return;
+  if (!veils(s) || s.revealed) return;
   const hidden = hiddenFrom(state, s, s.side === 'alien' ? 'player' : 'alien');
   s.revealed = true;
-  if (hidden) state.log.push({ type: 'unveil', unitId: s.id });
+  if (hidden || s.cloak) state.log.push({ type: 'unveil', unitId: s.id, ...(s.cloak ? { own: true as const } : {}) });
 }
 
 // п29.3: id юнітів, невидимих для сторони side (для шару відображення: анімації, журнал, прев'ю).
@@ -1513,7 +1557,7 @@ export function useStim(state: GameState, unitId: string): void {
 }
 
 // Витратники юніта в цьому бою (відсутній запис = предметів немає).
-function unitItems(state: GameState, unitId: string): UnitItems | undefined {
+export function unitItems(state: GameState, unitId: string): UnitItems | undefined {
   return state.items?.[unitId];
 }
 
@@ -1567,7 +1611,8 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
   if (!isInside(state.map, center)) throw new RuleError('throw.outside');
   if (distance(u.pos, center) > GRENADE_RANGE) throw new RuleError('throw.range');
   if (!hasTerrainLine(state, u.pos, center)) throw new RuleError('throw.los');
-  const { damage, affected } = blast(state, u, center);
+  unveil(state, u); // п75.3
+  const { damage, affected } = blast(state, u, center, undefined, lootBonus(state, u, 'fuse', FUSE_DAMAGE));
   u.ap -= GRENADE_AP_COST;
   items.grenade = false; // витратник списується (по одній на місію, ADR-0058)
   explodeChain(state, u, grenadeZone(center)); // п26.4: бочки в зоні вибухають після гранати
@@ -1641,7 +1686,8 @@ export function launchShell(state: GameState, unitId: string, center: Vec2): Gre
   if (!sideSees(state, u.side, center)) throw new RuleError('shell.unseen');
   u.ap -= l.apCost;
   u.shells = (u.shells ?? 0) + 1;
-  const { damage, affected } = blast(state, u, center, 'shell');
+  unveil(state, u); // п75.3
+  const { damage, affected } = blast(state, u, center, 'shell', lootBonus(state, u, 'fuse', FUSE_DAMAGE));
   explodeChain(state, u, grenadeZone(center));
   return { damage, affected: affected.map((t) => t.id) };
 }
@@ -1676,6 +1722,7 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
   const cells = jetCells(state, u.pos, dir, u.weapon.range);
   if (cells.length === 0) throw new RuleError('jet.noRoom');
   u.ap -= j.apCost;
+  unveil(state, u); // п75.3
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, cells));
   const [dmin, dmax] = u.weapon.damage;
   const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1));
@@ -1706,15 +1753,15 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
 
 // Вибух у хресті навколо center (граната чи бочка): один кидок RNG на вибух — споживання rng не
 // залежить від зони (детермінізм); подія grenade (barrel — вибух бочки) — після смертей, як досі.
-// tag — чий вибух: бочка, підривник чи снаряд «Грому» (п29.8); без нього — граната.
+// tag — чий вибух: бочка, підривник чи снаряд «Грому» (п29.8); без нього — граната. bonus — «Вибухова суміш» (п75.3).
 type BlastTag = 'barrel' | 'bomb' | 'shell';
-function blast(state: GameState, u: Unit, center: Vec2, tag?: BlastTag): { damage: number; affected: Unit[] } {
+function blast(state: GameState, u: Unit, center: Vec2, tag?: BlastTag, bonus = 0): { damage: number; affected: Unit[] } {
   const zone = grenadeZone(center);
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, zone));
   const dmin = GRENADE_DAMAGE[0];
   const dmax = GRENADE_DAMAGE[1];
   // п29.2 (ADR-0236 п. 8; аудит PR #611): вибух підривника — і з «Попелом» виводку (dmgBonus), як кожне влучання юніта
-  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1)) + (tag === 'bomb' ? (u.dmgBonus ?? 0) : 0);
+  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1)) + (tag === 'bomb' ? (u.dmgBonus ?? 0) : 0) + bonus;
   const hits: { unitId: string; damage: number }[] = [];
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));

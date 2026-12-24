@@ -532,7 +532,8 @@ export function createJournal(deps: JournalDeps): Journal {
       if (bark !== undefined) barkRow(bark);
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`;
       // #816: подію з кадром черги анімацій озвучує кадр у мить старту (main.ts), журнал — лише решту
-      batch.push(e);
+      // п75.3 (аудит PR #1236): подія, рядок якої сховав туман, не видає ворога й звуком
+      if (msg !== null || !FOGGED.has(e.type)) batch.push(e);
       // Т.72: перше поранення чи смерть оперативника в бою з клітинками висадки — підказка «Можна евакуюватись», один раз за партію.
       const op = deps.isEvacOperative ?? (() => false);
       const evacHurt =
@@ -655,6 +656,10 @@ function hitList(hits: readonly { unitId: string; damage: number }[], who: (id: 
   return hits.map((h) => (h.damage > 0 ? '−' + h.damage : tr('jl.shield')) + ' ' + who(h.unitId)).join(', ');
 }
 
+// Події, для яких `battleEventText` дає null лише тоді, коли загін ворога не бачить: ворог у тенетах бійця, стрибок
+// Мерехтуна, «Оберіг» і лікування заклинача. (Решта подій без рядка звук має.)
+const FOGGED: ReadonlySet<GameEvent['type']> = new Set(['web_caught', 'blink', 'ward', 'mend']);
+
 // П7: чистий перетворювач події бою → рядок журналу; null — не для гравця.
 // п17.5 (рішення власника «А. Удар без трасера, «(кігті)»»): удар гончака — «(кігті)» замість режиму.
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
@@ -721,6 +726,13 @@ export function battleEventText(
   // п18.5 (ADR-0157; кандидат 181 а): витрачений «Пробивний заряд» — мітка перед рядком пострілу
   // п22.5 (ADR-0187): витратники казана; «Щит» — мітка перед рядком влучання з шкодою 0
   // п63.3 (Т.616, ADR-0323 п. 19; картка власника п63.3): стрибок Мерехтуна — лише видимий (звідки чи куди), туман його не видає
+  // п75.3 (ADR-0352 п. 16): вироби зі здобичі — свої рядки; ворога в тенетах бійця туман не видає
+  if (e.type === 'loot') return { text: tr('jl.loot', { name: name(e.unitId), item: itemText(e.id), n: e.bonus }), cls: '' };
+  if (e.type === 'blink' && e.own) return { text: tr('jl.blinkOwn', { name: name(e.unitId) }), cls: '' };
+  if (e.type === 'web' && e.own) return { text: tr('jl.web', { name: name(e.unitId) }), cls: '' };
+  if (e.type === 'web_caught' && e.own)
+    return unitSeen(e.unitId) ? { text: tr('jl.webCaught', { name: name(e.unitId), ap: WEB_AP }), cls: 'win' } : null;
+  if (e.type === 'unveil' && e.own) return { text: tr('jl.cloakOff', { name: name(e.unitId) }), cls: '' };
   if (e.type === 'blink') return seen(e.from) || seen(e.to) ? { text: tr('jl.blink', { name: name(e.unitId) }), cls: 'lose' } : null;
   if (e.type === 'shard_pick') return { text: tr('jl.shardPick', { name: name(e.unitId) }), cls: 'win' };
   // п70.3 (Т.668, ADR-0333 п. 6): тенета видно обом сторонам, а Ткача в тумані не названо; зв'язок «Ретранслятора»

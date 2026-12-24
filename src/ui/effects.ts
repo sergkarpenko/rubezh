@@ -5,6 +5,7 @@
 // детермінізм: жодного RNG, усе відображення констант.
 
 import {
+  FUSE_DAMAGE,
   GRENADE_AP_COST,
   GRENADE_DAMAGE,
   GRENADE_RANGE,
@@ -14,9 +15,14 @@ import {
   HEAL_AMOUNT,
   HIT_CHANCE_CAP,
   STIM_AP_BONUS,
+  VENOM_DAMAGE,
+  WARD_AMOUNT,
+  WEB_AP,
+  WEB_TURNS,
   type ShotMode,
   type Unit,
 } from '../core/combat';
+import { BLINK_AP, BLINK_RANGE } from '../core/enemies';
 import {
   BASE_LAB_SLOTS,
   BASE_SQUAD_SIZE,
@@ -34,7 +40,9 @@ import {
   LIGHT_ARMOR_AP_BONUS,
   LIGHT_ARMOR_HP_BONUS,
   OPTICS_ACCURACY_BONUS,
+  isLootItem,
   type ItemId,
+  type LootItemId,
   type SoldierEquipment,
 } from '../core/workshop';
 import {
@@ -220,6 +228,24 @@ function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods' | 'ja
   return isForgeWeapon(id) ? weaponEffect(id) : keyEffect(id);
 }
 
+// п75.3 (ADR-0352 п. 5): вироби зі здобичі
+function lootEffect(id: LootItemId): string {
+  switch (id) {
+    case 'venom':
+      return t('fx.venom', { n: VENOM_DAMAGE });
+    case 'fuse':
+      return t('fx.fuse', { n: FUSE_DAMAGE });
+    case 'web':
+      return t('fx.web', { ap: GRENADE_AP_COST, r: GRENADE_RANGE, t: WEB_TURNS, n: WEB_AP });
+    case 'cloak':
+      return t('fx.cloak');
+    case 'rune':
+      return t('fx.rune', { n: WARD_AMOUNT });
+    case 'blink':
+      return t('fx.blink', { ap: BLINK_AP, r: BLINK_RANGE });
+  }
+}
+
 // Ефект предмета «Кузні» ДО замовлення (механіка витратників — у підказках).
 // п22.5 (ADR-0187): витратники казана — тексти до UI п22.7 (числа з констант ядра).
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): обидва ефекти в одному витратнику («fx.elixir»)
@@ -233,6 +259,7 @@ export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): s
   if (id === 'armor') return armorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (id === 'light-armor') return lightArmorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (isWeaponMod(id)) return weaponModEffect(id);
+  if (isLootItem(id)) return lootEffect(id);
   if (id === 'armor-plates') return t('fx.armorPlates', { n: ARMOR_PLATES_HP }); // п59.2 (ADR-0314 п. 4)
   // п67.2 (ADR-0329 п. 5): ефект модуля слота «система»
   if (id === 'sensor-mast') return t('fx.sensorMast', { n: MAST_SENSOR_RANGE, m: SENSOR_RANGE });
