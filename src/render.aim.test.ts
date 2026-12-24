@@ -475,8 +475,9 @@ describe('Т.709: зі спини й обличчям', () => {
     }
   });
   it('звіт конвертера: ряд — той самий, що в AIM_ROWS; зріст і ступні — як у кадру «стій»; ствол — до 15° від вертикалі', () => {
-    // вигляди з малюнками — ADR-0349 п. 2; матка, Вартовий і Аватар — п74.4
-    expect(Object.keys(posesReport)).toEqual(['player', 'alien', 'golem', 'shadow', 'caster', 'cultist', 'blinker', 'weaver']);
+    // вигляди з малюнками — усі 11 з ADR-0349 п. 2
+    const looks = ['player', 'alien', 'golem', 'shadow', 'caster', 'queen', 'warden', 'avatar', 'cultist', 'blinker', 'weaver'];
+    expect(Object.keys(posesReport)).toEqual(looks);
     for (const [k, r] of Object.entries(posesReport)) {
       expect(r.row, k).toBe(AIM_ROWS[k as keyof typeof AIM_ROWS]!.row);
       // null — круглий спалах, без напрямку; обличчям — допуск ADR-0349 п. 11
@@ -485,9 +486,13 @@ describe('Т.709: зі спини й обличчям', () => {
       expect(r.back.muzzle[1], k).toBeLessThan(r.front.muzzle[1]!);
       expect([r.back.box[3], r.front.box[3]], k).toEqual([93, 93]); // перший рядок під ногами — ATLAS_FEET_ROW
     }
-    // зброя — з рідного боку вигляду: оперативник праворуч від середини фігури, ворог ліворуч
+    // зброя — з рідного боку вигляду: оперативник праворуч від середини фігури, ворог ліворуч; промінь Вартового й Аватара —
+    // з грудей, посередині
     const mid = (v: PoseView): number => (v.box[0]! + v.box[2]!) / 2;
     for (const [k, r] of Object.entries(posesReport))
-      for (const v of [r.back, r.front]) expect(Math.sign(v.muzzle[0]! - mid(v)), k).toBe(k === 'player' ? 1 : -1);
+      for (const v of [r.back, r.front]) {
+        if (k === 'warden' || k === 'avatar') expect(Math.abs(v.muzzle[0]! - mid(v)), k).toBeLessThanOrEqual(2);
+        else expect(Math.sign(v.muzzle[0]! - mid(v)), k).toBe(k === 'player' ? 1 : -1);
+      }
   });
 });
