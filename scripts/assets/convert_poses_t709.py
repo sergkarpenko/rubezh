@@ -122,7 +122,11 @@ def cell(fig, x, y, name):
 
 def view(key, c, name, share):
     """Два кадри одного боку («наготові», «постріл») і рядок звіту."""
-    figs = split_figures(matte(source(f'{key}-{name}.jpg')), parts=2)
+    img = matte(source(f'{key}-{name}.jpg'))
+    edge = np.concatenate([img[0], img[-1], img[:, 0], img[:, -1]])[:, 3]
+    if (edge > 128).any():  # Мерехтун зі спини: кінець блискавки, на полі не видно
+        print(f'УВАГА: {key}-{name} торкається краю сирця — Gemini обрізав малюнок, глянути очима')
+    figs = split_figures(img, parts=2)
     if c['s'] < 0:  # рідний бік ворогів в атласі — ліворуч: зброя лишається з боку, де була на сусідньому кроці
         figs = [f[:, ::-1].copy() for f in figs]
     ready, fire = figs

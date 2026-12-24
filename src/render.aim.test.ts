@@ -442,17 +442,9 @@ describe('Т.709: зі спини й обличчям', () => {
       drawUnitSprite(ctx, view({ side: 'alien', kind: 'shadow', aim: 4, pose: undefined }));
       return seen;
     };
-    const rows = AIM_ROWS as Record<string, { poses?: unknown }>;
-    const was = rows.shadow!.poses;
     const [[, faded]] = alphas(onlyAim(aim)) as [[unknown, number]];
-    try {
-      rows.shadow!.poses = { back: [1, 1], front: [1, 1] }; // малюнки привида — п74.3
-      expect(alphas(both)).toEqual([[poses, faded]]);
-      expect(faded).toBeLessThan(1);
-    } finally {
-      if (was === undefined) delete rows.shadow!.poses;
-      else rows.shadow!.poses = was;
-    }
+    expect(alphas(both)).toEqual([[poses, faded]]);
+    expect(faded).toBeLessThan(1);
   });
   it('матка, Вартовий і Аватар з малюнками стоять по-новому лише на кроках 4 і −4, і число HP тоді не накриває зброї', () => {
     const rows = AIM_ROWS as Record<string, { poses?: unknown }>;
@@ -483,6 +475,8 @@ describe('Т.709: зі спини й обличчям', () => {
     }
   });
   it('звіт конвертера: ряд — той самий, що в AIM_ROWS; зріст і ступні — як у кадру «стій»; ствол — до 15° від вертикалі', () => {
+    // вигляди з малюнками — ADR-0349 п. 2; матка, Вартовий і Аватар — п74.4
+    expect(Object.keys(posesReport)).toEqual(['player', 'alien', 'golem', 'shadow', 'caster', 'cultist', 'blinker', 'weaver']);
     for (const [k, r] of Object.entries(posesReport)) {
       expect(r.row, k).toBe(AIM_ROWS[k as keyof typeof AIM_ROWS]!.row);
       // null — круглий спалах, без напрямку; обличчям — допуск ADR-0349 п. 11
