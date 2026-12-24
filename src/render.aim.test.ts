@@ -26,6 +26,7 @@ import { TRACER_MS, UNIT_DRAW, UNIT_TORSO_DY, animT, makeTracerAnim, recoilPx, t
 import { AIM_FRAME, AIM_PAD, AIM_ROWS, aimStep, initUnitAim } from './unit-aim';
 import aimJson from '../scripts/assets/aim-t704-report.json';
 import posesJson from '../scripts/assets/poses-t709-report.json';
+import operative from '../scripts/assets/operative-t714-report.json';
 import report from '../scripts/assets/aim-t224-report.json';
 import p63 from '../scripts/assets/p63-t617-report.json';
 import p70 from '../scripts/assets/p70-t669-report.json';
@@ -61,6 +62,12 @@ function ctxRec(): { ctx: CanvasRenderingContext2D; calls: Call[] } {
 const atlasCell = (calls: Call[]): { col: number; row: number; x: number; y: number } => {
   const d = calls.find((c) => c.m === 'drawImage' && c.args[0] === atlasImg)!.args as number[];
   return { col: d[1]! / ATLAS_FRAME, row: d[2]! / ATLAS_FRAME, x: d[5]!, y: d[6]! };
+};
+
+const ctxCalls = (v: Partial<UnitSpriteView>): Call[] => {
+  const c = ctxRec();
+  drawUnitSprite(c.ctx, view(v));
+  return c.calls;
 };
 
 const view = (over: Partial<UnitSpriteView>): UnitSpriteView => ({
@@ -494,5 +501,66 @@ describe('Т.709: зі спини й обличчям', () => {
         if (k === 'warden' || k === 'avatar') expect(Math.abs(v.muzzle[0]! - mid(v)), k).toBeLessThanOrEqual(2);
         else expect(Math.sign(v.muzzle[0]! - mid(v)), k).toBe(k === 'player' ? 1 : -1);
       }
+  });
+});
+
+// Т.714 (п74.7, ADR-0350): оперативник навприсядки — аркуш operative-poses.webp
+describe('Т.714: навприсядки в укритті', () => {
+  const low = { low: true } as unknown as CanvasImageSource;
+  const aim = { aim: true } as unknown as CanvasImageSource;
+  const poses = { poses: true } as unknown as CanvasImageSource;
+  const all = (url: string, onLoad: (img: CanvasImageSource) => void): void =>
+    onLoad(url.includes('operative-poses') ? low : url.includes('units-poses') ? poses : aim);
+  const src = (v: Partial<UnitSpriteView>): unknown[] => {
+    const c = ctxRec();
+    drawUnitSprite(c.ctx, view({ pose: undefined, crouch: true, ...v }));
+    return c.calls.find((q) => q.m === 'drawImage')!.args;
+  };
+  const cellOf = (col: number): unknown[] => [low, col * AIM_FRAME, 0, AIM_FRAME, AIM_FRAME];
+  beforeEach(() => initUnitAim(all));
+  afterEach(() => initUnitAim(() => undefined));
+
+  it('рівно вгорі — спина, рівно внизу — обличчя, решта кроків і без цілі — бік', () => {
+    expect(src({ aim: 4 }).slice(0, 5)).toEqual(cellOf(1));
+    expect(src({ aim: -4 }).slice(0, 5)).toEqual(cellOf(2));
+    for (const s of [-3, -2, -1, 0, 1, 2, 3, undefined] as const) expect(src({ aim: s }).slice(0, 5), `крок ${s}`).toEqual(cellOf(0));
+  });
+  it('постріл, хода й смерть — чинні кадри; ворог, цивільний і боєць поза укриттям не присідають', () => {
+    expect(src({ aim: 4, pose: 'fire' })[0]).toBe(poses);
+    expect(src({ aim: 2, pose: 'fire' })[0]).toBe(aim);
+    expect(src({ aim: 4, pose: 'death' })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, step: 1 })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, side: 'alien', kind: 'demon' })[0]).toBe(poses);
+    expect(src({ aim: 4, figure: 'civilian' })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, crouch: false })[0]).toBe(poses);
+  });
+  it('кадр лягає на місце кадру «стій»; аркуш ще вантажиться — боєць стоїть, як до Т.714', () => {
+    const k = UNIT_DRAW / ATLAS_FRAME;
+    const o = unitFrameOrigin(120, 120);
+    expect(src({}).slice(5)).toEqual([o.x - AIM_PAD * k, o.y - AIM_PAD * k, AIM_FRAME * k, AIM_FRAME * k]);
+    initUnitAim((url, onLoad) => {
+      if (!url.includes('operative-poses')) all(url, onLoad);
+    });
+    expect(src({ aim: 4 })[0]).toBe(poses);
+    expect(src({ aim: 0 })[0]).toBe(atlasImg);
+  });
+  it('число HP: боком навприсядки — праворуч, ствол нижчий; спиною й обличчям ствол угорі праворуч — ліворуч', () => {
+    const plate = (v: Partial<UnitSpriteView>): number =>
+      ctxCalls({ pose: undefined, aim: 4, ...v }).find((c) => c.m === 'fillText' && c.args[0] === '10')!.args[1] as number;
+    for (const aim of [undefined, -3, 0, 2, 3] as const) expect(plate({ crouch: true, aim }), `крок ${aim}`).toBeGreaterThan(120);
+    for (const aim of [4, -4] as const) {
+      expect(plate({ crouch: true, aim }), `крок ${aim}`).toBeLessThan(120);
+      expect(plate({ crouch: true, aim, flip: true }), `крок ${aim}, дзеркало`).toBeGreaterThan(120);
+    }
+  });
+  it('звіт конвертера: ступні — на рядку «стій», боєць нижчий за себе стоячи, але не лежить', () => {
+    const [, top, , bottom] = operative.stand;
+    for (const k of ['side', 'back', 'front'] as const) {
+      const [, t, , b] = operative[k].box;
+      expect(Math.abs(b! - bottom!), k).toBeLessThanOrEqual(1);
+      const share = (b! - t!) / (bottom! - top!);
+      expect(share, k).toBeGreaterThan(0.5);
+      expect(share, k).toBeLessThan(0.85);
+    }
   });
 });

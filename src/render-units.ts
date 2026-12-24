@@ -37,7 +37,7 @@ import turretLagoonUrl from '../assets/turret-lagoon.png';
 import turretGardenUrl from '../assets/turret-garden.png';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
-import { AIM_FRAME, AIM_PAD, aimPose, type AimStep } from './unit-aim';
+import { AIM_FRAME, AIM_PAD, aimPose, crouchPose, type AimStep } from './unit-aim';
 import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
 
 // --- П14.2/П14.3 (ADR-0072): атлас спрайтів юнітів бою — згенеровані кадри ---
@@ -224,6 +224,7 @@ function facingSign(side: 'player' | 'alien', flip: boolean): 1 | -1 {
 export interface UnitSpriteView extends UnitSprite {
   pose?: 'fire' | 'death';
   aim?: AimStep; // п21.6, Т.704 (ADR-0347): кут до цілі — у пострілі й стоячи (вигляд без таких поз — бічний кадр)
+  crouch?: boolean; // Т.714 (ADR-0350): оперативник в укритті — навприсядки; лише стоячи, у пострілі й ході — чинні кадри
   step?: 1 | 2;
   flip?: boolean;
   maxHp: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -361,6 +362,9 @@ export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: num
   ctx.restore();
 }
 
+// Т.714: кадри навприсядки намальовано лише для оперативника
+const crouched = (u: UnitSpriteView): boolean => u.crouch === true && u.side === 'player' && u.figure === undefined;
+
 // Кадр з атласа: 96 × 96 → UNIT_DRAW × UNIT_DRAW (Т.132, ADR-0121), ноги на UNIT_FEET_DY
 // нижче центру; згладжування увімкнене — масштаб 68/96 не цілий, без нього пікселі рвуться.
 // П14.3: двокадрова ходьба — step 2 обирає колонку walk2; фліп за напрямком
@@ -373,7 +377,8 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
   // ADR-0349); фігури місій (figure) у цьому ж атласі не цілять
   const step = u.figure === undefined && hasAimFrames(u.side, u.kind) ? u.aim : undefined;
   const fire = pose === 'fire';
-  const posed = fire || pose === 'idle' ? aimPose(muzzleKey(u.side, u.kind), step, fire) : undefined;
+  const low = pose === 'idle' && crouched(u) ? crouchPose(step) : undefined;
+  const posed = low ?? (fire || pose === 'idle' ? aimPose(muzzleKey(u.side, u.kind), step, fire) : undefined);
   const aim = fire && posed === undefined ? atlasAim(step) : undefined;
   const col = aim !== undefined ? ATLAS_AIM_COL[aim] : pose === 'walk' && u.step === 2 ? ATLAS_WALK2_COL : ATLAS_POSE_COL[pose];
   const k = UNIT_DRAW / ATLAS_FRAME;
@@ -555,7 +560,9 @@ const raisedRight = (u: UnitSpriteView): boolean =>
   u.figure === undefined &&
   (u.turret === true
     ? u.hp > 0 && (u.aim ?? 0) >= 1
-    : (u.aim ?? 0) >= 2 && aimPose(muzzleKey(u.side, u.kind), u.aim, false) !== undefined) &&
+    : crouched(u) && crouchPose(u.aim) !== undefined
+      ? Math.abs(u.aim ?? 0) === 4 // Т.714: навприсядки ствол сягає плашки лише зі спини й обличчям
+      : (u.aim ?? 0) >= 2 && aimPose(muzzleKey(u.side, u.kind), u.aim, false) !== undefined) &&
   facingSign(u.side, u.flip === true) === 1;
 
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RIFLE, createGame, makeUnit, mulberry32, type GameMap, type GameState, type Unit, type Vec2 } from '../core/combat';
 import { makeEnemy } from '../core/enemies';
-import { coverMenuLine, previewCover } from './cover-ui';
+import { coverMenuLine, previewCover, takesCover } from './cover-ui';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
 
 const k = (p: Vec2): string => p.x + ',' + p.y;
@@ -45,6 +45,40 @@ describe('previewCover: щиток на клітинці цілі ходу — �
     const dead = { ...makeEnemy('demon', 'a3', 0, { x: 10, y: 5 }), alive: false };
     st = game(mapOf([{ x: 6, y: 4 }]), [me, dead], true);
     expect(previewCover(st, me, T, all(st))).toBe(null);
+  });
+});
+
+// Т.714 (ADR-0350, вибір власника «Прикритий від усіх»)
+describe("takesCover: оперативник присідає там, де в прев'ю ходу був би щиток", () => {
+  const T: Vec2 = { x: 5, y: 5 };
+  const me = makeUnit({ id: 's1', side: 'player', pos: T, weapon: RIFLE });
+  const east = makeEnemy('demon', 'a1', 0, { x: 10, y: 5 });
+  const west = makeEnemy('demon', 'a2', 1, { x: 5, y: 9 });
+  const wall = mapOf([{ x: 6, y: 4 }]);
+  const crate = mapOf([], [{ x: 6, y: 4 }]);
+
+  it('стіна й низька перешкода — присідає; відкрито, фланг хоч від одного чи нікого в досяжності — стоїть', () => {
+    expect(takesCover(game(wall, [me, east], true), me, T, [east])).toBe(true);
+    expect(takesCover(game(crate, [me, east], true), me, T, [east])).toBe(true);
+    expect(takesCover(game(mapOf([]), [me, east], true), me, T, [east])).toBe(false);
+    expect(takesCover(game(wall, [me, east, west], true), me, T, [east, west])).toBe(false);
+    expect(takesCover(game(wall, [me, east], true), me, T, [])).toBe(false);
+    expect(takesCover(game(wall, [me, east], true), me, T, [{ ...east, pos: { x: 6, y: 5 } }]), 'упритул').toBe(false);
+  });
+
+  it('ворог — там, де його видно на полі, а не там, куди вже пішов', () => {
+    const gone = { ...east, pos: { x: 5, y: 9 } };
+    const st = game(wall, [me, gone], true);
+    expect(takesCover(st, me, T, [gone])).toBe(false);
+    expect(takesCover(st, me, T, [{ ...gone, pos: east.pos }])).toBe(true);
+  });
+
+  it('бій без укриття, ворог, турель і цивільний — не присідають', () => {
+    expect(takesCover(game(wall, [me, east], false), me, T, [east])).toBe(false);
+    const st = game(wall, [me, east], true);
+    expect(takesCover(st, { ...me, turret: true }, T, [east])).toBe(false);
+    expect(takesCover(st, { ...me, civilian: true }, T, [east])).toBe(false);
+    expect(takesCover(st, { ...east, pos: T }, T, [{ ...me, pos: { x: 10, y: 5 } }])).toBe(false);
   });
 });
 
