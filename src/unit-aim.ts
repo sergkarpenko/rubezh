@@ -5,7 +5,7 @@
 // Т.709 (ADR-0349): рівно вгору й рівно вниз (кроки 4 і −4) — малюнок зі спини чи обличчям, assets/units-poses.webp:
 // `scripts/assets/convert_poses_t709.py`, той самий кадр і порядок рядів, стовпці — спина й обличчя: «наготові», «постріл».
 // Т.714 (ADR-0350): оперативник навприсядки в укритті — assets/operative-poses.webp (`scripts/assets/convert_operative_t714.py`),
-// один ряд того самого кадру: бік, спина, обличчя.
+// ряд того самого кадру: бік, спина, обличчя. Т.715 (ADR-0351): ще два ряди — кидок гранати: замах і «кинув».
 
 import type { Vec2 } from './core/combat';
 import type { MuzzleKey } from './render-units';
@@ -98,4 +98,16 @@ export function aimPose(
 export function crouchPose(step: AimStep | undefined): { img: CanvasImageSource; sx: number; sy: number } | undefined {
   if (operativeImg === null) return undefined;
   return { img: operativeImg, sx: (step === 4 ? 1 : step === -4 ? 2 : 0) * AIM_FRAME, sy: 0 };
+}
+
+export type Toss = 'windup' | 'release';
+/** Т.715 (ADR-0351): вигляд кидка за кроком кута — спина й обличчя вже з ±3 (не далі 34° від вертикалі), решта — бік. */
+export function tossSide(step: AimStep | undefined): 'side' | 'back' | 'front' {
+  return step === undefined || Math.abs(step) < 3 ? 'side' : step > 0 ? 'back' : 'front';
+}
+/** Т.715: кадр кидка гранати чи шашки. Немає — аркуш ще вантажиться. */
+export function throwPose(toss: Toss, step: AimStep | undefined): { img: CanvasImageSource; sx: number; sy: number } | undefined {
+  if (operativeImg === null) return undefined;
+  const col = { side: 0, back: 1, front: 2 }[tossSide(step)];
+  return { img: operativeImg, sx: col * AIM_FRAME, sy: (toss === 'windup' ? 1 : 2) * AIM_FRAME };
 }

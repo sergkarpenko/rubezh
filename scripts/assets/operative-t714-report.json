@@ -1,6 +1,9 @@
 {
   "stand": [39, 34, 67, 93],
   "side": {"scale": 0.095, "box": [29, 48, 67, 93]},
+  "throw-side": {"scale": 0.1175, "windup": [23, 35, 78, 93], "release": [34, 35, 77, 93]},
   "back": {"scale": 0.0955, "box": [31, 45, 66, 93]},
-  "front": {"scale": 0.0949, "box": [31, 47, 66, 93]}
+  "throw-back": {"scale": 0.1065, "windup": [24, 34, 68, 93], "release": [24, 27, 64, 93]},
+  "front": {"scale": 0.0949, "box": [31, 47, 66, 93]},
+  "throw-front": {"scale": 0.1007, "windup": [32, 35, 66, 93], "release": [32, 36, 69, 93]}
 }

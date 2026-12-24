@@ -15,6 +15,7 @@ import {
   unitFrameOrigin,
   BOOM_PARTICLES,
   animT,
+  throwFlight,
   boomParticleOffset,
   cellHash,
   moveAnimPos,
@@ -98,9 +99,16 @@ export function drawSmokeCloud(ctx: CanvasRenderingContext2D, cells: readonly { 
   ctx.globalAlpha = a0;
 }
 
-function drawShellFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'shell' }>, t: number, cell: number): void {
+// lift0 — на скільки px вище центру клітинки починається дуга (Т.715: граната летить з піднятої руки)
+function drawShellFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'shell' | 'throw' }>,
+  t: number,
+  cell: number,
+  lift0 = 0
+): void {
   const x0 = a.from.x * cell + cell / 2;
-  const y0 = a.from.y * cell + cell / 2;
+  const y0 = a.from.y * cell + cell / 2 - lift0;
   const x1 = a.to.x * cell + cell / 2;
   const y1 = a.to.y * cell + cell / 2;
   if (a.calm === true) {
@@ -141,6 +149,14 @@ function drawShellFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.lineWidth = 1;
+}
+
+// Т.715 (ADR-0351): кидок — доки замах, граната намальована в руці бійця; далі летить дугою, як снаряд «Грому». «Менше
+// руху» — той самий пунктир траєкторії, що згасає
+const THROW_HAND_DY = 22; // рука над центром клітинки в кадрі «кинув», px
+function drawThrowFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'throw' }>, t: number, cell: number): void {
+  const k = a.calm === true ? t : throwFlight(t);
+  if (k !== undefined) drawShellFrame(ctx, a, k, cell, THROW_HAND_DY);
 }
 
 function drawJetFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'jet' }>, t: number, cell: number): void {
@@ -1073,6 +1089,9 @@ export function drawAnimFrame(
     // п29.10 (ADR-0244): снаряд «Грому», струмінь «Гейзера», поява хмари шашки, хвиля глушника
     case 'shell':
       drawShellFrame(ctx, a, t, cell);
+      return;
+    case 'throw': // Т.715 (ADR-0351)
+      drawThrowFrame(ctx, a, t, cell);
       return;
     case 'jet':
       drawJetFrame(ctx, a, t, cell);

@@ -564,3 +564,74 @@ describe('Т.714: навприсядки в укритті', () => {
     }
   });
 });
+
+// Т.715 (п74.8, ADR-0351): кидок гранати чи шашки — ряди 1 («замах») і 2 («кинув») того самого аркуша
+describe('Т.715: кидок гранати', () => {
+  const own = { own: true } as unknown as CanvasImageSource;
+  const other = { other: true } as unknown as CanvasImageSource;
+  const all = (url: string, onLoad: (img: CanvasImageSource) => void): void => onLoad(url.includes('operative-poses') ? own : other);
+  const src = (v: Partial<UnitSpriteView>): unknown[] => {
+    const c = ctxRec();
+    drawUnitSprite(c.ctx, view({ pose: undefined, toss: 'windup', ...v }));
+    return c.calls.find((q) => q.m === 'drawImage')!.args;
+  };
+  beforeEach(() => initUnitAim(all));
+  afterEach(() => initUnitAim(() => undefined));
+
+  it('ціль не далі 34° від вертикалі (кроки ±3 і ±4) — спина чи обличчя, решта — бік; замах — ряд 1, «кинув» — ряд 2', () => {
+    for (const [toss, row] of [
+      ['windup', 1],
+      ['release', 2],
+    ] as const)
+      for (const [aim, col] of [
+        [4, 1],
+        [3, 1],
+        [2, 0],
+        [1, 0],
+        [0, 0],
+        [undefined, 0],
+        [-1, 0],
+        [-2, 0],
+        [-3, 2],
+        [-4, 2],
+      ] as const)
+        expect(src({ toss, aim }).slice(0, 5), `${toss}, крок ${aim}`).toEqual([
+          own,
+          col * AIM_FRAME,
+          row * AIM_FRAME,
+          AIM_FRAME,
+          AIM_FRAME,
+        ]);
+  });
+  it('кидок важить більше за «навприсядки»; хода, смерть, ворог, цивільний — свої кадри; без аркуша боєць стоїть', () => {
+    expect(src({ crouch: true, aim: 0 })[2]).toBe(AIM_FRAME);
+    expect(src({ aim: 0, step: 1 })[0]).toBe(atlasImg);
+    expect(src({ aim: 0, pose: 'death' })[0]).toBe(atlasImg);
+    expect(src({ aim: 0, side: 'alien', kind: 'demon' })[0]).toBe(atlasImg);
+    expect(src({ aim: 0, figure: 'civilian' })[0]).toBe(atlasImg);
+    initUnitAim(() => undefined);
+    expect(src({ aim: 0 })[0]).toBe(atlasImg);
+    const hpX = ctxCalls({ pose: undefined, toss: 'release', aim: 0 }).find((c) => c.m === 'fillText' && c.args[0] === '10')!.args[1];
+    expect(hpX, 'і число HP — на своєму місці').toBeGreaterThan(120);
+  });
+  it('число HP — навпроти руки: замахом боком рука позаду, в решті кадрів — попереду', () => {
+    const right = (v: Partial<UnitSpriteView>): boolean =>
+      (ctxCalls({ pose: undefined, ...v }).find((c) => c.m === 'fillText' && c.args[0] === '10')!.args[1] as number) > 120;
+    for (const aim of [0, 2, -2, 3, 4, -3, -4] as const)
+      for (const toss of ['windup', 'release'] as const) {
+        const behind = toss === 'windup' && Math.abs(aim) < 3;
+        expect(right({ toss, aim }), `${toss}, крок ${aim}`).toBe(behind);
+        expect(right({ toss, aim, flip: true }), `${toss}, крок ${aim}, дзеркало`).toBe(!behind);
+      }
+  });
+  it('звіт конвертера: ступні — на рядку «стій», боєць на зріст — як стоячи', () => {
+    const [, top, , bottom] = operative.stand;
+    for (const k of ['throw-side', 'throw-back', 'throw-front'] as const)
+      for (const toss of ['windup', 'release'] as const) {
+        const [, t, , b] = operative[k][toss];
+        expect(Math.abs(b! - bottom!), `${k} ${toss}`).toBeLessThanOrEqual(1);
+        if (k !== 'throw-back' || toss === 'windup') expect(Math.abs(t! - top!), `${k} ${toss}`).toBeLessThanOrEqual(3);
+      }
+    expect(operative['throw-back'].release[1]).toBeLessThan(top! - 4); // рука вгорі над шоломом
+  });
+});

@@ -75,6 +75,7 @@ import {
   makeJamAnim,
   makeJetAnim,
   makeShellAnim,
+  makeThrowAnim,
   makeSmokeAnim,
   pendingHp,
   type Anim,
@@ -1111,15 +1112,15 @@ describe('render.frames: render.p29-10', () => {
         { type: 'jam', unitId: 's1', targets: ['g1', 'g2'] },
       ];
       const anims = animsFromEvents(ev, [s1, g, h], vis);
-      expect(anims.map((x) => x.kind)).toEqual(['smoke', 'jam']);
+      expect(anims.map((x) => x.kind)).toEqual(['throw', 'smoke', 'jam']);
       // аудит PR #619: шашка гравця — на всіх клітинках (клітинку хмари видно лише впритул, видимість — після кидка)
-      expect(anims[0].kind === 'smoke' && anims[0].cells).toEqual(cells);
-      expect(anims[1].kind === 'jam' && [anims[1].at, anims[1].radius, anims[1].targets]).toEqual([
+      expect(anims[1].kind === 'smoke' && anims[1].cells).toEqual(cells);
+      expect(anims[2].kind === 'jam' && [anims[2].at, anims[2].radius, anims[2].targets]).toEqual([
         { x: 2, y: 2 },
         JAM_RADIUS,
         [{ x: 4, y: 2 }],
       ]);
-      expect(animsFromEvents([ev[0]], [s1], new Set(['2,2'])).map((x) => x.kind)).toEqual(['smoke']);
+      expect(animsFromEvents([ev[0]], [s1], new Set(['2,2'])).map((x) => x.kind)).toEqual(['throw', 'smoke']);
       // чужа шашка — лише видимі клітинки; цілком у тумані — кадру немає
       const a9 = unit('a9', 'alien', 9, 9);
       const alien: GameEvent = { type: 'smoke', unitId: 'a9', center: { x: 6, y: 2 }, cells };
@@ -1155,6 +1156,19 @@ describe('render.frames: render.p29-10', () => {
       expect(arc!.args[1] as number).toBeLessThan(2 * 48 + 24); // куля вище прямої лінії — дуга
       expect(r.sets.some((s) => s.p === 'shadowBlur' && s.v === 6)).toBe(true);
       const c = draw(calmAnim(a), 0.5);
+      expect(c.calls.some((x) => x.m === 'setLineDash')).toBe(true);
+      expect(c.calls.some((x) => x.m === 'arc')).toBe(false);
+    });
+
+    it('Т.715: кидок — у замаху граната ще в руці, далі летить дугою від руки до епіцентру; «менше руху» — пунктир', () => {
+      const a = makeThrowAnim('s1', { x: 2, y: 2 }, { x: 8, y: 2 });
+      const ball = (t: number): unknown[] | undefined => draw(a, t).calls.find((x) => x.m === 'arc')?.args;
+      expect(draw(a, 0.3).calls).toEqual([]);
+      expect(ball(0.4)!.slice(0, 2)).toEqual([2 * 48 + 24, 2 * 48 + 24 - 22]);
+      expect(ball(0.7)![0]).toBeCloseTo(5 * 48 + 24);
+      expect(ball(0.7)![1] as number).toBeLessThan(2 * 48 + 24 - 22);
+      expect(ball(1)!.slice(0, 2)).toEqual([8 * 48 + 24, 2 * 48 + 24]);
+      const c = draw(calmAnim(a), 0.1);
       expect(c.calls.some((x) => x.m === 'setLineDash')).toBe(true);
       expect(c.calls.some((x) => x.m === 'arc')).toBe(false);
     });

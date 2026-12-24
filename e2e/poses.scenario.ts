@@ -3,16 +3,17 @@
 // Дзеркало ядра (`CoreMirror`, ADR-0080) веде ту саму партію в Node, а сторінка записує кадри аркуша поз і лінії
 // трасерів на канві бою. Який кадр і звідки промінь — рахує тест з позицій дзеркала й кутів ADR-0349 п. 3, а не
 // `src/unit-aim.ts`; з ядра відображення — лише геометрія клітинки (`unitFrameOrigin`, `UNIT_TORSO_DY`, `nearestFoe`).
-// Т.714 (ADR-0350): так само — оперативник навприсядки, аркуш `operative-poses.webp`.
+// Т.714 (ADR-0350): так само — оперативник навприсядки, аркуш `operative-poses.webp`; Т.715 (ADR-0351) — і кидок гранати.
 // Кути — «вгору» й «униз» тут означають «не далі ніж 11° від вертикалі». «Менше руху»: трасер без віддачі й у повну
 // довжину, фігура без дихання — кадри й дуло точні.
 import { expect, test, type Page } from '@playwright/test';
 import operativeReport from '../scripts/assets/operative-t714-report.json' with { type: 'json' };
 import posesReport from '../scripts/assets/poses-t709-report.json' with { type: 'json' };
 import { nearestFoe, UNIT_TORSO_DY, unitFigure, unitFrameOrigin } from '../src/core/render-core';
-import { coverOf, distance, hasLineOfSight, hiddenFrom, type Unit, type Vec2 } from '../src/core/combat';
+import { coverOf, distance, hasLineOfSight, hiddenFrom, throwGrenade, throwSmoke, type Unit, type Vec2 } from '../src/core/combat';
 import { findPath, pathApCost } from '../src/core/map';
-import { scenarioParty, type ScenarioId } from '../src/core/scenarios';
+import { deserializeParty } from '../src/core/save';
+import { scenarioParty, scenarioSave, type ScenarioId } from '../src/core/scenarios';
 import { CoreMirror } from './mirror';
 
 type Look = keyof typeof posesReport;
@@ -94,7 +95,9 @@ test('Т.712: аркуш поз зі збірки — 11 виглядів спи
   });
 });
 
-test('Т.714: аркуш оперативника зі збірки — навприсядки боком, спиною й обличчям, ступні на рядку «стій»', async ({ page }) => {
+test('Т.714, Т.715: аркуш оперативника зі збірки — навприсядки, замах і «кинув» боком, спиною й обличчям, ступні на рядку «стій»', async ({
+  page,
+}) => {
   await page.goto('./');
   const url = await page.waitForFunction(() =>
     performance
@@ -114,8 +117,8 @@ test('Т.714: аркуш оперативника зі збірки — навп
       ctx.drawImage(img, 0, 0);
       const f = frame as number;
       // рядки кадру, де є фігура: верхній і наступний за нижнім
-      const rows = [0, 1, 2].map((col) => {
-        const d = ctx.getImageData(col * f, 0, f, f).data;
+      const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
+        const d = ctx.getImageData((i % 3) * f, Math.floor(i / 3) * f, f, f).data;
         const ys = Array.from({ length: f }, (_, y) => y).filter((y) =>
           Array.from({ length: f }, (_, x) => d[(y * f + x) * 4 + 3]!).some((a) => a > 128)
         );
@@ -125,11 +128,13 @@ test('Т.714: аркуш оперативника зі збірки — навп
     },
     [(await url.jsonValue()) as string, FRAME] as const
   );
-  expect(sheet.size, '3 стовпці: бік, спина, обличчя').toEqual([3 * FRAME, FRAME]);
+  expect(sheet.size, '3 стовпці (бік, спина, обличчя) × 3 ряди (навприсядки, замах, «кинув»)').toEqual([3 * FRAME, 3 * FRAME]);
   const [, top, , bottom] = operativeReport.stand;
-  for (const [col, [from, to]] of sheet.rows.entries()) {
-    expect(Math.abs(to! - PAD - bottom!), `стовпець ${col}: ступні`).toBeLessThanOrEqual(1);
-    expect((to! - from!) / (bottom! - top!), `стовпець ${col}: нижчий, ніж стоячи`).toBeLessThan(0.85);
+  for (const [i, [from, to]] of sheet.rows.entries()) {
+    expect(Math.abs(to! - PAD - bottom!), `кадр ${i}: ступні`).toBeLessThanOrEqual(1);
+    const height = (to! - from!) / (bottom! - top!);
+    if (i < 3) expect(height, `кадр ${i}: нижчий, ніж стоячи`).toBeLessThan(0.85);
+    else expect(height, `кадр ${i}: кидає стоячи`).toBeGreaterThan(0.94);
   }
 });
 
@@ -548,5 +553,54 @@ test('Т.712: фінал — Аватар стоїть і стріляє спи�
     'stand player player back',
     'stand player player front',
   ]);
+  expect(errors).toEqual([]);
+});
+
+// Т.715 (ADR-0351): гранати й шашка — у спорядженні сейва; кидки з місця висадки, ворогів поруч немає
+test('Т.715: кидок гранати й «Димової шашки» — замах і «кинув» боком, спиною й обличчям', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const save = JSON.parse(scenarioSave('edge')) as { state: { workshop: { equipped: Record<string, object> } } };
+  const eq = save.state.workshop.equipped;
+  for (const id of ['s13', 's14', 's15']) eq[id] = { armor: false, optics: false, medkit: false, ...eq[id], grenade: true };
+  eq.s12 = { ...eq.s12, smoke: true };
+  const saved = JSON.stringify(save);
+  await openScenario(page, 'edge');
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-menu-save').click();
+  await page.locator('#btn-save-1').click();
+  await expect(page.locator('#btn-load-1')).toBeEnabled();
+  await page.evaluate((v) => localStorage.setItem('rubezh.save.1', v), saved);
+  await page.locator('#btn-load-1').click();
+  const closeSave = page.locator('#btn-save-close');
+  if (await closeSave.isVisible()) await closeSave.click();
+  const mirror = new CoreMirror(0, 'норма', deserializeParty(saved));
+  await page.locator('#op-probe-probe12 button.mission').click();
+  await page.locator('#btn-deploy').click();
+  mirror.launch('probe12');
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  await still(page);
+  for (const [id, to, view, item] of [
+    ['s15', { x: 16, y: 12 }, 'back', 'grenade'],
+    ['s14', { x: 16, y: 19 }, 'front', 'grenade'],
+    ['s13', { x: 14, y: 19 }, 'side', 'grenade'], // рівно діагональ — ще боком
+    ['s12', { x: 13, y: 19 }, 'side', 'smoke'],
+  ] as const) {
+    const u = mirror.state.units.find((x) => x.id === id)!;
+    // вибір власника «Близько до вертикалі»: спина чи обличчя — не далі 34° від вертикалі
+    const near = Math.atan2(Math.abs(to.x - u.pos.x), Math.abs(to.y - u.pos.y)) <= (34 * Math.PI) / 180;
+    expect(near ? (to.y < u.pos.y ? 'back' : 'front') : 'side', `${id}: клітинка для кута`).toBe(view);
+    await page.keyboard.press('Escape');
+    await page.locator(`#bsquad .sq-card[data-unit="${id}"]`).click();
+    await page.keyboard.press(item === 'grenade' ? 'KeyG' : 'KeyD');
+    await clear(page);
+    await tapTwice(page, mirror, to);
+    if (item === 'grenade') throwGrenade(mirror.state, id, to);
+    else throwSmoke(mirror.state, id, to);
+    await still(page);
+    const col = { side: 0, back: 1, front: 2 }[view];
+    const thrown = [...new Set((await read(page)).low.filter((f) => !f.startsWith('0:')))];
+    expect(thrown, `${id}: замах, потім «кинув»`).toEqual([1, 2].map((row) => `${row}:${col}:${u.pos.x},${u.pos.y}`));
+  }
   expect(errors).toEqual([]);
 });

@@ -28,6 +28,10 @@ import {
   AnimEngine,
   ANIM_MAX_FRAME_STEP_MS,
   BOOM_MS,
+  THROW_MS,
+  shownSmoke,
+  waitingBarrels,
+  throwFlight,
   BOOM_PARTICLES,
   BOOM_SHAKE_PX,
   DNUM_MS,
@@ -454,12 +458,12 @@ describe('render-core: render-core', () => {
       ];
       const before = JSON.stringify(events);
       const anims = animsFromEvents(events, [s1, a1, a2], new Set(['5,2'])); // a2 — у тумані
-      expect(anims.map((x) => x.kind)).toEqual(['boom', 'death', 'dnum']);
-      expect(anims[0].kind === 'boom' && anims[0].at).toEqual({ x: 5, y: 2 });
-      expect(anims[0].kind === 'boom' && anims[0].dur).toBe(BOOM_MS);
-      expect(anims[1].kind === 'death' && anims[1].at).toEqual({ x: 5, y: 2 });
-      expect(anims[2].kind === 'dnum' && anims[2].amount).toBe(4); // лише видима a1
-      expect(anims[2].kind === 'dnum' && anims[2].heal).toBe(false);
+      expect(anims.map((x) => x.kind)).toEqual(['throw', 'boom', 'death', 'dnum']); // Т.715: кидок перед вибухом
+      expect(anims[1].kind === 'boom' && anims[1].at).toEqual({ x: 5, y: 2 });
+      expect(anims[1].kind === 'boom' && anims[1].dur).toBe(BOOM_MS);
+      expect(anims[2].kind === 'death' && anims[2].at).toEqual({ x: 5, y: 2 });
+      expect(anims[3].kind === 'dnum' && anims[3].amount).toBe(4); // лише видима a1
+      expect(anims[3].kind === 'dnum' && anims[3].heal).toBe(false);
       expect(JSON.stringify(events)).toBe(before); // лог байт-у-байт не змінюється
     });
 
@@ -469,10 +473,70 @@ describe('render-core: render-core', () => {
       expect(animsFromEvents(events, [a1]).map((x) => x.kind)).toEqual(['boom', 'dnum']);
     });
 
-    it('grenade з порожньою зоною уражень — лише вибух', () => {
+    it('grenade з порожньою зоною уражень — лише кидок і вибух', () => {
       const s1 = unit('s1', 'player', 2, 2);
       const events: GameEvent[] = [{ type: 'grenade', unitId: 's1', center: { x: 8, y: 8 }, hits: [] }];
-      expect(animsFromEvents(events, [s1]).map((x) => x.kind)).toEqual(['boom']);
+      expect(animsFromEvents(events, [s1]).map((x) => x.kind)).toEqual(['throw', 'boom']);
+    });
+
+    // Т.715 (ADR-0351): замах і політ — перед вибухом гранати чи хмарою шашки, лише в бійця загону
+    it('Т.715: кидок — від клітинки кидача в мить кидка до епіцентру; HP — на вибуху; снаряд, бочка, підривник, чужинець — без кидка', () => {
+      const s1 = unit('s1', 'player', 2, 7); // стан після пачки: кинув з (2,2) і пішов
+      const a1 = unit('a1', 'alien', 5, 2);
+      const center = { x: 5, y: 2 };
+      const nade: GameEvent = { type: 'grenade', unitId: 's1', center, hits: [{ unitId: 'a1', damage: 4 }] };
+      const walk: GameEvent = { type: 'move', unitId: 's1', from: { x: 2, y: 2 }, to: { x: 2, y: 3 } };
+      const anims = animsFromEvents([nade, walk], [s1, a1]);
+      expect(anims.map((x) => x.kind)).toEqual(['throw', 'boom', 'dnum', 'move']);
+      expect(anims[0]).toEqual({ kind: 'throw', unitId: 's1', from: { x: 2, y: 2 }, to: center, dur: THROW_MS, start: null });
+      expect(anims[1]).toMatchObject({ hpFx: [{ unitId: 'a1' }] });
+      const dead: GameEvent = { type: 'death', unitId: 'a1', killerId: 's1' };
+      expect(animsFromEvents([dead, nade], [s1, a1])[1]).toMatchObject({ kind: 'boom', hpFx: [{ unitId: 'a1' }] });
+      const smoke: GameEvent = { type: 'smoke', unitId: 's1', center, cells: [center] };
+      expect(animsFromEvents([smoke], [s1]).map((x) => x.kind)).toEqual(['throw', 'smoke']);
+      for (const tag of ['shell', 'barrel', 'bomb'] as const)
+        for (const ev of [[nade], [dead, nade]])
+          expect(
+            animsFromEvents(
+              ev.map((e) => (e === nade ? { ...nade, [tag]: true } : e)),
+              [s1, a1]
+            ).map((x) => x.kind),
+            tag
+          ).not.toContain('throw');
+      expect(animsFromEvents([{ ...nade, unitId: 'a1' }], [s1, a1]).map((x) => x.kind)).not.toContain('throw');
+      expect(animsFromEvents([{ ...smoke, unitId: 'a1' }], [s1, a1]).map((x) => x.kind)).toEqual(['smoke']);
+    });
+
+    it('Т.715: замах 0,2 с — граната в руці, далі 0,3 с польоту; частка однакова і в спокійній копії', () => {
+      expect(THROW_MS).toBe(500);
+      expect(throwFlight(0.39)).toBeUndefined();
+      expect(throwFlight(0.4)).toBeCloseTo(0);
+      expect(throwFlight(0.7)).toBeCloseTo(0.5);
+      expect(throwFlight(1)).toBe(1);
+    });
+
+    it('Т.715: хмара шашки з стану чекає, доки граната летить; на своєму кадрі й без черги — видно', () => {
+      const cloud = { cells: [{ x: 5, y: 2 }], left: 3 };
+      const old = { cells: [{ x: 9, y: 9 }], left: 1 };
+      const s1 = unit('s1', 'player', 2, 2);
+      const queue = animsFromEvents([{ type: 'smoke', unitId: 's1', center: { x: 5, y: 2 }, cells: cloud.cells }], [s1]);
+      expect(shownSmoke([old, cloud], queue)).toEqual([old]);
+      expect(shownSmoke([old, cloud], queue.slice(1))).toEqual([old, cloud]);
+      expect(shownSmoke([old, cloud], [])).toEqual([old, cloud]);
+      const same = { cells: cloud.cells, left: 1 };
+      expect(shownSmoke([same, old, cloud], queue)).toEqual([same, old]); // стара хмара на тих самих клітинках — видно
+    });
+
+    it('Т.715: бочка, яку підірвала граната, стоїть до свого спалаху; у тумані — не видає себе', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const a1 = unit('a1', 'alien', 6, 2);
+      const nade: GameEvent = { type: 'grenade', unitId: 's1', center: { x: 5, y: 2 }, hits: [] };
+      const barrel = (x: number): GameEvent => ({ type: 'grenade', unitId: 's1', center: { x, y: 2 }, hits: [], barrel: true });
+      const dead: GameEvent = { type: 'death', unitId: 'a1', killerId: 's1' };
+      const queue = animsFromEvents([nade, barrel(6), dead, barrel(7)], [s1, a1]);
+      expect(queue.map((x) => x.kind)).toEqual(['throw', 'boom', 'boom', 'boom', 'death']);
+      expect([0, 1, 2, 3].map((n) => [...waitingBarrels(queue.slice(n))])).toEqual([['6,2', '7,2'], ['6,2', '7,2'], ['7,2'], []]);
+      expect(waitingBarrels(animsFromEvents([nade, barrel(6)], [s1, a1], new Set(['5,2']))).size).toBe(0);
     });
 
     it('shot: влучання → трасер + число; промах — трасер і «промах» (п43.4); невидима ціль — числа немає', () => {
@@ -1567,8 +1631,8 @@ describe('render-core: render-core', () => {
         { type: 'turn', turn: 2, side: 'alien' },
       ];
       const anims = animsFromEvents(withDeath, [s1, a1]);
-      expect(kinds(anims)).toEqual(['boom', 'dnum']); // кидач s1 — не загиблий
-      expect(anims[1].kind === 'dnum' && anims[1].heal).toBe(false);
+      expect(kinds(anims)).toEqual(['throw', 'boom', 'dnum']); // кидач s1 — не загиблий
+      expect(anims[2].kind === 'dnum' && anims[2].heal).toBe(false);
       const noDeath: GameEvent[] = [
         {
           type: 'grenade',
@@ -1581,8 +1645,8 @@ describe('render-core: render-core', () => {
         },
       ];
       const plain = animsFromEvents(noDeath, [s1, a1]);
-      expect(kinds(plain)).toEqual(['boom', 'dnum']);
-      expect(plain[1].kind === 'dnum' && plain[1].heal).toBe(false);
+      expect(kinds(plain)).toEqual(['throw', 'boom', 'dnum']);
+      expect(plain[2].kind === 'dnum' && plain[2].heal).toBe(false);
     });
 
     it('animsFromEvents: граната вбила кількох — спершу вибух, потім усі смерті серії (і кидача), потім числа', () => {
@@ -1606,8 +1670,8 @@ describe('render-core: render-core', () => {
         { type: 'turn', turn: 2, side: 'alien' },
       ];
       const anims = animsFromEvents(events, [s1, a1, a2]);
-      expect(kinds(anims)).toEqual(['boom', 'death', 'death', 'death', 'dnum', 'dnum', 'dnum']);
-      expect(anims.slice(1, 4).map((x) => x.kind === 'death' && x.unitId)).toEqual(['s1', 'a1', 'a2']);
+      expect(kinds(anims)).toEqual(['throw', 'boom', 'death', 'death', 'death', 'dnum', 'dnum', 'dnum']);
+      expect(anims.slice(2, 5).map((x) => x.kind === 'death' && x.unitId)).toEqual(['s1', 'a1', 'a2']);
       // серія смертей від одного вбивці без гранати за нею — кожна смерть окремо, як і досі
       const noGrenade: GameEvent[] = [
         { type: 'death', unitId: 'a1', killerId: 's1' },
@@ -1621,13 +1685,13 @@ describe('render-core: render-core', () => {
         { type: 'death', unitId: 'a2', killerId: 's1' },
         { type: 'grenade', unitId: 's1', center: { x: 6, y: 2 }, hits: [{ unitId: 'a2', damage: 5 }] },
       ];
-      expect(kinds(animsFromEvents(mixed, [s1, a1, a2]))).toEqual(['death', 'boom', 'death', 'dnum']);
+      expect(kinds(animsFromEvents(mixed, [s1, a1, a2]))).toEqual(['death', 'throw', 'boom', 'death', 'dnum']);
       const otherInside: GameEvent[] = [
         { type: 'death', unitId: 'a1', killerId: 's1' },
         { type: 'death', unitId: 'a2', killerId: 's2' },
         { type: 'grenade', unitId: 's1', center: { x: 5, y: 2 }, hits: [{ unitId: 'a1', damage: 5 }] },
       ];
-      expect(kinds(animsFromEvents(otherInside, [s1, a1, a2]))).toEqual(['death', 'death', 'boom', 'dnum']);
+      expect(kinds(animsFromEvents(otherInside, [s1, a1, a2]))).toEqual(['death', 'death', 'throw', 'boom', 'dnum']);
     });
 
     it('animsFromEvents: зцілення лише відомої цілі з healed > 0; дозор — лише озброєння відомого юніта', () => {
