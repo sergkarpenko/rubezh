@@ -7,6 +7,7 @@ import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goa
 import { completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
 import { GATE_RETRY_MINUTES, completeGate } from '../core/assault';
 import { createParty, type Party } from '../core/save';
+import { PROJECT_CATALOG } from '../core/research';
 import {
   assaultsText,
   defeatText,
@@ -114,6 +115,25 @@ describe('п18.5: панель «Мета кампанії»', () => {
     expect(pics.map((x) => x.querySelector('.lack-face')!.getAttribute('style'))).toEqual(
       (['demon', 'golem', 'eye'] as const).map((k) => enemyFaceStyle(k, ''))
     );
+  });
+
+  it('п75.2 (ADR-0352): «Бракує» мініатюрами — і новий тип трофея, зокрема без лічильника', () => {
+    // протоколів за нові трофеї немає — ціну підставлено на час тесту
+    const def = PROJECT_CATALOG['rift-anatomy'];
+    const cost = def.trophies;
+    try {
+      def.trophies = { swarm: 12, weaver: 4 };
+      p.research.trophies.swarm = 5;
+      renderGoalPanel(p);
+      const pics = [...$('campaign-goal').querySelectorAll('.goal-lack .lack-pic')];
+      expect(pics.map((x) => x.textContent)).toEqual(['5/12', '0/4']);
+      expect(pics.map((x) => x.querySelector('.lack-face')!.getAttribute('style'))).toEqual([
+        enemyFaceStyle('swarm', ''),
+        enemyFaceStyle('weaver', ''),
+      ]);
+    } finally {
+      def.trophies = cost;
+    }
   });
 
   // п71.2 (Т.675, ADR-0335 п. 4)

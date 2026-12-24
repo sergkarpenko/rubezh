@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RIFLE,
   createGame,
+  detonate,
   endTurn,
   makeUnit,
   moveUnit,
@@ -128,6 +129,19 @@ describe('п75.2 (Т.721): трофеї шести нових типів (ADR-03
     expect(r.log).toEqual([{ type: 'trophies', gained: want }]);
     awardTrophies(r, fallen('swarm'), 'перемога');
     expect(r.trophies.swarm).toBe(4);
+  });
+
+  it('EARS 1: підривник, що підірвав себе сам, — теж трофей', () => {
+    const units = [
+      makeUnit({ id: 's1', side: 'player', pos: { x: 9, y: 9 } }),
+      makeEnemy('bomber', 'a1', 0, { x: 2, y: 2 }),
+      makeEnemy('demon', 'a2', 0, { x: 11, y: 0 }),
+    ];
+    const st = createGame({ map: openMap(), units, rng: seq(0.5) });
+    endTurn(st); // хід ворога
+    detonate(st, 'a1');
+    expect(st.units.find((u) => u.id === 'a1')).toMatchObject({ alive: false, blasted: true });
+    expect(awardTrophies(createResearch(), st, 'перемога')).toEqual({ bomber: 1 });
   });
 
   it('живий ворог нового типу трофея не дає', () => {
