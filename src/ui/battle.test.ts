@@ -1712,6 +1712,68 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(looks[0]).toHaveLength(1);
       expect(looks).toEqual(looks.map(() => looks[0]));
     });
+    // Т.714 (ADR-0350): навприсядки в укритті — аркуш LOW, стовпці: бік, спина, обличчя
+    describe('Т.714: боєць в укритті', () => {
+      const low = { toString: () => 'LOW' } as unknown as CanvasImageSource;
+      beforeEach(() => initUnitAim((url, onLoad) => onLoad(url.includes('operative-poses') ? low : sheet)));
+      // кадри бійця на полі: «LOW:стовпець», «AIM:стовпець» чи «ATLAS:стовпець» (ряд 0)
+      const pose = (f: Fixture): string[] =>
+        withRecCtx(() => f.battle.renderBattle())
+          .map((o) => /^drawImage\((LOW|AIM|ATLAS),(\d+),(\d+),(\d+),/.exec(o))
+          .filter((m) => m !== null && m[3] === '0')
+          .map((m) => `${m![1]}:${Number(m![2]) / Number(m![4])}`);
+      const crate = { width: 20, height: 20, blocked: new Set<string>(), low: new Set(['6,8']) };
+      const scene = (...foes: Unit[]): { f: Fixture; g: GameState } => {
+        const s = field([soldier(5, 8), ...foes]);
+        s.g.map = crate;
+        s.g.cover = true;
+        return s;
+      };
+
+      it('прикритий від усіх видимих — навприсядки; обійшли збоку — встає', () => {
+        const { f, g } = scene(demon('a1', 10, 8));
+        expect(pose(f)).toEqual(['LOW:0']);
+        g.units.push(demon('a2', 5, 13));
+        expect(pose(f)).toEqual(['ATLAS:0']);
+        g.units.pop();
+        g.cover = false;
+        expect(pose(f)).toEqual(['ATLAS:0']);
+      });
+      it('зі зведеним пострілом і в пострілі — стоїть; після тримання пострілу знову присідає', () => {
+        const { f } = scene(demon('a1', 10, 8));
+        f.ui.selectedId = 's1';
+        expect(pose(f)).toEqual(['LOW:0']);
+        f.ui.fireMode = 'snap';
+        expect(pose(f)).toEqual(['ATLAS:0']);
+        f.ui.fireMode = null;
+        const shot = makeTracerAnim('player', at(5, 8), at(10, 8), false);
+        shot.start = 0;
+        f.deps.anim.active = () => shot;
+        f.deps.anim.queued = () => [shot];
+        expect(pose(f)).toEqual(['ATLAS:3']);
+        f.deps.anim.active = () => null;
+        f.deps.anim.queued = () => [];
+        (f.deps.anim as { now: number }).now = 10_000;
+        expect(pose(f)).toEqual(['LOW:0']);
+      });
+      it('хід ворога в черзі: доки той стоїть на старому місці, боєць сидить', () => {
+        const { f, g } = scene(demon('a1', 5, 13));
+        const move = makeMoveAnim(g.units[1]!, [at(10, 8), at(10, 13), at(5, 13)], false);
+        f.deps.anim.queued = () => [move];
+        expect(pose(f)).toEqual(['LOW:0']);
+        f.deps.anim.queued = () => [];
+        expect(pose(f)).toEqual(['AIM:2']); // ворог рівно внизу — стоїть обличчям (тут цей аркуш — той самий мок)
+      });
+      it('загиблий, чия смерть ще в черзі, сидить, як сидів', () => {
+        const { f, g } = scene(demon('a1', 10, 8), { ...soldier(19, 8), id: 's2' }); // другий — на відкритому, бій триває
+        expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
+        const me = g.units[0]!;
+        me.alive = false;
+        me.hp = 0;
+        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 8), true), makeDeathAnim(me)];
+        expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
+      });
+    });
     it('цивільний, доки не ходив, до ворога не повертається', () => {
       const { f, g } = field([soldier(5, 8), demon('a1', 8, 5)]);
       const mirrored = (): number => withRecCtx(() => f.battle.renderBattle()).filter((o) => o === 'scale(-1,1)').length;

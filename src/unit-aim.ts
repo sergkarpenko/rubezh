@@ -4,11 +4,14 @@
 // (крок + 4), 9–17 — «наготові» (стоїть, зброя дивиться на ціль; без спалаху). Лише відображення — ядро про кут не знає.
 // Т.709 (ADR-0349): рівно вгору й рівно вниз (кроки 4 і −4) — малюнок зі спини чи обличчям, assets/units-poses.webp:
 // `scripts/assets/convert_poses_t709.py`, той самий кадр і порядок рядів, стовпці — спина й обличчя: «наготові», «постріл».
+// Т.714 (ADR-0350): оперативник навприсядки в укритті — assets/operative-poses.webp (`scripts/assets/convert_operative_t714.py`),
+// один ряд того самого кадру: бік, спина, обличчя.
 
 import type { Vec2 } from './core/combat';
 import type { MuzzleKey } from './render-units';
 import unitAimUrl from '../assets/units-aim.webp';
 import unitPosesUrl from '../assets/units-poses.webp';
+import operativePosesUrl from '../assets/operative-poses.webp';
 
 /** Кут до цілі кроками по 22,5°: 0 — убік, 4 — рівно вгору, −4 — рівно вниз (бік дає дзеркало кадру). */
 export type AimStep = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
@@ -53,16 +56,21 @@ export const AIM_ROWS: Readonly<Partial<Record<MuzzleKey, AimRow>>> = {
 
 let aimImg: CanvasImageSource | null = null;
 let posesImg: CanvasImageSource | null = null;
+let operativeImg: CanvasImageSource | null = null;
 /** Ліниве завантаження аркушів — патерн initUnitAtlas; без аркуша довернутих поз — кадри атласа «угору» / «униз», як до
- *  Т.704; без аркуша спини й обличчя — довернуті, як до Т.709. */
+ *  Т.704; без аркуша спини й обличчя — довернуті, як до Т.709; без аркуша оперативника він в укритті стоїть. */
 export function initUnitAim(load: (url: string, onLoad: (img: CanvasImageSource) => void) => void): void {
   aimImg = null;
   posesImg = null;
+  operativeImg = null;
   load(unitAimUrl, (img) => {
     aimImg = img;
   });
   load(unitPosesUrl, (img) => {
     posesImg = img;
+  });
+  load(operativePosesUrl, (img) => {
+    operativeImg = img;
   });
 }
 
@@ -83,4 +91,11 @@ export function aimPose(
   if (aimImg === null || (!fire && !r.ready)) return undefined;
   const i = step + 4;
   return { img: aimImg, sx: (fire ? i : i + FIRE_COLS) * AIM_FRAME, sy: r.row * AIM_FRAME, muzzle: r.muzzle[i] };
+}
+
+/** Т.714 (ADR-0350): оперативник навприсядки. Зброю тримає вгору біля грудей, тож бік — на всіх кроках, крім 4 (спина) і
+ *  −4 (обличчя). Немає — аркуш ще вантажиться. */
+export function crouchPose(step: AimStep | undefined): { img: CanvasImageSource; sx: number; sy: number } | undefined {
+  if (operativeImg === null) return undefined;
+  return { img: operativeImg, sx: (step === 4 ? 1 : step === -4 ? 2 : 0) * AIM_FRAME, sy: 0 };
 }

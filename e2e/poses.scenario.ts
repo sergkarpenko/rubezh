@@ -3,12 +3,14 @@
 // Дзеркало ядра (`CoreMirror`, ADR-0080) веде ту саму партію в Node, а сторінка записує кадри аркуша поз і лінії
 // трасерів на канві бою. Який кадр і звідки промінь — рахує тест з позицій дзеркала й кутів ADR-0349 п. 3, а не
 // `src/unit-aim.ts`; з ядра відображення — лише геометрія клітинки (`unitFrameOrigin`, `UNIT_TORSO_DY`, `nearestFoe`).
+// Т.714 (ADR-0350): так само — оперативник навприсядки, аркуш `operative-poses.webp`.
 // Кути — «вгору» й «униз» тут означають «не далі ніж 11° від вертикалі». «Менше руху»: трасер без віддачі й у повну
 // довжину, фігура без дихання — кадри й дуло точні.
 import { expect, test, type Page } from '@playwright/test';
+import operativeReport from '../scripts/assets/operative-t714-report.json' with { type: 'json' };
 import posesReport from '../scripts/assets/poses-t709-report.json' with { type: 'json' };
-import { nearestFoe, UNIT_TORSO_DY, unitFrameOrigin } from '../src/core/render-core';
-import { hiddenFrom, type Unit, type Vec2 } from '../src/core/combat';
+import { nearestFoe, UNIT_TORSO_DY, unitFigure, unitFrameOrigin } from '../src/core/render-core';
+import { coverOf, distance, hasLineOfSight, hiddenFrom, type Unit, type Vec2 } from '../src/core/combat';
 import { findPath, pathApCost } from '../src/core/map';
 import { scenarioParty, type ScenarioId } from '../src/core/scenarios';
 import { CoreMirror } from './mirror';
@@ -92,6 +94,45 @@ test('Т.712: аркуш поз зі збірки — 11 виглядів спи
   });
 });
 
+test('Т.714: аркуш оперативника зі збірки — навприсядки боком, спиною й обличчям, ступні на рядку «стій»', async ({ page }) => {
+  await page.goto('./');
+  const url = await page.waitForFunction(() =>
+    performance
+      .getEntriesByType('resource')
+      .map((e) => e.name)
+      .find((n) => /operative-poses[^/]*\.webp$/.test(n))
+  );
+  const sheet = await page.evaluate(
+    async ([src, frame]) => {
+      const img = new Image();
+      img.src = src as string;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const f = frame as number;
+      // рядки кадру, де є фігура: верхній і наступний за нижнім
+      const rows = [0, 1, 2].map((col) => {
+        const d = ctx.getImageData(col * f, 0, f, f).data;
+        const ys = Array.from({ length: f }, (_, y) => y).filter((y) =>
+          Array.from({ length: f }, (_, x) => d[(y * f + x) * 4 + 3]!).some((a) => a > 128)
+        );
+        return [ys[0]!, ys.at(-1)! + 1];
+      });
+      return { size: [img.width, img.height], rows };
+    },
+    [(await url.jsonValue()) as string, FRAME] as const
+  );
+  expect(sheet.size, '3 стовпці: бік, спина, обличчя').toEqual([3 * FRAME, FRAME]);
+  const [, top, , bottom] = operativeReport.stand;
+  for (const [col, [from, to]] of sheet.rows.entries()) {
+    expect(Math.abs(to! - PAD - bottom!), `стовпець ${col}: ступні`).toBeLessThanOrEqual(1);
+    expect((to! - from!) / (bottom! - top!), `стовпець ${col}: нижчий, ніж стоячи`).toBeLessThan(0.85);
+  }
+});
+
 // --- бої ---
 
 type Act = { t: 'end' } | { t: 'move'; u: string; x: number; y: number } | { t: 'shot'; u: string; f: string; mode: 'snap' | 'aimed' };
@@ -100,6 +141,7 @@ interface Log {
   frames: string[]; // «ряд:стовпець:x,y» — кадри аркуша поз на канві бою
   mirrored: string[]; // ті з них, що намальовані дзеркально
   aims: string[]; // «ряд:стовпець:x,y» — кадри чинного аркуша довернутих поз (`units-aim`)
+  low: string[]; // так само — оперативник навприсядки (`operative-poses`, Т.714)
   lines: number[][]; // відрізки товщиною 2 з двох точок: [x0, y0, x1, y1]
   last: number; // час останнього малювання на канві бою
 }
@@ -108,7 +150,7 @@ interface Log {
 async function record(page: Page): Promise<void> {
   await page.addInitScript(
     ([frame, pad, k, cell]) => {
-      const log: Log = { frames: [], mirrored: [], aims: [], lines: [], last: 0 };
+      const log: Log = { frames: [], mirrored: [], aims: [], low: [], lines: [], last: 0 };
       (window as unknown as { poses: Log }).poses = log;
       const proto = CanvasRenderingContext2D.prototype;
       const wrap = (
@@ -131,15 +173,16 @@ async function record(page: Page): Promise<void> {
       wrap('drawImage', (c, args) => {
         log.last = performance.now();
         const [img, sx, sy, , , dx, dy] = args as unknown as [HTMLImageElement, number, number, number, number, number, number];
-        const sheet = /units-(poses|aim)[^/]*\.webp/.exec(img.src ?? '')?.[1];
+        const sheet = /(units-poses|units-aim|operative-poses)[^/]*\.webp/.exec(img.src ?? '')?.[1];
         if (sheet === undefined) return;
         // куди кадр ліг — клітинка юніта (кадр атласа: кут на cx − 34, cy + 19 − 68 · 93/96; поле pad)
         const cx = (dx + pad! * k! + 34 - cell! / 2) / cell!;
         const cy = (dy + pad! * k! - Math.round(cell! / 2 + 19 - (68 * 93) / 96)) / cell!;
         const id = `${sy / frame!}:${sx / frame!}:${+cx.toFixed(2)},${+cy.toFixed(2)}`;
-        if (sheet === 'aim') log.aims.push(id);
+        if (sheet === 'units-aim') log.aims.push(id);
+        else if (sheet === 'operative-poses') log.low.push(id);
         else log.frames.push(id);
-        if (sheet === 'poses' && c.getTransform().a < 0) log.mirrored.push(id);
+        if (sheet === 'units-poses' && c.getTransform().a < 0) log.mirrored.push(id);
       });
     },
     [FRAME, PAD, DRAW / ATLAS, CELL]
@@ -153,6 +196,7 @@ const clear = (page: Page): Promise<void> =>
     log.frames.length = 0;
     log.mirrored.length = 0;
     log.aims.length = 0;
+    log.low.length = 0;
     log.lines.length = 0;
   });
 
@@ -201,9 +245,23 @@ function muzzle(u: Unit, side: 'back' | 'front', from: Vec2, flip: boolean): Vec
 const alienSeen = (mirror: CoreMirror, f: Unit, seen: Set<string>): boolean =>
   seen.has(f.pos.x + ',' + f.pos.y) && !hiddenFrom(mirror.state, f, 'player');
 
+// Т.714 (ADR-0350): оперативник навприсядки — клітинка прикрита від кожного видимого ворога, що дістає її пострілом
+function inCover(mirror: CoreMirror, u: Unit, foes: Unit[]): boolean {
+  const st = mirror.state;
+  if (st.cover !== true || u.side !== 'player' || u.turret === true || unitFigure(u) !== undefined) return false;
+  const threats = foes.filter(
+    (f) =>
+      f.kind !== 'caster' &&
+      f.weapon.range > 1 &&
+      distance(f.pos, u.pos) <= f.weapon.range &&
+      hasLineOfSight(st, f.pos, u.pos, 'player', u.pos)
+  );
+  return threats.length > 0 && threats.every((f) => coverOf(st.map, u.pos, f.pos) !== 'none');
+}
+
 // Стійка після анімацій (ADR-0347, ADR-0349 п. 4): юніт стежить за тим, у кого стріляв (доки той видимий і сам не
 // ходив), інакше — за найближчим видимим ворогом; рівно вгорі чи внизу — кадр «наготові» аркуша поз
-function standing(mirror: CoreMirror, covered: Set<string>): { poses: string[]; aims: string[] } {
+function standing(mirror: CoreMirror, covered: Set<string>): { poses: string[]; aims: string[]; low: string[] } {
   const st = mirror.state;
   const seen = mirror.seen();
   const watched = new Map<string, string>();
@@ -213,6 +271,7 @@ function standing(mirror: CoreMirror, covered: Set<string>): { poses: string[]; 
   }
   const poses: string[] = [];
   const aims: string[] = [];
+  const low: string[] = [];
   const live = st.units.filter((u) => u.alive);
   for (const u of live) {
     if (u.side === 'alien' && !alienSeen(mirror, u, seen)) continue;
@@ -243,6 +302,11 @@ function standing(mirror: CoreMirror, covered: Set<string>): { poses: string[]; 
       if (!alienSeen(mirror, near, seen) && hid !== null && hid !== side) covered.add('fog');
     }
     if (row === undefined || t === undefined) continue;
+    if (inCover(mirror, u, foes)) {
+      low.push(`0:${side === 'back' ? 1 : side === 'front' ? 2 : 0}:${u.pos.x},${u.pos.y}`);
+      covered.add(`crouch ${side ?? 'side'}`);
+      continue;
+    }
     if (side === null) {
       const aim = AIM_READY.includes(lookOf(u)) ? aimKey(row, u.pos, t.pos, false, u.pos) : null;
       if (aim !== null) aims.push(aim);
@@ -251,7 +315,7 @@ function standing(mirror: CoreMirror, covered: Set<string>): { poses: string[]; 
     poses.push(key(row, side, false, u.pos));
     covered.add(`stand ${u.side} ${lookOf(u)} ${side}`);
   }
-  return { poses: poses.sort(), aims };
+  return { poses: poses.sort(), aims, low: low.sort() };
 }
 
 // Постріли дії: кадр «постріл» і дзеркало аркуша поз, початок променя з дула — лише вгору й униз; решта кутів —
@@ -363,10 +427,12 @@ async function play(page: Page, mirror: CoreMirror, acts: readonly Act[]): Promi
         const log = (window as unknown as { poses: Log }).poses;
         log.frames.length = 0;
         log.aims.length = 0;
+        log.low.length = 0;
         window.dispatchEvent(new Event('resize')); // перемальовка без дії гравця
         return log;
       });
     await expect.poll(async () => [...new Set((await redraw()).frames)].sort(), { message: label + ': стійка' }).toEqual(want.poses);
+    expect([...new Set((await redraw()).low)].sort(), label + ': навприсядки — лише хто в укритті').toEqual(want.low);
     expect((await redraw()).aims, label + ': стійка збоку — чинні кадри').toEqual(expect.arrayContaining(want.aims));
   };
   await check('старт бою');
@@ -441,8 +507,9 @@ test('Т.712: бій — оперативник і демон: стійка й �
   await page.locator('#btn-deploy').click();
   mirror.launch('probe12');
   const covered = await play(page, mirror, EDGE);
-  expect([...covered].sort(), 'що трапилось у бою (stand — стійка, fire — постріл із дулом)').toEqual([
+  expect([...covered].sort(), 'що трапилось у бою (stand — стійка, crouch — навприсядки, fire — постріл із дулом)').toEqual([
     'aside',
+    'crouch front',
     'fire alien demon back',
     'fire alien demon front',
     'fire player player back',
@@ -465,8 +532,10 @@ test('Т.712: фінал — Аватар стоїть і стріляє спи�
   await page.locator('#btn-deploy').click();
   mirror.launchFinale();
   const covered = await play(page, mirror, FINALE);
-  expect([...covered].sort(), 'що трапилось у бою (stand — стійка, fire — постріл із дулом)').toEqual([
+  expect([...covered].sort(), 'що трапилось у бою (stand — стійка, crouch — навприсядки, fire — постріл із дулом)').toEqual([
     'aside',
+    'crouch back',
+    'crouch side',
     'fire alien avatar back',
     'fire alien golem back',
     'fire player player back',
