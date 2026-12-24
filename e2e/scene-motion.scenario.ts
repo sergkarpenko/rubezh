@@ -1,7 +1,7 @@
 // e2e/scene-motion.scenario.ts — п72.4 (Т.688, ADR-0339): гейти руху картин у справжньому браузері. Критерії ADR-0339:
 // (1) картка сюжету, брифінг і екран кінця з картиною — поява раз на відкриття вікна, далі наїзд і ефекти картини, дія в
 // брифінгу не починає їх заново; (2) за системного «менше руху» й вимкненої «Анімації» картина нерухома, без шарів;
-// (3) мініатюри нерухомі; (4) розміри картин — як на `main` до фази (таблиця ADR-0339), прокрутка від руху не з'являється;
+// (3) мініатюри нерухомі; (4) розміри картин — як на `main` до фази (таблиця ADR-0339; брифінг — ADR-0353), прокрутка від руху не з'являється;
 // (5) рух — лише transform і opacity, без записів у DOM на кадр. Увімкнений і вимкнений тумблер на картці старту — ще й у
 // «п27.3» (acceptance); картини без мережі — e2e/pwa.scenario.ts.
 // Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Розміри — літералами (зміна валить гейт).
@@ -21,6 +21,8 @@ type Size = readonly [w: number, h: number];
 // Вікна й розміри картин — таблиця ADR-0339 «Де й якого розміру гравець бачить картину» (вимір на `main` `bb68ba9`);
 // null — екран кінця картини тут не показує. `card` і `dialog` — висота картки старту й вікна брифінгу, `cards` —
 // прокрутка карток бійців у брифінгу: знято тим самим станом (uk) на збірці `bb68ba9`, до фази.
+// ADR-0353 (п75.4): вікно брифінгу щільніше й на широких екранах ширше на 100 px — `brief`, `dialog` і `cards` зняті наново:
+// картина ширша (висота та сама), вікно ніде не вище, прокрутка карток не більша, ніж до фази (320 × 568 — 48 замість 181).
 const WINDOWS: readonly {
   width: number;
   height: number;
@@ -34,13 +36,13 @@ const WINDOWS: readonly {
   cards: number;
 }[] = (
   [
-    [320, 568, true, true, [258, 145], [250, 120], null, 411, 536, 181],
-    [375, 667, true, true, [313, 176], [305, 120], [335, 104], 441, 608, 0],
-    [440, 956, true, true, [378, 213], [370, 120], [400, 300], 459, 545, 0],
-    [568, 320, true, true, [223, 125], [498, 64], null, 218, 288, 176],
-    [956, 440, true, true, [251, 141], [518, 64], null, 257, 408, 68],
-    [834, 1194, true, false, [430, 242], [518, 120], [534, 300], 488, 532, 0],
-    [1366, 768, false, false, [430, 242], [518, 120], [534, 300], 483, 513, 0],
+    [320, 568, true, true, [258, 145], [294, 120], null, 411, 536, 48],
+    [375, 667, true, true, [313, 176], [325, 120], [335, 104], 441, 521, 0],
+    [440, 956, true, true, [378, 213], [390, 120], [400, 300], 459, 504, 0],
+    [568, 320, true, true, [223, 125], [498, 64], null, 218, 288, 152],
+    [956, 440, true, true, [251, 141], [618, 64], null, 257, 408, 44],
+    [834, 1194, true, false, [430, 242], [618, 120], [534, 300], 488, 532, 0],
+    [1366, 768, false, false, [430, 242], [618, 120], [534, 300], 483, 513, 0],
   ] as const
 ).map(([width, height, touch, mobile, story, brief, end, card, dialog, cards]) => ({
   width,
@@ -263,7 +265,7 @@ async function checkPicture(page: Page, frame: string, root: string, label: stri
 // Висота вікна — як до фази (±2 px на шрифт), і саме воно не прокручується
 async function sameBox(page: Page, sel: string, height: number, label: string): Promise<void> {
   const m = await page.locator(sel).evaluate((e) => [e.getBoundingClientRect().height, e.scrollHeight - e.clientHeight]);
-  expect(Math.abs(m[0]! - height), `${label}: висота ${m[0]} проти ${height} до фази`).toBeLessThanOrEqual(2);
+  expect(Math.abs(m[0]! - height), `${label}: висота ${m[0]} проти ${height}`).toBeLessThanOrEqual(2);
   expect(m[1], `${label}: прокрутка вікна`).toBeLessThanOrEqual(1);
 }
 
@@ -312,11 +314,13 @@ for (const [wi, win] of WINDOWS.entries()) {
             };
           });
         await expect.poll(async () => (await driftAt()).running, { message: `${label}: поява закінчилась` }).not.toContain('lv-in');
+        const dialogWidth = () => page.locator('#loadout-dialog .screen-dialog').evaluate((e) => e.getBoundingClientRect().width);
         for (const [what, sel] of [
           ['броню', '#loadout-dialog button[id^="btn-lo-a-"][id$="-light"][aria-pressed="false"]'],
           ['склад загону', '#loadout-dialog .lo-pick[aria-pressed="true"]'],
         ] as const) {
           const before = await driftAt();
+          const width = await dialogWidth();
           const changed = await page.locator(sel).first().getAttribute('id');
           await tap(sel);
           await expect(page.locator(`#${changed!}`), `${label}: вікно змінило ${what}`).not.toHaveAttribute(
@@ -326,6 +330,7 @@ for (const [wi, win] of WINDOWS.entries()) {
           const after = await driftAt();
           expect(after.running, `${label}: змінити ${what} — поява не починається заново`).not.toContain('lv-in');
           expect(after.time, `${label}: змінити ${what} — наїзд іде далі`).toBeGreaterThan(before.time);
+          expect(await dialogWidth(), `${label}: змінити ${what} — ширина вікна стала (ADR-0353)`).toBe(width);
         }
 
         for (const [save, id, what, layers] of [

@@ -13,9 +13,11 @@ import {
   INTERCEPTOR_COST,
   INTERCEPTOR_TICKS,
   ITEM_IDS,
+  LOOT_IDS,
   WORKSHOP_CATALOG,
   interceptorCount,
   isFighterItem,
+  isLootItem,
   itemUnlocked,
   orderInterceptor,
   orderItem,
@@ -36,6 +38,7 @@ import { t } from './i18n';
 import { enemyText, itemText, orderText, trophyLackText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { hasItemIcon, itemIconHtml } from './item-icon';
+import { trophyFacesHtml } from './loot-icon';
 import { platesIconHtml } from './pilot';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
 
@@ -52,6 +55,7 @@ export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
   'afterburner',
   'breach-charge',
   'jammer',
+  ...LOOT_IDS, // п75.4 (ADR-0352 п. 8): вироби зі здобичі — вкладка «Здобич»
   ...ALL_FORGE_WEAPONS,
   ...WEAPON_MOD_IDS,
 ];
@@ -65,6 +69,11 @@ export function trophyListText(cost: TrophyCost | undefined): string {
   const parts = TROPHY_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => lowerNoun(enemyText(k)) + ' ' + cost?.[k]);
   if ((cost?.champion ?? 0) > 0) parts.push(t('trophy.champion') + ' ' + cost?.champion);
   return parts.join(', ');
+}
+
+// п75.4 (ADR-0352 п. 13): ціна виробу в трофеях — обличчями ворогів з числом; слова — читачеві екрана
+function trophyCostHtml(cost: TrophyCost | undefined): string {
+  return cost === undefined ? '' : ' · ' + trophyFacesHtml(cost, t('goal.trophies', { list: trophyListText(cost) }), '×');
 }
 
 // п22.7 (ADR-0189): причина, з якої рецепт зараз не зварити (порядок перевірок — як у brewItem ядра), або null.
@@ -118,11 +127,13 @@ function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonS
 // Т.636 (редизайн «Кузні», варіант А власника): четверта вкладка того самого ряду — «Перехоплювач»: новий перехоплювач
 // плиткою і його модулі («Гарматний модуль», «Бронеплити»); вкладки — з картинками, один ряд замість двох (п65.3)
 const isMod = (id: ItemId): boolean => (WEAPON_MOD_IDS as readonly string[]).includes(id);
-export const FORGE_GROUPS: readonly { key: 'gear' | 'weapons' | 'mods' | 'fighter'; ids: readonly ItemId[] }[] = [
-  { key: 'gear', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id) && !isFighterItem(id)) },
+// п75.4 (ADR-0352 п. 8): п'ята — «Здобич» (вироби з трофеїв нових ворогів)
+export const FORGE_GROUPS: readonly { key: 'gear' | 'weapons' | 'mods' | 'fighter' | 'loot'; ids: readonly ItemId[] }[] = [
+  { key: 'gear', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id) && !isFighterItem(id) && !isLootItem(id)) },
   { key: 'weapons', ids: ALL_FORGE_WEAPONS },
   { key: 'mods', ids: WEAPON_MOD_IDS },
   { key: 'fighter', ids: WORKSHOP_UI_ITEMS.filter(isFighterItem) },
+  { key: 'loot', ids: LOOT_IDS },
 ];
 const FIGHTER_GROUP = 3;
 // обране на картці: виріб чи новий перехоплювач (плитка `rc-itm-interceptor` вкладки «Перехоплювач»)
@@ -323,7 +334,7 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
     esc(itemEffect(id, party.roster.soldiers[0], party.workshop.equipped[party.roster.soldiers[0]?.id ?? ''])) + // 283 (а)
     '</div><div class="meta">' +
     t('forge.readyIn', { ticks: ticksText(ticks) }) +
-    (def.trophies !== undefined ? t('lab.trophyCost', { list: trophyListText(def.trophies) }) : '') +
+    trophyCostHtml(def.trophies) +
     '</div>' +
     stockLine(party, id) +
     '<button type="button" class="research" id="' +
@@ -342,6 +353,7 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
 // Т.636: значок вкладки — картинка її виробів (гель, перша зброя, приціл, перехоплювач)
 function groupIcon(key: (typeof FORGE_GROUPS)[number]['key']): string {
   if (key === 'fighter') return fighterPic('tab');
+  if (key === 'loot') return itemPicHtml(LOOT_IDS[0], 26, true);
   return itemPicHtml(key === 'gear' ? 'medkit' : key === 'weapons' ? ALL_FORGE_WEAPONS[0] : 'scope', key === 'weapons' ? 36 : 26, true);
 }
 
@@ -449,7 +461,7 @@ function brewDetailHtml(party: Party, id: BrewItemId, busy: boolean): string {
     esc(itemEffect(id)) +
     '</div><div class="meta">' +
     ticksText(brewTicksFor(party, id)) +
-    t('lab.trophyCost', { list: trophyListText(def.trophies) }) +
+    trophyCostHtml(def.trophies) +
     t('forge.alchemistLevel', { n: BREW_LEVEL[id] }) +
     '</div><button type="button" class="research" id="btn-brew-' +
     id +

@@ -26,7 +26,7 @@ function watchSheets(page: Page): string[] {
   const bad: string[] = [];
   page.on('response', (r) => {
     if (
-      /(item-icons|project-icons)[\w.-]*\.png/.test(r.url()) &&
+      /(item-icons|project-icons|enemy-portraits)[\w.-]*\.png/.test(r.url()) &&
       (r.status() !== 200 || !(r.headers()['content-type'] ?? '').startsWith('image/'))
     )
       bad.push(`${r.url()} → ${r.status()}`);
@@ -85,7 +85,10 @@ const SIZES = [
   // Т.636: картка «Кузні» з повним складом — ще 1024 × 768, планшет і довгі підписи en / de (лише перший тест)
   { width: 1024, height: 768, touch: false, lang: 'en', cardsOnly: true },
   { width: 1194, height: 834, touch: true, lang: 'de', cardsOnly: true },
+  { width: 1194, height: 834, touch: true, lang: 'uk', cardsOnly: true }, // п75.4: iPad Pro 11″ — п'ять вкладок українською
   { width: 568, height: 320, touch: true, lang: 'de', cardsOnly: true },
+  // п75.4: з мишею п'ять вкладок у рядок були ширші за картку
+  { width: 1280, height: 800, touch: false, lang: 'uk', cardsOnly: true },
 ] as const;
 
 const ROOMS = [
@@ -115,13 +118,19 @@ for (const win of SIZES) {
         await tap('#bv-place-' + place);
         const card = page.locator('#bv-card');
         await expect(card).toHaveAttribute('data-room', kind);
-        // Т.636: «Кузня» — усі чотири вкладки смуги (спорядження, зброя, модулі, перехоплювач)
-        const groups: readonly number[] = kind === 'forge' ? [0, 1, 2, 3] : [-1];
+        // Т.636: «Кузня» — усі вкладки смуги (спорядження, зброя, модулі, перехоплювач, п75.4 — здобич)
+        const groups: readonly number[] = kind === 'forge' ? [0, 1, 2, 3, 4] : [-1];
         for (const g of groups) {
           if (g >= 0) await tap('#rc-fgrp-' + g);
           const what = `${base}${g < 0 ? '' : ', вкладка ' + g}`;
           const m = await card.evaluate((c) => {
             // Т.636: велика картинка обраного в альбомі схована (display: none) — рахуються лише показані
+            // п75.4: виріб зі здобичі — флакон кодом: показане обличчя зі свого аркуша, на порожній плитці — зірка в SVG
+            const flask = (p: Element): boolean => {
+              const face = p.querySelector('.loot-flask > i');
+              if (face === null) return p.querySelector('.loot-flask svg path') !== null;
+              return face.getBoundingClientRect().width >= 8 && getComputedStyle(face).backgroundImage !== 'none';
+            };
             const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')].filter((p) => p.getClientRects().length > 0);
             const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
             const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
@@ -129,9 +138,16 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
+                return r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && !flask(p));
               }).length,
               rows: new Set(tops).size,
+              // п75.4: п'ять вкладок — підпис не обрізаний (320 px і альбом телефона, де підписів немає, — поза перевіркою)
+              cut: [...c.querySelectorAll<HTMLElement>('.rc-tab-l')]
+                .filter(
+                  (l) =>
+                    l.scrollWidth > l.clientWidth + 1 || l.getBoundingClientRect().right > l.parentElement!.getBoundingClientRect().right
+                )
+                .map((l) => l.textContent),
               maxRight: Math.max(...boxes.map((b) => b.right)),
               xOver: c.scrollWidth - c.clientWidth,
               docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -139,14 +155,15 @@ for (const win of SIZES) {
               vw: document.documentElement.clientWidth,
             };
           });
-          // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі)
-          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2][g];
+          // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
           // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь
           // Т.636: «Кузня» в альбомі — плитки по чотири (спорядження — два ряди)
           if (kind !== 'forge') expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
           else if (win.width === 568) expect(m.rows, `${what}: плитки «Кузні» в альбомі`).toBeLessThanOrEqual(2);
+          if (kind === 'forge' && win.width > 320 && win.width !== 568) expect(m.cut, `${what}: підпис вкладки обрізано`).toEqual([]);
           expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
           expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
           expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
@@ -212,11 +229,18 @@ for (const win of SIZES) {
       const dlg = page.locator('#loadout-dialog');
       await expect(dlg).toBeVisible();
       const m = await dlg.evaluate((d) => {
+        // п75.4: виріб зі здобичі — флакон кодом: показане обличчя зі свого аркуша, на порожній плитці — зірка в SVG
+        const flask = (p: Element): boolean => {
+          const face = p.querySelector('.loot-flask > i');
+          if (face === null) return p.querySelector('.loot-flask svg path') !== null;
+          return face.getBoundingClientRect().width >= 8 && getComputedStyle(face).backgroundImage !== 'none';
+        };
         const pics = [...d.querySelectorAll<HTMLElement>('.itm-icon')];
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
           pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !flask(p)))
+            .length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: document.documentElement.clientWidth,

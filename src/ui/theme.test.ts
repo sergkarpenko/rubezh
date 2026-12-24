@@ -208,6 +208,7 @@ describe('п28.4 src/styles/theme.css: палітри тем', () => {
       '.lo-brief .lo-cap b',
       '.lo-brief .lo-cap span',
       '.itm-n',
+      '.lack-face.champ', // п75.4: ★ «чемпіона» на темному колі, як обличчя трофеїв
       '.sci-badge.ok',
     ];
     const found = [...CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]

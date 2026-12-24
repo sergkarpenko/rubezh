@@ -750,7 +750,7 @@ for (const [width, height, touch, mobile] of [
               const out: string[] = [];
               const step = panel.querySelector('.chain-step.now .chain-name')!.getBoundingClientRect();
               if (step.right > chain.right + 0.5) out.push(`поточний крок обрізано: ${step.right} > ${chain.right}`);
-              for (const e of panel.querySelectorAll('.lack-pic')) {
+              for (const e of panel.querySelectorAll('.lack-pics .lack-pic')) {
                 const r = e.getBoundingClientRect();
                 if (r.left < chain.right || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5)
                   out.push(`${e.textContent} за межами: ${r.left}…${r.right}, ряд ${chain.right}…${box.right}`);

@@ -27,6 +27,7 @@ import { KEY_PROJECTS, type ProjectDef, type ProjectId, type TrophyCost } from '
 import { projectText, trophyLackText } from './core-names';
 import type { Party } from '../core/save';
 import { el } from './dom';
+import { trophyFacesHtml } from './loot-icon';
 import { enemyFaceStyle } from './enemy-menu';
 import { iconSvgHtml, type IconName } from './icons';
 import { isMissionScene, missionSceneUrl, type MissionSceneId } from './mission-scene';
@@ -522,7 +523,11 @@ export function renderGoalPanel(party: Party): void {
     // згорнута смуга в один рядок — мініатюри, розгорнута й телефон — слова (layout.css)
     row.innerHTML = `<span class="lack-words">${lack}</span><span class="lack-pics" role="img" aria-label="${lack}">${lackPicsHtml(party)}</span>`;
   }
-  line(t('goal.trophies', { list: trophiesText(party) }), 'goal-trophies');
+  // п75.4 (ADR-0352 п. 13, вибір власника п75.1): трофеї — обличчями ворогів; слова — у підказках і читачеві екрана
+  line('', 'goal-trophies').innerHTML = trophyFacesHtml(
+    { ...party.research.trophies, champion: party.research.trophies.champion ?? 0 },
+    t('goal.trophies', { list: trophiesText(party) })
+  );
   // п71.2 (ADR-0335 п. 4): слово «Ланцюжок» — лише зчитувачу
   line('', 'goal-chain').innerHTML =
     `<span class="sr-only">${t('goal.chainLabel')}</span>` +

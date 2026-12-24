@@ -3,12 +3,13 @@
 // (aria-pressed="true"), на складі — «×N» у куті; натиск видає або знімає. Назва предмета, дія і «на складі N» —
 // у aria-label (слова «+ видати» / «− зняти» з кнопки п44.4 переходять сюди); підказку (title) задає місце виклику.
 // Чисті функції розмітки: правила видачі (equipItem / unequipItem ядра) — у місці виклику.
+import type { LootItemId } from '../core/workshop';
 import { attr, itemIconHtml, type ItemIconId } from './item-icon';
 import { t } from './i18n';
 import { itemText } from './core-names';
 
 export interface ItemTile {
-  item: ItemIconId;
+  item: ItemIconId | LootItemId;
   on: boolean; // предмет при бійцеві
   stock: number; // на складі
   px: number; // сторона картинки, CSS px

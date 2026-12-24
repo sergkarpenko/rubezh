@@ -9,6 +9,7 @@ import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
 import { INCIDENT_TYPES } from '../core/incidents';
 import { REGION_NAMES, regionOf } from '../core/regions';
 import { missionBonus } from '../core/economy';
+import { itemEffect } from './effects';
 import {
   INCIDENT_SCENE,
   MISSION_SCENE_IDS,
@@ -138,6 +139,58 @@ describe('контролер вікна', () => {
     expect(deps.box.classList.contains('hidden')).toBe(true);
     expect(deps.box.innerHTML).toBe('');
     expect(deps.closed).not.toHaveBeenCalled();
+  });
+
+  // п75.4 (ADR-0352 п. 7, 9, 23): одна плитка «Здобич» на бійця; тап — список виробів замість карток
+  it('«Здобич»: плитки без складу немає; тап — список з ефектами; вибір міняє виріб, тап по виданому знімає, «Назад» — до карток', () => {
+    const [a, c] = missionSquad(party.roster);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    const tile = (): HTMLButtonElement => btn('btn-lo-loot-' + a.id);
+    expect(tile()).toBeNull();
+    lo.close();
+    party.workshop.store.web = 1;
+    party.workshop.store.venom = 2;
+    lo.open(vi.fn());
+    expect(tile().textContent).toBe('×3');
+    expect(tile().getAttribute('aria-label')).toBe('Здобич: обрати виріб · на складі 3');
+    tile().click();
+    const rows = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.lo-loot-row')];
+    expect(rows().map((r) => r.querySelector('b')!.textContent)).toEqual(['Отрута рою ×2', 'Тенета ×1']);
+    expect(rows()[0].querySelector('small')!.textContent).toBe(itemEffect('venom'));
+    expect(document.activeElement).toBe(rows()[0]);
+    expect(document.querySelectorAll('.lo-card, .lo-pickrow, #btn-deploy')).toHaveLength(0);
+    rows()[1].click();
+    expect(party.workshop.equipped[a.id]?.loot).toBe('web');
+    expect([tile().getAttribute('aria-pressed'), tile().textContent, tile().title]).toEqual([
+      'true',
+      '✓',
+      'Здобич: Тенета — змінити чи зняти',
+    ]);
+    expect(document.activeElement).toBe(tile());
+    tile().click();
+    expect(rows().map((r) => r.getAttribute('aria-pressed'))).toEqual(['false', 'true']); // «Тенет» на складі нуль, але вони при бійцеві
+    rows()[0].click(); // змінити — старий на склад
+    expect([party.workshop.equipped[a.id]?.loot, party.workshop.store.web, party.workshop.store.venom]).toEqual(['venom', 1, 1]);
+    tile().click();
+    btn('btn-deploy-cancel').click(); // «Назад» — вікно лишається
+    expect(deps.closed).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('.lo-card').length).toBeGreaterThan(0);
+    tile().click();
+    rows()[0].click(); // той самий — зняти
+    expect(party.workshop.equipped[a.id]?.loot).toBeUndefined();
+    expect(party.workshop.store.venom).toBe(2);
+    // другий боєць: список — його, фокус — на виданому виробі, а не на першому рядку
+    const second = (): HTMLButtonElement => btn('btn-lo-loot-' + c.id);
+    expect(second().textContent).toBe('×3');
+    second().click();
+    expect(document.getElementById('lo-loot-cap')!.textContent).toContain(party.roster.careers[c.id].callsign);
+    rows()[1].click();
+    expect([party.workshop.equipped[a.id]?.loot, party.workshop.equipped[c.id]?.loot]).toEqual([undefined, 'web']);
+    second().click();
+    expect(document.activeElement).toBe(rows()[1]);
+    btn('btn-deploy-cancel').click();
+    expect(deps.journal).not.toHaveBeenCalled();
   });
 
   // п72.2 (ADR-0339 EARS 1): знятий і повернутий вузол починав би появу й наїзд картини заново

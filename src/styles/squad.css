@@ -800,6 +800,66 @@
 .lo-items button.itm-tile {
   margin: 0;
 }
+/* п75.4 (ADR-0352 п. 23): список виробів зі здобичі — замість карток загону; картинка, назва, ефект */
+.lo-loot {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 6px;
+}
+.lo-loot .lo-pick-cap {
+  grid-column: 1 / -1;
+}
+button.lo-loot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: 0;
+  padding: 4px 8px;
+  text-align: left;
+}
+.lo-loot-row b {
+  display: block;
+  font-size: 13px;
+}
+.lo-loot-row b i {
+  color: rgb(var(--action));
+  font-style: normal;
+}
+.lo-loot-row small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.lo-loot-row .itm-icon {
+  flex: none;
+}
+.lo-loot-row[aria-pressed='true'] {
+  border-color: rgb(var(--action));
+}
+/* п75.4 (ADR-0352 п. 14): значок виробу кодом — флакон з обличчям ворога; масштаб — за обгорткою */
+.loot-flask {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.loot-flask svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.loot-flask i {
+  position: absolute;
+  left: 24%;
+  top: 37%;
+  width: 52%;
+  height: 52%;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background-size: 400% auto;
+}
 .lo-slot {
   width: 44px;
   height: 44px;
@@ -807,11 +867,60 @@
   border: 1px dashed rgb(var(--nk-32a));
   border-radius: 4px;
 }
-/* на телефоні плитка ≈ 100 px — два гнізда в ряд */
+/* на телефоні плитка ≈ 100 px — два гнізда в ряд; п75.4: і дві плитки предметів — вужчі поля вікна й картки, щоб
+   дев'ята плитка («Здобич») не додала прокрутки; до 359 px — від чотирьох карток два стовпці */
 @media (max-width: 479px) {
+  #loadout-dialog .screen-dialog {
+    padding-inline: 8px;
+  }
+  #loadout-dialog .lo-cards {
+    gap: 4px;
+  }
+  .lo-card {
+    padding: 4px 2px;
+  }
+  .lo-card .lo-row {
+    margin-top: 2px;
+  }
   .lo-slot {
     width: 40px;
     height: 40px;
+  }
+}
+@media (max-width: 359px) {
+  body #loadout-dialog {
+    padding-inline: 8px; /* три плитки предметів у ряд картки */
+  }
+  #loadout-dialog .screen-dialog {
+    padding-inline: 4px;
+  }
+  /* троє — як досі, одним рядом: у два стовпці вони займали б два ряди (аудит Т.728) */
+  #loadout-dialog .lo-cards:has(> .lo-card:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* п75.4 (аудит Т.728): повний склад — десята плитка («Здобич») не додає прокрутки: широке вікно — чотири плитки в
+   ряд, на телефоні щільніші ряди (плитки й кнопки — ті самі 44 px) */
+@media (min-width: 690px) {
+  #loadout-dialog .screen-dialog {
+    max-width: 656px;
+  }
+}
+@media (max-width: 479px), (max-height: 480px) {
+  .lo-wpn button.lo-weapon {
+    margin: 0 0 1px;
+  }
+  .lo-items {
+    gap: 0 4px;
+  }
+  .lo-head {
+    gap: 1px;
+  }
+  .lo-card {
+    padding-block: 2px;
+  }
+  .lo-card .lo-row {
+    margin-top: 1px;
   }
 }
 #lo-bonus {

@@ -216,6 +216,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'forge.group.weapons': 'Waffen',
   'forge.group.mods': 'Module',
   'forge.group.fighter': 'Abfangjäger', // Т.636: четверта вкладка «Кузні»
+  'forge.group.loot': 'Beute', // п75.4: п'ята вкладка — вироби з трофеїв
   'forge.notResearched': 'nicht erforscht',
   'forge.stock': ' · vorhanden {n}',
   'forge.stockShort': ' · ×{n}',
@@ -270,6 +271,12 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'loadout.deploy': 'Trupp einsetzen',
   'loadout.deployTitle': 'Den Kampf mit diesem Trupp beginnen',
   'loadout.cancelTitle': 'Ohne Kampf schließen · Esc',
+  // п75.4 (ADR-0352 п. 23): плитка «Здобич» бійця і список виробів
+  'loadout.loot.none': 'Beute: Gegenstand wählen · im Lager {n}',
+  'loadout.loot.held': 'Beute: {item} — wechseln oder abnehmen',
+  'loadout.loot.cap': 'Beute · {name}',
+  'loadout.loot.back': 'Zurück',
+  'loadout.loot.backTitle': 'Zurück zum Trupp · Esc',
   'tile.on': ': getragen, ins Lager abnehmen',
   'tile.off': ': ausgeben, im Lager {n}',
 };

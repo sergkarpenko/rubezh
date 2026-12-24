@@ -151,6 +151,7 @@
 | Українською | English |
 | --- | --- |
 | предмети: Регенеративний гель · Імпульсна граната · Кібернетичне око · Важка броня · Легка броня · Гарматний модуль перехоплювача · Пробивний заряд · Глушник | Regenerative Gel · Pulse Grenade · Cybernetic Eye · Heavy Armor · Light Armor · Interceptor Gun Module · Breaching Charge · Jammer |
+| «Здобич» (вкладка й плитка, п75.4): Отрута рою · Вибухова суміш · Тенета · Плащ тіні · Руна оберегу · Стрибок | Loot: Swarm Venom · Blast Mix · Web · Shadow Cloak · Ward Rune · Blink |
 | казан: Стимулятор · Щит · Еліксир чемпіона · Димова шашка | Stimulant · Shield · Champion’s Elixir · Smoke Bomb |
 | протоколи: Композитна броня · Розширення лабораторії · Анатомія Розриву · Пеленг брами · Ключ брами · Збройові модулі · Тактична мережа I / II | Composite Armor · Lab Extension · Rift Anatomy · Gate Bearing · Gate Key · Weapon Mods · Tactical Net I / II |
 | боси (коротко): Матка · Вартовий · Аватар | Queen · Warden · Avatar |
