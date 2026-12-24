@@ -36,6 +36,7 @@ import { CALLSIGNS } from './core/career';
 import { SOLDIER_NAMES } from './core/squad';
 import { ITEM_ICON_IDS } from './ui/item-icon';
 import { PROJECT_ICON_IDS } from './ui/project-icon';
+import { LOOT_IDS } from './core/workshop';
 import { SETTINGS_NOTE } from './ui/settings';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import {
@@ -359,7 +360,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   });
   // п44.6 (Т.440, ADR-0284): картинки предметів — число картинок з коду
   it('Фаза 44: картинки предметів у «Кузні», «Лабораторії», спорядженні й ростері', () => {
-    expect(readme).toContain('мальованими картинками (' + (ITEM_ICON_IDS.length + PROJECT_ICON_IDS.length) + ' сво'); // «21 своя картинка», «23 свої картинки»
+    expect(readme).toContain('мальованими картинками (' + (ITEM_ICON_IDS.length + LOOT_IDS.length + PROJECT_ICON_IDS.length) + ' сво'); // «29 своїх картинок»: п75.5 — вироби зі здобичі
     expect(readme).toContain('плитка «Кузні», «Алхімічної» й «Лабораторії» — картинка й ціна чи стан');
     expect(readme).toContain('кнопки модуля й броні у вікні спорядження — з картинкою предмета замість слова');
   });
