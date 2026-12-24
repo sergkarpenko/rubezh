@@ -673,7 +673,9 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   overflow: hidden;
-  outline: none;
+}
+#loadout-dialog {
+  outline: none; /* фокус самого вікна — лише щоб працювали клавіші */
 }
 #loadout-dialog .lo-cards {
   flex: 1 1 auto;

@@ -341,8 +341,14 @@ function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | und
   );
 }
 
-const arrowHtml = (id: string, sign: string, label: string, squad: number): string =>
-  button(id, sign, label, ' class="lo-arrow" aria-label="' + esc(label) + '"' + (squad < 2 ? ' disabled' : ''));
+// Знак клавіші — лише в підказці: читачеві екрана клавішу каже aria-keyshortcuts
+const arrowHtml = (id: string, sign: string, label: string, key: 'ArrowLeft' | 'ArrowRight', squad: number): string =>
+  button(
+    id,
+    sign,
+    label + (key === 'ArrowLeft' ? ' · ←' : ' · →'),
+    ' class="lo-arrow" aria-label="' + esc(label) + '" aria-keyshortcuts="' + key + '"' + (squad < 2 ? ' disabled' : '')
+  );
 
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — chosenSquad чи вибір гравця у вікні).
 // lootFor — боєць, якому обирають виріб зі здобичі: замість карток — список виробів, внизу лише «Назад» (до карток)
@@ -475,8 +481,7 @@ export function loadoutHtml(
     );
   });
   return (
-    // tabindex: клік по порожньому місцю вікна лишає фокус у вікні — ← → працюють далі
-    '<div class="panel screen-dialog" tabindex="-1"><h2 id="loadout-title" tabindex="-1">' +
+    '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">' +
     t('loadout.title') +
     '</h2>' +
     briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
@@ -485,11 +490,11 @@ export function loadoutHtml(
     (lootFor !== undefined
       ? '<div class="lo-cards">' + lootPickHtml(party, lootFor) + '</div>'
       : '<div class="lo-carousel">' +
-        arrowHtml('btn-lo-prev', '‹', t('loadout.prev'), squad.length) +
+        arrowHtml('btn-lo-prev', '‹', t('loadout.prev'), 'ArrowLeft', squad.length) +
         '<div class="lo-cards">' +
         cards.join('') +
         '</div>' +
-        arrowHtml('btn-lo-next', '›', t('loadout.next'), squad.length) +
+        arrowHtml('btn-lo-next', '›', t('loadout.next'), 'ArrowRight', squad.length) +
         '</div>') +
     '<div class="lo-actions">' +
     (lootFor !== undefined
@@ -545,6 +550,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     show(ids[(ids.indexOf(shown ?? '') + step + ids.length) % ids.length]);
     refresh(from);
   }
+  deps.box.tabIndex = -1; // клік по порожньому місцю чи тлу лишає фокус у вікні — ← → працюють далі
   deps.box.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowLeft') turn(-1);
     if (ev.key === 'ArrowRight') turn(1);

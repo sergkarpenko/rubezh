@@ -368,7 +368,8 @@ describe('ADR-0354: карусель бійців', () => {
     right();
     btn('btn-deploy-cancel').click();
     expect(shown()).toEqual([c]);
-    expect(document.querySelector('.screen-dialog')!.getAttribute('tabindex')).toBe('-1');
+    expect(deps.box.tabIndex, 'клік по тлу лишає фокус у вікні').toBe(-1);
+    expect([btn('btn-lo-next').title, btn('btn-lo-next').getAttribute('aria-label')]).toEqual(['Наступний боєць · →', 'Наступний боєць']);
   });
 
   it('бюст: торкання обраного показує картку, показаного — прибирає (далі сусід), нового — додає й показує; один — стрілки вимкнені', () => {
