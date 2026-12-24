@@ -437,6 +437,7 @@ for (const reduce of [false, true]) {
   test(`п70.6: тенета — кидок, два ходи з −4 AP, зникли; нитка — лише від видимого Ткача${reduce ? ' («менше руху» — без неї)' : ''}`, async ({
     browser,
   }) => {
+    test.setTimeout(360_000); // два ходи без пропуску чекають до 120 с кожен (#1239)
     const context = await browser.newContext({
       viewport: { width: 1366, height: 768 },
       reducedMotion: reduce ? 'reduce' : 'no-preference',

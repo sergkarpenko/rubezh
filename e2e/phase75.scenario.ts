@@ -1,12 +1,14 @@
 // e2e/phase75.scenario.ts — п75.7 (Т.726, ADR-0352): гейти «Здобич Розриву» у справжньому браузері.
-// - EARS 1–2, 12: виграний бій інциденту з новими ворогами й «Трофеї ×2» — подвоєні трофеї в «Меті» й журналі; виріб
-//   лишається в живого бійця; «Авто» «Стрибком» не стрибає.
-// - EARS 5: «Кузня» замовляє виріб, коли трофеїв досить, і вимикає з причиною, коли бракує; ціни — літералами.
-// - EARS 8, 11, 19, 20: вироби видаються у вікні перед вильотом; «Тенета» й «Стрибок» — мишею, клавішею й пальцем;
-//   «Стрибок» — лише на видиму клітинку; «Вибухова суміш» видна в підтвердженні гранати.
-// - EARS 6, 9, 10: «Руна оберегу», «Плащ тіні» (спадає від гранати, не лише від пострілу), «Отрута рою» — лише постріл.
-// - EARS 15: сім вікон п75.1 × uk, en, de — «Мета» щонайбільше два ряди значків (виняток — Issue #1246), «Здобич», список виробів перед
-//   вильотом і картка «Тактика» без прокрутки вбік; цілі дотику 44 px.
+// - EARS 1, 12: виграний бій інциденту з новими ворогами й «Трофеї ×2» — подвоєні трофеї в «Меті» й журналі; виріб
+//   лишається в живого бійця, виріб загиблого — на складі; «Авто» «Стрибком» не стрибає.
+// - EARS 5: «Кузня» замовляє виріб, коли трофеїв досить (списує трофеї й кредити), і вимикає з причиною, коли бракує.
+// - EARS 8, 11, 19, 20: вироби видаються у вікні перед вильотом; «Тенета» (раз за бій, сітка на полі) й «Стрибок» — мишею,
+//   клавішею й пальцем; «Стрибок» — лише на видиму клітинку; «Вибухова суміш» видна в підтвердженні гранати й журналі.
+// - EARS 6, 9, 10: «Руна оберегу» на початку бою, «Плащ тіні» спадає й від гранати, «Отрута рою» +3 на пострілі.
+// - EARS 15: сім вікон п75.1 × uk, en, de — «Мета» щонайбільше два ряди значків (виняток — Issue #1246), «Здобич», список
+//   виробів перед вильотом і картка «Тактика»; цілі дотику 44 px.
+// Решту правил (поразка, боси, «раз за бій» сумішей і «Стрибка», ворог проти плаща, шкода крізь «Оберіг») тримають
+// тести ядра й інтерфейсу — `src/core/loot.test.ts`, `src/ui/battle.test.ts`.
 // - Сейви до фази (v1.8.0 і v1.11.0) вантажаться з тими самими трофеями й спорядженням.
 // Аркуші й вигляд вікна перед вильотом (карусель) — e2e/item-pics.scenario.ts. Партії готує ядро в Node й кладе в слот 1.
 import { expect, test, type Page } from '@playwright/test';
@@ -48,6 +50,7 @@ async function openSave(page: Page, save: string, lang: Lang = 'uk'): Promise<vo
 }
 
 interface Stored {
+  econ: { money: number };
   research: { trophies: Record<string, number> };
   workshop: { queue: unknown[]; equipped: Record<string, Record<string, unknown>>; store: Record<string, number> };
 }
@@ -90,6 +93,7 @@ const colorHits = (page: Page, cell: Vec2, rgb: readonly [number, number, number
     [cell.x, cell.y, MISSION_MAP_W, MISSION_MAP_H, rgb, tol] as const
   );
 const CLOAK = [180, 140, 255] as const; // #B48CFF — пунктир «Плаща тіні»
+const OWN_WEB = [125, 249, 255] as const; // #7DF9FF — сітка «Тенет» бійця
 
 // ---------- EARS 5: «Кузня» ----------
 
@@ -136,6 +140,8 @@ test('п75.7: «Кузня» — виріб зі здобичі: трофеїв 
     await expect(page.locator('#bv-card .btn-why')).toHaveText(`Бракує трофеїв: ${name} 0 з ${n}`);
   }
   await page.locator('#bv-close').click();
+  // ціни 90, 90, 120, 120, 120, 150 зі знижкою «Заходу» 20 % (покровитель на старті)
+  expect((await savedState(page)).econ.money, 'кредити списано за шість виробів').toBe(5000 - 552);
   // черга — 176 тіків виробництва (по одному виробу); із запасом, доки загроза не дійшла до штурму
   for (let i = 0; i < 250; i++) await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
   const state = await savedState(page);
@@ -148,9 +154,9 @@ test('п75.7: «Кузня» — виріб зі здобичі: трофеїв 
   expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
 });
 
-// ---------- EARS 1–2, 12: трофеї виграного бою ----------
+// ---------- EARS 1, 12: трофеї виграного бою ----------
 
-const WIN_INCIDENT = 35; // «оборона», загроза 36, «легкий»: демон, привид, мерехтун, гончак і два підривники; «Авто» перемагає
+const WIN_INCIDENT = 190; // «ретранслятор», загроза 36, «легкий»: демон, мерехтун, Ткач і підривник; один боєць гине, «Авто» перемагає
 const WIN_THREAT = 36;
 
 function winParty(): Party {
@@ -159,7 +165,14 @@ function winParty(): Party {
   for (let y = 0; y < REGION_GRID_H; y++) for (let x = REGION_GRID_W - 1; x >= 0; x--) if (regionOf({ x, y }) === 'west') west = { x, y };
   const m = p.geo.minute;
   p.campaign.incidents.list = [
-    { id: 'incident' + WIN_INCIDENT, type: 'оборона', region: 'west', pos: west, spawnedAt: m, expiresAt: m + INCIDENT_WINDOW_MINUTES },
+    {
+      id: 'incident' + WIN_INCIDENT,
+      type: 'ретранслятор',
+      region: 'west',
+      pos: west,
+      spawnedAt: m,
+      expiresAt: m + INCIDENT_WINDOW_MINUTES,
+    },
   ];
   p.campaign.incidents.nextId = WIN_INCIDENT + 1;
   p.campaign.threat = WIN_THREAT;
@@ -240,9 +253,9 @@ test('п75.7: перемога в бою з новими ворогами — т
   for (const k of fresh) await expect(faces.locator(`.lack-pic[title="${words[k]}"]`)).toHaveText(String(gained[k]));
 
   // виріб: у живих лишився, у загиблих — повернувся на склад
-  // (генератор «Оборони» — теж на боці загону, але не боєць)
   const roster = winParty().roster.soldiers.map((u) => u.id);
   const fallen = s.units.filter((u) => u.side === 'player' && !u.alive && roster.includes(u.id)).map((u) => u.id);
+  expect(fallen.length, 'у бою хтось гине (інакше перепідібрати WIN_INCIDENT)').toBeGreaterThan(0);
   const equipped = state.workshop.equipped;
   const holders = Object.keys(equipped).filter((id) => equipped[id]!.loot === 'blink');
   expect(holders.sort(), 'виріб — у всіх, крім загиблих').toEqual(roster.filter((id) => !fallen.includes(id)).sort());
@@ -273,16 +286,19 @@ async function toLoadout(page: Page, probe: string): Promise<void> {
   await expect(page.locator('#loadout-dialog')).toBeVisible();
 }
 
-// Тап обраного бюста з чужою карткою показує його картку (показаного — прибрав би з загону, ADR-0354)
-async function showCard(page: Page, id: string): Promise<void> {
+// Тап обраного бюста з чужою карткою показує його картку (показаного — прибрав би з загону, ADR-0354).
+// touch — дотиком, як палець гравця
+async function showCard(page: Page, id: string, touch = false): Promise<void> {
   const pick = page.locator('#btn-lo-pick-' + id);
-  if ((await pick.getAttribute('aria-current')) !== 'true') await pick.click();
+  if ((await pick.getAttribute('aria-current')) !== 'true') await (touch ? pick.tap() : pick.click());
 }
 
-async function takeLoot(page: Page, unit: string, id: LootItemId): Promise<void> {
-  await showCard(page, unit);
-  await page.locator('#btn-lo-loot-' + unit).click();
-  await page.locator(`#btn-lo-l-${unit}-${id}`).click();
+async function takeLoot(page: Page, unit: string, id: LootItemId, touch: boolean): Promise<void> {
+  await showCard(page, unit, touch);
+  for (const sel of ['#btn-lo-loot-' + unit, `#btn-lo-l-${unit}-${id}`]) {
+    const b = page.locator(sel);
+    await (touch ? b.tap() : b.click());
+  }
 }
 
 // Видима клітинка в межах дальності, куди можна дивитись з бійця (вільна й прохідна — для «Стрибка»)
@@ -321,9 +337,9 @@ for (const input of ['миша', 'клавіші', 'палець'] as const sati
       };
       const squad = chosenSquad(deserializeParty(save).roster, 3).map((u) => u.id);
       const [a, b, c] = squad as [string, string, string];
-      await takeLoot(page, a, 'web');
-      await takeLoot(page, b, 'blink');
-      await takeLoot(page, c, 'fuse');
+      await takeLoot(page, a, 'web', input === 'палець');
+      await takeLoot(page, b, 'blink', input === 'палець');
+      await takeLoot(page, c, 'fuse', input === 'палець');
       await press('#btn-deploy');
       await expect(page.locator('#battle-panel')).toBeVisible();
 
@@ -354,15 +370,17 @@ for (const input of ['миша', 'клавіші', 'палець'] as const sati
 
       // «Тенета»: сітка тапом-тапом; раз за бій
       await press(card(a));
+      const center = findCell(s, unit(a), 3, 6, true);
+      expect(await colorHits(page, center, OWN_WEB, 45), 'до кидка сітки немає').toBeLessThan(10);
       await arm('web', 't');
       await expect(page.locator('#binfo')).toContainText('Тенета: тапніть клітинку центру (≤6');
-      const center = findCell(s, unit(a), 3, 6, true);
       await tap(center);
       await expect(page.locator('#binfo')).toContainText('Повторний тап у цю клітинку — кидок (4 AP)');
       await tap(center);
       throwWeb(s, a, center);
       await expect(page.locator('#binfo')).toHaveText(`${unit(a).name}: «Тенета» кинуто. AP ${unit(a).ap}/${unit(a).maxAp}.`);
       await expect(page.locator('#log')).toContainText('⌗ ' + unit(a).name + ' кидає тенета');
+      await expect.poll(() => colorHits(page, center, OWN_WEB, 45), { message: 'сітка на полі' }).toBeGreaterThan(20);
       await press('#btn-tactics');
       await expect(page.locator('#btn-web'), '«Тенета» — раз за бій').toBeDisabled();
       await press('#btn-tactics');
@@ -478,7 +496,7 @@ test.describe('п75.7: пасивні вироби', () => {
     await expect(page.locator('#log')).toContainText('◌ ' + cloak.name + ': «Плащ тіні» знято — вороги бачать бійця');
     await expect.poll(() => colorHits(page, b, CLOAK), { message: 'пунктиру немає' }).toBeLessThan(10);
 
-    // «Отрута рою»: лише постріл — ворог іде назустріч, перший влучний постріл несе «+3»
+    // «Отрута рою»: ворог іде назустріч, перший влучний постріл несе «+3» (що граната її не несе — loot.test.ts)
     await page.locator('#btn-end').click();
     await page.keyboard.press('Space');
     await expect(page.locator('#bturn')).toHaveClass('done', { timeout: 30_000 });
@@ -511,6 +529,10 @@ const WINDOWS = [
   { width: 834, height: 1194, touch: true, mobile: false },
   { width: 1366, height: 768, touch: false, mobile: false },
 ] as const;
+
+// Прокрутка карток перед вильотом із відкритим списком шести виробів, px: межа з невеликим запасом на шрифти
+// (виміряно 151, 20, 155, 18; Issue #1249); на решті вікон прокрутки немає
+const LIST_SCROLL: Record<number, number> = { 320: 170, 375: 40, 568: 170, 956: 36 };
 
 function crowdedParty(): { save: string; probe: string } {
   const p = createParty(ACTION_SEED, 'норма');
@@ -581,11 +603,14 @@ for (const win of WINDOWS) {
           doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         }));
         expect(goal.hidden, `${label}: усі значки намальовані`).toBe(0);
-        // Issue #1246: на 320 × 568 і на 568 × 320 німецькою всі 11 значків стають у три ряди; виправлять — лишити 2
+        // Issue #1246: на 320 × 568 і на 568 × 320 німецькою всі 11 значків стають у три ряди; виправлять — лишити лише ≤ 2
         const narrow = win.width === 320 || (win.width === 568 && lang === 'de');
-        expect(goal.rows, `${label}: трофеї — ряди значків`).toBeLessThanOrEqual(narrow ? 3 : 2);
+        if (narrow) expect(goal.rows, `${label}: трофеї — три ряди (Issue #1246)`).toBe(3);
+        else expect(goal.rows, `${label}: трофеї — ряди значків`).toBeLessThanOrEqual(2);
         expect(goal.right, `${label}: значки у вікні`).toBeLessThanOrEqual(goal.vw);
         expect(Math.max(goal.over, goal.doc), `${label}: «Мета» без прокрутки вбік`).toBeLessThanOrEqual(0);
+        for (const sel of ['#goal-panel', '#campaign-goal'])
+          expect(await page.locator(sel).evaluate((e) => e.scrollHeight - e.clientHeight), `${label}: ${sel} без прокрутки`).toBe(0);
 
         await openLootTab(page);
         const card = page.locator('#bv-card');
@@ -604,7 +629,10 @@ for (const win of WINDOWS) {
         await expect(page.locator('.lo-loot-row'), `${label}: усі вироби складу`).toHaveCount(6);
         const list = await fits(page, '#loadout-dialog');
         expect([list.x, list.doc, list.out], `${label}: список виробів перед вильотом`).toEqual([0, 0, 0]);
+        const scroll = await page.locator('.lo-cards').evaluate((e) => e.scrollHeight - e.clientHeight);
+        expect(scroll, `${label}: прокрутка карток зі списком виробів`).toBeLessThanOrEqual(LIST_SCROLL[win.width] ?? 0);
         if (win.touch) {
+          expect(list.small, `${label}: кнопки вікна — цілі 44 px`).toEqual([]);
           const rows = await page.locator('.lo-loot-row').evaluateAll((r) => r.map((x) => x.getBoundingClientRect().height));
           expect(Math.min(...rows), `${label}: рядок виробу — ціль 44 px`).toBeGreaterThanOrEqual(44);
         }
@@ -613,33 +641,25 @@ for (const win of WINDOWS) {
         await page.locator('#btn-deploy').click();
         await expect(page.locator('#battle-panel')).toBeVisible();
         await page.locator(`#bsquad .sq-card[data-unit="${chosenSquad(deserializeParty(save).roster, 3)[0]!.id}"]`).click();
+        const pageHeight = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight);
+        const before = await pageHeight();
         await page.locator('#btn-tactics').click();
         await expect(page.locator('#btactics button:visible'), `${label}: дві дії картки й два вироби`).toHaveCount(4);
         const tactics = await page.locator('#btactics').evaluate((t) => {
           const r = t.getBoundingClientRect();
-          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: innerWidth, vh: innerHeight };
+          return { left: r.left, right: r.right };
         });
         expect(tactics.left, `${label}: «Тактика» — лівий край`).toBeGreaterThanOrEqual(0);
         expect(tactics.right, `${label}: «Тактика» — правий край`).toBeLessThanOrEqual(win.width);
-        // у низькому альбомі (568 × 320) вся панель дій — 36 px заввишки, так і до фази (Issue #1247): кнопки картки — як плитки
-        const sizes = await page.evaluate(() => {
-          const box = (q: string): DOMRect[] => [...document.querySelectorAll(q)].map((b) => b.getBoundingClientRect());
-          return {
-            tile: Math.min(
-              ...box('#btoolbar > button')
-                .filter((r) => r.height > 0)
-                .map((r) => r.height)
-            ),
-            card: box('#btactics button')
-              .filter((r) => r.height > 0)
-              .map((r) => ({ width: r.width, height: r.height })),
-          };
-        });
-        for (const r of sizes.card) {
+        expect(await pageHeight(), `${label}: «Тактика» не подовжує сторінку`).toBe(before);
+        // Issue #1247: у низькому альбомі (568 × 320) вся панель дій — 36 px заввишки, так і до фази
+        const min = win.height === 320 ? 36 : 44;
+        const buttons = await page
+          .locator('#btactics button:visible')
+          .evaluateAll((b) => b.map((x) => x.getBoundingClientRect()).map((r) => ({ width: r.width, height: r.height })));
+        for (const r of buttons) {
           expect(r.width, `${label}: кнопка картки «Тактика» — ширина`).toBeGreaterThanOrEqual(44);
-          expect(r.height, `${label}: кнопка картки «Тактика» — не нижча за плитку панелі`).toBeGreaterThanOrEqual(
-            Math.min(44, sizes.tile)
-          );
+          expect(r.height, `${label}: кнопка картки «Тактика» — висота`).toBeGreaterThanOrEqual(min);
         }
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/tactics-${win.width}x${win.height}-${lang}.png` });
       }
@@ -650,7 +670,7 @@ for (const win of WINDOWS) {
 
 // ---------- Сейви, записані до фази ----------
 
-// v1.8.0 — файл фази 73; v1.11.0 записано `serializeParty` коду тегу v1.11.0 (сід 42, «норма»): трофеї чотирьох типів і
+// v1.8.0 — файл фази 73 без трофеїв і спорядження: доводить лише, що вантажиться. v1.11.0 записано `serializeParty` коду тегу v1.11.0 (сід 42, «норма»): трофеї чотирьох типів і
 // «чемпіон», гель, броня, дробовик із прицілом, граната, стимулятор. Не перезаписувати новим кодом.
 interface Old {
   state: Stored;
