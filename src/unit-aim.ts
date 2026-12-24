@@ -2,10 +2,13 @@
 // Кадри — assets/units-aim.webp: їх робить `scripts/assets/convert_aim_t704.py` з чинних кадрів атласа (нових малюнків
 // немає). Кадр 128 × 128 — кадр атласа 96 і поле 16 довкола: ствол виходить за клітинку атласа. Стовпці 0–8 — «постріл»
 // (крок + 4), 9–17 — «наготові» (стоїть, зброя дивиться на ціль; без спалаху). Лише відображення — ядро про кут не знає.
+// Т.709 (ADR-0349): рівно вгору й рівно вниз (кроки 4 і −4) — малюнок зі спини чи обличчям, assets/units-poses.webp:
+// `scripts/assets/convert_poses_t709.py`, той самий кадр і порядок рядів, стовпці — спина й обличчя: «наготові», «постріл».
 
 import type { Vec2 } from './core/combat';
 import type { MuzzleKey } from './render-units';
 import unitAimUrl from '../assets/units-aim.webp';
+import unitPosesUrl from '../assets/units-poses.webp';
 
 /** Кут до цілі кроками по 22,5°: 0 — убік, 4 — рівно вгору, −4 — рівно вниз (бік дає дзеркало кадру). */
 export type AimStep = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
@@ -19,18 +22,21 @@ export const AIM_FRAME = 128;
 export const AIM_PAD = 16;
 const FIRE_COLS = 9;
 
-/** Ряд аркуша; `ready` — є пози «наготові»; `muzzle` — дуло кадрів «постріл» від −4 до 4 у просторі кадру атласа 96, натив. */
+/** Ряд аркушів; `ready` — є довернуті пози «наготові»; `muzzle` — дуло кадрів «постріл» від −4 до 4 у просторі кадру
+ *  атласа 96, натив; `poses` — є малюнки зі спини й обличчям, їхні дула (без поля — довернуті кадри на всіх кроках). */
 interface AimRow {
   row: number;
   ready: boolean;
   muzzle: readonly (readonly [number, number])[];
+  poses?: { back: readonly [number, number]; front: readonly [number, number] };
 }
-// Числа — зі звіту `scripts/assets/aim-t704-report.json` (гейт — render.aim.test.ts). Матка жалить хвостом, Вартовий і
-// Аватар б'ють променем з грудей: зброї в руках немає, тож стоять вони, як стояли. Гончак і підривник б'ють упритул.
+// Числа — зі звітів `aim-t704-report.json` і `poses-t709-report.json` у `scripts/assets/` (гейт — render.aim.test.ts).
+// Матка жалить хвостом, Вартовий і Аватар б'ють променем з грудей: зброї в руках немає, тож стоять вони, як стояли.
+// Гончак і підривник б'ють упритул.
 // prettier-ignore
 export const AIM_ROWS: Readonly<Partial<Record<MuzzleKey, AimRow>>> = {
-  player: { row: 0, ready: true, muzzle: [[58, 88], [67, 86], [75, 81], [82, 57], [78, 45], [69, 36], [76, 26], [62, 19], [56, 18]] },
-  alien: { row: 1, ready: true, muzzle: [[53, 93], [46, 90], [38, 84], [2, 67], [4, 49], [12, 33], [17, 12], [36, 4], [45, 3]] },
+  player: { row: 0, ready: true, muzzle: [[58, 88], [67, 86], [75, 81], [82, 57], [78, 45], [69, 36], [76, 26], [62, 19], [56, 18]], poses: { back: [58, 27], front: [57, 70] } },
+  alien: { row: 1, ready: true, muzzle: [[53, 93], [46, 90], [38, 84], [2, 67], [4, 49], [12, 33], [17, 12], [36, 4], [45, 3]], poses: { back: [49, 17], front: [54, 82] } },
   golem: { row: 2, ready: true, muzzle: [[26, 85], [26, 85], [26, 85], [9, 67], [10, 52], [17, 38], [18, 24], [31, 17], [40, 14]] },
   eye: { row: 3, ready: true, muzzle: [[44, 94], [38, 92], [31, 88], [25, 72], [26, 64], [30, 56], [32, 53], [40, 48], [44, 47]] },
   swarm: { row: 4, ready: false, muzzle: [[47, 90], [45, 90], [42, 88], [44, 93], [40, 91], [37, 87], [37, 81], [38, 77], [40, 75]] },
@@ -45,25 +51,35 @@ export const AIM_ROWS: Readonly<Partial<Record<MuzzleKey, AimRow>>> = {
 };
 
 let aimImg: CanvasImageSource | null = null;
-/** Ліниве завантаження аркуша — патерн initUnitAtlas; без аркуша — кадри атласа «угору» / «униз», як до Т.704. */
+let posesImg: CanvasImageSource | null = null;
+/** Ліниве завантаження аркушів — патерн initUnitAtlas; без аркуша довернутих поз — кадри атласа «угору» / «униз», як до
+ *  Т.704; без аркуша спини й обличчя — довернуті, як до Т.709. */
 export function initUnitAim(load: (url: string, onLoad: (img: CanvasImageSource) => void) => void): void {
   aimImg = null;
+  posesImg = null;
   load(unitAimUrl, (img) => {
     aimImg = img;
   });
+  load(unitPosesUrl, (img) => {
+    posesImg = img;
+  });
 }
 
-/** Довернута поза кроку: звідки малювати й де дуло. Немає — ціль збоку, вигляд без такої пози чи аркуш ще вантажиться. */
+/** Поза кроку — спина, обличчя чи довернутий бік: звідки малювати й де дуло. Немає — ціль збоку, вигляд без такої пози
+ *  чи аркуш ще вантажиться. */
 export function aimPose(
   key: MuzzleKey,
   step: AimStep | undefined,
   fire: boolean
 ): { img: CanvasImageSource; sx: number; sy: number; muzzle: readonly [number, number] } | undefined {
   const r = AIM_ROWS[key];
-  if (aimImg === null || r === undefined || step === undefined || step === 0 || (!fire && !r.ready)) return undefined;
+  if (r === undefined || step === undefined || step === 0) return undefined;
+  if (posesImg !== null && r.poses !== undefined && Math.abs(step) === 4) {
+    // ADR-0349 п. 4: ця поза є й у тих, хто на інших кроках стоїть боком (`ready` на неї не впливає)
+    const [col, muzzle] = step > 0 ? [0, r.poses.back] : [2, r.poses.front];
+    return { img: posesImg, sx: (fire ? col + 1 : col) * AIM_FRAME, sy: r.row * AIM_FRAME, muzzle };
+  }
+  if (aimImg === null || (!fire && !r.ready)) return undefined;
   const i = step + 4;
   return { img: aimImg, sx: (fire ? i : i + FIRE_COLS) * AIM_FRAME, sy: r.row * AIM_FRAME, muzzle: r.muzzle[i] };
 }
-
-/** Чи тримає вигляд зброю піднятою стоячи (плашка HP тоді не має її накривати). */
-export const hasReadyPose = (key: MuzzleKey): boolean => aimImg !== null && AIM_ROWS[key]?.ready === true;

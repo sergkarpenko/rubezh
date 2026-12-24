@@ -1494,7 +1494,9 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const atlas = { width: 672, height: 1632, toString: () => 'ATLAS' } as unknown as CanvasImageSource;
     beforeEach(() => {
       initUnitAtlas((_u, onLoad) => onLoad(atlas));
-      initUnitAim((_u, onLoad) => onLoad(sheet));
+      initUnitAim((url, onLoad) => {
+        if (!url.includes('units-poses')) onLoad(sheet); // спина й обличчя (Т.709) — тест нижче
+      });
     });
     afterEach(() => {
       initUnitAtlas(() => undefined);
@@ -1543,6 +1545,23 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(cols(f)).toEqual([]);
       a1.pos = at(5, 4);
       expect(cols(f)).toEqual([]);
+    });
+    it('Т.709 (ADR-0349): ворог рівно над бійцем — боєць спиною, ворог обличчям; бік — той, яким стояли', () => {
+      const poses = { toString: () => 'POSES' } as unknown as CanvasImageSource;
+      initUnitAim((url, onLoad) => onLoad(url.includes('units-poses') ? poses : sheet));
+      const { f, g } = field([soldier(5, 8), demon('a1', 5, 4)]);
+      const drawn = (): string[] =>
+        withRecCtx(() => f.battle.renderBattle())
+          .filter((o) => /^(drawImage\((AIM|POSES),|scale\(-1,1\))/.test(o))
+          .map((o) => o.split(',').slice(0, 3).join(','));
+      const back = `drawImage(POSES,0,0`;
+      const front = `drawImage(POSES,${2 * AIM_FRAME},${AIM_FRAME}`;
+      expect(drawn().sort()).toEqual([back, front].sort());
+      const a1 = g.units.find((u) => u.id === 'a1')!;
+      a1.pos = at(2, 4); // ліворуч угорі: обидва повертаються — довернуті бічні кадри
+      expect(drawn().filter((o) => o.startsWith('drawImage(POSES'))).toEqual([]);
+      a1.pos = at(5, 4);
+      expect(drawn().sort()).toEqual([back, front, 'scale(-1,1)', 'scale(-1,1)'].sort());
     });
     it('вибраний боєць цілить у клітинку прицілювання; у свою ж клітинку — далі стежить за ворогом', () => {
       const { f } = field([soldier(5, 8), demon('a1', 8, 5)]);

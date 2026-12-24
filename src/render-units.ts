@@ -37,7 +37,7 @@ import turretLagoonUrl from '../assets/turret-lagoon.png';
 import turretGardenUrl from '../assets/turret-garden.png';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
-import { AIM_FRAME, AIM_PAD, aimPose, hasReadyPose, type AimStep } from './unit-aim';
+import { AIM_FRAME, AIM_PAD, aimPose, type AimStep } from './unit-aim';
 import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
 
 // --- П14.2/П14.3 (ADR-0072): атлас спрайтів юнітів бою — згенеровані кадри ---
@@ -369,7 +369,8 @@ export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: num
 // Т.132: віддача (recoil) — зсув назад від погляду; дихання (breath) — лише в позі «стій».
 function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: number, img: CanvasImageSource): void {
   const pose = unitPose(u);
-  // Т.704 (ADR-0347): поза, довернута до цілі, — у пострілі й стоячи; фігури місій (figure) у цьому ж атласі не цілять
+  // Т.704 (ADR-0347): поза, довернута до цілі, — у пострілі й стоячи; рівно вгору й униз — спина й обличчя (Т.709,
+  // ADR-0349); фігури місій (figure) у цьому ж атласі не цілять
   const step = u.figure === undefined && hasAimFrames(u.side, u.kind) ? u.aim : undefined;
   const fire = pose === 'fire';
   const posed = fire || pose === 'idle' ? aimPose(muzzleKey(u.side, u.kind), step, fire) : undefined;
@@ -552,7 +553,9 @@ function hpBarColor(hp: number, maxHp: number): string {
 // Т.704: зброю піднято праворуч угору — там, де число HP (ствол турелі довгий — уже з першого кроку)
 const raisedRight = (u: UnitSpriteView): boolean =>
   u.figure === undefined &&
-  (u.turret === true ? u.hp > 0 && (u.aim ?? 0) >= 1 : (u.aim ?? 0) >= 2 && hasReadyPose(muzzleKey(u.side, u.kind))) &&
+  (u.turret === true
+    ? u.hp > 0 && (u.aim ?? 0) >= 1
+    : (u.aim ?? 0) >= 2 && aimPose(muzzleKey(u.side, u.kind), u.aim, false) !== undefined) &&
   facingSign(u.side, u.flip === true) === 1;
 
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
