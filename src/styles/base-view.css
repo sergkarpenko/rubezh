@@ -972,10 +972,10 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
   margin: -5px 0 -4px;
 }
 @media (max-width: 359px) {
-  #base-view .rc-detail:has(.loot-flask) .rc-big {
+  #base-view .rc-detail:has(.itm-icon[data-loot]) .rc-big {
     display: none;
   }
-  #base-view .rc-detail:has(.loot-flask) .sci-eff {
+  #base-view .rc-detail:has(.itm-icon[data-loot]) .sci-eff {
     margin: 1px 0;
   }
 }
