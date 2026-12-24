@@ -2636,6 +2636,19 @@ describe('п23.6: місія інциденту — запуск і заверш
     expect(battleDemons(st).length).toBe(f.ui.mission!.briefing.aliens);
   });
 
+  it('п30.4 (ADR-0249, #1235): нагорода «Трофеї ×2» подвоює трофеї бою інциденту, інша нагорода — ні', () => {
+    const won = (reward: 'премія' | 'трофеї'): number => {
+      const f = withIncident('якір');
+      f.battle.launchIncident('incident1', reward);
+      for (const u of f.ui.mission!.state.units) if (u.side === 'alien') u.alive = false;
+      f.battle.finish('перемога');
+      return Object.values(f.party.research.trophies).reduce((sum, n) => sum + (n ?? 0), 0);
+    };
+    const plain = won('премія');
+    expect(plain).toBeGreaterThan(0);
+    expect(won('трофеї')).toBe(2 * plain);
+  });
+
   it("п70.3 (Т.668): «Ретранслятор» — плашка «Зв'язок N / 3» у стрічці бою; в іншому бою її немає", () => {
     const f = withIncident('ретранслятор');
     f.battle.launchIncident('incident1');
