@@ -38,6 +38,10 @@ import {
   makeJetAnim,
   makeMoveAnim,
   makeShellAnim,
+  makeSmokeAnim,
+  makeThrowAnim,
+  type Anim,
+  THROW_MS,
   makeTracerAnim,
   makeWebAnim,
   shakeCoverScale,
@@ -1828,6 +1832,101 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
       });
     });
+    // Т.715 (ADR-0351): кидок гранати чи шашки — той самий аркуш, ряди 1 («замах») і 2 («кинув»)
+    describe('Т.715: боєць кидає гранату', () => {
+      const own = { toString: () => 'OWN' } as unknown as CanvasImageSource;
+      beforeEach(() => initUnitAim((url, onLoad) => onLoad(url.includes('operative-poses') ? own : sheet)));
+      const draw = (f: Fixture): string[] => withRecCtx(() => f.battle.renderBattle());
+      // кадри аркуша оперативника на полі: «ряд:стовпець»
+      const kadr = (f: Fixture): string[] =>
+        draw(f)
+          .map((o) => /^drawImage\(OWN,(\d+),(\d+),/.exec(o))
+          .filter((m) => m !== null)
+          .map((m) => `${Number(m![2]) / AIM_FRAME}:${Number(m![1]) / AIM_FRAME}`);
+      const toss = (f: Fixture, to: { x: number; y: number }, now: number, ...rest: Anim[]): void => {
+        const a = makeThrowAnim('s1', at(5, 8), to);
+        a.start = 0;
+        (f.deps.anim as { now: number }).now = now;
+        f.deps.anim.active = () => a;
+        f.deps.anim.queued = () => [a, ...rest];
+      };
+      const quiet = (f: Fixture, now: number): void => {
+        (f.deps.anim as { now: number }).now = now;
+        f.deps.anim.active = () => null;
+        f.deps.anim.queued = () => [];
+      };
+
+      it('замах, далі «кинув» — і ще мить після політу; кут — за клітинкою кидка, а не за ворогом', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        for (const [to, col] of [
+          [at(9, 8), 0],
+          [at(8, 5), 0], // діагональ — боком
+          [at(6, 5), 1],
+          [at(5, 3), 1],
+          [at(7, 12), 2],
+        ] as const) {
+          toss(f, to, 100);
+          expect(kadr(f), `замах у ${to.x},${to.y}`).toEqual([`1:${col}`]);
+          toss(f, to, 300);
+          expect(kadr(f), `політ у ${to.x},${to.y}`).toEqual([`2:${col}`]);
+          quiet(f, THROW_MS + 390);
+          expect(kadr(f), `тримає ${to.x},${to.y}`).toEqual([`2:${col}`]);
+          quiet(f, THROW_MS + 410);
+          expect(kadr(f), `після ${to.x},${to.y}`).toEqual([]);
+        }
+      });
+      it('кидає ліворуч — дзеркально, хоч ворог праворуч; товариш поруч стоїть, як стояв', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(5, 12), id: 's2' }]);
+        const mirrored = (): number => draw(f).filter((o) => o === 'scale(-1,1)').length;
+        const before = mirrored();
+        toss(f, at(2, 8), 100);
+        expect(mirrored()).toBe(before + 1);
+        expect(kadr(f)).toEqual(['1:0']);
+      });
+      it('вибраний і зведений знову, доки граната летить, — кадр кидка не губиться', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        f.ui.selectedId = 's1';
+        f.ui.tapCell = at(5, 9);
+        toss(f, at(6, 5), 300);
+        expect(kadr(f)).toEqual(['2:1']); // кут — кидка, а не клітинки тапу
+      });
+      it('кинув собі під ноги й загинув — кидок видно; далі чекає смерті, як стояв', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(19, 8), id: 's2' }]);
+        const me = g.units[0]!;
+        Object.assign(me, { alive: false, hp: 0 });
+        toss(f, at(5, 7), 100, makeDeathAnim(me));
+        expect(kadr(f)).toEqual(['1:1']);
+        toss(f, at(5, 7), 300, makeDeathAnim(me));
+        expect(kadr(f)).toEqual(['2:1']);
+      });
+      it('в укритті сидить; щоб прицілитись гранатою чи шашкою, встає', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        g.map = { width: 20, height: 20, blocked: new Set<string>(), low: new Set(['6,8']) };
+        g.cover = true;
+        f.ui.selectedId = 's1';
+        expect(kadr(f)).toEqual(['0:0']);
+        for (const mode of ['grenade', 'smoke'] as const) {
+          f.ui.itemMode = mode;
+          expect(kadr(f), mode).toEqual([]);
+        }
+        f.ui.itemMode = 'medkit';
+        expect(kadr(f)).toEqual(['0:0']);
+        f.ui.itemMode = null;
+        toss(f, at(9, 8), 100);
+        expect(kadr(f)).toEqual(['1:0']); // кидає — теж не сидить
+      });
+      it('хмари шашки немає, доки граната летить', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        const cells = [at(9, 8)];
+        const puffs = (): number => draw(f).filter((o) => o.startsWith('arc(')).length;
+        const clear = puffs();
+        g.smoke = [{ cells, left: 3, side: 'player' }];
+        const cloud = puffs();
+        expect(cloud).toBeGreaterThan(clear);
+        toss(f, at(9, 8), 100, makeSmokeAnim(cells));
+        expect(puffs()).toBe(clear);
+      });
+    });
     it('цивільний, доки не ходив, до ворога не повертається', () => {
       const { f, g } = field([soldier(5, 8), demon('a1', 8, 5)]);
       const mirrored = (): number => withRecCtx(() => f.battle.renderBattle()).filter((o) => o === 'scale(-1,1)').length;
@@ -2721,6 +2820,17 @@ describe('Т.703: бій на весь екран', () => {
     const { left, top, width, height } = openField(document.getElementById('battle') as HTMLCanvasElement, f.ui.limits);
     const [x, y] = [17.5 * BCELL * s - ox - left, 17.5 * BCELL * s - oy - top]; // ціль — у вільному місці між панелями
     expect(Math.min(x, y, width - x, height - y)).toBeGreaterThan(0);
+  });
+
+  it('Т.715: «Авто», кидок гранати — вид спершу їде до кидача, а не до цілі', () => {
+    const { f } = full({ autoBusy: () => true });
+    const at = f.ui.view;
+    f.deps.anim.active = () => makeThrowAnim('s1', { x: 2, y: 2 }, { x: 2, y: 17 });
+    f.battle.renderBattle();
+    expect(f.ui.view).toEqual(at); // кидач уже в полі зору
+    f.deps.anim.active = () => makeThrowAnim('s1', { x: 2, y: 17 }, { x: 2, y: 2 });
+    f.battle.renderBattle();
+    expect(f.ui.view.oy).toBeGreaterThan(at.oy);
   });
 
   it('посунув гравець — до кінця ходу вид стоїть, з наступного — знову їде; «Усе поле» — стоїть', () => {

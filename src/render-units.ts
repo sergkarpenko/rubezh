@@ -37,7 +37,7 @@ import turretLagoonUrl from '../assets/turret-lagoon.png';
 import turretGardenUrl from '../assets/turret-garden.png';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
-import { AIM_FRAME, AIM_PAD, aimPose, crouchPose, type AimStep } from './unit-aim';
+import { AIM_FRAME, AIM_PAD, aimPose, crouchPose, throwPose, tossSide, type AimStep, type Toss } from './unit-aim';
 import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
 
 // --- П14.2/П14.3 (ADR-0072): атлас спрайтів юнітів бою — згенеровані кадри ---
@@ -225,6 +225,7 @@ export interface UnitSpriteView extends UnitSprite {
   pose?: 'fire' | 'death';
   aim?: AimStep; // п21.6, Т.704 (ADR-0347): кут до цілі — у пострілі й стоячи (вигляд без таких поз — бічний кадр)
   crouch?: boolean; // Т.714 (ADR-0350): оперативник в укритті — навприсядки; лише стоячи, у пострілі й ході — чинні кадри
+  toss?: Toss; // Т.715 (ADR-0351): оперативник кидає гранату чи шашку — замах, «кинув»; важить більше за crouch
   step?: 1 | 2;
   flip?: boolean;
   maxHp: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -362,8 +363,12 @@ export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: num
   ctx.restore();
 }
 
-// Т.714: кадри навприсядки намальовано лише для оперативника
-const crouched = (u: UnitSpriteView): boolean => u.crouch === true && u.side === 'player' && u.figure === undefined;
+// Т.714, Т.715: кадри навприсядки й кидка намальовано лише для оперативника
+const operative = (u: UnitSpriteView): boolean => u.side === 'player' && u.figure === undefined;
+function operativePose(u: UnitSpriteView): ReturnType<typeof crouchPose> {
+  if (!operative(u)) return undefined;
+  return u.toss !== undefined ? throwPose(u.toss, u.aim) : u.crouch === true ? crouchPose(u.aim) : undefined;
+}
 
 // Кадр з атласа: 96 × 96 → UNIT_DRAW × UNIT_DRAW (Т.132, ADR-0121), ноги на UNIT_FEET_DY
 // нижче центру; згладжування увімкнене — масштаб 68/96 не цілий, без нього пікселі рвуться.
@@ -377,8 +382,8 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
   // ADR-0349); фігури місій (figure) у цьому ж атласі не цілять
   const step = u.figure === undefined && hasAimFrames(u.side, u.kind) ? u.aim : undefined;
   const fire = pose === 'fire';
-  const low = pose === 'idle' && crouched(u) ? crouchPose(step) : undefined;
-  const posed = low ?? (fire || pose === 'idle' ? aimPose(muzzleKey(u.side, u.kind), step, fire) : undefined);
+  const own = pose === 'idle' ? operativePose(u) : undefined;
+  const posed = own ?? (fire || pose === 'idle' ? aimPose(muzzleKey(u.side, u.kind), step, fire) : undefined);
   const aim = fire && posed === undefined ? atlasAim(step) : undefined;
   const col = aim !== undefined ? ATLAS_AIM_COL[aim] : pose === 'walk' && u.step === 2 ? ATLAS_WALK2_COL : ATLAS_POSE_COL[pose];
   const k = UNIT_DRAW / ATLAS_FRAME;
@@ -560,10 +565,16 @@ const raisedRight = (u: UnitSpriteView): boolean =>
   u.figure === undefined &&
   (u.turret === true
     ? u.hp > 0 && (u.aim ?? 0) >= 1
-    : crouched(u) && crouchPose(u.aim) !== undefined
+    : operativePose(u) !== undefined
       ? Math.abs(u.aim ?? 0) === 4 // Т.714: навприсядки ствол сягає плашки лише зі спини й обличчям
       : (u.aim ?? 0) >= 2 && aimPose(muzzleKey(u.side, u.kind), u.aim, false) !== undefined) &&
   facingSign(u.side, u.flip === true) === 1;
+
+// Т.715: де плашка HP — у кидку навпроти руки: замахом боком рука з гранатою позаду, в решті кадрів — попереду чи праворуч
+const badgeLeft = (u: UnitSpriteView): boolean =>
+  u.toss !== undefined && operativePose(u) !== undefined
+    ? (facingSign(u.side, u.flip === true) === 1) !== (u.toss === 'windup' && tossSide(u.aim) === 'side')
+    : raisedRight(u);
 
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   // смуга HP під ногами: темна підкладка з 1 px облямівкою + заповнення за часткою
@@ -581,7 +592,7 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const w = text.length * 6 + 3;
   // Т.704: зброю піднято праворуч — плашка ліворуч, під знаком дозору чи наміру; два наміри — там місця немає
   const marks = Math.max(u.intent?.length ?? 0, u.overwatch ? 1 : 0);
-  const left = raisedRight(u) && marks < 2;
+  const left = badgeLeft(u) && marks < 2;
   const px = left ? u.cx - 23 : u.cx + 24 - w - 1;
   const py = u.cy - 23 + (left ? marks * INTENT_STEP : 0);
   ctx.fillStyle = HP_PLATE_BG;

@@ -323,6 +323,10 @@ export const BOOM_MS = 430; // вибух гранати: спалах-кіль�
 export const DNUM_MS = 350; // плаваюче число пошкодження/зцілення над ціллю
 // п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 — кодом
 export const SHELL_MS = 380; // снаряд «Грому»: дуга від стрільця до епіцентру (далі — вибух гранати)
+// Т.715 (ADR-0351; рішення власника «Замах, політ, вибух»): кидок гранати чи шашки — замах, політ дугою, далі вибух чи хмара
+const THROW_WINDUP_MS = 200;
+const THROW_FLY_MS = 300;
+export const THROW_MS = THROW_WINDUP_MS + THROW_FLY_MS;
 export const JET_MS = 560; // струмінь пари «Гейзера»: клуби біжать клітинками струменя і розсіюються
 export const SMOKE_MS = 620; // шашка: хмара наростає на своїх клітинках (далі — статична хмара зі стану)
 export const JAM_MS = 560; // глушник: хвиля перешкод до радіуса глушника й іскри на заглушених
@@ -534,6 +538,7 @@ export type Anim = (
   | GeoTrailAnim
   | RoleAnim
   | ShellAnim
+  | ThrowAnim // Т.715 (ADR-0351)
   | JetAnim
   | SmokeAnim
   | JamAnim
@@ -592,6 +597,15 @@ export interface ShellAnim extends CalmFlag {
   dur: number;
   start: number | null;
 }
+// Т.715 (ADR-0351): боєць кидає гранату чи «Димову шашку»; unitId — кого малювати кадром кидка (кидач міг і загинути)
+export interface ThrowAnim extends CalmFlag {
+  kind: 'throw';
+  unitId: string;
+  from: Vec2;
+  to: Vec2;
+  dur: number;
+  start: number | null;
+}
 export interface JetAnim extends CalmFlag, HpFxFlag {
   kind: 'jet';
   from: Vec2;
@@ -632,6 +646,14 @@ export function makeVoiceAnim(at: Vec2, targets: readonly Vec2[]): VoiceAnim {
 export function makeShellAnim(from: Vec2, to: Vec2): ShellAnim {
   return { kind: 'shell', from: { ...from }, to: { ...to }, dur: SHELL_MS, start: null };
 }
+export function makeThrowAnim(unitId: string, from: Vec2, to: Vec2): ThrowAnim {
+  return { kind: 'throw', unitId, from: { ...from }, to: { ...to }, dur: THROW_MS, start: null };
+}
+// Т.715: частка польоту 0..1 за прогресом кадру кидка; undefined — ще замах, граната в руці
+export function throwFlight(t: number): number | undefined {
+  const windup = THROW_WINDUP_MS / THROW_MS;
+  return t < windup ? undefined : (t - windup) / (1 - windup);
+}
 export function makeJetAnim(from: Vec2, cells: readonly Vec2[]): JetAnim {
   return { kind: 'jet', from: { ...from }, cells: cells.map((c) => ({ ...c })), dur: JET_MS, start: null };
 }
@@ -670,6 +692,13 @@ export function shownWebs(webs: readonly { by: string; cells: readonly Vec2[] }[
   const casting = new Set(queue.flatMap((a) => (a.kind === 'web' && a.phase === 'cast' ? [a.by] : [])));
   const ending = queue.flatMap((a, i) => (i > 0 && a.kind === 'web' && a.phase === 'end' ? [a.cells] : []));
   return [...webs.filter((w) => !casting.has(w.by)).map((w) => w.cells), ...ending];
+}
+
+// Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
+export function shownSmoke<T extends { cells: readonly Vec2[] }>(clouds: readonly T[], queue: readonly Anim[]): T[] {
+  const key = (cells: readonly Vec2[]): string => cells.map((c) => c.x + ',' + c.y).join(' ');
+  const coming = new Set(queue.flatMap((a, i) => (i > 0 && a.kind === 'smoke' ? [key(a.cells)] : [])));
+  return clouds.filter((c) => !coming.has(key(c.cells)));
 }
 
 // п70.3 (ADR-0333 п. 14): зона «Ретранслятора» спалахує — рахунок зв'язку зріс чи (lost) зірвано
@@ -1419,6 +1448,11 @@ export function animsFromEvents(
     const u = byId.get(unitId);
     return u === undefined ? { x: 0, y: 0 } : posAt(u, at);
   };
+  // Т.715 (ADR-0351): кадр кидка перед вибухом гранати чи хмарою шашки — лише в бійця загону
+  const tossed = (unitId: string, at: number, to: Vec2): void => {
+    const u = byId.get(unitId);
+    if (u?.side === 'player') anims.push(makeThrowAnim(u.id, posAt(u, at), to));
+  };
   // п17.5: тип стрільця — у трасер (ряд атласа і якір дула); удар гончака (зброя лише впритул) —
   // `melee`: риски кігтів на цілі замість кулі (рішення власника «А. Удар без трасера»).
   const typed = (a: TracerAnim, shooter: Unit): TracerAnim => {
@@ -1443,7 +1477,8 @@ export function animsFromEvents(
   // з попереднім кадром; «Щит», «Оберіг», щит боса й смерть без кадру — з наступним (ядро пише їх раніше за причину)
   const sfxAt = new Map<number, number>(); // подія → кадр, заданий гілкою (смерть і її постріл чи вибух)
   let carry: GameEvent[] = [];
-  const tagSfx = (from: number, to: number, a0: number): void => {
+  const tagSfx = (from: number, to: number, first: number): void => {
+    const a0 = itemAt(anims, first)?.kind === 'throw' ? first + 1 : first; // Т.715: замах і політ — без звуку, звук — на вибух чи хмару
     if (carry.length > 0 && a0 < anims.length) {
       const a = anims[a0]; // перенесені — на перший кадр причини (трасер, вибух), а не на смерть після нього
       a.sfx = [...carry, ...(a.sfx ?? [])];
@@ -1570,8 +1605,8 @@ export function animsFromEvents(
           // п29.2: і підривник
           if (gr.shell === true) {
             anims.push(makeShellAnim(jetFrom(gr.unitId, g), gr.center));
-            bi = anims.length;
-          }
+          } else if (gr.barrel !== true && gr.bomb !== true) tossed(gr.unitId, g, gr.center);
+          bi = anims.length;
           anims.push(makeBoomAnim(gr.center));
         }
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
@@ -1668,8 +1703,8 @@ export function animsFromEvents(
       let si = bi;
       if (e.shell === true) {
         anims.push(makeShellAnim(jetFrom(e.unitId, i), e.center)); // п29.10: дуга снаряда «Грому» перед вибухом
-        si = anims.length;
-      }
+      } else if (e.barrel !== true && e.bomb !== true) tossed(e.unitId, i, e.center);
+      si = anims.length;
       anims.push(makeBoomAnim(e.center));
       for (const h of e.hits) fx(si, h.unitId, -h.damage);
       for (const h of e.hits) {
@@ -1684,7 +1719,10 @@ export function animsFromEvents(
       // впритул, а набір видимості — після кидка: фільтр гасив кадр, аудит PR #619); чужа — лише на видимих
       const thrower = byId.get(e.unitId);
       const cells = thrower?.side === 'player' ? e.cells : e.cells.filter((c) => seen(c));
-      if (cells.length > 0) anims.push(makeSmokeAnim(cells));
+      if (cells.length > 0) {
+        tossed(e.unitId, i, e.center);
+        anims.push(makeSmokeAnim(cells));
+      }
       i++;
       continue;
     }

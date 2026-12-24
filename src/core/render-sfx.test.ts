@@ -63,11 +63,29 @@ describe('#816: звук події — на кадрі, що її показу�
       },
     ];
     expect(sfx(animsFromEvents(events, [s1, a1, a2]))).toEqual([
+      ['throw', []],
       ['boom', ['grenade']],
       ['death', ['death']],
       ['death', ['death']],
       ['dnum', []],
       ['dnum', []],
+    ]);
+  });
+
+  it('Т.715: «Щит» від гранати і хмара шашки — теж після польоту, а не на замаху', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const center = { x: 3, y: 2 };
+    const shielded: GameEvent[] = [
+      { type: 'shield', unitId: 's1' },
+      { type: 'grenade', unitId: 's1', center, hits: [{ unitId: 's1', damage: 0 }] },
+      { type: 'smoke', unitId: 's1', center, cells: [center] },
+    ];
+    expect(sfx(animsFromEvents(shielded, [s1]))).toEqual([
+      ['throw', []],
+      ['boom', ['shield', 'grenade']],
+      ['dnum', []],
+      ['throw', []],
+      ['smoke', ['smoke']],
     ]);
   });
 

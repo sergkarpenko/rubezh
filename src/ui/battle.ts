@@ -163,6 +163,8 @@ import {
 } from '../render';
 import {
   animT,
+  throwFlight,
+  shownSmoke,
   animsFromEvents,
   moveAnimPos,
   movePathT,
@@ -222,7 +224,7 @@ import {
 } from './battle-feedback';
 import { portraitHtml } from './portrait';
 import { districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
-import { aimStep, type AimStep } from '../unit-aim';
+import { aimStep, type AimStep, type Toss } from '../unit-aim';
 import { battleDayLevel } from './daylight';
 
 // П15.2 (ADR-0075): третій результат бою «евакуйовано» — той самий виклик
@@ -581,6 +583,7 @@ interface FrameAnims {
   movingId: string | null; // юніт, якого малює анімаційний шар (статичний прохід пропускає)
   firingId: string | null; // стрілець активного трасера — поза «вогонь»
   heldFire: (id: string) => boolean;
+  tossOf: (id: string) => Toss | undefined; // Т.715 (ADR-0351): кадр кидка — замах чи «кинув»
   recoil: number;
   pendingMove: Map<string, Vec2>;
   veiledStart: Set<string>;
@@ -601,6 +604,8 @@ interface FieldFrame {
   blast: number | undefined;
 }
 
+// Т.714, Т.715: чим боєць цілиться стоячи, крім пострілу
+const RAISED_ITEMS: ReadonlySet<string> = new Set(['shell', 'jet', 'grenade', 'smoke']);
 const atCell = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 
 export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
@@ -616,7 +621,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   const aims = new Map<string, AimStep>();
   const crouching = new Map<string, Vec2>(); // Т.714 (ADR-0350): хто з бійців сидить в укритті на цей кадр і в якій клітинці
   // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
-  const fireHold = new Map<string, { aim: AimStep; until: number }>();
+  // Т.715: так само тримає кадр «кинув» (toss) той, хто кинув гранату чи шашку
+  const fireHold = new Map<string, { aim: AimStep; until: number; toss?: true }>();
   let fireHoldTimer: ReturnType<typeof setTimeout> | null = null;
   // Т.432: вікно результату вже зібране, але черга анімацій останньої дії ще грає — показ після неї (RESULT_HOLD_MS)
   let resultPending = false;
@@ -1038,9 +1044,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ? center(a.to)
         : a.kind === 'boom'
           ? center(a.at)
-          : a.kind === 'move' && a.unitId === movingId
-            ? moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL)
-            : null;
+          : a.kind === 'throw'
+            ? center(a.from) // Т.715: спершу кидач, далі — вибух
+            : a.kind === 'move' && a.unitId === movingId
+              ? moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL)
+              : null;
     const cv = el<HTMLCanvasElement>('battle');
     if (at !== null) ui.view = followPoint(ui.view, at.cx, at.cy, FOLLOW_MARGIN_CELLS * BCELL, cv.width, cv.height, ui.limits);
   }
@@ -1123,7 +1131,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (fa.firingId !== null && fa.activeAnim !== null) drawShotFloorLight(ctx, fa.activeAnim, deps.anim.now, BCELL);
     const ambUnits = drawUnits(ctx, st, vis, fa);
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
-    for (const cloud of st.smoke ?? []) drawSmokeCloud(ctx, cloud.cells, BCELL);
+    for (const cloud of shownSmoke(st.smoke ?? [], deps.anim.queued())) drawSmokeCloud(ctx, cloud.cells, BCELL);
 
     drawAnimLayer(ctx, world, st, fa);
 
@@ -1258,11 +1266,23 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         aim: aimStep(activeAnim.from, activeAnim.to),
         until: (activeAnim.start ?? frameNow) + activeAnim.dur + FIRE_HOLD_MS,
       });
+    // Т.715 (ADR-0351): кидок — кадр замаху, далі «кинув» з тим самим триманням; дивиться туди, куди летить граната
+    const thrown = activeAnim !== null && activeAnim.kind === 'throw' ? activeAnim : null;
+    if (thrown !== null) {
+      const { unitId, from, to } = thrown;
+      if (to.x !== from.x) facing.set(unitId, to.x > from.x ? 1 : -1);
+      fireHold.set(unitId, { aim: aimStep(from, to), until: (thrown.start ?? frameNow) + thrown.dur + FIRE_HOLD_MS, toss: true });
+    }
     const heldFire = (id: string): boolean => {
+      if (id === thrown?.unitId) return true;
       if (id === firingId) return false;
       if (id === ui.selectedId && (ui.aimCell ?? ui.tapCell) !== null) return false; // аудит PR #814: прицілювання — його кадр
       const h = fireHold.get(id);
       return h !== undefined && frameNow < h.until;
+    };
+    const tossOf = (id: string): Toss | undefined => {
+      if (thrown !== null && id === thrown.unitId) return throwFlight(animT(thrown, deps.anim.now)) === undefined ? 'windup' : 'release';
+      return heldFire(id) && fireHold.get(id)?.toss === true ? 'release' : undefined;
     };
     // Т.132 (ADR-0121): віддача стрільця — перші кадри польоту кулі; Т.144 (ADR-0125): «менше руху» — без віддачі
     const recoil =
@@ -1317,6 +1337,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       movingId,
       firingId,
       heldFire,
+      tossOf,
       recoil,
       pendingMove,
       veiledStart,
@@ -1493,16 +1514,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   // Т.714 (ADR-0350): чи сидить боєць навприсядки в цьому кадрі. Стоїть вибраний зі зведеним пострілом — також «Громом» і
-  // «Гейзером» — і той, чий снаряд чи струмінь саме летить; решту часу в укритті сидить. foes — вороги там, де їх видно
+  // «Гейзером» — чи кидком гранати або шашки (Т.715, ADR-0351), і той, чий снаряд чи струмінь саме летить; решту часу в укритті сидить. foes — вороги там, де їх видно
   function crouchUnit(st: GameState, u: Unit, at: Vec2, a: FrameAnims['activeAnim'], foes: () => Unit[]): void {
-    const aiming = u.id === ui.selectedId && (ui.fireMode !== null || ui.itemMode === 'shell' || ui.itemMode === 'jet');
+    const aiming = u.id === ui.selectedId && (ui.fireMode !== null || (ui.itemMode !== null && RAISED_ITEMS.has(ui.itemMode)));
     const launching = (a?.kind === 'shell' || a?.kind === 'jet') && atCell(a.from, at);
     if (u.side === 'player' && st.cover && !aiming && !launching && takesCover(st, u, at, foes())) crouching.set(u.id, { ...at });
     else crouching.delete(u.id);
   }
 
   function drawUnits(ctx: CanvasRenderingContext2D, st: GameState, vis: ReadonlySet<string>, fa: FrameAnims): AmbientUnitView[] {
-    const { activeAnim, movingId, firingId, heldFire, recoil, pendingMove, veiledStart, shownWard, shownHp, appearing, flashOf } = fa;
+    const { activeAnim, movingId, firingId, heldFire, tossOf, recoil, pendingMove, veiledStart, shownWard, shownHp, appearing, flashOf } =
+      fa;
     // П6.7 (ADR-0029): векторні спрайти юнітів замість геометричних кружків —
     // силует, зброя, HP, рамка вибору, маркер дозору і кільце кольору бійця (Т.129) малює render.ts
     // (маркер дозору — строго в межах клітинки, П6.6).
@@ -1548,6 +1570,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       if (activeAnim?.kind === 'move' && activeAnim.unitId === u.id) continue;
       const native: 1 | -1 = u.side === 'player' ? 1 : -1;
       const hp = shownHp.get(u.id) ?? u.hp; // Т.218: HP за чергою анімацій
+      const toss = tossOf(u.id);
       ambUnits.push({ at: { x: at.x, y: at.y }, hp, maxHp: u.maxHp }); // П14.8: сцена ambient
       drawUnitSprite(ctx, {
         side: u.side,
@@ -1565,8 +1588,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
         ...(u.courier === true ? { rune: true } : {}), // п51.3 (ADR-0291): руна над кур'єром
         ...(carrierId === u.id ? { shard: true } : {}), // п63.3 (Т.616): кристал над носієм
-        pose: u.id === firingId || heldFire(u.id) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
+        pose: u.id === firingId || (heldFire(u.id) && toss === undefined) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
         aim: heldFire(u.id) ? fireHold.get(u.id)?.aim : aims.get(u.id), // п21.6, Т.704: кут до цілі — у пострілі й стоячи
+        toss, // Т.715 (ADR-0351): кидає гранату чи шашку
         crouch: crouching.has(u.id), // Т.714: у пострілі — чинний кадр стоячи (поза «вогонь» важить більше)
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу
         breath: u.id === firingId || heldFire(u.id) ? 0 : (deps.ambient.breath?.(at) ?? 0), // Т.132: дихання у спокої
@@ -1596,6 +1620,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (death === undefined) return;
     const at = pendingMove.get(u.id) ?? death;
     if (u.side === 'alien' && !vis.has(at.x + ',' + at.y)) return; // туман не розкривається
+    const toss = fa.tossOf(u.id);
     drawUnitSprite(ctx, {
       side: u.side,
       cx: at.x * BCELL + BCELL / 2,
@@ -1609,7 +1634,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       kind: u.kind, // п17.5: ряд атласа за типом
       turret: u.turret === true, // п18.5: турель — силует кодом
       figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
-      aim: aims.get(u.id), // Т.704: до кадру смерті стоїть, як стояв
+      aim: toss !== undefined ? fireHold.get(u.id)?.aim : aims.get(u.id), // Т.704: до кадру смерті стоїть, як стояв
+      toss, // Т.715: кинув собі під ноги — кидок видно й у того, хто від нього загинув
       crouch: atCell(crouching.get(u.id) ?? { x: -1, y: -1 }, at), // Т.714: загинув там, де сидів, — сидить; вибіг і загинув — стоїть
       flip: (facing.get(u.id) ?? (u.side === 'player' ? 1 : -1)) !== (u.side === 'player' ? 1 : -1),
       ...flashOf(u), // п43.4: смертельне влучання — спалах на силуеті до кадру згасання
