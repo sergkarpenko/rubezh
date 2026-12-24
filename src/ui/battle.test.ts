@@ -35,7 +35,9 @@ import {
   RING_RX,
   fighterLook,
   makeDeathAnim,
+  makeJetAnim,
   makeMoveAnim,
+  makeShellAnim,
   makeTracerAnim,
   makeWebAnim,
   shakeCoverScale,
@@ -1763,6 +1765,58 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(pose(f)).toEqual(['LOW:0']);
         f.deps.anim.queued = () => [];
         expect(pose(f)).toEqual(['AIM:2']); // ворог рівно внизу — стоїть обличчям (тут цей аркуш — той самий мок)
+      });
+      it('туман: нерозкритий привид збоку пози не міняє; розкрито — боєць встає', () => {
+        const { f, g } = scene(demon('a1', 10, 8));
+        const ghost = makeEnemy('shadow', 'a2', 0, at(5, 12));
+        g.units.push(ghost);
+        expect(pose(f)).toEqual(['LOW:0']);
+        ghost.revealed = true;
+        expect(pose(f)).not.toContain('LOW:0');
+      });
+      it('цілиться лише вибраний: товариш в укритті сидить далі', () => {
+        const { f, g } = scene(demon('a1', 10, 8), { ...soldier(5, 10), id: 's2' });
+        g.map = { ...crate, low: new Set(['6,8', '6,10', '6,9']) };
+        expect(pose(f)).toEqual(['LOW:0', 'LOW:0']);
+        f.ui.selectedId = 's1';
+        f.ui.fireMode = 'snap';
+        expect(pose(f)).toEqual(['ATLAS:0', 'LOW:0']);
+      });
+      it('«Грім» і «Гейзер»: зведено чи снаряд летить — стоїть; інший витратник позу не міняє', () => {
+        const { f } = scene(demon('a1', 10, 8));
+        f.ui.selectedId = 's1';
+        for (const mode of ['shell', 'jet'] as const) {
+          f.ui.itemMode = mode;
+          expect(pose(f), mode).toEqual(['ATLAS:0']);
+        }
+        f.ui.itemMode = 'medkit';
+        expect(pose(f)).toEqual(['LOW:0']);
+        f.ui.itemMode = null;
+        for (const [from, want] of [
+          [at(5, 8), 'ATLAS:0'],
+          [at(5, 3), 'LOW:0'],
+        ] as const)
+          for (const a of [makeShellAnim(from, at(10, 8)), makeJetAnim(from, [at(6, 8)])]) {
+            f.deps.anim.active = () => a;
+            f.deps.anim.queued = () => [a];
+            expect(pose(f), a.kind).toEqual([want]);
+          }
+      });
+      it('власний хід у черзі: сидить там, звідки ще не пішов', () => {
+        const { f, g } = scene(demon('a1', 10, 8));
+        const me = g.units[0]!;
+        const move = makeMoveAnim(me, [at(5, 8), at(5, 3)], false);
+        me.pos = at(5, 3);
+        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(19, 19), false), move];
+        expect(pose(f)).toEqual(['LOW:0']);
+      });
+      it('вибіг з укриття й загинув посеред ходу — у клітинці смерті стоїть', () => {
+        const { f, g } = scene(demon('a1', 10, 8), { ...soldier(19, 8), id: 's2' });
+        expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
+        const me = g.units[0]!;
+        Object.assign(me, { alive: false, hp: 0, pos: at(5, 3) });
+        f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 3), true), makeDeathAnim(me)];
+        expect(pose(f)).toEqual(['ATLAS:0', 'ATLAS:0']);
       });
       it('загиблий, чия смерть ще в черзі, сидить, як сидів', () => {
         const { f, g } = scene(demon('a1', 10, 8), { ...soldier(19, 8), id: 's2' }); // другий — на відкритому, бій триває

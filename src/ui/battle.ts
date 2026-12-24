@@ -614,7 +614,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // Т.704 (ADR-0347): у кого юніт стріляв останнім (id ворога) — за ним він стежить стоячи; і кут до цілі — зброя дивиться туди ж, куди й фігура
   const watched = new Map<string, string>();
   const aims = new Map<string, AimStep>();
-  const crouching = new Set<string>(); // Т.714 (ADR-0350): хто з бійців сидить в укритті на цей кадр
+  const crouching = new Map<string, Vec2>(); // Т.714 (ADR-0350): хто з бійців сидить в укритті на цей кадр і в якій клітинці
   // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
   const fireHold = new Map<string, { aim: AimStep; until: number }>();
   let fireHoldTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1492,6 +1492,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     }
   }
 
+  // Т.714 (ADR-0350): чи сидить боєць навприсядки в цьому кадрі. Стоїть вибраний зі зведеним пострілом — також «Громом» і
+  // «Гейзером» — і той, чий снаряд чи струмінь саме летить; решту часу в укритті сидить. foes — вороги там, де їх видно
+  function crouchUnit(st: GameState, u: Unit, at: Vec2, a: FrameAnims['activeAnim'], foes: () => Unit[]): void {
+    const aiming = u.id === ui.selectedId && (ui.fireMode !== null || ui.itemMode === 'shell' || ui.itemMode === 'jet');
+    const launching = (a?.kind === 'shell' || a?.kind === 'jet') && atCell(a.from, at);
+    if (u.side === 'player' && st.cover && !aiming && !launching && takesCover(st, u, at, foes())) crouching.set(u.id, { ...at });
+    else crouching.delete(u.id);
+  }
+
   function drawUnits(ctx: CanvasRenderingContext2D, st: GameState, vis: ReadonlySet<string>, fa: FrameAnims): AmbientUnitView[] {
     const { activeAnim, movingId, firingId, heldFire, recoil, pendingMove, veiledStart, shownWard, shownHp, appearing, flashOf } = fa;
     // П6.7 (ADR-0029): векторні спрайти юнітів замість геометричних кружків —
@@ -1520,19 +1529,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         continue;
       }
       if (!heldFire(u.id)) faceUnit(u, fa, foesOf, shownAt); // Т.432: тримає постріл — дивиться, куди стріляв
-      // Т.714: зі зведеним пострілом боєць стоїть і цілиться; решту часу в укритті — навприсядки
-      const aiming = u.id === ui.selectedId && ui.fireMode !== null;
-      if (
-        !aiming &&
-        takesCover(
-          st,
-          u,
-          shownAt(u),
-          foesOf(u).map((f) => ({ ...f, pos: shownAt(f) }))
-        )
-      )
-        crouching.add(u.id);
-      else crouching.delete(u.id);
+      crouchUnit(st, u, shownAt(u), activeAnim, () => foesOf(u).map((f) => ({ ...f, pos: shownAt(f) })));
       if (u.id === movingId) {
         fireHold.delete(u.id); // Т.432: пішов — тримання пострілу скінчилось
         continue; // П6.8: його малює анімаційний шар у проміжній позиції
@@ -1613,7 +1610,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       turret: u.turret === true, // п18.5: турель — силует кодом
       figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
       aim: aims.get(u.id), // Т.704: до кадру смерті стоїть, як стояв
-      crouch: crouching.has(u.id), // Т.714: чи сидить, як сидів
+      crouch: atCell(crouching.get(u.id) ?? { x: -1, y: -1 }, at), // Т.714: загинув там, де сидів, — сидить; вибіг і загинув — стоїть
       flip: (facing.get(u.id) ?? (u.side === 'player' ? 1 : -1)) !== (u.side === 'player' ? 1 : -1),
       ...flashOf(u), // п43.4: смертельне влучання — спалах на силуеті до кадру згасання
     });

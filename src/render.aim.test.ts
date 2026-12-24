@@ -544,11 +544,14 @@ describe('Т.714: навприсядки в укритті', () => {
     expect(src({ aim: 4 })[0]).toBe(poses);
     expect(src({ aim: 0 })[0]).toBe(atlasImg);
   });
-  it('число HP лишається праворуч: ствол навприсядки нижчий за плашку', () => {
+  it('число HP: боком навприсядки — праворуч, ствол нижчий; спиною й обличчям ствол угорі праворуч — ліворуч', () => {
     const plate = (v: Partial<UnitSpriteView>): number =>
       ctxCalls({ pose: undefined, aim: 4, ...v }).find((c) => c.m === 'fillText' && c.args[0] === '10')!.args[1] as number;
-    expect(plate({ crouch: true })).toBeGreaterThan(120);
-    expect(plate({ crouch: false })).toBeLessThan(120);
+    for (const aim of [undefined, -3, 0, 2, 3] as const) expect(plate({ crouch: true, aim }), `крок ${aim}`).toBeGreaterThan(120);
+    for (const aim of [4, -4] as const) {
+      expect(plate({ crouch: true, aim }), `крок ${aim}`).toBeLessThan(120);
+      expect(plate({ crouch: true, aim, flip: true }), `крок ${aim}, дзеркало`).toBeGreaterThan(120);
+    }
   });
   it('звіт конвертера: ступні — на рядку «стій», боєць нижчий за себе стоячи, але не лежить', () => {
     const [, top, , bottom] = operative.stand;

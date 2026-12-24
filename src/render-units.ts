@@ -558,10 +558,11 @@ function hpBarColor(hp: number, maxHp: number): string {
 // Т.704: зброю піднято праворуч угору — там, де число HP (ствол турелі довгий — уже з першого кроку)
 const raisedRight = (u: UnitSpriteView): boolean =>
   u.figure === undefined &&
-  !(crouched(u) && crouchPose(u.aim) !== undefined) && // Т.714: навприсядки ствол нижчий за плашку
   (u.turret === true
     ? u.hp > 0 && (u.aim ?? 0) >= 1
-    : (u.aim ?? 0) >= 2 && aimPose(muzzleKey(u.side, u.kind), u.aim, false) !== undefined) &&
+    : crouched(u) && crouchPose(u.aim) !== undefined
+      ? Math.abs(u.aim ?? 0) === 4 // Т.714: навприсядки ствол сягає плашки лише зі спини й обличчям
+      : (u.aim ?? 0) >= 2 && aimPose(muzzleKey(u.side, u.kind), u.aim, false) !== undefined) &&
   facingSign(u.side, u.flip === true) === 1;
 
 function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
