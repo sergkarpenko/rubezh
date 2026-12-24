@@ -1,5 +1,5 @@
 // src/ui/loot-p75-3.test.ts
-// п75.3 (Т.722; ADR-0352 п. 13, 16): тексти виробів зі здобичі — рядки журналу трьома мовами, ефект у «Кузні»; ворога в
+// п75.3 (Т.722; ADR-0352 п. 5, 16): тексти виробів зі здобичі — рядки журналу трьома мовами, ефект у «Кузні»; ворога в
 // тенетах бійця туман не видає ні рядком, ні кадром.
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -53,6 +53,13 @@ describe('п75.3: журнал бою', () => {
     expect(animsFromEvents([own], units, new Set<string>())).toEqual([]);
     expect(animsFromEvents([own], units, new Set(['7,5'])).map((a) => a.kind)).toEqual(['web']);
     expect(animsFromEvents([{ type: 'web_caught', unitId: 's1' }], units, new Set<string>()).map((a) => a.kind)).toEqual(['web']);
+  });
+
+  it('невидимий привид на видимій клітинці — теж без кадру тенет', () => {
+    const ghost = makeEnemy('shadow', 'g1', 0, { x: 9, y: 9 });
+    const caught: GameEvent = { type: 'web_caught', unitId: 'g1', own: true };
+    expect(animsFromEvents([caught], [s1, ghost], new Set(['9,9']))).toEqual([]);
+    expect(animsFromEvents([caught], [s1, { ...ghost, revealed: true }], new Set(['9,9']))).toHaveLength(1);
   });
 
   it('знятий плащ бійця — не «привид» у підсумку ходу ворогів', () => {

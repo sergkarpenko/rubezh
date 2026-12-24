@@ -1439,12 +1439,13 @@ function wardAbsorb(state: GameState, t: Unit, damage: number): number {
 // Перший постріл привида (по юніту, з дозору чи по бочці) розкриває його до кінця бою; подія — перед пострілом.
 // Подія — лише коли привид у мить пострілу справді невидимий для іншої сторони (аудит PR #612: поруч із бійцем його
 // видно — «з невидимості» було б хибно).
-// п75.3 (ADR-0352 п. 20, рішення власника «Будь-яка атака»): «Плащ тіні» знімають і граната, снаряд «Грому» та струмінь.
+// п75.3 (ADR-0352 п. 20, рішення власника «Будь-яка атака»): «Плащ тіні» знімають і граната, снаряд «Грому» та струмінь;
+// подія — завжди, і коли ворог упритул: плаща немає до кінця бою, гравець мусить про це знати (аудит PR #1236).
 function unveil(state: GameState, s: Unit): void {
   if (!veils(s) || s.revealed) return;
   const hidden = hiddenFrom(state, s, s.side === 'alien' ? 'player' : 'alien');
   s.revealed = true;
-  if (hidden) state.log.push({ type: 'unveil', unitId: s.id, ...(s.cloak ? { own: true as const } : {}) });
+  if (hidden || s.cloak) state.log.push({ type: 'unveil', unitId: s.id, ...(s.cloak ? { own: true as const } : {}) });
 }
 
 // п29.3: id юнітів, невидимих для сторони side (для шару відображення: анімації, журнал, прев'ю).

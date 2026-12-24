@@ -190,7 +190,7 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     equipItem(p.workshop, v, 'optics');
     equipItem(p.workshop, v, 'shotgun');
     equipItem(p.workshop, v, 'stim');
-    p.workshop.store.rune = 1; // п75.3 (ADR-0352 п. 22): виріб зі здобичі в «Нову гру+» не переходить
+    p.workshop.store.rune = 1; // п75.3: виріб зі здобичі, як усе спорядження, у «Нову гру+» не переходить (ADR-0265)
     equipItem(p.workshop, v, 'rune');
     expect(v.firingAccuracy).not.toBe(base.firingAccuracy);
     v.hp = 1;

@@ -532,7 +532,8 @@ export function createJournal(deps: JournalDeps): Journal {
       if (bark !== undefined) barkRow(bark);
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`;
       // #816: подію з кадром черги анімацій озвучує кадр у мить старту (main.ts), журнал — лише решту
-      batch.push(e);
+      // п75.3 (аудит PR #1236): подія, рядок якої сховав туман, не видає ворога й звуком
+      if (msg !== null || !FOGGED.has(e.type)) batch.push(e);
       // Т.72: перше поранення чи смерть оперативника в бою з клітинками висадки — підказка «Можна евакуюватись», один раз за партію.
       const op = deps.isEvacOperative ?? (() => false);
       const evacHurt =
@@ -654,6 +655,10 @@ function turnLabel(turn: number, side: 'player' | 'alien'): string {
 function hitList(hits: readonly { unitId: string; damage: number }[], who: (id: string) => string): string {
   return hits.map((h) => (h.damage > 0 ? '−' + h.damage : tr('jl.shield')) + ' ' + who(h.unitId)).join(', ');
 }
+
+// Події, для яких `battleEventText` дає null лише тоді, коли загін ворога не бачить: ворог у тенетах бійця, стрибок
+// Мерехтуна, «Оберіг» і лікування заклинача. (Решта подій без рядка звук має.)
+const FOGGED: ReadonlySet<GameEvent['type']> = new Set(['web_caught', 'blink', 'ward', 'mend']);
 
 // П7: чистий перетворювач події бою → рядок журналу; null — не для гравця.
 // п17.5 (рішення власника «А. Удар без трасера, «(кігті)»»): удар гончака — «(кігті)» замість режиму.

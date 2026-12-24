@@ -365,6 +365,57 @@ describe('п75.3: «Тенета» бійця (EARS 8)', () => {
   });
 });
 
+describe('п75.3: «Авто» й «Тенета» — межі (аудит PR #1236)', () => {
+  const run = (units: Unit[], map = openMap(), prep: (s: GameState) => void = () => undefined): GameState => {
+    const s = battle(units, { s1: kit('web') }, map);
+    prep(s);
+    botTurn(s);
+    return s;
+  };
+  const pair = (): Unit[] => [sturdy('demon', 'a1', at(7, 4)), sturdy('demon', 'a2', at(7, 6))];
+
+  it('край мапи: центр — лише на мапі', () => {
+    const s = run([op('s1', at(3, 3)), sturdy('demon', 'a1', at(6, 0)), sturdy('demon', 'a2', at(8, 0))]);
+    expect(last(s, 'web')).toMatchObject({ center: at(7, 0) });
+  });
+
+  it('пару ворогів за стіною бачить лише напарник — кидка немає', () => {
+    const wall = Array.from({ length: 24 }, (_, y) => '5,' + y);
+    const s = run([op('s1', at(3, 5)), op('s2', at(9, 9))].concat(pair()), openMap(wall));
+    expect(types(s)).not.toContain('web');
+  });
+
+  it.each([
+    [GRENADE_AP_COST - 1, false],
+    [GRENADE_AP_COST, true],
+  ])('%i AP — кидок: %s', (ap, thrown) => {
+    const s = run([op('s1', at(2, 5))].concat(pair()), openMap(), (g) => (g.units[0].ap = ap));
+    expect(types(s).includes('web')).toBe(thrown);
+  });
+
+  it('ворог у тенетах Ткача ще не спійманий: Ткачеві тенета ворогів не ловлять', () => {
+    const s = run([op('s1', at(2, 5))].concat(pair()), openMap(), (g) => (g.webs = [{ cells: [at(7, 4)], left: 2, by: 'w1' }]));
+    expect(types(s)).toContain('web');
+  });
+
+  it('«Гейзер»: «Ривок» не йде на тенета замість струменя', () => {
+    const jet = (used: boolean): string[] => {
+      const s = run(
+        [op('s1', at(5, 5), { weapon: WEAPONS.jet }), sturdy('demon', 'a1', at(7, 5)), sturdy('demon', 'a2', at(7, 6))],
+        openMap(),
+        (g) => {
+          g.units[0].ap = GRENADE_AP_COST - 1;
+          g.roles = { s1: { role: 'assault', used: false } };
+          if (used) g.items!.s1.lootUsed = true;
+        }
+      );
+      return types(s);
+    };
+    expect(jet(true)).toContain('dash');
+    expect(jet(false)).not.toContain('dash');
+  });
+});
+
 describe('п75.3: «Плащ тіні» (EARS 9)', () => {
   const scene = (init: Partial<Unit> = {}, enemy = sturdy('demon', 'a1', at(8, 5)), map = openMap()): GameState =>
     battle([op('s1', at(3, 5), { ap: 40, maxAp: 40, ...init }), enemy], { s1: kit('cloak', { grenade: true, smoke: true }) }, map);
@@ -407,6 +458,14 @@ describe('п75.3: «Плащ тіні» (EARS 9)', () => {
     expect(s.log[0]).toEqual({ type: 'unveil', unitId: 's1', own: true });
     expect(seenEnemies(s, 'alien')).toEqual([s.units[0]]);
     expect(types(s).filter((t) => t === 'unveil')).toHaveLength(1);
+  });
+
+  it('постріл упритул теж знімає плащ — з подією, хоч ворог бійця вже бачив', () => {
+    const s = scene({}, sturdy('demon', 'a1', at(4, 5)));
+    resolveAttack(s, 's1', 'a1', 'snap');
+    expect(types(s)).toEqual(['unveil', 'shot']);
+    s.units[1].pos = at(9, 5);
+    expect(seenEnemies(s, 'alien')).toEqual([s.units[0]]);
   });
 
   it('відмова атаки плаща не знімає', () => {
@@ -495,6 +554,13 @@ describe('п75.3: «Стрибок» (EARS 11)', () => {
     refuse(at(3, 6), 'Недостатньо очок дій для «Стрибка»');
     s.items!.s1 = kit();
     refuse(at(3, 6), 'Виробу немає');
+  });
+
+  it('невидимий привид на видимій клітинці: стати туди не можна — «зайнята», без витрат', () => {
+    const s = scene([foe('shadow', 'g1', at(8, 5))]);
+    expect(seenEnemies(s, 'player')).toEqual([]);
+    expect(() => useBlink(s, 's1', at(8, 5))).toThrow('Клітинка зайнята');
+    expect([s.units[0].ap, s.items!.s1.lootUsed]).toEqual([s.units[0].maxAp, undefined]);
   });
 
   it('«Авто» «Стрибком» не користується', () => {

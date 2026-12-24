@@ -745,6 +745,25 @@ describe('journal: journal', () => {
       expect(onBattleSound).toHaveBeenCalledTimes(2);
     });
 
+    it('п75.3 (аудит PR #1236): ворога в тумані не видає й звук — тенета бійця, стрибок Мерехтуна, «Оберіг» і лікування заклинача', () => {
+      const battleLog: GameEvent[] = [
+        evBattle({ type: 'web_caught', unitId: 'a1', own: true }),
+        evBattle({ type: 'web_caught', unitId: 's1' }),
+        evBattle({ type: 'blink', unitId: 'a1', from: { x: 1, y: 1 }, to: { x: 2, y: 2 } }),
+        evBattle({ type: 'ward', unitId: 'a1', targetId: 'a2', amount: 4 }),
+        evBattle({ type: 'mend', unitId: 'a1', targetId: 'a2', healed: 2 }),
+        evBattle({ type: 'blink', unitId: 's1', from: { x: 1, y: 1 }, to: { x: 2, y: 2 }, own: true }),
+      ];
+      const heard = (seen: boolean): string[] => {
+        const onBattleSound = vi.fn();
+        const deps = makeDeps({ battleLog: () => battleLog, onBattleSound, cellSeen: () => seen, unitSeen: (id) => seen || id === 's1' });
+        createJournal(deps).drainBattle();
+        return onBattleSound.mock.calls.map((c) => (c[0] as GameEvent).type + ':' + c[0].unitId);
+      };
+      expect(heard(true)).toEqual(['web_caught:a1', 'web_caught:s1', 'blink:a1', 'ward:a1', 'mend:a1', 'blink:s1']);
+      expect(heard(false)).toEqual(['web_caught:s1', 'blink:s1']);
+    });
+
     it('п61.3 (ADR-0318 п. 1): репліка — рядком плитки бою після рядків своєї дії; раз на подію; у «N подій» не рахується', () => {
       const battleLog: GameEvent[] = [
         evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 5 }),
