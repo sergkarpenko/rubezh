@@ -811,6 +811,17 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
     line-height: 13px;
   }
 }
+/* з мишею висота картки — за картиною бази: ряд вкладок не вищий, ніж був (32 px), — картинка дрібніша */
+@media (pointer: fine) {
+  @container (min-width: 471px) and (max-width: 570px) {
+    #base-view .rc-ftabs > button {
+      padding-block: 1px;
+    }
+    #base-view .rc-ftabs .rc-tab-ic {
+      zoom: 0.54;
+    }
+  }
+}
 /* картка в одну колонку (телефон у портреті): черга й склад — над вкладками; вкладки — картинка над підписом */
 @container (max-width: 470px) {
   #base-view .rc-forge > .rc-side {
