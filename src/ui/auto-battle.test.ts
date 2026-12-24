@@ -21,7 +21,9 @@ import {
   useMedkit,
   type GameState,
 } from '../core/combat';
+import { makeEnemy } from '../core/enemies';
 import { missionOutcome, type Mission } from '../core/mission';
+import { pendingHp, pendingMoveStarts, type Anim } from '../core/render-core';
 import { AutoBattleDriver, type AutoBattleDeps } from './auto-battle';
 
 // Мінімальна «місія»: драйвер лише читає state (log/units) і передає його
@@ -257,6 +259,45 @@ describe('AutoBattleDriver: покроковий цикл', () => {
     d.onAnimIdle(); // AnimEngine відтворив чергу — пауза і наступна дія
     await vi.advanceTimersByTimeAsync(160);
     expect(mission.state.log.length).toBeGreaterThan(len);
+  });
+
+  // Т.716 (вада від власника 24.12.2026): кадр перемальовки після дії показував її кінець (гончак уже біля бійця, HP після
+  // удару), а перший кадр анімації повертав усе назад — «пригає», «смуга життя відкочується»
+  it('Т.716: перемальовка після дії — вже з її анімаціями в черзі: гончак на початку шляху, HP бійця — до удару', async () => {
+    const st = createGame({
+      map: emptyMap,
+      rng: mulberry32(3),
+      units: [makeUnit({ id: 'p1', side: 'player', pos: { x: 5, y: 5 }, hp: 60, maxHp: 60 }), makeEnemy('hound', 'a1', 0, { x: 13, y: 5 })],
+    });
+    st.units[1].hp = st.units[1].maxHp = 60; // гончак доживе до ударів
+    const queue: Anim[] = [];
+    const shown = (): string[] =>
+      st.units.map((u) => {
+        const at = pendingMoveStarts(queue).get(u.id) ?? u.pos;
+        return `${u.id} ${at.x},${at.y} HP ${pendingHp(queue).get(u.id) ?? u.hp}`;
+      });
+    let settled = shown(); // що було на полі, коли відіграла попередня дія
+    const seen = { moves: 0, hits: 0 };
+    const deps = makeDeps(fakeMission(st), {
+      hasRaf: true,
+      maxHalfTurns: 6,
+      pushAnims: (a) => queue.push(...a),
+      renderBattle: () => {
+        expect(shown()).toEqual(settled);
+        seen.moves += queue.filter((a) => a.kind === 'move' && a.unitId === 'a1').length;
+        seen.hits += queue.filter((a) => a.kind === 'tracer' && a.melee === true && a.hit).length;
+      },
+    });
+    const d = new AutoBattleDriver(deps);
+    d.start();
+    for (let i = 0; i < 400 && d.busy; i++) {
+      queue.length = 0; // черга відіграла
+      settled = shown();
+      d.onAnimIdle();
+      await vi.advanceTimersByTimeAsync(160);
+    }
+    expect(seen.moves).toBeGreaterThan(0);
+    expect(seen.hits).toBeGreaterThan(1);
   });
 
   it('onIdle без активної дії — no-op (не крокує поза таймером)', () => {

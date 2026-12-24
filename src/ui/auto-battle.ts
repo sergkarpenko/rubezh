@@ -145,6 +145,26 @@ export class AutoBattleDriver {
       this.deps.onAlienTurn?.(this.alienFrom ?? prevLen);
       this.alienFrom = null;
     }
+    // Т.716: анімації дії — у чергу ДО перемальовки (як у ручному бою, `enqueueAnims`): інакше цей кадр показує вже
+    // кінець дії — гончак у цілі, здоров'я після удару, — а наступний повертає все назад, на початок анімації
+    const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки (і без rAF — знімок не застаріває)
+    const veiled = takeVeiledBefore(mission.state); // п31.6
+    // Патерн enqueueBattleAnims, але тут власний гейт hasRaf: без rAF (тести)
+    // анімації не ставляться — авто-бій крокує лише паузами таймера.
+    const anims = this.deps.hasRaf
+      ? animsFromEvents(
+          mission.state.log.slice(prevLen),
+          mission.state.units,
+          this.deps.visibleCells?.(),
+          hpBefore,
+          mission.state.map.vision,
+          hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
+          veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
+          objectiveOf(mission.state, 'shard')?.carrier, // п63.3 (Т.616): кристал над носієм і в русі
+          objectiveOf(mission.state, 'relay')?.zone // п70.3 (Т.668)
+        )
+      : [];
+    if (anims.length > 0) this.deps.pushAnims(anims);
     this.deps.renderBattle();
     // Фідбек власника (П13.3): результат вирішено ПОСЕРЕД півходу — останній
     // демон Розриву вбитий (чи загін загинув у хід демонів) — авто-бій
@@ -154,22 +174,6 @@ export class AutoBattleDriver {
     const mid = missionOutcome(mission.state);
     if (mid === 'перемога' || mid === 'поразка') {
       this.stop();
-      const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки
-      const veiled = takeVeiledBefore(mission.state); // п31.6
-      if (this.deps.hasRaf)
-        this.deps.pushAnims(
-          animsFromEvents(
-            mission.state.log.slice(prevLen),
-            mission.state.units,
-            this.deps.visibleCells?.(),
-            hpBefore,
-            mission.state.map.vision,
-            hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
-            veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
-            objectiveOf(mission.state, 'shard')?.carrier, // п63.3 (Т.616): кристал над носієм і в русі
-            objectiveOf(mission.state, 'relay')?.zone // п70.3 (Т.668)
-          )
-        );
       this.deps.finishBattle(mid, sideBefore === 'alien'); // Т.432: хід демонів — смуга «ХІД ДЕМОНІВ» до вікна результату
       return;
     }
@@ -185,29 +189,9 @@ export class AutoBattleDriver {
       }
       return;
     }
-    // Патерн enqueueBattleAnims, але тут власний гейт hasRaf: без rAF (тести)
-    // анімації не ставляться — авто-бій крокує лише паузами таймера.
-    const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки (і без rAF — знімок не застаріває)
-    const veiled = takeVeiledBefore(mission.state); // п31.6
-    const anims = this.deps.hasRaf
-      ? animsFromEvents(
-          mission.state.log.slice(prevLen),
-          mission.state.units,
-          this.deps.visibleCells?.(),
-          hpBefore,
-          mission.state.map.vision,
-          hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
-          veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
-          objectiveOf(mission.state, 'shard')?.carrier, // п63.3 (Т.616)
-          objectiveOf(mission.state, 'relay')?.zone // п70.3 (Т.668)
-        )
-      : [];
-    if (anims.length > 0) {
+    if (anims.length > 0)
       this.waitIdle = true; // пауза — після відтворення черги (onIdle)
-      this.deps.pushAnims(anims);
-    } else {
-      this.pause(); // turn-події не анімуються — пауза одразу
-    }
+    else this.pause(); // turn-події не анімуються — пауза одразу
   }
 
   private pause(): void {

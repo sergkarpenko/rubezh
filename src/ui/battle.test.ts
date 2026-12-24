@@ -1279,6 +1279,40 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(cellsOf7(withRecCtx(() => f.battle.renderBattle()))).toEqual(['7,2']);
   });
 
+  it('Т.716: гончак, що посеред ходу йде клітинками в тумані, не повертається на початок шляху; загиблий у цьому ході — теж', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      // стіна між бійцем і серединою шляху: початок і кінець шляху видно, середину — ні
+      map: { width: 20, height: 20, blocked: new Set(['5,7', '6,7', '7,7']) },
+      units: [makeUnit({ id: 's1', side: 'player', pos: { x: 6, y: 9 } }), makeEnemy('hound', 'a1', 0, { x: 12, y: 5 })],
+    });
+    f.ui.mission!.state = g;
+    const hound = g.units[1]!;
+    const vis = f.battle.visibleCells();
+    const path = Array.from({ length: 13 }, (_, x) => ({ x, y: 5 }));
+    const seen = path.map((c) => vis.has(c.x + ',' + c.y));
+    expect([seen[0], seen[6], seen[12]]).toEqual([true, false, true]);
+    const move = makeMoveAnim(hound, path, false);
+    move.start = 0;
+    f.deps.anim.active = () => move;
+    f.deps.anim.queued = () => [move, makeDeathAnim(hound)];
+    // клітинки силуету гончака — за числом HP 7 на його плашці
+    const cellsAt = (t: number): string[] => {
+      f.deps.anim.now = t * move.dur;
+      return withRecCtx(() => f.battle.renderBattle())
+        .filter((o) => o.startsWith('fillText(7,'))
+        .map((o) => o.slice('fillText(7,'.length, -1).split(',').map(Number))
+        .map(([x, y]) => Math.floor(x! / BCELL) + ',' + Math.floor(y! / BCELL));
+    };
+    for (const alive of [true, false]) {
+      hound.alive = alive;
+      expect(cellsAt(0), 'початок, живий: ' + alive).toEqual(['0,5']);
+      expect(cellsAt(0.5), 'туман, живий: ' + alive).toEqual([]);
+      expect(cellsAt(1), 'кінець, живий: ' + alive).toEqual(['12,5']);
+    }
+  });
+
   it('Т.218: HP за чергою — влучання ще летить: живий демон з HP 4 і загиблий показують HP до свого кадру', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));
