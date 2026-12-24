@@ -41,6 +41,9 @@ HEAD = {
     'golem': (0.2, 0.5),
     'shadow': (0.05, 0.5),
     'caster': (0.07, 0.5),
+    'queen': (0.5, 0.5),
+    'warden': (0.5, 0.5),
+    'avatar': (0.5, 0.5),
     'cultist': (0.04, 0.15),
     'blinker': (0.045, 0.5),
     'weaver': (0.05, 0.5),
@@ -112,6 +115,9 @@ def cell(fig, x, y, name):
     ys, xs = np.where(fig[..., 3] > 0)
     fig = fig[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
     x, y = x + int(xs.min()), y + int(ys.min())
+    if y == -1:  # кінчик променя Аватара зі спини: рядок пікселів за верхом кадру зрізаємо, більше — помилка
+        print(f'УВАГА: {name} — зрізано 1 рядок за верхом кадру')
+        fig, y = fig[1:], 0
     h, w = fig.shape[:2]
     if min(x, y) < 0 or x + w > OUT_FR or y + h > OUT_FR:
         raise SystemExit(f'{name}: фігура виходить за кадр {OUT_FR} × {OUT_FR}')
