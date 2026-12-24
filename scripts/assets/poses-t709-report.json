@@ -1,0 +1,4 @@
+{
+  "player": {"row": 0, "back": {"muzzle": [58, 27], "tilt": 5, "scale": 0.103, "box": [34, 29, 63, 93]}, "front": {"muzzle": [57, 70], "tilt": 47, "scale": 0.1, "box": [34, 34, 62, 93]}},
+  "alien": {"row": 1, "back": {"muzzle": [49, 17], "tilt": 7, "scale": 0.1269, "box": [34, 20, 73, 93]}, "front": {"muzzle": [54, 82], "tilt": 23, "scale": 0.1059, "box": [38, 34, 76, 93]}}
+}

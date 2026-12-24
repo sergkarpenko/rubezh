@@ -3,6 +3,7 @@
 // крутим кутом до цілі, якір дула кадру й віддача вздовж кадру; вигляди без кадрів (гончак, турель) —
 // бічний кадр і промінь з центру бійця, як у Т.218 (ADR-0171). Т.226 (ADR-0184): кадри голема й ока.
 // Т.704 (ADR-0347): кут до цілі кроками по 22,5° і пози з units-aim.webp. Атлас — мок, завантажений синхронно.
+// Т.709 (ADR-0349): рівно вгору й рівно вниз — кадри зі спини й обличчям з units-poses.webp.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ATLAS_AIM_COL,
@@ -24,11 +25,20 @@ import {
 import { TRACER_MS, UNIT_DRAW, UNIT_TORSO_DY, animT, makeTracerAnim, recoilPx, tracerShare, unitFrameOrigin } from './core/render-core';
 import { AIM_FRAME, AIM_PAD, AIM_ROWS, aimStep, initUnitAim } from './unit-aim';
 import aimJson from '../scripts/assets/aim-t704-report.json';
+import posesJson from '../scripts/assets/poses-t709-report.json';
 import report from '../scripts/assets/aim-t224-report.json';
 import p63 from '../scripts/assets/p63-t617-report.json';
 import p70 from '../scripts/assets/p70-t669-report.json';
 
 const aimReport: Record<string, { row: number; ready: boolean; muzzle: number[][]; tilt: number[] }> = aimJson;
+type PoseView = { muzzle: number[]; tilt: number; box: number[] };
+const posesReport: Record<string, { row: number; back: PoseView; front: PoseView }> = posesJson;
+// моки завантаження: лише аркуш довернутих поз (аркуш спини й обличчя ще вантажиться) або обидва
+const onlyAim =
+  (aim: CanvasImageSource) =>
+  (url: string, onLoad: (img: CanvasImageSource) => void): void => {
+    if (!url.includes('units-poses')) onLoad(aim);
+  };
 
 type Call = { m: string; args: unknown[] };
 const atlasImg = { width: 672, height: 480 } as unknown as CanvasImageSource;
@@ -236,7 +246,7 @@ describe('Т.704: довернуті пози', () => {
       .map((q) => q.args as [unknown, ...number[]])
       .map(([img, sx, sy, size, , x, , w]) => ({ img, sx: sx!, sy: sy!, size: size!, x: x!, w: w! }));
   };
-  beforeEach(() => initUnitAim((_url, onLoad) => onLoad(poses)));
+  beforeEach(() => initUnitAim(onlyAim(poses)));
   afterEach(() => initUnitAim(() => undefined));
 
   it('ряди й точки дула — зі звіту конвертера; ствол угору вищий за бічний, униз — нижчий', () => {
@@ -244,7 +254,8 @@ describe('Т.704: довернуті пози', () => {
     expect(keys.sort()).toEqual(Object.keys(aimReport).sort());
     for (const k of keys) {
       const { row, ready, muzzle } = aimReport[k]!;
-      expect(AIM_ROWS[k], k).toEqual({ row, ready, muzzle });
+      const p = posesReport[k];
+      expect(AIM_ROWS[k], k).toEqual({ row, ready, muzzle, ...(p && { poses: { back: p.back.muzzle, front: p.front.muzzle } }) });
       expect(muzzle, k).toHaveLength(9);
       expect(muzzle[4], k).toEqual([MUZZLE_ANCHOR[k].x, MUZZLE_ANCHOR[k].y]);
       if (k !== 'queen') expect(muzzle[8]![1], k).toBeLessThan(muzzle[4]![1]!);
@@ -350,5 +361,134 @@ describe('Т.704: довернуті пози', () => {
     const l = turretMuzzle(true, 120, 120, 0, 2);
     expect(Math.abs(r.x - 120 - (120 - l.x))).toBeLessThanOrEqual(1);
     expect(turretMuzzle(false, 120, 120, 3, 4).y).toBe(up.y + 3);
+  });
+});
+
+// Т.709 (п74.2, ADR-0349): спина й обличчя — аркуш units-poses.webp, лише кроки 4 і −4
+describe('Т.709: зі спини й обличчям', () => {
+  const aim = { aim: true } as unknown as CanvasImageSource;
+  const poses = { poses: true } as unknown as CanvasImageSource;
+  const both = (url: string, onLoad: (img: CanvasImageSource) => void): void => onLoad(url.includes('units-poses') ? poses : aim);
+  const draws = (v: Partial<UnitSpriteView>): unknown[][] => {
+    const c = ctxRec();
+    drawUnitSprite(c.ctx, view(v));
+    return c.calls.filter((q) => q.m === 'drawImage').map((q) => q.args);
+  };
+  const src = (v: Partial<UnitSpriteView>): unknown[] => draws(v)[0]!.slice(0, 5);
+  const cellOf = (col: number, row: number): unknown[] => [poses, col * AIM_FRAME, row * AIM_FRAME, AIM_FRAME, AIM_FRAME];
+  beforeEach(() => initUnitAim(both));
+  afterEach(() => initUnitAim(() => undefined));
+
+  it('угорі — спина, внизу — обличчя; «постріл» — сусідній стовпець; ряд вигляду', () => {
+    const demon = { side: 'alien', kind: 'demon' } as const;
+    expect(src({ aim: 4, pose: undefined })).toEqual(cellOf(0, 0));
+    expect(src({ aim: 4 })).toEqual(cellOf(1, 0));
+    expect(src({ aim: -4, pose: undefined })).toEqual(cellOf(2, 0));
+    expect(src({ aim: -4 })).toEqual(cellOf(3, 0));
+    expect(src({ ...demon, aim: 4 })).toEqual(cellOf(1, 1));
+    expect(src({ ...demon, aim: -4, pose: undefined })).toEqual(cellOf(2, 1));
+  });
+  it('решта кроків, хода, смерть і вигляди без малюнків — кадри, як до ADR-0349', () => {
+    for (const s of [-3, -2, -1, 1, 2, 3] as const) expect(src({ aim: s })[0], `крок ${s}`).toBe(aim);
+    expect(src({ aim: 0 })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, pose: undefined, step: 1 })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, pose: 'death' })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, side: 'alien', kind: 'eye' })[0]).toBe(aim);
+    expect(src({ aim: 4, side: 'alien', kind: 'hound' })[0]).toBe(atlasImg);
+    expect(src({ aim: 4, pose: undefined, figure: 'civilian' })[0]).toBe(atlasImg);
+  });
+  it('аркуш ще вантажиться — довернутий кадр і його дуло; є лише він — спина вже з нього', () => {
+    const shot = (): { x: number; y: number } => muzzlePoint('player', false, 120, 120, 0, undefined, 4);
+    const posed = shot();
+    initUnitAim(onlyAim(aim));
+    expect(src({ aim: 4 })).toEqual([aim, 8 * AIM_FRAME, 0, AIM_FRAME, AIM_FRAME]);
+    expect(shot()).not.toEqual(posed);
+    initUnitAim((url, onLoad) => {
+      if (url.includes('units-poses')) onLoad(poses);
+    });
+    expect(src({ aim: 4 })).toEqual(cellOf(1, 0));
+    expect(shot()).toEqual(posed);
+    expect(src({ aim: 3 })[0]).toBe(atlasImg);
+  });
+  it('промінь — з дула кадру, дзеркало по x; віддача — рівно вниз чи вгору', () => {
+    const o = unitFrameOrigin(120, 120);
+    const sc = (v: number): number => Math.round((v * UNIT_DRAW) / ATLAS_FRAME);
+    const [bx, by] = posesReport.player!.back.muzzle;
+    const [fx, fy] = posesReport.alien!.front.muzzle;
+    expect(muzzlePoint('player', false, 120, 120, 0, undefined, 4)).toEqual({ x: o.x + sc(bx!), y: o.y + sc(by!) });
+    expect(muzzlePoint('player', true, 120, 120, 0, undefined, 4).x).toBe(o.x + sc(ATLAS_FRAME - bx!));
+    expect(muzzlePoint('player', false, 120, 120, 3, undefined, 4)).toEqual({ x: o.x + sc(bx!), y: o.y + sc(by!) + 3 });
+    expect(muzzlePoint('alien', false, 120, 120, 3, 'demon', -4)).toEqual({ x: o.x + sc(fx!), y: o.y + sc(fy!) - 3 });
+  });
+  it('дихання, спалах влучання і прозорість привида — і на нових кадрах', () => {
+    const lit = draws({ aim: 4, pose: undefined, flash: 0.5 });
+    expect(lit).toHaveLength(2); // кадр і він же у «lighter»
+    expect(lit[1]).toEqual(lit[0]);
+    const c = ctxRec();
+    drawUnitSprite(c.ctx, view({ aim: -4, pose: undefined, breath: 1 }));
+    expect(c.calls.filter((q) => q.m === 'scale')).toHaveLength(1);
+    const alphas = (sheet: typeof both): unknown[] => {
+      initUnitAim(sheet);
+      const state: Record<string, unknown> = { globalAlpha: 1 };
+      const seen: unknown[] = [];
+      const ctx = new Proxy(state, {
+        get: (t, p) =>
+          typeof p === 'string' && p in t ? t[p] : (...args: unknown[]) => void (p === 'drawImage' && seen.push([args[0], t.globalAlpha])),
+        set: (t, p, v) => ((t[p as string] = v), true),
+      }) as unknown as CanvasRenderingContext2D;
+      drawUnitSprite(ctx, view({ side: 'alien', kind: 'shadow', aim: 4, pose: undefined }));
+      return seen;
+    };
+    const rows = AIM_ROWS as Record<string, { poses?: unknown }>;
+    const was = rows.shadow!.poses;
+    const [[, faded]] = alphas(onlyAim(aim)) as [[unknown, number]];
+    try {
+      rows.shadow!.poses = { back: [1, 1], front: [1, 1] }; // малюнки привида — п74.3
+      expect(alphas(both)).toEqual([[poses, faded]]);
+      expect(faded).toBeLessThan(1);
+    } finally {
+      if (was === undefined) delete rows.shadow!.poses;
+      else rows.shadow!.poses = was;
+    }
+  });
+  it('матка, Вартовий і Аватар з малюнками стоять по-новому лише на кроках 4 і −4, і число HP тоді не накриває зброї', () => {
+    const rows = AIM_ROWS as Record<string, { poses?: unknown }>;
+    const hpLeft = (v: Partial<UnitSpriteView>): boolean => {
+      const c = ctxRec();
+      drawUnitSprite(c.ctx, view({ pose: undefined, ...v }));
+      return (c.calls.find((q) => q.m === 'fillText')!.args[1] as number) < 120;
+    };
+    for (const kind of ['queen', 'warden', 'avatar'] as const) {
+      const boss = { side: 'alien', kind, flip: true, pose: undefined } as const;
+      const was = rows[kind]!.poses;
+      try {
+        delete rows[kind]!.poses; // без малюнків — бічний кадр, число праворуч
+        expect(src({ ...boss, aim: 4 })[0], kind).toBe(atlasImg);
+        expect(hpLeft({ ...boss, aim: 4 }), kind).toBe(false);
+        rows[kind]!.poses = { back: [1, 1], front: [1, 1] };
+        expect(src({ ...boss, aim: 4 }), kind).toEqual(cellOf(0, AIM_ROWS[kind]!.row));
+        expect(src({ ...boss, aim: -4 }), kind).toEqual(cellOf(2, AIM_ROWS[kind]!.row));
+        expect(src({ ...boss, aim: 3 })[0], kind).toBe(atlasImg);
+        expect(hpLeft({ ...boss, aim: 4 }), kind).toBe(true);
+        expect(hpLeft({ ...boss, aim: 4, flip: false }), kind).toBe(false);
+        expect(hpLeft({ ...boss, aim: 3 }), kind).toBe(false);
+        expect(hpLeft({ ...boss, aim: -4 }), kind).toBe(false);
+      } finally {
+        if (was === undefined) delete rows[kind]!.poses;
+        else rows[kind]!.poses = was;
+      }
+    }
+  });
+  it('звіт конвертера: ряд — той самий, що в AIM_ROWS; зріст і ступні — як у кадру «стій»; зі спини ствол — до 15° від вертикалі', () => {
+    for (const [k, r] of Object.entries(posesReport)) {
+      expect(r.row, k).toBe(AIM_ROWS[k as keyof typeof AIM_ROWS]!.row);
+      expect(r.back.tilt, k).toBeLessThanOrEqual(15);
+      expect(r.back.muzzle[1], k).toBeLessThan(r.front.muzzle[1]!);
+      expect([r.back.box[3], r.front.box[3]], k).toEqual([93, 93]); // перший рядок під ногами — ATLAS_FEET_ROW
+    }
+    // зброя — з рідного боку вигляду: оперативник праворуч від середини фігури, ворог ліворуч
+    const mid = (v: PoseView): number => (v.box[0]! + v.box[2]!) / 2;
+    expect(posesReport.player!.back.muzzle[0]).toBeGreaterThan(mid(posesReport.player!.back));
+    expect(posesReport.alien!.back.muzzle[0]).toBeLessThan(mid(posesReport.alien!.back));
   });
 });

@@ -46,7 +46,8 @@ export function loadCanvasAssets(): void {
     probe.src = url;
   });
 
-  // Т.704 (ADR-0347): пози, довернуті до цілі, — той самий патерн; доти — кадри атласа
+  // Т.704 (ADR-0347): пози, довернуті до цілі, і Т.709 (ADR-0349) — спина й обличчя: два аркуші, той самий патерн;
+  // доти — кадри атласа
   initUnitAim((url, onLoad) => {
     const probe = new Image();
     probe.onload = () => {
