@@ -254,6 +254,49 @@ for (const win of SIZES) {
       expect(m.empty, `${label}: порожні картинки у вікні спорядження`).toBe(0);
       expect(m.maxRight, `${label}: кнопка вікна за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.xOver, `${label}: прокрутка вбік у вікні спорядження`).toBeLessThanOrEqual(0);
+      // ADR-0354: карусель — видно одну картку, стрілка гортає, висота вікна від цього стала; повний склад — прокрутка не
+      // більша за вимір (на планшеті, комп'ютері й телефоні від 375 px — жодної)
+      const act = async (sel: string): Promise<void> => void (await (win.touch ? page.locator(sel).tap() : page.locator(sel).click()));
+      const view = () =>
+        dlg.evaluate((d) => {
+          const c = d.querySelector('.lo-cards')!;
+          const on = [...d.querySelectorAll<HTMLElement>('.lo-card')].filter((x) => getComputedStyle(x).visibility === 'visible');
+          return {
+            shown: on.map((x) => x.dataset.unit),
+            current: d.querySelector('.lo-pick[aria-current="true"]')?.id,
+            over: c.scrollHeight - c.clientHeight,
+            height: d.querySelector('.screen-dialog')!.getBoundingClientRect().height,
+            arrow: Math.min(...[...d.querySelectorAll('.lo-arrow')].map((b) => b.getBoundingClientRect().width)),
+            // значок зброї цілий у своїй плитці, назва зброї — в один рядок
+            cut: [...d.querySelectorAll<HTMLElement>('.lo-weapon > .wpn-icon')].filter(
+              (i) => i.getBoundingClientRect().width > i.parentElement!.clientWidth
+            ).length,
+            name: d.querySelector('.lo-card.on .lo-wname')!.getBoundingClientRect().height,
+          };
+        });
+      const full = await view();
+      expect(full.shown.length, `${label}: видно одну картку`).toBe(1);
+      expect(full.over, `${label}: прокрутка картки з повним складом`).toBeLessThanOrEqual(
+        win.width === 320 ? 135 : win.width === 568 ? 155 : 0
+      );
+      expect(full.arrow, `${label}: ціль дотику стрілки`).toBeGreaterThanOrEqual(44);
+      expect(full.cut, `${label}: значок зброї ширший за плитку`).toBe(0);
+      expect(full.name, `${label}: назва зброї в один рядок`).toBeLessThanOrEqual(16);
+      // зброя «Кузні» в одного — його картка вища на ряд модулів: без спільної клітинки сітки вікно стрибало б
+      await act(`#btn-lo-w-${full.shown[0]}-shotgun`);
+      const first = await view();
+      await act('#btn-lo-next');
+      const second = await view();
+      expect(second.shown, `${label}: стрілка показує іншого бійця`).not.toEqual(first.shown);
+      expect(second.current, `${label}: його бюст позначено`).toBe('btn-lo-pick-' + second.shown[0]);
+      expect(second.height, `${label}: висота вікна від гортання стала`).toBe(first.height);
+      // видане видно на бюсті, назва натиснутого — на картці
+      await act(`#btn-lo-i-${second.shown[0]}-medkit`);
+      await expect(page.locator(`#btn-lo-pick-${second.shown[0]} .lo-issued`), `${label}: позначка виданого`).toHaveText('✓1');
+      await expect(page.locator('.lo-card.on > .lo-note').last(), `${label}: назва натиснутого`).toHaveText('Регенеративний гель');
+      expect((await view()).height, `${label}: висота вікна від видачі стала`).toBe(first.height);
+      await act(`#btn-lo-pick-${first.shown[0]}`);
+      expect((await view()).shown, `${label}: торкання бюста показує його картку`).toEqual(first.shown);
       expect(bad, 'аркуші — лише 200 image/*').toEqual([]);
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
