@@ -101,6 +101,7 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     p.econ.money = 9999;
     p.campaign.allies = ['curator'];
     p.campaign.doctrine = DOCTRINE_IDS[0];
+    p.research.trophies.weaver = 3; // п75.2 (ADR-0352 п. 4): нові трофеї теж із нуля
     const n = createNewGamePlus(p);
     expect(n.seed).toBe(p.seed + 1);
     expect(n.campaign.preset).toBe(p.campaign.preset);

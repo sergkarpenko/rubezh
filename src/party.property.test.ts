@@ -41,7 +41,7 @@ import {
   squadSize,
   startProject,
 } from './core/research';
-import { BASE_KINDS, ENEMY_ORDER, enemyKind, kindsForThreat, makeEnemy } from './core/enemies';
+import { ENEMY_ORDER, TROPHY_KINDS, enemyKind, kindsForThreat, makeEnemy } from './core/enemies';
 import {
   HEAVY_ARMOR,
   HEAVY_ARMOR_AP_PENALTY,
@@ -858,14 +858,15 @@ function broken(p: Party): string[] {
 
   // п18.2 (ADR-0153 п. 9–11): трофеї — нараховане за перемоги мінус списане стартами
   // протоколів і замовленнями цеху; не менше нуля.
-  for (const k of BASE_KINDS) {
+  for (const k of TROPHY_KINDS) {
+    const have = research.trophies[k] ?? 0; // п75.2: лічильник нового типу — лише за наявності
     const gained = research.log.reduce((sum, e) => sum + (e.type === 'trophies' ? (e.gained[k] ?? 0) : 0), 0);
     const spentP = started.reduce((sum, id) => sum + (PROJECT_CATALOG[id].trophies?.[k] ?? 0), 0);
     const spentW = workshop.log.reduce(
       (sum, e) => sum + (e.type === 'order' || e.type === 'brew' ? (WORKSHOP_CATALOG[e.id].trophies?.[k] ?? 0) : 0),
       0
     );
-    must(research.trophies[k] >= 0 && research.trophies[k] === gained - spentP - spentW, 'трофеї ' + k + ': ' + research.trophies[k]);
+    must(have >= 0 && have === gained - spentP - spentW, 'трофеї ' + k + ': ' + have);
   }
 
   // п19.3: перехоплювачі — 1..3 разом із замовленими, id за зростанням, у бою — не більше одного,

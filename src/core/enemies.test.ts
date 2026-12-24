@@ -62,17 +62,18 @@ import {
   SOLO_KINDS,
   limitPool,
   BASE_KINDS,
+  BOSS_KINDS,
+  TROPHY_KINDS,
+  isTrophyKind,
   BOMBER_CHARGE,
   SWARM_LIMIT,
   SWARM_STING,
-  isBaseKind,
   swarmCells,
   type EnemyKind,
 } from './enemies';
 import { createGeoGame, type GeoState } from './geo';
 import { findPath, reachableCells, sideVisibleCells } from './map';
 import { ALIEN_SPAWN, createMission, missionSeed, textSeed } from './mission';
-import { awardTrophies, createResearch } from './research';
 import { describe, expect, it } from 'vitest';
 
 // src/core/enemies.test.ts
@@ -889,11 +890,13 @@ describe('enemies: enemies-p29', () => {
     return g;
   }
 
+  const isBase = (k: EnemyKind): boolean => (BASE_KINDS as readonly EnemyKind[]).includes(k);
+
   describe('п29.2: пороги й склад (EARS 1)', () => {
     it('рій — з загрози 12, підривник — з 22; нижче 12 — лише чотири типи Фази 17', () => {
       expect(ENEMY_KINDS.swarm.fromThreat).toBe(12);
       expect(ENEMY_KINDS.bomber.fromThreat).toBe(22);
-      for (let t = 0; t < 12; t++) expect(kindsForThreat(t).every((k) => isBaseKind(k))).toBe(true);
+      for (let t = 0; t < 12; t++) expect(kindsForThreat(t).every((k) => isBase(k))).toBe(true);
       expect(kindsForThreat(12)).toContain('swarm');
       expect(kindsForThreat(21)).not.toContain('bomber');
       expect(kindsForThreat(22)).toContain('bomber');
@@ -910,7 +913,7 @@ describe('enemies: enemies-p29', () => {
         const id = 'u1';
         const m = createMission(g, id, { threat });
         const aliens = m.state.units.filter((u) => u.side === 'alien');
-        expect(aliens.every((u) => isBaseKind(enemyKind(u)))).toBe(true);
+        expect(aliens.every((u) => isBase(enemyKind(u)))).toBe(true);
         expect(aliens.map((u) => u.id)).toEqual(aliens.map((_, i) => 'a' + (i + 1)));
         expect(m.briefing.aliens).toBe(aliens.length);
         expect(aliens.map((u) => enemyKind(u))).toEqual(enemyMix(kindsForThreat(threat), aliens.length, missionSeed(g, id)));
@@ -954,12 +957,9 @@ describe('enemies: enemies-p29', () => {
       }
     });
 
-    it('трофеї: трутень і підривник трофея не дають (кандидат п29.8–п29.9)', () => {
-      const r = createResearch();
-      const dead = (k: 'swarm' | 'bomber' | 'demon', id: string): Unit => ({ ...makeEnemy(k, id, 0, at(0, 0)), alive: false });
-      const got = awardTrophies(r, { units: [dead('swarm', 'a1'), dead('bomber', 'a2'), dead('demon', 'a3')] }, 'перемога');
-      expect(got).toEqual({ demon: 1 });
-      expect(Object.keys(r.trophies).sort()).toEqual(['demon', 'eye', 'golem', 'hound']);
+    it('п75.2 (ADR-0352 п. 1, 3): трофейні типи — рівно десять типів складу місій тим самим порядком; боси й культист — ні', () => {
+      expect(TROPHY_KINDS).toEqual(ENEMY_ORDER);
+      expect((Object.keys(ENEMY_KINDS) as EnemyKind[]).filter((k) => !isTrophyKind(k)).sort()).toEqual([...BOSS_KINDS, 'cultist'].sort());
     });
   });
 

@@ -1157,6 +1157,10 @@ describe('journal: journal', () => {
         text: '⚑ Трофеї: демон +2, голем +1',
         cls: 'win',
       });
+      // п75.2 (ADR-0352 п. 1): нові типи — після чотирьох чинних, «чемпіон» — останнім
+      expect(researchEventText({ type: 'trophies', gained: { champion: 1, weaver: 1, bomber: 2, swarm: 6, eye: 1 } })?.text).toBe(
+        '⚑ Трофеї: око +1, трутень +6, підривник +2, ткач +1, чемпіон +1'
+      );
     });
   });
 

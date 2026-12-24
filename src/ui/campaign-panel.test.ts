@@ -82,6 +82,10 @@ describe('п18.5: панель «Мета кампанії»', () => {
     expect(goalLackText(p)).toBe('Бракує трофеїв: демон 0 з 6, гончак 0 з 3');
     expect(goalChain(p).map((s) => s.text + ':' + s.cls)).toEqual(['◉ Анатомія:now', '○ Пеленг:later', '○ Ключ:later', '○ Брама:later']);
     expect(trophiesText(p)).toBe('демон 0 · гончак 0 · голем 0 · око 0 · чемпіон 0'); // п22.7: + трофей «чемпіон»
+    // п75.2 (ADR-0352): новий тип — у рядку з першого трофея (і з нулем після витрати), «чемпіон» — останнім
+    const q = createParty(7);
+    q.research.trophies = { ...q.research.trophies, demon: 2, weaver: 0, swarm: 3 };
+    expect(trophiesText(q)).toBe('демон 2 · гончак 0 · голем 0 · око 0 · трутень 3 · ткач 0 · чемпіон 0');
     expect(assaultsText(p)).toBe('Штурми вузла: 0 з 3 (наступний — на загрозі 60)');
     renderGoalPanel(p);
     const lines = [...$('campaign-goal').children].map((c) => c.textContent);

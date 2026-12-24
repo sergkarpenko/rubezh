@@ -26,7 +26,7 @@ import { EVAC_AP_COST, WEB_AP, type GameEvent, type ShotMode, type Unit } from '
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { soundOrder } from './audio';
 import { BROOD_IDS, broodCarrier, type BroodId } from '../core/broods';
-import { BASE_KINDS } from '../core/enemies';
+import { TROPHY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
 import { isFeminineName, isNeuterName, lowerNoun, probeNo, regionIn, regionName, ticksText } from './text';
@@ -1084,8 +1084,8 @@ export function researchEventText(e: ResearchEvent, recruit = false): { text: st
     case 'project_completed':
       return { text: tr('gj.projDone', { name: projectText(e.id) }), cls: 'win' };
     case 'trophies': {
-      // п18.5 (ADR-0157): трофеї виграної місії — типи порядком BASE_KINDS, назви з ядра
-      const parts = BASE_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => lowerNoun(enemyText(k)) + ' +' + e.gained[k]);
+      // п18.5 (ADR-0157): трофеї виграної місії — типи порядком TROPHY_KINDS, назви з ядра
+      const parts = TROPHY_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => lowerNoun(enemyText(k)) + ' +' + e.gained[k]);
       if ((e.gained.champion ?? 0) > 0) parts.push(tr('gj.trophyChampion', { n: e.gained.champion ?? 0 })); // п22.6 (ADR-0188)
       return { text: tr('gj.trophies', { list: parts.join(', ') }), cls: 'win' };
     }
