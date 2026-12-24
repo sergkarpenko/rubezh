@@ -119,7 +119,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(q('.rc-detail .lack-face').getAttribute('style')).toBe(enemyFaceStyle('shadow', ''));
     expect(b('btn-order-cloak').disabled).toBe(true);
     expect(q('.rc-detail .btn-why').textContent).toContain('привид 0 з');
-    party.research.trophies.shadow = 2;
+    party.research.trophies.shadow = WORKSHOP_CATALOG.cloak.trophies!.shadow;
     party.econ.money = 500;
     b('rc-fgrp-0').click();
     b('rc-fgrp-4').click();
