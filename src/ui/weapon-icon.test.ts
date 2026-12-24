@@ -69,7 +69,7 @@ describe('іконка зброї на картці смуги загону і �
     expect(icons[0]!.nextElementSibling!.className).toBe('sq-hpn');
   });
 
-  it('вікно: кнопка кожної зброї — декоративна іконка перед назвою (назва — текст кнопки)', () => {
+  it('вікно: кнопка кожної зброї — декоративна іконка, назва — у aria-label (ADR-0354)', () => {
     const party = createParty(42);
     party.workshop.store.shotgun = 1;
     const squad = missionSquad(party.roster);
@@ -82,6 +82,6 @@ describe('іконка зброї на картці смуги загону і �
       expect(icon.getAttribute('aria-hidden')).toBe('true');
       expect(icon.style.width).toBe(LOADOUT_WEAPON_W + 'px');
     }
-    expect(box.querySelector('#btn-lo-w-' + s.id + '-shotgun')!.textContent).toBe('Дробовик «Шквал»');
+    expect(box.querySelector('#btn-lo-w-' + s.id + '-shotgun')!.getAttribute('aria-label')).toBe('Дробовик «Шквал»');
   });
 });

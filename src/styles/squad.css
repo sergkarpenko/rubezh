@@ -738,12 +738,32 @@
    смужка HP, зброя, гнізда предметів */
 #loadout-dialog .lo-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 6px;
   margin-top: 6px;
 }
+/* ADR-0354: карусель — стрілки на всю висоту картки поза її прокруткою; усі картки загону в одній клітинці, видно одну:
+   висота вікна від гортання не міняється */
+#loadout-dialog .lo-carousel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.lo-carousel > .lo-cards {
+  margin-top: 0;
+}
+button.lo-arrow {
+  margin: 0;
+  padding: 0;
+  font-size: 22px;
+}
 .lo-card {
+  grid-area: 1 / 1;
+  visibility: hidden;
   min-width: 0;
   padding: 6px;
   text-align: center;
@@ -751,20 +771,27 @@
   border-radius: 4px;
   background: rgb(var(--shade) / 0.2);
 }
+.lo-card.on {
+  visibility: visible;
+}
 .lo-head {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 3px;
+  gap: 0 8px;
+  text-align: left;
+}
+.lo-head > .pt {
+  grid-row: 1 / 3;
 }
 .lo-name {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 .lo-hp {
   display: block;
-  align-self: stretch;
+  grid-column: 2;
   height: 4px;
   border-radius: 2px;
   background: rgb(var(--nk-28));
@@ -781,15 +808,37 @@
 .lo-row {
   margin-top: 4px;
 }
+.lo-wpn {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
 .lo-wpn button.lo-weapon {
-  width: 100%;
-  margin: 2px 0;
-  line-height: 1.2;
-  white-space: normal;
+  position: relative;
+  flex: 1 1 60px;
+  max-width: 92px;
+  min-height: 44px;
+  margin: 0;
+  padding: 2px;
 }
 .lo-wpn .lo-weapon .wpn-icon {
   display: block;
-  margin: 0 auto 2px;
+  margin: 0 auto;
+}
+.lo-row .itm-icon.lo-wmod {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  margin: 0;
+}
+/* назва зброї в руках і натиснутої речі; порожній рядок теж тримає місце — вікно не стрибає від торкання */
+.lo-note {
+  min-height: 15px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 15px;
+  color: rgb(var(--action));
 }
 .lo-items {
   display: flex;
@@ -857,13 +906,10 @@ button.lo-loot-row {
   border-radius: 4px;
 }
 /* на телефоні плитка ≈ 100 px — два гнізда в ряд; п75.4: і дві плитки предметів — вужчі поля вікна й картки, щоб
-   дев'ята плитка («Здобич») не додала прокрутки; до 359 px — від чотирьох карток два стовпці */
+   дев'ята плитка («Здобич») не додала прокрутки */
 @media (max-width: 479px) {
   #loadout-dialog .screen-dialog {
     padding-inline: 8px;
-  }
-  #loadout-dialog .lo-cards {
-    gap: 4px;
   }
   .lo-card {
     padding: 4px 2px;
@@ -883,10 +929,6 @@ button.lo-loot-row {
   #loadout-dialog .screen-dialog {
     padding-inline: 4px;
   }
-  /* троє — як досі, одним рядом: у два стовпці вони займали б два ряди (аудит Т.728) */
-  #loadout-dialog .lo-cards:has(> .lo-card:nth-child(4)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 /* п75.4 (аудит Т.728): повний склад — десята плитка («Здобич») не додає прокрутки: широке вікно — чотири плитки в
    ряд, на телефоні щільніші ряди (плитки й кнопки — ті самі 44 px) */
@@ -896,20 +938,33 @@ button.lo-loot-row {
   }
 }
 @media (max-width: 479px), (max-height: 480px) {
-  .lo-wpn button.lo-weapon {
-    margin: 0 0 1px;
-  }
-  .lo-items {
-    gap: 0 4px;
-  }
-  .lo-head {
-    gap: 1px;
-  }
   .lo-card {
     padding-block: 2px;
   }
   .lo-card .lo-row {
     margin-top: 1px;
+  }
+  .lo-items {
+    gap: 2px 0; /* 375 px: п'ять плиток у ряд — десять предметів у два ряди */
+  }
+  .lo-note {
+    margin-top: 0;
+  }
+}
+/* низьке вікно: картка у два стовпці — ліворуч зброя, праворуч броня й предмети */
+@media (max-height: 480px) {
+  .lo-card {
+    columns: 2;
+    column-gap: 8px;
+  }
+  .lo-card > * {
+    break-inside: avoid;
+  }
+  #loadout-dialog .lo-carousel {
+    margin-top: 3px;
+  }
+  .lo-wpn {
+    gap: 2px;
   }
 }
 #lo-bonus {
@@ -949,7 +1004,6 @@ button.lo-loot-row {
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 3px;
   margin-top: 4px;
   /* великий ростер — не більше двох рядків бюстів, решта прокручується: картки загону лишаються видимими */
@@ -980,6 +1034,24 @@ button.lo-loot-row {
   border-color: rgb(var(--action));
   color: rgb(var(--action));
   background: rgb(var(--action) / 0.12);
+}
+/* ADR-0354: чия картка перед гравцем — світла рамка */
+.lo-pick[aria-current='true'] {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 0 1px rgb(var(--accent));
+}
+.lo-pickrow button.lo-pick {
+  position: relative;
+}
+/* низьке вікно: зброя під іменем не додає рядкові висоти — плитка ті самі 44 px */
+@media (max-height: 480px) {
+  .lo-pickrow button.lo-pick {
+    padding-block: 0;
+    line-height: 1;
+  }
+  .lo-pick:has(.wpn-icon) > .pt {
+    margin-block: -1px;
+  }
 }
 .lo-pick.hurt {
   filter: grayscale(1);
@@ -1054,6 +1126,12 @@ button.itm-tile {
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
+}
+/* ADR-0354: «✓N» на бюсті — скільки речей зі складу при бійцеві */
+.itm-n.lo-issued {
+  top: 1px;
+  bottom: auto;
+  font-size: 10px;
 }
 /* сім плиток ростера — в один ряд колонки 284 px (ноутбук) і 319 px (телефон 375 px, плитка 44 px) */
 #roster .eq-row button.itm-tile {
