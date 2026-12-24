@@ -266,9 +266,11 @@ export const SCENARIOS: readonly Scenario[] = [
 // п67.5 (Т.650, ADR-0329 п. 6): бот кампанії купує третю машину й модулі слота «система» — партії всіх десяти віх (сіди,
 // доби в описах uk / en / de, умови e2e й тестів сторінки) змінились би разом. Віхи грає бот без цих двох кроків — як до
 // п67.5, байт у байт; щогла й форсаж гравцеві доступні в будь-якій вісі з «Кузні».
+// п75.6 (Т.725, ADR-0352): і без виробів зі здобичі — з тієї самої причини; трофеї шести нових типів у віхах є.
 const SCENARIO_POLICY = {
   ...CAMPAIGN_POLICY,
   interceptorsUpTo: 2,
+  loot: undefined,
   workshopOrders: CAMPAIGN_POLICY.workshopOrders.filter((id) => id !== 'sensor-mast' && id !== 'afterburner'),
 };
 

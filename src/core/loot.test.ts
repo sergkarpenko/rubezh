@@ -81,17 +81,17 @@ const last = <T extends string>(s: GameState, type: T) => s.log.filter((e) => e.
 const sturdy = (kind: EnemyKind, id: string, pos: Vec2): Unit => Object.assign(foe(kind, id, pos), { hp: 99, maxHp: 99 });
 
 describe('п75.3: «Кузня» і слот бійця (EARS 4, 5, 12, 13)', () => {
-  it('каталог — дія за ADR, ціни-кандидати; протоколу не треба; усі шість — у переліку', () => {
+  it('каталог — ціни п75.6; протоколу не треба; усі шість — у переліку', () => {
     const line = LOOT_IDS.map((id) => {
       const d = WORKSHOP_CATALOG[id];
       return [d.name, d.cost, d.ticks, d.trophies];
     });
     expect(line).toEqual([
-      ['Отрута рою', 90, 24, { swarm: 12 }],
-      ['Вибухова суміш', 90, 24, { bomber: 6 }],
-      ['Тенета', 120, 32, { weaver: 4 }],
-      ['Плащ тіні', 120, 32, { shadow: 2 }],
-      ['Руна оберегу', 120, 32, { caster: 2 }],
+      ['Отрута рою', 90, 24, { swarm: 60 }],
+      ['Вибухова суміш', 90, 24, { bomber: 15 }],
+      ['Тенета', 120, 32, { weaver: 8 }],
+      ['Плащ тіні', 120, 32, { shadow: 6 }],
+      ['Руна оберегу', 120, 32, { caster: 3 }],
       ['Стрибок', 150, 32, { blinker: 2 }],
     ]);
     for (const id of LOOT_IDS) expect(itemUnlocked({ completed: [] }, id)).toBe(true);
@@ -104,9 +104,9 @@ describe('п75.3: «Кузня» і слот бійця (EARS 4, 5, 12, 13)', ()
     const w = createWorkshop();
     const r = createResearch();
     r.trophies.weaver = 3;
-    expect(() => orderItem(econ, w, r, 'web')).toThrow('Бракує трофеїв: ткач 3 з 4');
+    expect(() => orderItem(econ, w, r, 'web')).toThrow('Бракує трофеїв: ткач 3 з 8');
     expect([econ.money, r.trophies.weaver, w.queue.length, w.log.length]).toEqual([1000, 3, 0, 0]);
-    r.trophies.weaver = 5;
+    r.trophies.weaver = 9;
     orderItem(econ, w, r, 'web', 'норма', createBasePlan());
     expect([econ.money, r.trophies.weaver]).toEqual([880, 1]);
     for (let i = 0; i < 32; i++) workshopTick(w);

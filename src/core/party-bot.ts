@@ -239,6 +239,9 @@ export interface PartyBotPolicy {
   // п22.8: витратники казана за пріоритетом — варіння за дефіцитом у загоні (одне активне варіння),
   // видача першим бійцям загону; алхімік лишається в штаті й після протоколів. Немає — без казана.
   brew?: readonly BrewItemId[];
+  // п75.6 (ADR-0352 п. 5–10): вироби зі здобичі за пріоритетом — один на бійця загону (`partyBotLootStep`): замовлення в
+  // «Кузні» за трофеї, коли черга порожня (після броні, зброї й модулів), видача — зі складу. Немає — бот їх не робить.
+  loot?: readonly LootItemId[];
   // п23.8 (ADR-0199; ADR-0192 п. 20): місії інцидентів районів — коли в тіку не було місії зонда, загін
   // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
   // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
@@ -371,6 +374,8 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
     { kind: 'range', level: 1 },
   ],
   brew: ['elixir', 'stim', 'shield', 'smoke'], // п29.11: і «Димова шашка»
+  // п75.6 (ADR-0352): рідкісна здобич — першою; «Стрибка» немає: «Авто» й бот бою ним не користуються (рішення власника п75.3)
+  loot: ['cloak', 'rune', 'web', 'fuse', 'venom'],
   incidents: true, // п23.8 (ADR-0199)
   story: 'rule', // п27.2 (ADR-0221)
   // п29.11 (ADR-0245): легка броня всім (важка −2 AP коштувала боту ≈ 5–12 п. п. перемог), «Грім» медикам і бійцям
@@ -772,7 +777,8 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     !policy.weaponMods &&
     !policy.modules &&
     !policy.base &&
-    !policy.brew
+    !policy.brew &&
+    !policy.loot
   )
     return;
   const preset = party.campaign.preset;
@@ -835,6 +841,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
       break;
     }
   }
+  partyBotLootStep(party, policy); // 3.4) п75.6 (ADR-0352): вироби зі здобичі — видача і замовлення, коли черга й далі порожня
   // 3.5) п19.6 (ADR-0159 п. 17): перехоплювач — коли черга й далі порожня (предмети цеху першими).
   partyBotFleetStep(party, policy);
   // 3.6) п22.8 (ADR-0190): модулі бази і варіння казана.
@@ -1094,6 +1101,40 @@ export function partyBotBrewStep(party: Party, policy: PartyBotPolicy): void {
     brewItem(party.econ, party.workshop, party.research, party.base, id, party.campaign.preset);
     return;
   }
+}
+
+// п75.6 (ADR-0352 п. 7): чи дасть виріб щось цьому бійцеві — «Вибухова суміш» діє лише з гранатою чи «Громом».
+function lootFits(party: Party, soldier: Unit, id: LootItemId): boolean {
+  const eq = equipmentOf(party.workshop, soldier.id);
+  return id !== 'fuse' || eq?.grenade === true || eq?.weapon === 'launcher';
+}
+
+// п75.6 (ADR-0352 п. 5–10): вироби зі здобичі — загонові (перші botSquadSize боєготових), один на бійця. Спершу зняти
+// виріб, що бійцеві вже нічого не дає (змінив зброю), далі видати зі складу перший за пріоритетом, що пасує; кому не
+// дісталось — замовити перший за пріоритетом, на який вистачає трофеїв (резерв ключових протоколів) і грошей з
+// резервом найму. Одне замовлення за раз, лише з порожньою чергою «Кузні».
+export function partyBotLootStep(party: Party, policy: PartyBotPolicy): void {
+  if (!policy.loot) return;
+  const { workshop } = party;
+  const worn = (s: Unit): LootItemId | undefined => equipmentOf(workshop, s.id)?.loot;
+  const squad = squadOf(party, policy);
+  for (const s of squad) {
+    const old = worn(s);
+    if (old !== undefined && !lootFits(party, s, old)) unequipItem(workshop, s, old);
+  }
+  for (const s of squad) {
+    const id = worn(s) === undefined ? policy.loot.find((k) => workshop.store[k] > 0 && lootFits(party, s, k)) : undefined;
+    if (id !== undefined) equipItem(workshop, s, id);
+  }
+  if (workshop.queue.length > 0) return;
+  const bare = squad.filter((s) => worn(s) === undefined);
+  const next = policy.loot.find(
+    (id) =>
+      bare.some((s) => lootFits(party, s, id)) &&
+      trophiesAfford(party, policy, WORKSHOP_CATALOG[id].trophies) &&
+      party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) >= policy.hireReserve
+  );
+  if (next !== undefined) orderItem(party.econ, workshop, party.research, next, party.campaign.preset, party.base, party.campaign.regions);
 }
 
 // п18.6 (ADR-0158): чи вистачає трофеїв на предмет цеху з резервом незапущених ключових

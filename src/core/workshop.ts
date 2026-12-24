@@ -151,12 +151,13 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   elixir: { name: 'Еліксир чемпіона', cost: 60, ticks: 16, trophies: { champion: 1 }, brewed: true },
   // п29.9 (ADR-0243): «Димова шашка» — 30 кр. + трофей демона, алхімік рівня 1 (як «Стимулятор»); probe п29.11 — без змін (ADR-0245)
   smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
-  // п75.3 (ADR-0352 п. 5, 8, 10): вироби зі здобичі; ціни — кандидати прототипу, остаточні дає п75.6
-  venom: { name: 'Отрута рою', cost: 90, ticks: 24, open: true, trophies: { swarm: 12 } },
-  fuse: { name: 'Вибухова суміш', cost: 90, ticks: 24, open: true, trophies: { bomber: 6 } },
-  web: { name: 'Тенета', cost: 120, ticks: 32, open: true, trophies: { weaver: 4 } },
-  cloak: { name: 'Плащ тіні', cost: 120, ticks: 32, open: true, trophies: { shadow: 2 } },
-  rune: { name: 'Руна оберегу', cost: 120, ticks: 32, open: true, trophies: { caster: 2 } },
+  // п75.3 (ADR-0352 п. 5, 8, 10): вироби зі здобичі; ціни в трофеях — п75.6 (Т.725; вимір — docs/steps/T.725.md),
+  // ціна «Стрибка» — кандидат ADR: бот ним не користується, тож не виміряна
+  venom: { name: 'Отрута рою', cost: 90, ticks: 24, open: true, trophies: { swarm: 60 } },
+  fuse: { name: 'Вибухова суміш', cost: 90, ticks: 24, open: true, trophies: { bomber: 15 } },
+  web: { name: 'Тенета', cost: 120, ticks: 32, open: true, trophies: { weaver: 8 } },
+  cloak: { name: 'Плащ тіні', cost: 120, ticks: 32, open: true, trophies: { shadow: 6 } },
+  rune: { name: 'Руна оберегу', cost: 120, ticks: 32, open: true, trophies: { caster: 3 } },
   blink: { name: 'Стрибок', cost: 150, ticks: 32, open: true, trophies: { blinker: 2 } },
 };
 

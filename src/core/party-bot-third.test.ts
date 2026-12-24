@@ -53,8 +53,9 @@ describe('п30.10: бот партії в третій меті', () => {
     let last: Readonly<Party> | null = null;
     // п32.4 (Т.338): шлях бота з туманом — сід 1 на «легкому» тепер програє кампанію; сід 2 — перемога
     // п37.4 (промінь, підривник, дозор в інцидентах, ADR-0273): сід 2 бере «Серце» в добу Брами (42-га) — сід 1 (44-та, 55-та)
+    // п75.6 (вироби зі здобичі, ADR-0352): сід 1 бере «Серце» в добу Брами (41-ша); скан 1–12 — сід 5 (41-ша, 44-та)
     const run = () =>
-      simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
+      simulateParty(5, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
     const a = run();
     expect(a.outcome).toBe('перемога');
     expect(a.secondVictoryDay).toBeGreaterThan(a.firstVictoryDay as number);
@@ -71,12 +72,12 @@ describe('п30.10: бот партії в третій меті', () => {
     expect(a.sortiesOver).toBe(over);
     expect(run()).toEqual(a);
     // без third — партія кінчається перемогою над «Серцем», як до п30.10
-    const plain = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
+    const plain = simulateParty(5, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
     expect(plain.secondVictoryDay).toBeUndefined();
     expect(plain.sortiesFought).toBe(0);
     expect(plain.endDay).toBe(a.secondVictoryDay);
     // third без second — партія кінчається на Брамі, як без обох опцій (аудит PR #631)
-    const only = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
+    const only = simulateParty(5, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
     expect(only.firstVictoryDay).toBeUndefined();
     expect(only.secondVictoryDay).toBeUndefined();
     expect(only.endDay).toBe(a.firstVictoryDay);
@@ -104,7 +105,7 @@ describe('Т.310: програна вилазка і дозор бота в тр
     const b = partyBotSortieStep(p, CAMPAIGN_POLICY);
     expect(b).toMatchObject({ fought: true, outcome: 'поразка' });
     expect(b.lost).toBeGreaterThan(0);
-    expect(b.over).toBe(0); // загін гине до ліміту ходів; ненульове over — у тесті simulateParty (сід 1)
+    expect(b.over).toBe(0); // загін гине до ліміту ходів; ненульове over — у тесті simulateParty нижче
     expect(p.geo.log.at(-1)).toEqual({ type: 'sortie_lost', n: SORTIES, over: b.over, minute });
     expect(p.campaign.third).toMatchObject({ sorties: SORTIES - 1, sortieReadyAt: minute + SORTIE_RETRY_MINUTES });
     expect(sortieOpen(p)).toBe(false);
@@ -121,8 +122,9 @@ describe('Т.310: програна вилазка і дозор бота в тр
     // п70.3 (Ткач і «Ретранслятор», ADR-0333): сід 2 — без програної вилазки; скан 1–16 — лише сід 9
     // п73.5 (бот бере «Рунника», ADR-0340): сід 9 — без програної вилазки; скан 1–24 — сіди 12 і 16 (решта — з двома чи з програним
     // фіналом) — сід 12: 8 ходів понад ліміт
+    // п75.6 (вироби зі здобичі, ADR-0352): сід 12 — без програної вилазки; скан 1–24 — сіди 1, 6, 9, 19, 24 — сід 6: 7 ходів понад ліміт
     let last: Readonly<Party> | null = null;
-    const r = simulateParty(12, 'легкий', {
+    const r = simulateParty(6, 'легкий', {
       policy: CAMPAIGN_POLICY,
       incidents: true,
       second: true,
