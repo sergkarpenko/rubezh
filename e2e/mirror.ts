@@ -14,6 +14,8 @@
 // перехоплення) на них не впливає, поки сценарій цих дій не робить, і
 // сценарієм не звіряється.
 
+import type { CampaignBattleOptions } from '../src/core/assault';
+import { createFinaleMission } from '../src/core/beyond';
 import { deployDoctrine } from '../src/core/doctrine';
 import { baseTick, healPct, rangeXp, sensorRadar } from '../src/core/base';
 import {
@@ -244,17 +246,25 @@ export class CoreMirror {
 
   // --- бій: ті самі виклики ядра, що в src/ui/battle.ts та src/ui/input.ts ---
 
-  launch(probeId: string): Mission {
+  // Загін і його спорядження — як start у src/ui/battle.ts
+  private deploy(): CampaignBattleOptions {
     const squad = chosenSquad(this.party.roster, squadSize(this.party.research)); // п22.4, п58.2: як start у src/ui/battle.ts
     if (this.party.roster.pick !== undefined) this.party.roster.pick = squad.map((s) => s.id); // п58.2: як start у battle.ts
     const roles = deployRoles(this.party.roster, squad); // п16.4: як launch у src/ui/battle.ts
     const items = deployConsumables(this.party.workshop, squad);
     const doctrine = deployDoctrine(this.party.campaign, squad, roles, items); // п30.3 (ADR-0248): як start у src/ui/battle.ts
+    return { squad, items, ...(roles !== null ? { roles } : {}), ...(doctrine ? { doctrine } : {}) };
+  }
+
+  // Т.712: фінал «джерело Голосу» (Аватар) — як launchFinale у src/ui/battle.ts
+  launchFinale(): Mission {
+    this.mission = createFinaleMission(this.party, this.deploy());
+    return this.mission;
+  }
+
+  launch(probeId: string): Mission {
     this.mission = createMission(this.party.geo, probeId, {
-      squad,
-      items,
-      ...(roles !== null ? { roles } : {}),
-      ...(doctrine ? { doctrine } : {}),
+      ...this.deploy(),
       threat: this.party.campaign.threat, // п18.3: як launch у src/ui/battle.ts
       preset: this.party.campaign.preset, // п26.6 (ADR-0218): як launch у src/ui/battle.ts
     });
