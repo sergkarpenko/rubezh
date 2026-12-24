@@ -482,17 +482,18 @@ describe('Т.709: зі спини й обличчям', () => {
       }
     }
   });
-  it('звіт конвертера: ряд — той самий, що в AIM_ROWS; зріст і ступні — як у кадру «стій»; зі спини ствол — до 15° від вертикалі', () => {
+  it('звіт конвертера: ряд — той самий, що в AIM_ROWS; зріст і ступні — як у кадру «стій»; ствол — до 15° від вертикалі', () => {
     for (const [k, r] of Object.entries(posesReport)) {
       expect(r.row, k).toBe(AIM_ROWS[k as keyof typeof AIM_ROWS]!.row);
-      if (r.back.tilt !== null) expect(r.back.tilt, k).toBeLessThanOrEqual(15); // null — круглий спалах, без напрямку
+      // null — круглий спалах, без напрямку; обличчям — допуск ADR-0349 п. 11
+      for (const v of [r.back, r.front]) if (v.tilt !== null) expect(v.tilt, k).toBeLessThanOrEqual(15);
       for (const v of [r.back, r.front]) expect(Math.abs(v.head - r.stand), k).toBeLessThanOrEqual(1); // маківка — як у «стій»
       expect(r.back.muzzle[1], k).toBeLessThan(r.front.muzzle[1]!);
       expect([r.back.box[3], r.front.box[3]], k).toEqual([93, 93]); // перший рядок під ногами — ATLAS_FEET_ROW
     }
     // зброя — з рідного боку вигляду: оперативник праворуч від середини фігури, ворог ліворуч
     const mid = (v: PoseView): number => (v.box[0]! + v.box[2]!) / 2;
-    expect(posesReport.player!.back.muzzle[0]).toBeGreaterThan(mid(posesReport.player!.back));
-    expect(posesReport.alien!.back.muzzle[0]).toBeLessThan(mid(posesReport.alien!.back));
+    for (const [k, r] of Object.entries(posesReport))
+      for (const v of [r.back, r.front]) expect(Math.sign(v.muzzle[0]! - mid(v)), k).toBe(k === 'player' ? 1 : -1);
   });
 });
