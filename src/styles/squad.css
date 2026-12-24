@@ -673,6 +673,7 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   overflow: hidden;
+  outline: none;
 }
 #loadout-dialog .lo-cards {
   flex: 1 1 auto;
@@ -734,7 +735,7 @@
     font-size: 14px;
   }
 }
-/* п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): загін — плитки в 3 стовпці на всіх вікнах: бюст, ім'я,
+/* п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): плитка бійця: бюст, ім'я,
    смужка HP, зброя, гнізда предметів */
 #loadout-dialog .lo-cards {
   display: grid;
@@ -1007,7 +1008,7 @@ button.lo-loot-row {
   gap: 3px;
   margin-top: 4px;
   /* великий ростер — не більше двох рядків бюстів, решта прокручується: картки загону лишаються видимими */
-  max-height: 108px;
+  max-height: 126px;
   overflow-y: auto;
 }
 .lo-pick-cap {
@@ -1043,7 +1044,7 @@ button.lo-loot-row {
 .lo-pickrow button.lo-pick {
   position: relative;
 }
-/* низьке вікно: зброя під іменем не додає рядкові висоти — плитка ті самі 44 px */
+/* низьке вікно: зброя під іменем не додає рядкові висоти — плитка 46 px */
 @media (max-height: 480px) {
   .lo-pickrow button.lo-pick {
     padding-block: 0;

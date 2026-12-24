@@ -53,7 +53,7 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
       expect([w.textContent, w.getAttribute('aria-label')]).toEqual(['', 'АР-14 «Гарт»']); // ADR-0354: значок, назва — рядком
       expect(document.querySelector('.lo-card[data-unit="' + s.id + '"] .lo-wname')!.textContent).toBe('АР-14 «Гарт»');
       expect(w.getAttribute('aria-pressed')).toBe('true');
-      expect(w.title).toBe('Шкода 3–6, дальність 12; усі три режими');
+      expect(w.title).toBe('АР-14 «Гарт»: Шкода 3–6, дальність 12; усі три режими');
     }
     expect(document.querySelector('.lo-card')!.textContent).toContain('Зброя:');
     expect(document.querySelector('.lo-card')!.textContent).toContain('на складі нічого');
@@ -83,7 +83,9 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     party.workshop.store.medkit = 1;
     expect(weaponChoices(party, s)).toEqual(['rifle', 'sniper']);
     document.body.innerHTML = loadoutHtml(party, [s]);
-    expect(btn('btn-lo-w-' + s.id + '-sniper').title).toBe('Шкода 4–7, дальність 18; лише «Прицільний» — 6 AP, ×1,3 · на складі 2');
+    expect(btn('btn-lo-w-' + s.id + '-sniper').title).toBe(
+      'Гвинтівка «Голка»: Шкода 4–7, дальність 18; лише «Прицільний» — 6 AP, ×1,3 · на складі 2'
+    );
     // п45.2 (Т.443, ADR-0285 М1): лише картинка і «×N» на складі; назва, дія і склад — у aria-label і підказці
     const tile = btn('btn-lo-i-' + s.id + '-medkit');
     expect(tile.textContent).toBe('×1');
@@ -348,6 +350,25 @@ describe('ADR-0354: карусель бійців', () => {
     lo.close();
     key('ArrowRight');
     expect(deps.box.innerHTML).toBe('');
+  });
+
+  it('← → з фокусом у картці: фокус — на такій самій кнопці нової картки, а де її немає — на стрілці; у списку «Здобич» не гортають', () => {
+    const [a, b, c] = missionSquad(party.roster).map((s) => s.id);
+    Object.assign(party.workshop.store, { medkit: 2, web: 1 });
+    createLoadout(deps).open(vi.fn());
+    const right = (): boolean => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    btn('btn-lo-i-' + a + '-medkit').focus();
+    btn('btn-lo-i-' + a + '-medkit').click();
+    right();
+    expect([shown(), document.activeElement?.id]).toEqual([[b], 'btn-lo-i-' + b + '-medkit']);
+    btn('btn-lo-i-' + b + '-medkit').click(); // останній зі складу — у третього плитки немає
+    right();
+    expect([shown(), document.activeElement?.id]).toEqual([[c], 'btn-lo-next']);
+    btn('btn-lo-loot-' + c).click();
+    right();
+    btn('btn-deploy-cancel').click();
+    expect(shown()).toEqual([c]);
+    expect(document.querySelector('.screen-dialog')!.getAttribute('tabindex')).toBe('-1');
   });
 
   it('бюст: торкання обраного показує картку, показаного — прибирає (далі сусід), нового — додає й показує; один — стрілки вимкнені', () => {

@@ -369,7 +369,7 @@ export function loadoutHtml(
         return button(
           weaponPickId(s, p),
           '',
-          weaponEffect(w) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + store,
+          weaponPickText(p) + ': ' + weaponEffect(w) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + store,
           ' class="lo-weapon" aria-pressed="' + held + '" aria-label="' + esc(weaponPickText(p)) + '"',
           weaponIconHtml(w, LOADOUT_WEAPON_W, 'wpn-icon', true), // п20.5 (ADR-0169); назва — рядком під значками (ADR-0354)
           // копії тієї самої зброї різнить лише модуль — його картинка в куті плитки
@@ -475,7 +475,8 @@ export function loadoutHtml(
     );
   });
   return (
-    '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">' +
+    // tabindex: клік по порожньому місцю вікна лишає фокус у вікні — ← → працюють далі
+    '<div class="panel screen-dialog" tabindex="-1"><h2 id="loadout-title" tabindex="-1">' +
     t('loadout.title') +
     '</h2>' +
     briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
@@ -527,19 +528,22 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     note = '';
   }
 
-  // Перемалювати вікно й повернути фокус на ту саму кнопку
-  function refresh(): void {
-    const focused = document.activeElement?.id;
+  // Перемалювати вікно й повернути фокус на ту саму кнопку; з картки, яку відгорнули (from), — на таку саму кнопку нової.
+  // Кнопки більше немає — на стрілку: фокус поза вікном лишив би гравця без клавіш
+  function refresh(from?: string): void {
+    const was = document.activeElement?.id ?? '';
     render();
-    if (focused) document.getElementById(focused)?.focus();
+    const id = from === undefined || shown === undefined || was.startsWith(pickId('')) ? was : was.replace(from, shown);
+    if (id !== '') (document.getElementById(id) ?? document.getElementById('btn-lo-next'))?.focus();
   }
 
   // Гортати загін по колу
   function turn(step: 1 | -1): void {
     const ids = squadNow().map((s) => s.id);
     if (go === null || lootFor !== null || ids.length < 2) return;
+    const from = shown;
     show(ids[(ids.indexOf(shown ?? '') + step + ids.length) % ids.length]);
-    refresh();
+    refresh(from);
   }
   deps.box.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowLeft') turn(-1);

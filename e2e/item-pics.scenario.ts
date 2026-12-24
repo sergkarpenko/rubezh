@@ -274,14 +274,17 @@ for (const win of SIZES) {
             name: d.querySelector('.lo-card.on .lo-wname')!.getBoundingClientRect().height,
           };
         });
-      const first = await view();
-      expect(first.shown.length, `${label}: видно одну картку`).toBe(1);
-      expect(first.over, `${label}: прокрутка картки з повним складом`).toBeLessThanOrEqual(
+      const full = await view();
+      expect(full.shown.length, `${label}: видно одну картку`).toBe(1);
+      expect(full.over, `${label}: прокрутка картки з повним складом`).toBeLessThanOrEqual(
         win.width === 320 ? 135 : win.width === 568 ? 155 : 0
       );
-      expect(first.arrow, `${label}: ціль дотику стрілки`).toBeGreaterThanOrEqual(44);
-      expect(first.cut, `${label}: значок зброї ширший за плитку`).toBe(0);
-      expect(first.name, `${label}: назва зброї в один рядок`).toBeLessThanOrEqual(16);
+      expect(full.arrow, `${label}: ціль дотику стрілки`).toBeGreaterThanOrEqual(44);
+      expect(full.cut, `${label}: значок зброї ширший за плитку`).toBe(0);
+      expect(full.name, `${label}: назва зброї в один рядок`).toBeLessThanOrEqual(16);
+      // зброя «Кузні» в одного — його картка вища на ряд модулів: без спільної клітинки сітки вікно стрибало б
+      await act(`#btn-lo-w-${full.shown[0]}-shotgun`);
+      const first = await view();
       await act('#btn-lo-next');
       const second = await view();
       expect(second.shown, `${label}: стрілка показує іншого бійця`).not.toEqual(first.shown);
