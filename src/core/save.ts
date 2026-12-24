@@ -70,7 +70,7 @@ import {
   type SecondGoalState,
   type ThirdGoalState,
 } from './campaign';
-import { BASE_KINDS } from './enemies';
+import { isTrophyKind } from './enemies';
 import { DOCTRINE_IDS, type DoctrineId } from './doctrine';
 import { createRegions, patronOf, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
 import {
@@ -1426,13 +1426,11 @@ function validBrew(q: unknown): boolean {
   );
 }
 
-// п22.6 (ADR-0188): і необов'язковий `champion` — трофей чемпіона.
+// п22.6 (ADR-0188): і необов'язковий `champion` — трофей чемпіона; п75.2 (ADR-0352 п. 4): і шість нових типів.
 function validTrophies(t: unknown): boolean {
   if (t === null || typeof t !== 'object' || Array.isArray(t)) return false;
   // аудит PR #513: не `in` — він бачить ключі прототипу («constructor», «toString»)
-  return Object.entries(t).every(
-    ([k, v]) => ((BASE_KINDS as readonly string[]).includes(k) || k === 'champion') && Number.isInteger(v) && (v as number) >= 0
-  );
+  return Object.entries(t).every(([k, v]) => (isTrophyKind(k) || k === 'champion') && Number.isInteger(v) && (v as number) >= 0);
 }
 
 // п27.2 (ADR-0221): сюжетні картки v8 — показані: відомі id без повторів (старт — завжди); черга — показані без

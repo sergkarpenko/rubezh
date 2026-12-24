@@ -172,6 +172,9 @@ describe('п55.7б: відмови поза боєм', () => {
     setLang('en');
     expect(errorText(caught)).toBe('Not enough credits: 10 < 25');
     expect(errorText(lack)).toMatch(/^Not enough trophies: /);
+    // п75.2 (ADR-0352): нові типи трофеїв, зокрема без лічильника
+    const loot = trophyRefusal({ ...have, swarm: 3 }, { swarm: 12, weaver: 4 });
+    expect(errorText(loot)).toBe('Not enough trophies: drone 3 of 12, weaver 0 of 4');
     expect(() => startBuild(econ, { completed: [] } as never, plan, 99, 'boiler')).toThrow(RuleError);
   });
 

@@ -26,7 +26,7 @@ import { REGION_IDS, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { bestLevel, type TrophyCost } from '../core/research';
 import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, brewItem, brewPortions, type BrewItemId } from '../core/workshop';
-import { BASE_KINDS } from '../core/enemies';
+import { TROPHY_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
 import { itemEffect } from './effects';
@@ -62,7 +62,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 // п18.5, п22.7 (ADR-0189): ціна в трофеях — «демон 6, гончак 3», трофей «чемпіон» — останнім.
 export function trophyListText(cost: TrophyCost | undefined): string {
-  const parts = BASE_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => lowerNoun(enemyText(k)) + ' ' + cost?.[k]);
+  const parts = TROPHY_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => lowerNoun(enemyText(k)) + ' ' + cost?.[k]);
   if ((cost?.champion ?? 0) > 0) parts.push(t('trophy.champion') + ' ' + cost?.champion);
   return parts.join(', ');
 }

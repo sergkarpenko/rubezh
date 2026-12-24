@@ -13,7 +13,8 @@ import { createParty } from './save';
 import { fireSoldier, readySoldiers } from './squad';
 import { hirePrice } from './economy';
 import { createRegions } from './regions';
-import type { ProjectId } from './research';
+import { PROJECT_CATALOG, type ProjectId } from './research';
+import { WORKSHOP_CATALOG } from './workshop';
 import { spend } from './economy';
 import { advanceTime, missionTargets } from './geo';
 import { BALANCED_POLICY, PASSIVE_POLICY } from './intercept-bot';
@@ -820,6 +821,31 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
     p.research.trophies.hound = 1;
     partyBotScienceStep(p, pol);
     expect(p.workshop.queue.map((o) => o.id)).toEqual(['breach-charge']);
+  });
+
+  it('п75.2 (ADR-0352): ціна й резерв у трофеях нового типу — за тим самим правилом', () => {
+    // виробів за нові трофеї ще немає (п75.3) — ціну підставлено на час тесту
+    const charge = WORKSHOP_CATALOG['breach-charge'];
+    const key = PROJECT_CATALOG['gate-key'];
+    const [chargeCost, keyCost] = [charge.trophies, key.trophies];
+    try {
+      charge.trophies = { swarm: 2 };
+      key.trophies = { swarm: 1 };
+      const p = createParty(42, 'норма');
+      p.research.completed.push('rift-anatomy');
+      const pol: PartyBotPolicy = { ...BASE, projects: ['gate-key'], workshopOrders: ['breach-charge'] };
+      partyBotScienceStep(p, pol); // лічильника трутня ще немає
+      p.research.trophies.swarm = 2; // один — у резерві «Ключа брами»
+      partyBotScienceStep(p, pol);
+      expect(p.workshop.queue).toHaveLength(0);
+      p.research.trophies.swarm = 3;
+      partyBotScienceStep(p, pol);
+      expect(p.workshop.queue.map((o) => o.id)).toEqual(['breach-charge']);
+      expect(p.research.trophies.swarm).toBe(1);
+    } finally {
+      charge.trophies = chargeCost;
+      key.trophies = keyCost;
+    }
   });
 
   it('запущений ключовий протокол резерву не тримає — його трофеї вже списано', () => {

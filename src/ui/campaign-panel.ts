@@ -21,7 +21,7 @@ import { REGION_IDS } from '../core/regions';
 import { BETRAYAL_CLUES, betrayalFinaleOpen, canEnterBetrayal, traitorExposed } from '../core/betrayal';
 import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS, canEnterSiege, lastStandOpen, siegeDay, siegeLatest } from '../core/siege';
 import { cap, headAcc, headNom, headShort, traitorAcc, traitorWord } from './betrayal-texts';
-import { BASE_KINDS } from '../core/enemies';
+import { TROPHY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
 import { KEY_PROJECTS, type ProjectDef, type ProjectId, type TrophyCost } from '../core/research';
 import { projectText, trophyLackText } from './core-names';
@@ -52,9 +52,12 @@ export function threatTitle(threat: number): string {
 
 // Трофеї складу порядком типів: «демон 2 · гончак 0 · голем 1 · око 0 · чемпіон 0».
 // п22.7 (ADR-0189): рідкісний трофей «чемпіон» — останнім (рецепт «Еліксиру чемпіона»).
+// п75.2 (ADR-0352): шість нових типів — лише здобуті хоч раз; остаточний вигляд рядка (обличчями) — п75.4.
 export function trophiesText(party: Party): string {
   return [
-    ...BASE_KINDS.map((k) => lowerNoun(t(`enemy.${k}`)) + ' ' + party.research.trophies[k]),
+    ...TROPHY_KINDS.filter((k) => party.research.trophies[k] !== undefined).map(
+      (k) => lowerNoun(t(`enemy.${k}`)) + ' ' + party.research.trophies[k]
+    ),
     t('trophy.champion') + ' ' + (party.research.trophies.champion ?? 0),
   ].join(' · ');
 }
@@ -209,8 +212,8 @@ export function goalLackText(party: Party): string | null {
 function lackPicsHtml(party: Party): string {
   const cost = nextTrophyCost(party) ?? {};
   const have = party.research.trophies;
-  return BASE_KINDS.filter((k) => (cost[k] ?? 0) > have[k])
-    .map((k) => `<span class="lack-pic"><i class="lack-face" style="${enemyFaceStyle(k, '')}"></i>${have[k]}/${cost[k] ?? 0}</span>`)
+  return TROPHY_KINDS.filter((k) => (cost[k] ?? 0) > (have[k] ?? 0))
+    .map((k) => `<span class="lack-pic"><i class="lack-face" style="${enemyFaceStyle(k, '')}"></i>${have[k] ?? 0}/${cost[k] ?? 0}</span>`)
     .join('');
 }
 

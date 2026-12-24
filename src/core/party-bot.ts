@@ -142,7 +142,7 @@ import {
   type ModuleId,
   type RoomKind,
 } from './base';
-import { BASE_KINDS } from './enemies';
+import { TROPHY_KINDS } from './enemies';
 import { rankOf, type SoldierRole } from './career';
 import { botStoryStep, storyTick, type StoryBotRule } from './story';
 import { deployDoctrine } from './doctrine';
@@ -1087,7 +1087,7 @@ export function partyBotBrewStep(party: Party, policy: PartyBotPolicy): void {
   for (const id of policy.brew) {
     if (!canBrew(party.research, party.base, id) || brewDeficit(party, policy, id) <= 0) continue;
     const cost = WORKSHOP_CATALOG[id].trophies;
-    // трофей «чемпіон» — поза BASE_KINDS, тож спершу наявність усіх трофеїв (як missingTrophies у brewItem)
+    // трофей «чемпіон» — поза TROPHY_KINDS, тож спершу наявність усіх трофеїв (як missingTrophies у brewItem)
     if (missingTrophies(party.research.trophies, cost) !== undefined || !trophiesAfford(party, policy, cost)) continue;
     if (party.econ.money - presetPrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) < policy.hireReserve) continue;
     brewItem(party.econ, party.workshop, party.research, party.base, id, party.campaign.preset);
@@ -1105,11 +1105,11 @@ function trophiesAfford(party: Party, policy: PartyBotPolicy, cost: TrophyCost |
     for (const pid of policy.projects) {
       const need = PROJECT_CATALOG[pid].trophies;
       if (!need || r.completed.includes(pid) || r.active.some((p) => p.id === pid)) continue;
-      for (const k of BASE_KINDS) keep[k] = (keep[k] ?? 0) + (need[k] ?? 0);
+      for (const k of TROPHY_KINDS) keep[k] = (keep[k] ?? 0) + (need[k] ?? 0);
     }
   }
   // тип, якого предмет не просить, не перевіряється (резерв голема й ока заряду не стосується)
-  return BASE_KINDS.every((k) => (cost[k] ?? 0) === 0 || r.trophies[k] - (keep[k] ?? 0) >= (cost[k] ?? 0));
+  return TROPHY_KINDS.every((k) => (cost[k] ?? 0) === 0 || (r.trophies[k] ?? 0) - (keep[k] ?? 0) >= (cost[k] ?? 0));
 }
 
 export interface MissionStepInfo {

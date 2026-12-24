@@ -19,7 +19,7 @@ import { geoDay, type GeoState } from './geo';
 import { spend, type EconomyState } from './economy';
 import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign';
 import type { GameState } from './combat';
-import { BASE_KINDS, ENEMY_KINDS, enemyKind, isBaseKind, type BaseKind } from './enemies';
+import { ENEMY_KINDS, TROPHY_KINDS, enemyKind, isTrophyKind, type BaseKind, type TrophyKind } from './enemies';
 import { WEAPONS, type ForgeWeaponId } from './weapons';
 import type { ModuleId, RoomKind } from './base';
 import { bonusActive, spiresRadarBonus, type Regions } from './regions';
@@ -56,9 +56,10 @@ export type KeyProjectId = 'rift-anatomy' | 'gate-bearing' | 'gate-key';
 // п18.2 (ADR-0153 п. 2, 9): трофеї партії — лічильник за типом убитого ворога.
 // п22.6 (ADR-0188): `champion` — рідкісний трофей убитого чемпіона; необов'язкове поле —
 // партія без чемпіонів (і сейв) байт-у-байт як до п22.6.
-// п29.2 (ADR-0236 п. 6): трофеї — чотири типи Фази 17 (BASE_KINDS); нові типи трофеїв поки не дають.
-export type TrophyStore = Record<BaseKind, number> & { champion?: number };
-export type TrophyCost = Partial<Record<BaseKind | 'champion', number>>;
+// п75.2 (ADR-0352 п. 1, 4): трофеї дають усі десять типів складу місій (TROPHY_KINDS); лічильники шести нових
+// типів — необов'язкові, як `champion`: з'являються з першим трофеєм, без них сейв байт у байт як до п75.2.
+export type TrophyStore = Record<BaseKind, number> & TrophyCost;
+export type TrophyCost = Partial<Record<TrophyKind | 'champion', number>>;
 
 export function emptyTrophies(): TrophyStore {
   return { demon: 0, hound: 0, golem: 0, eye: 0 };
@@ -140,12 +141,12 @@ export function radarRange(research: Pick<ResearchState, 'completed'>, regions?:
   return bonusActive(regions, 'north') ? r + spiresRadarBonus(regions) : r; // п30.3: покровитель — +2
 }
 
-// п18.2: причина «Бракує трофеїв: …» (усі типи, яких бракує, порядком BASE_KINDS) або undefined.
+// п18.2: причина «Бракує трофеїв: …» (усі типи, яких бракує, порядком TROPHY_KINDS) або undefined.
 // п22.7 (ADR-0189): і рідкісний трофей «чемпіон» — останнім, після типів.
 export function missingTrophies(trophies: TrophyStore, cost: TrophyCost | undefined): string | undefined {
   if (!cost) return undefined;
-  const lacks = BASE_KINDS.filter((k) => (cost[k] ?? 0) > trophies[k]).map(
-    (k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + trophies[k] + ' з ' + cost[k]
+  const lacks = TROPHY_KINDS.filter((k) => (cost[k] ?? 0) > (trophies[k] ?? 0)).map(
+    (k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + (trophies[k] ?? 0) + ' з ' + cost[k]
   );
   const champ = trophies.champion ?? 0;
   if ((cost.champion ?? 0) > champ) lacks.push(CHAMPION_TROPHY_NAME + ' ' + champ + ' з ' + cost.champion);
@@ -162,11 +163,13 @@ export function trophyRefusal(trophies: TrophyStore, cost: TrophyCost | undefine
 export const CHAMPION_TROPHY_NAME = 'чемпіон';
 
 // Списати трофеї (перевірку зроблено missingTrophies до оплати).
-// п22.7: трофей «чемпіон» — лише коли рецепт його бере (поле необов'язкове — сейв без нього байт-у-байт).
+// Лише ті, що їх бере ціна: поля нових типів і «чемпіона» необов'язкові — сейв без них байт у байт (п22.7, п75.2).
 export function spendTrophies(trophies: TrophyStore, cost: TrophyCost | undefined): void {
   if (!cost) return;
-  for (const k of BASE_KINDS) trophies[k] -= cost[k] ?? 0;
-  if ((cost.champion ?? 0) > 0) trophies.champion = (trophies.champion ?? 0) - (cost.champion ?? 0);
+  for (const k of [...TROPHY_KINDS, 'champion'] as const) {
+    const n = cost[k] ?? 0;
+    if (n > 0) trophies[k] = (trophies[k] ?? 0) - n;
+  }
 }
 
 /** Зарплата одного техноманта за добу: ціна пресета × відсоток союзниці, одне округлення (100 — як раніше). */
@@ -178,16 +181,18 @@ export function scientistSalary(preset: DifficultyPreset = DEFAULT_PRESET, pct =
 // п18.2 (ADR-0153 п. 9, EARS 1): трофеї за виграну місію — по одному за кожного
 // загиблого ворога за його типом (відсутній kind ≡ демон). Поразка й евакуація — нічого.
 // Без RNG: бойовий RNG і траєкторія геосцени не змінюються. Повертає нараховане.
-// п30.2 (ADR-0247): mult — трофеїв за ворога базового типу (союзник-загін — 2, trophyMult); чемпіон — як раніше, 1.
+// п75.2 (ADR-0352 п. 1, 3): типи — TROPHY_KINDS (кожен трутень зграї окремо, підривник і після власного вибуху).
+// п30.2 (ADR-0247), п75.2 (ADR-0352 п. 2): mult — трофеїв за ворога (союзник-загін — 2, trophyMult; нагорода
+// інциденту — ще ×2, rewardTrophyMult); чемпіон — як раніше, 1.
 export function awardTrophies(research: ResearchState, battle: Pick<GameState, 'units'>, outcome: string, mult = 1): TrophyCost {
   const gained: TrophyCost = {};
   if (outcome !== 'перемога') return gained;
   for (const u of battle.units) {
     if (u.side !== 'alien' || u.alive || u.anchor) continue; // п23.5 (ADR-0196, аудит PR #560): якір — не трофей
     const k = enemyKind(u);
-    if (!isBaseKind(k)) continue; // п29.2: трутень і підривник трофея не дають (кандидат п29.8–п29.9)
+    if (!isTrophyKind(k)) continue; // боси й культист трофея не дають
     gained[k] = (gained[k] ?? 0) + mult;
-    research.trophies[k] += mult;
+    research.trophies[k] = (research.trophies[k] ?? 0) + mult;
     if (u.champion) {
       gained.champion = (gained.champion ?? 0) + 1;
       research.trophies.champion = (research.trophies.champion ?? 0) + 1;

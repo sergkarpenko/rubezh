@@ -59,7 +59,7 @@ export const ENEMY_ORDER: readonly EnemyKind[] = [
 ];
 
 // п29.5 (ADR-0239; ADR-0235 п. 18): боси — окремі типи поза ENEMY_ORDER: у склад місій (`kindsForThreat`, `gateMix`)
-// не потрапляють, чемпіонами не стають (ставляться після `applyBroods`), трофеїв не дають (не BASE_KINDS).
+// не потрапляють, чемпіонами не стають (ставляться після `applyBroods`), трофеїв не дають (не TROPHY_KINDS).
 // п30.8 (ADR-0253): третій бос — «Аватар Голосу», фінал третьої мети «джерело Голосу».
 export const BOSS_KINDS: readonly EnemyKind[] = ['queen', 'warden', 'avatar'];
 export function isBoss(u: Pick<Unit, 'kind'>): boolean {
@@ -67,12 +67,17 @@ export function isBoss(u: Pick<Unit, 'kind'>): boolean {
 }
 // Друга стадія боса — `bossStage` (combat.ts: бій фіксує перехід позначкою `raged`).
 
-// п29.2 (ADR-0236 п. 6): чотири типи Фази 17 — трофеї (сховище, ціни, сейв) і «по одному кожного» Брами
-// й «Серця» (`gateMix`, ADR-0235 п. 9); трофеї нових типів — кандидат п29.8–п29.9.
+// п29.2 (ADR-0236 п. 6): чотири типи Фази 17 — «по одному кожного» Брами й «Серця» (`gateMix`, ADR-0235 п. 9)
+// і чотири обов'язкові лічильники трофеїв; хто дає трофей узагалі — `TROPHY_KINDS`.
 export type BaseKind = 'demon' | 'hound' | 'golem' | 'eye';
 export const BASE_KINDS: readonly BaseKind[] = ['demon', 'hound', 'golem', 'eye'];
-export function isBaseKind(k: EnemyKind): k is BaseKind {
-  return (BASE_KINDS as readonly string[]).includes(k);
+
+// п75.2 (ADR-0352 п. 1, 3): типи, що дають трофей свого типу за виграну місію, — усі десять типів складу місій
+// порядком `ENEMY_ORDER`; боси й культист — ні. Порядок переліку — порядок трофеїв у текстах («чемпіон» — останній).
+export type TrophyKind = BaseKind | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'blinker' | 'weaver';
+export const TROPHY_KINDS: readonly TrophyKind[] = [...BASE_KINDS, 'swarm', 'bomber', 'shadow', 'caster', 'blinker', 'weaver'];
+export function isTrophyKind(k: string): k is TrophyKind {
+  return (TROPHY_KINDS as readonly string[]).includes(k);
 }
 
 // Один профіль на всі три режими: у зброї з `only` профілі недоступних режимів

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RIFLE,
   createGame,
+  detonate,
   endTurn,
   makeUnit,
   moveUnit,
@@ -18,7 +19,7 @@ import {
   type StatefulRng,
   type Unit,
 } from './combat';
-import { makeEnemy } from './enemies';
+import { BASE_KINDS, BOSS_KINDS, TROPHY_KINDS, makeEnemy, type EnemyKind } from './enemies';
 import { createEconomy, type EconomyState } from './economy';
 import { advanceTime, createGeoGame, type Probe } from './geo';
 import {
@@ -31,8 +32,10 @@ import {
   createResearch,
   emptyTrophies,
   missingTrophies,
+  spendTrophies,
   radarRange,
   startProject,
+  trophyRefusal,
   type ResearchState,
 } from './research';
 import {
@@ -107,6 +110,93 @@ describe('п18.2: трофеї за виграну місію (ADR-0153 п. 9; E
     expect(awardTrophies(r, { units: [plain, alive] }, 'перемога')).toEqual({ demon: 1 });
     expect(awardTrophies(r, { units: [alive] }, 'перемога')).toEqual({});
     expect(r.log).toHaveLength(1);
+  });
+});
+
+describe('п75.2 (Т.721): трофеї шести нових типів (ADR-0352 п. 1–4; EARS 1–4)', () => {
+  const NEW = TROPHY_KINDS.filter((k) => !(BASE_KINDS as readonly string[]).includes(k));
+  const fallen = (...kinds: EnemyKind[]): Pick<GameState, 'units'> => ({
+    units: kinds.map((k, i) => dead(makeEnemy(k, 'a' + (i + 1), i, { x: i, y: 0 }))),
+  });
+
+  it('EARS 1: по трофею за кожного мертвого ворога свого типу — і за кожного трутня зграї; лічильник і подія', () => {
+    expect(NEW).toEqual(['swarm', 'bomber', 'shadow', 'caster', 'blinker', 'weaver']);
+    const r = createResearch();
+    const got = awardTrophies(r, fallen('swarm', 'swarm', 'swarm', 'bomber', 'shadow', 'caster', 'blinker', 'weaver', 'demon'), 'перемога');
+    const want = { swarm: 3, bomber: 1, shadow: 1, caster: 1, blinker: 1, weaver: 1, demon: 1 };
+    expect(got).toEqual(want);
+    expect(r.trophies).toEqual({ ...emptyTrophies(), ...want });
+    expect(r.log).toEqual([{ type: 'trophies', gained: want }]);
+    awardTrophies(r, fallen('swarm'), 'перемога');
+    expect(r.trophies.swarm).toBe(4);
+  });
+
+  it('EARS 1: підривник, що підірвав себе сам, — теж трофей', () => {
+    const units = [
+      makeUnit({ id: 's1', side: 'player', pos: { x: 9, y: 9 } }),
+      makeEnemy('bomber', 'a1', 0, { x: 2, y: 2 }),
+      makeEnemy('demon', 'a2', 0, { x: 11, y: 0 }),
+    ];
+    const st = createGame({ map: openMap(), units, rng: seq(0.5) });
+    endTurn(st); // хід ворога
+    detonate(st, 'a1');
+    expect(st.units.find((u) => u.id === 'a1')).toMatchObject({ alive: false, blasted: true });
+    expect(awardTrophies(createResearch(), st, 'перемога')).toEqual({ bomber: 1 });
+  });
+
+  it('живий ворог нового типу трофея не дає', () => {
+    const r = createResearch();
+    expect(awardTrophies(r, { units: [makeEnemy('weaver', 'a1', 0, { x: 0, y: 0 })] }, 'перемога')).toEqual({});
+    expect(r.trophies).toEqual(emptyTrophies());
+  });
+
+  it('EARS 1: множник (клятва загону, «Трофеї ×2») діє й на нові типи', () => {
+    const r = createResearch();
+    expect(awardTrophies(r, fallen('swarm', 'caster', 'golem'), 'перемога', 4)).toEqual({ swarm: 4, caster: 4, golem: 4 });
+    expect(r.trophies).toEqual({ ...emptyTrophies(), swarm: 4, caster: 4, golem: 4 });
+  });
+
+  it('EARS 2: без перемоги нових трофеїв немає — і полів теж', () => {
+    for (const outcome of ['поразка', 'евакуйовано', 'триває']) {
+      const r = createResearch();
+      expect(awardTrophies(r, fallen(...NEW), outcome)).toEqual({});
+      expect(r).toEqual(createResearch());
+    }
+  });
+
+  it('EARS 3: боси й культист трофея не дають', () => {
+    const r = createResearch();
+    expect(awardTrophies(r, fallen(...BOSS_KINDS, 'cultist'), 'перемога')).toEqual({});
+    expect(r).toEqual(createResearch());
+  });
+
+  it('ціна в нових трофеях: відмова з переліком, списання лише того, що в ціні; полів не додається', () => {
+    const t = { ...emptyTrophies(), swarm: 13, demon: 2 };
+    expect(missingTrophies(t, { swarm: 12 })).toBeUndefined();
+    expect(missingTrophies(t, { swarm: 14, weaver: 4, demon: 3 })).toBe('Бракує трофеїв: демон 2 з 3, трутень 13 з 14, ткач 0 з 4');
+    expect(trophyRefusal(t, { weaver: 4 })?.message).toBe('Бракує трофеїв: ткач 0 з 4');
+    spendTrophies(t, { swarm: 12 });
+    expect(t).toEqual({ ...emptyTrophies(), swarm: 1, demon: 2 });
+    spendTrophies(t, { swarm: 1, demon: 1 });
+    expect(t).toEqual({ ...emptyTrophies(), swarm: 0, demon: 1 });
+  });
+
+  it('EARS 4: сейв без нових трофеїв — без нових полів; з ними — save → load → save байт у байт', () => {
+    const p = createParty(7);
+    expect(Object.keys(JSON.parse(serializeParty(p, 'T')).state.research.trophies)).toEqual(['demon', 'hound', 'golem', 'eye']);
+    awardTrophies(p.research, fallen('swarm', 'weaver'), 'перемога');
+    const json = serializeParty(p, 'T');
+    const back = deserializeParty(json);
+    expect(back.research.trophies).toEqual({ ...emptyTrophies(), swarm: 1, weaver: 1 });
+    expect(serializeParty(back, 'T')).toBe(json);
+  });
+
+  it('пошкоджений лічильник нового типу чи тип без трофея в сейві — відмова', () => {
+    for (const bad of [{ swarm: -1 }, { weaver: 1.5 }, { caster: '2' }, { queen: 1 }, { cultist: 1 }]) {
+      const raw = JSON.parse(serializeParty(createParty(7), 'T'));
+      Object.assign(raw.state.research.trophies, bad);
+      expect(() => deserializeParty(JSON.stringify(raw)), JSON.stringify(bad)).toThrow('Пошкоджені дані збереження: наука');
+    }
   });
 });
 

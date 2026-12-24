@@ -148,7 +148,7 @@ export interface CampaignState {
 
 // п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.
 // Куратор — дотація ×1,25; головна техномантка — зарплата техномантів ×0,5; Голос Розриву — загроза за добу 2 → 1;
-// загін — трофей ×2 за ворога (базові типи). Голова району — бонус високої довіри за будь-якої довіри (regions.ts).
+// загін — трофей ×2 за ворога (усі TROPHY_KINDS). Голова району — бонус високої довіри за будь-якої довіри (regions.ts).
 export const ALLY_IDS = ['curator', 'technomancer', 'rift', 'squad'] as const;
 export type AllyId = (typeof ALLY_IDS)[number];
 export const ALLY_ALLOWANCE_PCT = 125;
@@ -170,7 +170,7 @@ export function allowancePct(c: Pick<CampaignState, 'allies'>): number {
 export function salaryPct(c: Pick<CampaignState, 'allies'>): number {
   return hasAlly(c, 'technomancer') ? ALLY_SALARY_PCT : 100;
 }
-/** Трофеїв за ворога базового типу (загін — 2, інакше 1). */
+/** Трофеїв за ворога трофейного типу (загін — 2, інакше 1). */
 export function trophyMult(c: Pick<CampaignState, 'allies'>): number {
   return hasAlly(c, 'squad') ? ALLY_TROPHY_MULT : 1;
 }

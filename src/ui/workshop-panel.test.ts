@@ -328,6 +328,7 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     expect(document.querySelectorAll('#brew-store .itm-icon, .rc-tile .itm-icon')).toHaveLength(8); // п44.2: картинки рецептів
     expect(document.getElementById('bv-demolish')).not.toBeNull(); // «Алхімічну» зносять
     expect(trophyListText({ champion: 1, demon: 2 })).toBe('демон 2, чемпіон 1');
+    expect(trophyListText({ blinker: 2, swarm: 12, demon: 1 })).toBe('демон 1, трутень 12, мерехтун 2'); // п75.2 (ADR-0352)
   });
 
   it('п45.3 (ADR-0285, #826): рецепти — плитками (картинка й ціна), опис і «Зварити» — лише обраного', () => {

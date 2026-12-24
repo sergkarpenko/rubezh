@@ -6,7 +6,7 @@
 import { hasKey, pooled, t, type Pool } from './i18n';
 import type { ItemId, WorkshopOrder } from '../core/workshop';
 import type { WeaponId } from '../core/weapons';
-import { BASE_KINDS, ENEMY_KINDS, ENEMY_NAMES, type EnemyKind } from '../core/enemies';
+import { TROPHY_KINDS, ENEMY_KINDS, ENEMY_NAMES, type EnemyKind } from '../core/enemies';
 import { CHAMPION_BROOD_MULT, ENEMY_BROODS, broodCarrier, type BroodId } from '../core/broods';
 import { WEAPONS } from '../core/weapons';
 import { BATTLE_UK } from './i18n/uk/battle';
@@ -43,8 +43,8 @@ export const orderText = (o: Pick<WorkshopOrder, 'id'>): string => (o.id === 'in
 /** «Бракує трофеїв: демон 0 з 6, …» (`missingTrophies` ядра) — мовою інтерфейсу; трофеїв досить — undefined. */
 export function trophyLackText(trophies: TrophyStore, cost: TrophyCost | undefined): string | undefined {
   if (!cost) return undefined;
-  const lacks = BASE_KINDS.filter((k) => (cost[k] ?? 0) > trophies[k]).map((k) =>
-    t('trophy.count', { name: lowerNoun(enemyText(k)), n: trophies[k], max: cost[k] ?? 0 })
+  const lacks = TROPHY_KINDS.filter((k) => (cost[k] ?? 0) > (trophies[k] ?? 0)).map((k) =>
+    t('trophy.count', { name: lowerNoun(enemyText(k)), n: trophies[k] ?? 0, max: cost[k] ?? 0 })
   );
   const champ = trophies.champion ?? 0;
   if ((cost.champion ?? 0) > champ) lacks.push(t('trophy.count', { name: t('trophy.champion'), n: champ, max: cost.champion ?? 0 }));
