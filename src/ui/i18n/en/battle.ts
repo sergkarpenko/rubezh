@@ -23,6 +23,14 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   },
   'fx.gunModule': '+{n} damage per air combat round',
   'fx.armorPlates': '+{n} interceptor HP',
+  // п75.3 (ADR-0352 п. 5): вироби зі здобичі
+  'fx.venom': 'First shot to hit in a battle: +{n} damage',
+  'fx.fuse': 'First blast in a battle (grenade or ‘Thunder’ shell): +{n} damage',
+  'fx.web':
+    '{ap} AP, up to {r} cells: a 3 × 3 web for {t} turns, an enemy starting its turn in it has −{n} AP; not for bosses; once per battle',
+  'fx.cloak': 'Enemies cannot see the fighter until they attack or an enemy stands next to them',
+  'fx.rune': '‘Ward’ from the start of the battle: absorbs {n} damage',
+  'fx.blink': '{ap} AP: jump up to {r} cells through walls to a cell the squad sees; once per battle',
   'fx.sensorMast': 'hangar sensor: range {n} instead of {m}',
   'fx.afterburner': 'pursuit: {n} cells per tick instead of {m}',
   'fx.squad': {

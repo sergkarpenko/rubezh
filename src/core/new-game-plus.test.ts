@@ -190,6 +190,8 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     equipItem(p.workshop, v, 'optics');
     equipItem(p.workshop, v, 'shotgun');
     equipItem(p.workshop, v, 'stim');
+    p.workshop.store.rune = 1; // п75.3 (ADR-0352 п. 22): виріб зі здобичі в «Нову гру+» не переходить
+    equipItem(p.workshop, v, 'rune');
     expect(v.firingAccuracy).not.toBe(base.firingAccuracy);
     v.hp = 1;
     const n = createNewGamePlus(p);
@@ -202,7 +204,7 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     expect(u.hp).toBe(u.maxHp);
     expect(n.workshop.equipped).toEqual({});
     // попередня партія не змінилась
-    expect(p.workshop.equipped[v.id]?.armor).toBe(true);
+    expect(p.workshop.equipped[v.id]).toMatchObject({ armor: true, loot: 'rune' });
     expect(v.hp).toBe(1);
   });
 

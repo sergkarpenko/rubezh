@@ -23,6 +23,14 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   },
   'fx.gunModule': '+{n} Schaden pro Luftkampfrunde',
   'fx.armorPlates': '+{n} HP des Abfangjägers',
+  // п75.3 (ADR-0352 п. 5): вироби зі здобичі
+  'fx.venom': 'Erster Schusstreffer im Kampf: +{n} Schaden',
+  'fx.fuse': 'Erste Explosion im Kampf (Granate oder „Donner“-Geschoss): +{n} Schaden',
+  'fx.web':
+    '{ap} AP, bis {r} Felder: ein Netz 3 × 3 für {t} Züge, ein Feind, der darin seinen Zug beginnt, hat −{n} AP; nicht für Bosse; einmal pro Kampf',
+  'fx.cloak': 'Feinde sehen den Kämpfer nicht, bis er angreift oder ein Feind direkt neben ihm steht',
+  'fx.rune': '„Bann“ ab Kampfbeginn: fängt {n} Schaden ab',
+  'fx.blink': '{ap} AP: Sprung bis {r} Felder durch Wände auf ein Feld, das der Trupp sieht; einmal pro Kampf',
   'fx.sensorMast': 'Hangarsensor: Reichweite {n} statt {m}',
   'fx.afterburner': 'Verfolgung: {n} Felder pro Tick statt {m}',
   'fx.squad': {

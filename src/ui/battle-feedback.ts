@@ -46,7 +46,7 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
       const u = byId.get(e.unitId);
       if (u?.side === 'player') deadUnits.push(u);
     }
-    if (e.type === 'unveil') {
+    if (e.type === 'unveil' && !e.own) {
       // п29.3 (ADR-0237 п. 4, рішення власника): постріл із невидимості — свій рядок підсумку
       const u = byId.get(e.unitId);
       if (u !== undefined) unveiled.push(u.name);

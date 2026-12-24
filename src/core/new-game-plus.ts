@@ -57,7 +57,7 @@ function strippedVeteran(src: Unit, workshop: WorkshopState): Unit {
   const eq = equipmentOf(workshop, u.id);
   if (eq !== undefined) {
     for (const slot of Object.keys(eq) as (keyof typeof eq)[]) {
-      if (slot === 'weapon' || slot === 'mod' || eq[slot] !== true) continue;
+      if (slot === 'weapon' || slot === 'mod' || slot === 'loot' || eq[slot] !== true) continue;
       unequipItem(workshop, u, equipKeyItem(slot));
     }
     if (equipmentOf(workshop, u.id)?.weapon !== undefined) equipWeapon(workshop, u, 'rifle');

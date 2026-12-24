@@ -75,7 +75,16 @@ export type ItemId =
   | 'armor-plates'
   | SystemItemId
   | BrewItemId
+  | LootItemId
   | WeaponModId;
+
+// п75.3 (ADR-0352 п. 5–8, 17): вироби зі здобичі — постійні, з «Кузні» за трофеї, без протоколу; один на бійця
+// (`SoldierEquipment.loot`): «Отрута рою», «Вибухова суміш», «Тенета», «Плащ тіні», «Руна оберегу», «Стрибок».
+export type LootItemId = 'venom' | 'fuse' | 'web' | 'cloak' | 'rune' | 'blink';
+export const LOOT_IDS: readonly LootItemId[] = ['venom', 'fuse', 'web', 'cloak', 'rune', 'blink'];
+export function isLootItem(id: string): id is LootItemId {
+  return (LOOT_IDS as readonly string[]).includes(id);
+}
 
 // п22.5 (ADR-0182 п. 13; ADR-0187): витратники алхіміка — варить «Казан алхіміка», не «Кузня».
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): третій рецепт — «Стимулятор» і «Щит» в одному.
@@ -142,12 +151,19 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   elixir: { name: 'Еліксир чемпіона', cost: 60, ticks: 16, trophies: { champion: 1 }, brewed: true },
   // п29.9 (ADR-0243): «Димова шашка» — 30 кр. + трофей демона, алхімік рівня 1 (як «Стимулятор»); probe п29.11 — без змін (ADR-0245)
   smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
+  // п75.3 (ADR-0352 п. 5, 8, 10): вироби зі здобичі; ціни — кандидати прототипу, остаточні дає п75.6
+  venom: { name: 'Отрута рою', cost: 90, ticks: 24, open: true, trophies: { swarm: 12 } },
+  fuse: { name: 'Вибухова суміш', cost: 90, ticks: 24, open: true, trophies: { bomber: 6 } },
+  web: { name: 'Тенета', cost: 120, ticks: 32, open: true, trophies: { weaver: 4 } },
+  cloak: { name: 'Плащ тіні', cost: 120, ticks: 32, open: true, trophies: { shadow: 2 } },
+  rune: { name: 'Руна оберегу', cost: 120, ticks: 32, open: true, trophies: { caster: 2 } },
+  blink: { name: 'Стрибок', cost: 150, ticks: 32, open: true, trophies: { blinker: 2 } },
 };
 
 // Предмети, які показують панелі «Кузні» і порада «Наступний крок». п18.2: «Пробивний
 // заряд» — у каталозі, але в панелях до UI п18.5 не показується (рішення власника, ADR-0154).
 // п20.4: без зброї «Кузні» (тип — щоб бот, «Наступний крок» і скрипти не потребували гілок зброї)
-export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId | WeaponModId>[] = ['medkit', 'grenade', 'optics', 'armor', 'gun-module'];
+export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId | WeaponModId | LootItemId>[] = ['medkit', 'grenade', 'optics', 'armor', 'gun-module'];
 
 // п18.2: чи відкрито виробництво предмета (завершено протокол unlockedBy або протокол з тим самим id).
 // п67.2: `open` — відкрито зі старту (протокол не потрібен).
@@ -183,7 +199,7 @@ export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
 // модуль — озброєння перехоплювача, на оперативникові він не носиться
 // (встановлення — intercept). п20.4: зброя — окремий слот (`SoldierEquipment.weapon`, equipWeapon).
 // п59.2: «Бронеплити» — модуль перехоплювача, як гарматний.
-export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId>;
+export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId | LootItemId>;
 // п67.2 (ADR-0329 п. 3): модулі слота «система» — предмет каталогу і прапор машини (`Fighter.system`)
 export type SystemItemId = 'sensor-mast' | 'afterburner';
 const SYSTEM_OF: Readonly<Record<SystemItemId, FighterSystem>> = { 'sensor-mast': 'mast', afterburner: 'afterburner' };
@@ -218,15 +234,17 @@ export const HEAVY_ARMOR_AP_PENALTY = 2;
 const COMPOSITE_HP_BONUS = 2;
 export const OPTICS_ACCURACY_BONUS = 0.05; // «Кібернетичне око»: +0.05 точності (кап 0.95, ADR-0004)
 
+type ReturnedItemId = 'armor' | 'light-armor' | 'optics' | ForgeWeaponId | LootItemId;
+
 export type WorkshopEvent =
   | { type: 'order'; id: ItemId; ticks: number } // замовлення оплачено і поставлено в чергу
   | { type: 'produced'; id: ItemId } // предмет готовий → склад
   // п29.8: mod — модуль на зброї, що йде зі складу (з солдата) разом із нею
-  | { type: 'equip'; soldierId: string; id: SoldierItemId | ForgeWeaponId; mod?: WeaponModId } // предмет (п20.4: і зброя) зі складу на солдата
-  | { type: 'unequip'; soldierId: string; id: SoldierItemId | ForgeWeaponId; mod?: WeaponModId } // предмет (зброя) з солдата назад на склад
+  | { type: 'equip'; soldierId: string; id: SoldierItemId | ForgeWeaponId | LootItemId; mod?: WeaponModId } // предмет (п20.4: і зброя) зі складу на солдата
+  | { type: 'unequip'; soldierId: string; id: SoldierItemId | ForgeWeaponId | LootItemId; mod?: WeaponModId } // предмет (зброя) з солдата назад на склад
   | { type: 'equipment_lost'; soldierId: string; items: ItemSlot[] } // витратники загиблого зникли (до Т.28 — усі предмети)
-  // броня, око (п20.4: і зброя; п29.8: з модулем; п29.9: і легка броня) загиблого — на склад (ADR-0091)
-  | { type: 'equipment_returned'; soldierId: string; items: ('armor' | 'light-armor' | 'optics' | ForgeWeaponId)[]; mod?: WeaponModId }
+  // броня, око (п20.4: і зброя; п29.8: з модулем; п29.9: і легка броня; п75.3: і виріб зі здобичі) загиблого — на склад (ADR-0091)
+  | { type: 'equipment_returned'; soldierId: string; items: ReturnedItemId[]; mod?: WeaponModId }
   // п29.8: модуль зі складу на зброю солдата (без soldierId — на зброю на складі) і назад
   | { type: 'mod_fit'; soldierId?: string; weapon: ForgeWeaponId; id: WeaponModId }
   | { type: 'mod_remove'; soldierId?: string; weapon: ForgeWeaponId; id: WeaponModId }
@@ -276,10 +294,11 @@ export interface SoldierEquipment {
   // п20.4 (ADR-0165 п. 13, ADR-0168): зброя з «Кузні»; без поля — «Гарт» (у кожного, на складі не рахується)
   weapon?: ForgeWeaponId;
   mod?: WeaponModId; // п29.8 (ADR-0242): модуль на зброї з «Кузні» (лише разом із `weapon`; поле — лише за наявності)
+  loot?: LootItemId; // п75.3 (ADR-0352 п. 6–7): виріб зі здобичі — один, постійний (поле лише за наявності)
 }
 
 // п20.4: слоти предметів (прапорці) — без слоту зброї.
-export type ItemSlot = Exclude<keyof SoldierEquipment, 'weapon' | 'mod'>;
+export type ItemSlot = Exclude<keyof SoldierEquipment, 'weapon' | 'mod' | 'loot'>;
 
 function emptyEquipment(): SoldierEquipment {
   return { armor: false, optics: false, medkit: false, grenade: false };
@@ -323,6 +342,12 @@ export function emptyStore(): Record<ItemId, number> {
     'light-armor': 0,
     jammer: 0,
     smoke: 0,
+    venom: 0,
+    fuse: 0,
+    web: 0,
+    cloak: 0,
+    rune: 0,
+    blink: 0,
   };
 }
 
@@ -485,6 +510,7 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
   if (isFighterItem(id)) throw fighterItemRefusal(id);
   if (isForgeWeapon(id)) return equipWeapon(workshop, soldier, id); // п20.4: зброя — свій слот
   if (isWeaponMod(id)) return fitWeaponMod(workshop, soldier, id); // п29.8: модуль — на зброю солдата
+  if (isLootItem(id)) return equipLoot(workshop, soldier, id); // п75.3
   const soldierId = SoldierItemIdOf(id);
   if (workshop.store[id] <= 0) {
     throw refuseItem('equip.noStock', id);
@@ -524,6 +550,7 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
     if (equipmentOf(workshop, soldier.id)?.mod !== id) throw refuseItem('unequip.mod', id);
     return removeWeaponMod(workshop, soldier);
   }
+  if (isLootItem(id)) return unequipLoot(workshop, soldier, id); // п75.3
   const soldierId = SoldierItemIdOf(id);
   const eq = equipmentOf(workshop, soldier.id);
   if (!eq || !eq[soldierId]) {
@@ -541,6 +568,25 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
   if (isEmptyEquipment(eq)) {
     delete workshop.equipped[soldier.id];
   }
+  workshop.log.push({ type: 'unequip', soldierId: soldier.id, id });
+}
+
+// п75.3 (ADR-0352 п. 6–7): виріб зі здобичі — один на бійця, зі складу на бійця й назад. Порушення — throw, стан той самий.
+function equipLoot(workshop: WorkshopState, soldier: Unit, id: LootItemId): void {
+  if (workshop.store[id] <= 0) throw refuseItem('equip.noStock', id);
+  const eq = equipmentOrEmpty(workshop, soldier.id);
+  if (eq.loot !== undefined) throw refuseItem(eq.loot === id ? 'equip.worn' : 'equip.loot', eq.loot);
+  eq.loot = id;
+  workshop.store[id] -= 1;
+  workshop.equipped[soldier.id] = eq;
+  workshop.log.push({ type: 'equip', soldierId: soldier.id, id });
+}
+function unequipLoot(workshop: WorkshopState, soldier: Unit, id: LootItemId): void {
+  const eq = equipmentOf(workshop, soldier.id);
+  if (eq?.loot !== id) throw refuseItem('unequip.none', id);
+  delete eq.loot;
+  workshop.store[id] += 1;
+  if (isEmptyEquipment(eq)) delete workshop.equipped[soldier.id];
   workshop.log.push({ type: 'unequip', soldierId: soldier.id, id });
 }
 
@@ -715,10 +761,11 @@ export function removeLostEquipment(workshop: WorkshopState, lost: Unit[]): void
     const eq = equipmentOf(workshop, soldier.id);
     if (!eq) continue;
     const items = (Object.keys(eq) as (keyof SoldierEquipment)[]).filter((k): k is ItemSlot => k !== 'weapon' && eq[k] === true);
-    const returned: ('armor' | 'light-armor' | 'optics' | ForgeWeaponId)[] = items
+    const returned: ReturnedItemId[] = items
       .filter((k): k is 'armor' | 'light' | 'optics' => k === 'armor' || k === 'light' || k === 'optics')
       .map((k) => (k === 'light' ? 'light-armor' : k)); // п29.9: легка броня — на склад, як важка
     if (eq.weapon !== undefined) returned.push(eq.weapon); // п20.4: зброя загиблого — на склад, як броня (п29.8: з модулем)
+    if (eq.loot !== undefined) returned.push(eq.loot); // п75.3 (ADR-0352 п. 6): виріб зі здобичі — так само
     const gone = items.filter((k) => CONSUMABLE_SLOTS.includes(k));
     delete workshop.equipped[soldier.id];
     for (const k of returned) {
@@ -733,7 +780,15 @@ export function removeLostEquipment(workshop: WorkshopState, lost: Unit[]): void
 
 // Порожній запис екіпірування (не тримаємо в сейві).
 function isEmptyEquipment(eq: SoldierEquipment): boolean {
-  return !eq.armor && !eq.optics && !eq.medkit && !eq.grenade && OPTIONAL_SLOTS.every((k) => !eq[k]) && eq.weapon === undefined;
+  return (
+    !eq.armor &&
+    !eq.optics &&
+    !eq.medkit &&
+    !eq.grenade &&
+    OPTIONAL_SLOTS.every((k) => !eq[k]) &&
+    eq.weapon === undefined &&
+    eq.loot === undefined
+  );
 }
 
 // Запис екіпірування солдата (створюється порожнім при першому зверненні).
@@ -866,10 +921,11 @@ export function deployConsumables(workshop: WorkshopState, squad: Unit[]): Recor
   for (const soldier of squad) {
     delete soldier.shells; // п29.8 (ADR-0242): снаряди «Грому» — повні на кожен бій
     const eq = equipmentOf(workshop, soldier.id);
-    if (eq?.medkit || eq?.grenade || eq?.charge || eq?.stim || eq?.shield || eq?.elixir || eq?.smoke || eq?.jammer) {
+    if (eq?.medkit || eq?.grenade || eq?.charge || eq?.stim || eq?.shield || eq?.elixir || eq?.smoke || eq?.jammer || eq?.loot) {
       items[soldier.id] = { medkit: eq.medkit, grenade: eq.grenade };
       if (eq.smoke) items[soldier.id].smoke = true; // п29.9: поля — лише за наявності
       if (eq.jammer) items[soldier.id].jammer = true;
+      if (eq.loot) items[soldier.id].loot = eq.loot; // п75.3: постійний — settleConsumables його не чіпає
       if (eq.charge) items[soldier.id].charge = true; // п18.2: поле лише за наявності заряду
       if (eq.stim || eq.elixir) items[soldier.id].stim = true; // п22.5; п22.7: еліксир — і стимулятор
       if (eq.shield || eq.elixir) items[soldier.id].shield = true; // п22.5; п22.7: еліксир — і щит

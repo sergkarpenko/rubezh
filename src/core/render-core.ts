@@ -1753,8 +1753,10 @@ export function animsFromEvents(
       const u = byId.get(e.unitId);
       // хто застряг того самого ходу — одним кадром, а не по черзі (аудит PR #1147)
       const last = anims.at(-1);
-      if (u !== undefined && events[i - 1]?.type === 'web_caught' && last?.kind === 'web') last.cells.push({ ...posAt(u, i) });
-      else if (u !== undefined) anims.push(makeWebAnim('caught', [posAt(u, i)]));
+      // п75.3: ворог у тенетах бійця — лише видимий загонові: туман і невидимість його не видають (ADR-0006)
+      const shown = u !== undefined && (e.own !== true || (seenUnit(u, posAt(u, i)) && !veiledAt(u, i)));
+      if (shown && events[i - 1]?.type === 'web_caught' && last?.kind === 'web') last.cells.push({ ...posAt(u, i) });
+      else if (shown) anims.push(makeWebAnim('caught', [posAt(u, i)]));
       i++;
       continue;
     }

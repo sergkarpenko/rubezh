@@ -552,6 +552,13 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       'armor-plates': { name: 'Бронеплити', cost: 80, ticks: 32, unlockedBy: 'armor' }, // п59.2 (ADR-0314 п. 4)
       'sensor-mast': { name: 'Сенсорна щогла', cost: 80, ticks: 32, open: true }, // п67.2 (ADR-0329 п. 4)
       afterburner: { name: 'Форсаж', cost: 80, ticks: 32, open: true },
+      // п75.3 (ADR-0352 п. 6): вироби зі здобичі
+      venom: { name: 'Отрута рою', cost: 90, ticks: 24, trophies: { swarm: 12 }, open: true },
+      fuse: { name: 'Вибухова суміш', cost: 90, ticks: 24, trophies: { bomber: 6 }, open: true },
+      web: { name: 'Тенета', cost: 120, ticks: 32, trophies: { weaver: 4 }, open: true },
+      cloak: { name: 'Плащ тіні', cost: 120, ticks: 32, trophies: { shadow: 2 }, open: true },
+      rune: { name: 'Руна оберегу', cost: 120, ticks: 32, trophies: { caster: 2 }, open: true },
+      blink: { name: 'Стрибок', cost: 150, ticks: 32, trophies: { blinker: 2 }, open: true },
       'breach-charge': { name: 'Пробивний заряд', cost: 50, ticks: 16, unlockedBy: 'rift-anatomy', trophies: { hound: 1 } },
       // п20.4 (ADR-0165 п. 12, ADR-0168): вироби зброї
       shotgun: { name: 'Дробовик «Шквал»', cost: 60, ticks: 16 },

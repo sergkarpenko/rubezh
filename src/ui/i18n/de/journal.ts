@@ -50,6 +50,10 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.reinforce.n': '✦ {name} kam aus einem Riss',
   'jl.blink': '⇝ {name} sprang durch die Wände',
   'jl.shardPick': '◇ {name} hat den Splitter — zur Landezone!',
+  // п75.3 (ADR-0352 п. 16): вироби зі здобичі
+  'jl.loot': '✦ {name}: „{item}“ +{n} Schaden',
+  'jl.blinkOwn': '⇝ {name}: „Sprung“',
+  'jl.cloakOff': '◌ {name}: „Schattenmantel“ ist weg — Feinde sehen den Kämpfer',
   'jl.web': '⌗ {name} wirft ein Netz',
   'jl.webCaught': '⌗ {name} hängt im Netz: −{ap} AP',
   'jl.webEnd': '⌗ Das Netz ist verschwunden',

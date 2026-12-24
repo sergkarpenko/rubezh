@@ -262,6 +262,7 @@ function actorOf(e: GameEvent): string | null {
     case 'blink':
     case 'shard_pick':
     case 'web':
+    case 'loot':
       return e.unitId;
   }
 }
