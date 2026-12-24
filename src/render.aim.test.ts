@@ -611,6 +611,8 @@ describe('Т.715: кидок гранати', () => {
     expect(src({ aim: 0, figure: 'civilian' })[0]).toBe(atlasImg);
     initUnitAim(() => undefined);
     expect(src({ aim: 0 })[0]).toBe(atlasImg);
+    const hpX = ctxCalls({ pose: undefined, toss: 'release', aim: 0 }).find((c) => c.m === 'fillText' && c.args[0] === '10')!.args[1];
+    expect(hpX, 'і число HP — на своєму місці').toBeGreaterThan(120);
   });
   it('число HP — навпроти руки: замахом боком рука позаду, в решті кадрів — попереду', () => {
     const right = (v: Partial<UnitSpriteView>): boolean =>

@@ -30,6 +30,7 @@ import {
   BOOM_MS,
   THROW_MS,
   shownSmoke,
+  waitingBarrels,
   throwFlight,
   BOOM_PARTICLES,
   BOOM_SHAKE_PX,
@@ -522,6 +523,20 @@ describe('render-core: render-core', () => {
       expect(shownSmoke([old, cloud], queue)).toEqual([old]);
       expect(shownSmoke([old, cloud], queue.slice(1))).toEqual([old, cloud]);
       expect(shownSmoke([old, cloud], [])).toEqual([old, cloud]);
+      const same = { cells: cloud.cells, left: 1 };
+      expect(shownSmoke([same, old, cloud], queue)).toEqual([same, old]); // стара хмара на тих самих клітинках — видно
+    });
+
+    it('Т.715: бочка, яку підірвала граната, стоїть до свого спалаху; у тумані — не видає себе', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const a1 = unit('a1', 'alien', 6, 2);
+      const nade: GameEvent = { type: 'grenade', unitId: 's1', center: { x: 5, y: 2 }, hits: [] };
+      const barrel = (x: number): GameEvent => ({ type: 'grenade', unitId: 's1', center: { x, y: 2 }, hits: [], barrel: true });
+      const dead: GameEvent = { type: 'death', unitId: 'a1', killerId: 's1' };
+      const queue = animsFromEvents([nade, barrel(6), dead, barrel(7)], [s1, a1]);
+      expect(queue.map((x) => x.kind)).toEqual(['throw', 'boom', 'boom', 'boom', 'death']);
+      expect([0, 1, 2, 3].map((n) => [...waitingBarrels(queue.slice(n))])).toEqual([['6,2', '7,2'], ['6,2', '7,2'], ['7,2'], []]);
+      expect(waitingBarrels(animsFromEvents([nade, barrel(6)], [s1, a1], new Set(['5,2']))).size).toBe(0);
     });
 
     it('shot: влучання → трасер + число; промах — трасер і «промах» (п43.4); невидима ціль — числа немає', () => {

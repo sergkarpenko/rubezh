@@ -39,6 +39,7 @@ import {
   makeMoveAnim,
   makeShellAnim,
   makeSmokeAnim,
+  makeBoomAnim,
   makeThrowAnim,
   type Anim,
   THROW_MS,
@@ -1889,6 +1890,17 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         f.ui.tapCell = at(5, 9);
         toss(f, at(6, 5), 300);
         expect(kadr(f)).toEqual(['2:1']); // кут — кидка, а не клітинки тапу
+      });
+      it('бочка, яку вже підірвано в стані, стоїть на полі, доки її вибух чекає в черзі', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        const shot = (barrels: string[], ...rest: Anim[]): string[] => {
+          g.map = { width: 20, height: 20, blocked: new Set<string>(), low: new Set(barrels), barrels: new Set(barrels) };
+          toss(f, at(8, 8), 100, ...rest);
+          return draw(f);
+        };
+        const before = shot(['9,8']);
+        expect(shot([], makeBoomAnim(at(8, 8)), makeBoomAnim(at(9, 8), true))).toEqual(before);
+        expect(shot([], makeBoomAnim(at(8, 8)))).not.toEqual(before);
       });
       it('кинув собі під ноги й загинув — кидок видно; далі чекає смерті, як стояв', () => {
         const { f, g } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(19, 8), id: 's2' }]);

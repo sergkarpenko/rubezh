@@ -697,8 +697,19 @@ export function shownWebs(webs: readonly { by: string; cells: readonly Vec2[] }[
 // Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
 export function shownSmoke<T extends { cells: readonly Vec2[] }>(clouds: readonly T[], queue: readonly Anim[]): T[] {
   const key = (cells: readonly Vec2[]): string => cells.map((c) => c.x + ',' + c.y).join(' ');
-  const coming = new Set(queue.flatMap((a, i) => (i > 0 && a.kind === 'smoke' ? [key(a.cells)] : [])));
-  return clouds.filter((c) => !coming.has(key(c.cells)));
+  const coming = queue.flatMap((a, i) => (i > 0 && a.kind === 'smoke' ? [key(a.cells)] : []));
+  // з кінця: на тих самих клітинках могла вже стояти стара хмара — чекає лише нова (аудит PR #1224)
+  return clouds.reduceRight<T[]>((out, c) => {
+    const i = coming.indexOf(key(c.cells));
+    if (i < 0) return [c, ...out];
+    coming.splice(i, 1);
+    return out;
+  }, []);
+}
+
+// Т.715 (аудит PR #1224): бочки, яких у стані вже немає, а вибух ще чекає в черзі, — поле малює їх до свого спалаху
+export function waitingBarrels(queue: readonly Anim[]): Set<string> {
+  return new Set(queue.flatMap((a, i) => (i > 0 && a.kind === 'boom' && a.barrel === true ? [a.at.x + ',' + a.at.y] : [])));
 }
 
 // п70.3 (ADR-0333 п. 14): зона «Ретранслятора» спалахує — рахунок зв'язку зріс чи (lost) зірвано
@@ -745,6 +756,7 @@ export function makeRoleAnim(act: RoleAct, at: Vec2): RoleAnim {
 export interface BoomAnim extends CalmFlag, HpFxFlag {
   kind: 'boom';
   at: Vec2; // епіцентр вибуху
+  barrel?: true; // вибухає бочка: доки кадр чекає, поле її малює (waitingBarrels)
   dur: number;
   start: number | null;
 }
@@ -826,8 +838,8 @@ export function makeGeoPulseAnim(cx: number, cy: number, maxR: number): GeoPulse
 }
 // П14.4: фабрики подієвих ефектів 2.0 — вибух за епіцентром кидка і число
 // над ціллю (знімок позиції ПІСЛЯ застосування дії ядром, патерн П6.8).
-export function makeBoomAnim(at: Vec2): BoomAnim {
-  return { kind: 'boom', at: { ...at }, dur: BOOM_MS, start: null };
+export function makeBoomAnim(at: Vec2, barrel?: true): BoomAnim {
+  return { kind: 'boom', at: { ...at }, ...(barrel === true ? { barrel } : {}), dur: BOOM_MS, start: null };
 }
 export function makeMissAnim(at: Vec2): DNumAnim {
   return { kind: 'dnum', at: { ...at }, amount: 0, heal: false, miss: true, dur: DNUM_MS, start: null };
@@ -1607,7 +1619,7 @@ export function animsFromEvents(
             anims.push(makeShellAnim(jetFrom(gr.unitId, g), gr.center));
           } else if (gr.barrel !== true && gr.bomb !== true) tossed(gr.unitId, g, gr.center);
           bi = anims.length;
-          anims.push(makeBoomAnim(gr.center));
+          anims.push(makeBoomAnim(gr.center, gr.barrel));
         }
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
         // #816: смерть серії — на згасання свого силуета (вибух — на перший кадр пари, як без смертей)
@@ -1705,7 +1717,7 @@ export function animsFromEvents(
         anims.push(makeShellAnim(jetFrom(e.unitId, i), e.center)); // п29.10: дуга снаряда «Грому» перед вибухом
       } else if (e.barrel !== true && e.bomb !== true) tossed(e.unitId, i, e.center);
       si = anims.length;
-      anims.push(makeBoomAnim(e.center));
+      anims.push(makeBoomAnim(e.center, e.barrel));
       for (const h of e.hits) fx(si, h.unitId, -h.damage);
       for (const h of e.hits) {
         const t = byId.get(h.unitId);

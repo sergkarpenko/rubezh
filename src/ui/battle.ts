@@ -165,6 +165,7 @@ import {
   animT,
   throwFlight,
   shownSmoke,
+  waitingBarrels,
   animsFromEvents,
   moveAnimPos,
   movePathT,
@@ -1354,15 +1355,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const st = mission.state;
     const view = ui.view;
     const opView = mission.briefing.op === undefined ? undefined : OP_VIEW[mission.briefing.op]; // п53.10 (Т.512): сцена поля
+    const waiting = waitingBarrels(deps.anim.queued()); // Т.715: бочка стоїть, доки її вибух чекає в черзі
     // П14.8: клітинки кадру — спільні для терену і ambient-сцени (стіни wall-pulse)
     const cells: TerrainCell[] = Array.from({ length: st.map.height }, (_, y) =>
       Array.from({ length: st.map.width }, (_, x): TerrainCell => {
         const k2 = x + ',' + y;
         const cell: TerrainCell = { x, y, blocked: st.map.blocked.has(k2), visible: vis.has(k2) };
-        if (st.map.low?.has(k2) === true) cell.low = true; // п20.2: без поля — клітинка як досі
+        if (st.map.low?.has(k2) === true || waiting.has(k2)) cell.low = true; // п20.2: без поля — клітинка як досі
         if (st.map.water?.has(k2) === true) cell.water = true; // п23.3: вода Порту
         // п26.5 (ADR-0217): особливості мапи району — бочка, балкон, ліхтар
-        if (st.map.barrels?.has(k2) === true) cell.feature = 'barrel';
+        if (st.map.barrels?.has(k2) === true || waiting.has(k2)) cell.feature = 'barrel';
         else if (st.map.balconies?.has(k2) === true) cell.feature = 'balcony';
         else if (st.map.lamps?.has(k2) === true) cell.feature = 'lamp';
         return cell;
