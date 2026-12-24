@@ -240,6 +240,7 @@ export interface UnitSpriteView extends UnitSprite {
   // значками згори вниз; без поля чи порожньо — значків немає
   intent?: readonly ('watch' | 'retreat')[];
   ward?: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача чи рунника (п73.3) — скільки шкоди ще поглине (бульбашка і число)
+  cloak?: boolean; // п75.4 (ADR-0352 п. 20): боєць у «Плащі тіні» — напівпрозорий, з пунктирним контуром
   boss?: boolean; // п29.5 (ADR-0239): бос — подвійна золота рамка під ногами
   shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
   jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
@@ -1042,12 +1043,34 @@ export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVi
     else if (u.hp <= 0 || !drawMissionObject(ctx, 'technomancer', u.cx, u.cy)) drawCivilianSprite(ctx, u); // п29.6
   } else if (u.figure === 'generator') {
     if (u.hp <= 0 || !drawMissionObject(ctx, 'generator', u.cx, u.cy)) drawGeneratorSprite(ctx, u); // п29.6
-  } else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
-  else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? SOLDIER_STEP : SOLDIER_STAND, u.cx, u.cy, SPRITE_SCALE);
+  } else {
+    const a0 = alphaOf(ctx);
+    if (u.cloak === true) ctx.globalAlpha = a0 * CLOAK_ALPHA; // п75.4: «Плащ тіні» — напівпрозорий, як привид
+    if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
+    else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? SOLDIER_STEP : SOLDIER_STAND, u.cx, u.cy, SPRITE_SCALE);
+    if (u.cloak === true) ctx.globalAlpha = a0;
+  }
+  drawCloak(ctx, u);
   drawWard(ctx, u); // п73.3 (ADR-0340 п. 12): «Оберіг» рунника
   if (u.overwatch) drawOverwatchMarker(ctx, u);
   drawHpBadge(ctx, u); // П14.4: смуга HP + число у кутковій зоні (читабельність)
   if (u.selected) drawSelectionBrackets(ctx, u.cx, u.cy);
+}
+
+// п75.4 (ADR-0352 п. 20): «Плащ тіні» бійця — пунктирний овал навколо фігури, доки плащ не знято: напівпрозорість сама
+// на темному полі губиться.
+const CLOAK_ALPHA = 0.45;
+export const CLOAK_COLOR = '#B48CFF';
+function drawCloak(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  if (u.cloak !== true || u.hp <= 0) return;
+  ctx.save();
+  ctx.strokeStyle = CLOAK_COLOR;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.ellipse(u.cx, u.cy - 5, 17, 25, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // п22.6 (ADR-0188): аура виводку — напівпрозорий еліпс ширший за кільце, до тіні й кільця.
@@ -1403,6 +1426,46 @@ export function drawWeb(
     ctx.globalAlpha = a * alpha;
     ctx.stroke();
   }
+  ctx.restore();
+}
+// п75.4 (ADR-0352 п. 5): тенета бійця — ловчі: прямі нитки 3 × 3 на клітинку з вузлами, ціан загону; у Ткача — діагоналі
+// й ромби бузкові. Відрізняються і малюнком, не лише кольором.
+export const OWN_WEB_COLOR = '#7DF9FF';
+export function drawOwnWeb(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly { x: number; y: number }[],
+  cell: number,
+  alpha = 1,
+  scale = 1
+): void {
+  if (cells.length === 0) return;
+  const h = (cell / 2) * scale;
+  ctx.save();
+  ctx.globalAlpha = 0.14 * alpha;
+  ctx.fillStyle = OWN_WEB_COLOR;
+  for (const c of cells) ctx.fillRect((c.x + 0.5) * cell - h, (c.y + 0.5) * cell - h, h * 2, h * 2);
+  ctx.beginPath();
+  for (const c of cells) {
+    const x = (c.x + 0.5) * cell;
+    const y = (c.y + 0.5) * cell;
+    for (const k of [-2 / 3, 0, 2 / 3]) {
+      ctx.moveTo(x + k * h, y - h);
+      ctx.lineTo(x + k * h, y + h);
+      ctx.moveTo(x - h, y + k * h);
+      ctx.lineTo(x + h, y + k * h);
+    }
+  }
+  for (const [style, width, a] of [
+    ['#062028', 3.5, 0.5],
+    [OWN_WEB_COLOR, 1.5, 0.9],
+  ] as const) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = a * alpha;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#FFFFFF';
+  for (const c of cells) ctx.fillRect((c.x + 0.5) * cell - 1.5, (c.y + 0.5) * cell - 1.5, 3, 3);
   ctx.restore();
 }
 export const JAM_COLOR = '#7df9ff';

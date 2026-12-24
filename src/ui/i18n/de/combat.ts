@@ -15,6 +15,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'hv.hint': 'Schwere Waffe des gewählten Kämpfers: Geschoss des „Donner“ oder Strahl des „Geysir“ · Taste H',
   'tac.noSmoke': 'kein Rauch',
   'tac.noJammer': 'kein Störer',
+  'tac.noLoot': 'fehlt', // п75.4: «Тенет» чи «Стрибка» в бійця немає
   'tac.spent': 'verbraucht',
   'tb.stop': 'Stopp',
   'tile.noMode': ' — {weapon} hat keinen solchen Modus',

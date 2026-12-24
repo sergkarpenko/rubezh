@@ -959,12 +959,12 @@ describe('тулбар: причини блокування дій (П13.2, кр
     const icons = (): Element[] => [...document.querySelectorAll('#btoolbar svg.tb-icon')];
     const before = icons();
     const drawn = before.map((i) => i.outerHTML);
-    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»
-    expect(before.length).toBe(17);
+    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»; п75.4: + «Тенета» і «Стрибок»
+    expect(before.length).toBe(19);
     f.battle.renderBattle(); // стан плиток — DOM, іконки не чіпаються
     f.battle.renderBattle();
     const after = icons();
-    expect(after.length).toBe(17);
+    expect(after.length).toBe(19);
     after.forEach((icon, i) => expect(icon).toBe(before[i])); // ті самі вузли, не перестворені
     expect(after.map((i) => i.outerHTML)).toEqual(drawn);
   });
@@ -1791,7 +1791,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       it('«Грім» і «Гейзер»: зведено чи снаряд летить — стоїть; інший витратник позу не міняє', () => {
         const { f } = scene(demon('a1', 10, 8));
         f.ui.selectedId = 's1';
-        for (const mode of ['shell', 'jet'] as const) {
+        for (const mode of ['shell', 'jet', 'web'] as const) {
           f.ui.itemMode = mode;
           expect(pose(f), mode).toEqual(['ATLAS:0']);
         }

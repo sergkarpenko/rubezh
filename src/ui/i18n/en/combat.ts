@@ -15,6 +15,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'hv.hint': 'Heavy weapon of the selected fighter: a ‘Thunder’ shell or a ‘Geyser’ jet · key H',
   'tac.noSmoke': 'no smoke',
   'tac.noJammer': 'no jammer',
+  'tac.noLoot': 'none', // п75.4: «Тенет» чи «Стрибка» в бійця немає
   'tac.spent': 'spent',
   'tb.stop': 'Stop',
   'tile.noMode': ' — the {weapon} has no such mode',

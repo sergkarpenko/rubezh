@@ -37,6 +37,7 @@ import { objectiveOf } from '../core/objective';
 import type { BroodId } from '../core/broods';
 import { broodEffectText, broodText, unitNameText, weaponNameText } from './core-names';
 import { lang, t, type Key } from './i18n';
+import { lootNote } from './loot-battle';
 import { BATTLE_UK } from './i18n/uk/battle';
 import unitAtlasUrl from '../../assets/units-atlas.png';
 import enemyPortraitsUrl from '../../assets/enemy-portraits.png';
@@ -80,7 +81,8 @@ export interface EnemyMenuView {
   courier: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — без зброї, біжить до розлому
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
-  shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
+  // п75.4: venom — «Отрута рою» бійця ще не вжита: рядок «+N шкоди»
+  shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock; venom: string } | null;
 }
 
 // Порядок кнопок — як плитки й клавіші 1–3
@@ -163,7 +165,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
         : !hasTerrainLine(state, shooter.pos, target.pos) // п17.4: лінія кидка — лише рельєф
           ? 'los'
           : null;
-  view.shooter = { dist, cover, shots, grenade };
+  view.shooter = { dist, cover, shots, grenade, venom: lootNote(state, shooter, 'venom').trim() };
   return view;
 }
 
@@ -350,6 +352,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
   // п20.5 (рішення власника «А. З множником»): рядок укриття цілі від обраного бійця
   const coverLine = coverMenuLine(s.cover);
   if (coverLine !== null) html += '<div class="em-line em-cover" data-cover="' + s.cover + '">' + coverLine + '</div>';
+  if (s.venom !== '') html += '<div class="em-line em-rule em-loot">✦ ' + s.venom.replace(/\.$/, '') + '</div>';
   html += '<div class="em-acts">';
   for (const shot of s.shots) {
     html += button(

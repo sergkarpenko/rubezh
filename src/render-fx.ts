@@ -58,7 +58,9 @@ import {
   drawWardFrame,
   isUnitAtlasReady,
   RELAY_COLOR,
+  OWN_WEB_COLOR,
   WEB_COLOR,
+  drawOwnWeb,
   drawWeb,
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
@@ -196,16 +198,17 @@ function drawSmokePuffFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { ki
 // в них застряг; сітка тане. «Менше руху» — сітка лише проявляється чи згасає.
 const WEB_THREAD_SHARE = 0.4; // частка кадру, поки летить нитка
 function drawWebFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'web' }>, t: number, cell: number): void {
+  const net = a.own === true ? drawOwnWeb : drawWeb; // п75.4
   if (a.phase !== 'cast') {
-    drawWeb(ctx, a.cells, cell, 1 - t);
+    net(ctx, a.cells, cell, 1 - t);
     return;
   }
   if (a.calm === true) {
-    drawWeb(ctx, a.cells, cell, t);
+    net(ctx, a.cells, cell, t);
     return;
   }
   const grow = Math.max(0, (t - WEB_THREAD_SHARE) / (1 - WEB_THREAD_SHARE));
-  if (grow > 0) drawWeb(ctx, a.cells, cell, grow, 0.4 + 0.6 * grow);
+  if (grow > 0) net(ctx, a.cells, cell, grow, 0.4 + 0.6 * grow);
   if (a.from === undefined || a.cells.length === 0) return;
   const mid = (k: 'x' | 'y'): number => (a.cells.reduce((s, c) => s + c[k], 0) / a.cells.length + 0.5) * cell;
   const x0 = (a.from.x + 0.5) * cell;
@@ -213,7 +216,7 @@ function drawWebFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'w
   const k = Math.min(1, t / WEB_THREAD_SHARE);
   ctx.save();
   ctx.globalAlpha = 1 - grow;
-  ctx.strokeStyle = WEB_COLOR;
+  ctx.strokeStyle = a.own === true ? OWN_WEB_COLOR : WEB_COLOR;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(x0, y0);
@@ -764,6 +767,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
       ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
       ...(a.shard === true ? { shard: true } : {}), // п63.3 (Т.616): кристал носія і в русі
       ward: a.ward, // п73.3: «Оберіг» бійця і в русі
+      cloak: a.cloak, // п75.4
       flip: dir !== 0 && dir !== (a.side === 'player' ? 1 : -1),
     });
     ctx.globalAlpha = 1;
@@ -796,6 +800,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
     ...(a.shard === true ? { shard: true } : {}), // п63.3 (Т.616): кристал носія і в русі
     ward: a.ward, // п73.3: «Оберіг» бійця і в русі
+    cloak: a.cloak, // п75.4
     frame: step === undefined ? 0 : 1, // фолбек без атласа — матриця кроку
     ...(step !== undefined ? { step } : {}), // П14.3: walk1/walk2; п58.4 — між ними стійка
     ...(lift > 0 ? { lift } : {}),

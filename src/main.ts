@@ -1341,6 +1341,8 @@ if (typeof document !== 'undefined') {
       else if (id === 'tactics') input.toggleTactics();
       else if (id === 'smoke') input.armSmoke();
       else if (id === 'jammer') input.useJammerSelected();
+      else if (id === 'web' || id === 'blink')
+        input.armLoot(id); // п75.4 (ADR-0352)
       else if (id === 'stim')
         input.useStimSelected(); // п22.7 (ADR-0189)
       else if (id === 'role')

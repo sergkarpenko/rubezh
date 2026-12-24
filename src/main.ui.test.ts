@@ -623,6 +623,17 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     expect($('bturn').className).toBe('hidden');
   });
 
+  step('п75.4: кнопки «Тенета» і «Стрибок» під’єднано — без виробу причина в binfo', () => {
+    for (const [id, item] of [
+      ['btn-web', 'Тенета'],
+      ['btn-blink', 'Стрибок'],
+    ] as const) {
+      btn(id).disabled = false; // у загоні виробу немає — кнопка вимкнена й прихована
+      btn(id).click();
+      expect($('binfo').textContent).toContain(`виробу «${item}» немає`);
+    }
+  });
+
   step('п26.3 (ADR-0215): «Позиція» — плитка і клавіша P перемикають режим «Авто» цього бою; Ctrl+P і утримана P — ні', () => {
     const pos = btn('btn-position');
     const key = (init: KeyboardEventInit): void =>

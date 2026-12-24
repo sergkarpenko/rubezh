@@ -235,7 +235,7 @@ export type GameEvent =
   // п70.2 (ADR-0333 п. 2, 9–10): тенета Ткача — кидок, юніт почав хід у них (−WEB_AP), зникли
   | { type: 'web'; unitId: string; center: Vec2; cells: Vec2[]; own?: true }
   | { type: 'web_caught'; unitId: string; own?: true }
-  | { type: 'web_end'; cells: Vec2[] }
+  | { type: 'web_end'; cells: Vec2[]; own?: true }
   // п70.2 (ADR-0333 п. 5, 14): рахунок «Ретранслятора» — виріс до held або зірвано (був більший за 0)
   | { type: 'relay_link'; held: number; need: number }
   | { type: 'relay_lost' };
@@ -915,7 +915,11 @@ function webCatch(state: GameState, all: Web[], side: Side): void {
 // вбито — стоять свій строк); далі Ткач може кинути нові. п75.3: тенета бійця — у кінці ходу ворогів (next — чий далі).
 function webExpire(state: GameState, webs: Web[], next: Side): void {
   const over = (w: Web): boolean => w.left <= 0 && !webThreatens(w, next);
-  for (const w of webs) if (over(w)) state.log.push({ type: 'web_end', cells: w.cells.map((c) => ({ ...c })) });
+  for (const w of webs)
+    if (over(w)) {
+      const own = w.side === 'player' ? { own: true as const } : {}; // п75.4: зникає сітка бійця — кадр її вигляду
+      state.log.push({ type: 'web_end', cells: w.cells.map((c) => ({ ...c })), ...own });
+    }
   const rest = webs.filter((w) => !over(w));
   if (rest.length > 0) state.webs = rest;
   else delete state.webs;

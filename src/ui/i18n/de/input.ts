@@ -123,6 +123,17 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.smoke.spent': '{name}: Rauchbombe schon geworfen.',
   'in.smoke.none': '{name}: keine Rauchbombe (in der Ausrüstung vor dem Einsatz ausgeben).',
   'in.smoke.arm': 'Rauch: Tippe das Einschlagfeld an (≤{n}, Wurflinie) — noch einmal tippen zum Werfen ({ap} AP).',
+  // п75.4 (ADR-0352): вироби зі здобичі — бонус шкоди в підтвердженні, «Тенета», «Стрибок»
+  'in.lootBonus': ' „{item}“: +{n} Schaden.',
+  'in.loot.none': '{name}: kein Gegenstand „{item}“ (in der Ausrüstung vor dem Einsatz ausgeben).',
+  'in.web.arm': 'Netz: Tippe das mittlere Feld an (≤{n}, Wurflinie) — noch einmal tippen zum Werfen ({ap} AP).',
+  'in.web.confirm':
+    'Netz 3 × 3 für {n} Züge: Ein Feind, der darin seinen Zug beginnt, hat −{w} AP. Tippe dieses Feld noch einmal zum Werfen an ({ap} AP).',
+  'in.web.done': '{name}: Netz geworfen. AP {ap}/{maxAp}.',
+  'in.blink.arm': 'Sprung: Tippe ein markiertes Feld an (≤{n}, durch Wände) — noch einmal tippen zum Springen ({ap} AP).',
+  'in.blink.confirm': 'Tippe dieses Feld noch einmal zum Springen an ({ap} AP).',
+  'in.blink.done': '{name}: „Sprung“. AP {ap}/{maxAp}.',
+  'in.blink.noAp': 'Zu wenig AP: Der Sprung kostet {cost}, du hast {ap}.',
   'in.jam.spent': '{name}: Der Störsender wurde schon ausgelöst.',
   'in.jam.none': '{name}: kein Störsender (in der Ausrüstung vor dem Einsatz ausgeben).',
   'in.jam.noAp': 'Zu wenig AP: Der Störsender kostet {cost}, du hast {ap}.',
