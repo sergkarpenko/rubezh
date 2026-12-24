@@ -506,7 +506,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
     if (battle.animating() && !visibleUnit) return;
     const shell = ui.itemMode === 'shell';
-    const web = ui.itemMode === 'web'; // п75.4 (ADR-0352 п. 7): ті самі перевірки, що в throwWeb ядра
+    const web = ui.itemMode === 'web'; // п75.4 (ADR-0352 п. 18): ті самі перевірки, що в throwWeb ядра
     const range = shell ? (sel.weapon.launcher?.range ?? 0) : web ? GRENADE_RANGE : SMOKE_RANGE;
     if (distance(sel.pos, cell) > range) {
       battle.binfo(t(shell ? 'in.shell.far' : 'in.throw.far', { n: range }));
@@ -1094,6 +1094,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     try {
       const prevLen = ui.mission.state.log.length;
       setOverwatch(ui.mission.state, sel.id);
+      ui.itemMode = null; // аудит PR #1237: зведений виріб (граната, «Стрибок») — AP на нього вже може бракувати
+      ui.tapCell = null;
       battle.enqueueAnims(prevLen); // П6.8: спалах дозору
       battle.binfo(t('in.ow.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
     } catch (e) {
@@ -1264,7 +1266,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     armMode('smoke', t('in.smoke.arm', { n: SMOKE_RANGE, ap: SMOKE_AP_COST }));
   }
 
-  // п75.4 (ADR-0352 п. 7, 22): виріб зі здобичі — «Тенета» чи «Стрибок»
+  // п75.4 (ADR-0352 п. 11, 22): виріб зі здобичі — «Тенета» чи «Стрибок»
   function armLoot(id: 'web' | 'blink'): void {
     const sel = armable();
     if (sel === null) return;

@@ -506,6 +506,7 @@ export interface GeoPulseAnim extends CalmFlag {
 // #816: події бою, чиї звуки грають на старті кадру (AnimEngine → onStart). Лише відображення: лог не змінюється
 export interface SfxFlag {
   sfx?: GameEvent[];
+  uncloak?: string; // п75.4 (аудит PR #1237): боєць, з якого цей кадр знімає «Плащ тіні» (постріл, кидок)
 }
 // #816: ці події ядро пише раніше за постріл чи вибух, що їх спричинив (і `soundOrder` ставить їх після причини) —
 // без свого кадру звучать з наступним
@@ -576,6 +577,11 @@ export function pendingWard(queue: readonly Anim[]): Map<string, number> {
     for (const f of fx) if (!out.has(f.unitId)) out.set(f.unitId, f.before);
   }
   return out;
+}
+
+// п75.4 (аудит PR #1237): бійці, чий «Плащ тіні» зніме кадр, що ще не почався, — до нього вони в плащі
+export function pendingCloak(queue: readonly Anim[]): Set<string> {
+  return new Set(queue.flatMap((a) => (a.start === null && a.uncloak !== undefined ? [a.uncloak] : [])));
 }
 
 // п31.6 (284 (а)): невидимого привида видно лише впритул до живого юніта гравця (правило hiddenFrom, ADR-0237 п. 4).
@@ -1499,6 +1505,9 @@ export function animsFromEvents(
   // #816: звук події — на старті її кадру (`sfx` кадру; AnimEngine кличе onStart). Подія без свого кадру звучить
   // з попереднім кадром; «Щит», «Оберіг», щит боса й смерть без кадру — з наступним (ядро пише їх раніше за причину)
   const sfxAt = new Map<number, number>(); // подія → кадр, заданий гілкою (смерть і її постріл чи вибух)
+  // п75.4 (аудит PR #1237): подія, кадр якої сховав туман, — без звуку на чужому кадрі: рішення за журналом (`FOGGED`)
+  const muted = new Set<number>();
+  const uncloaks: [string, number][] = []; // «Плащ тіні» знято: боєць і номер кадру, що йде за подією
   let carry: GameEvent[] = [];
   const tagSfx = (from: number, to: number, first: number): void => {
     const a0 = itemAt(anims, first)?.kind === 'throw' ? first + 1 : first; // Т.715: замах і політ — без звуку, звук — на вибух чи хмару
@@ -1508,6 +1517,7 @@ export function animsFromEvents(
       carry = [];
     }
     for (let k = from; k < to; k++) {
+      if (muted.has(k)) continue;
       const ev = events[k];
       const own = sfxAt.get(k);
       const at = own ?? (a0 < anims.length ? a0 : undefined);
@@ -1571,10 +1581,11 @@ export function animsFromEvents(
         const a = makeAppearAnim(u, e.to, cur.get(u.id) ?? u.hp);
         if (seen(e.from)) a.from = { ...e.from }; // з туману — до кадру не видно (ADR-0006)
         anims.push(a);
-      }
+      } else muted.add(i);
       i++;
       continue;
     }
+    if (e.type === 'unveil' && e.own) uncloaks.push([e.unitId, anims.length]); // п75.4: далі — як подія без кадру
     if (e.type === 'ward_hit') {
       wardPend.set(e.unitId, { unitId: e.unitId, before: e.left + e.absorbed, after: e.left }); // п31.6 (284 (а))
       i++;
@@ -1587,6 +1598,7 @@ export function animsFromEvents(
       // аудит PR #677: на привиді, ще невидимому в мить чар, — лише впритул до бійця (кадр видав би його клітинку)
       const shown = t !== undefined && at !== undefined && seenUnit(t, at) && (!veiledAt(t, i) || veiledSeen(at, units));
       if (shown) anims.push(makeWardAnim(t.side, at, t.id, e.amount));
+      else muted.add(i);
       i++;
       continue;
     }
@@ -1763,8 +1775,11 @@ export function animsFromEvents(
       const last = anims.at(-1);
       // п75.3: ворог у тенетах бійця — лише видимий загонові: туман і невидимість його не видають (ADR-0006)
       const shown = u !== undefined && (e.own !== true || (seenUnit(u, posAt(u, i)) && !veiledAt(u, i)));
-      if (shown && events[i - 1]?.type === 'web_caught' && last?.kind === 'web') last.cells.push({ ...posAt(u, i) });
-      else if (shown) anims.push(makeWebAnim('caught', [posAt(u, i)], { own: e.own }));
+      // аудит PR #1237: лише з кадром застряглих тієї самої сітки — не з кінцем чи кидком чужої
+      const same = last?.kind === 'web' && last.phase === 'caught' && last.own === e.own;
+      if (!shown) muted.add(i);
+      else if (events[i - 1]?.type === 'web_caught' && same) last.cells.push({ ...posAt(u, i) });
+      else anims.push(makeWebAnim('caught', [posAt(u, i)], { own: e.own }));
       i++;
       continue;
     }
@@ -1822,6 +1837,7 @@ export function animsFromEvents(
       const t = byId.get(e.targetId);
       const hi = anims.length;
       if (t !== undefined && e.healed > 0 && seenUnit(t)) anims.push(makeDNumAnim(t.pos, e.healed, true));
+      if (e.type === 'mend' && (t === undefined || !seenUnit(t))) muted.add(i);
       fx(hi, e.targetId, e.healed); // кадр — «+N»; без нього (туман) — лише рахунок, не чужий кадр (аудит PR #534)
       i++;
       continue;
@@ -1839,6 +1855,10 @@ export function animsFromEvents(
   }
   tagSfx(si0, i, sa0);
   if (carry.length > 0 && anims.length > 0) (anims[anims.length - 1].sfx ??= []).push(...carry);
+  for (const [id, k] of uncloaks) {
+    const a = itemAt(anims, k);
+    if (a !== undefined) a.uncloak = id;
+  }
   return anims;
 }
 

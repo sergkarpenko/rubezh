@@ -28,6 +28,8 @@ const KEYS_BY_TILE: Record<string, string[]> = {
   'btn-heavy': ['hv.empty', 'em.block.mode', AP],
   'btn-smoke': ['tac.noSmoke', 'tac.spent', AP],
   'btn-jammer': ['tac.noJammer', 'tac.spent', AP],
+  'btn-web': ['tac.noLoot', 'tac.spent', AP],
+  'btn-blink': ['tac.noLoot', 'tac.spent', AP],
   'btn-role': ROLE,
   'btn-evac': ['tile.onlyPoint', 'tile.outZone', AP],
 };

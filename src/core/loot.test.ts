@@ -296,6 +296,7 @@ describe('п75.3: «Тенета» бійця (EARS 8)', () => {
     endTurn(s);
     expect(s.webs).toBeUndefined();
     expect(types(s).slice(-2)).toEqual(['web_end', 'turn']);
+    expect(last(s, 'web_end')).toMatchObject({ own: true }); // п75.4: сітка бійця тане своїм виглядом
     endTurn(s);
     expect(a1.ap).toBe(a1.maxAp);
   });

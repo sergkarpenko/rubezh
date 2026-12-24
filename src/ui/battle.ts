@@ -180,6 +180,7 @@ import {
   pendingAppear,
   pendingHp,
   pendingWard,
+  pendingCloak,
   shownWebs,
   veiledSeen,
   recoilPx,
@@ -603,6 +604,7 @@ interface FrameAnims {
   pendingMove: Map<string, Vec2>;
   veiledStart: Set<string>;
   shownWard: Map<string, number>;
+  cloaked: (u: Unit) => boolean; // п75.4: «Плащ тіні» за чергою анімацій
   pendingDeath: Map<string, Vec2>;
   shownHp: Map<string, number>;
   appearing: Set<string>;
@@ -621,9 +623,6 @@ interface FieldFrame {
 
 // Т.714, Т.715: чим боєць цілиться стоячи, крім пострілу
 const RAISED_ITEMS: ReadonlySet<string> = new Set(['shell', 'jet', 'grenade', 'smoke', 'web']);
-// п75.4 (ADR-0352 п. 20): «Плащ тіні» ще на бійцеві — ворог упритул його бачить, але гравцеві того не показуємо: ворог
-// може бути невидимим
-const cloaked = (u: Unit): boolean => u.cloak === true && u.revealed !== true;
 const atCell = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 
 export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
@@ -1322,6 +1321,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         .map((a) => (a.kind === 'move' ? a.unitId : ''))
     );
     const shownWard = pendingWard(deps.anim.queued()); // п31.6 (284 (а)): «Оберіг» за чергою анімацій
+    // п75.4 (ADR-0352 п. 20): «Плащ тіні» — доки його не знято, а кадр пострілу чи кидка ще в черзі — до нього (аудит PR #1237).
+    // Ворог упритул бійця бачить, але гравцеві того не показуємо: ворог може бути невидимим
+    const uncloaking = pendingCloak(deps.anim.queued());
+    const cloaked = (u: Unit): boolean => u.cloak === true && (u.revealed !== true || uncloaking.has(u.id));
     // Фікс фідбеку валідації П14.8 («старий баг» блимання): смерть застосована
     // миттєво, кадр згасання ще в черзі — загиблий лишається на полі до свого
     // кадру (поза «зник → з'явився → зник»); туман — як для живих (ADR-0006).
@@ -1358,6 +1361,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       pendingMove,
       veiledStart,
       shownWard,
+      cloaked,
       pendingDeath,
       shownHp,
       appearing,
@@ -1616,7 +1620,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         overwatch: u.overwatch,
         ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
         ward: shownWard.has(u.id) ? shownWard.get(u.id) : u.ward, // п29.3: «Оберіг»; п31.6: за чергою анімацій
-        cloak: cloaked(u), // п75.4
+        cloak: fa.cloaked(u), // п75.4
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
@@ -1662,6 +1666,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       r: 8,
       hp: shownHp.get(u.id) ?? 0, // Т.218: до кадру влучання — HP до нього
       maxHp: u.maxHp, // П14.4: смуга за HP; Т.218 — до кадру влучання HP до нього, далі порожня
+      cloak: fa.cloaked(u), // п75.4: загиблий у «Плащі тіні» — до кадру смерті ще в ньому
       ...(u.side === 'player' ? { ward: shownWard.get(u.id) } : {}), // п73.3: «Оберіг» бійця — до кадру смертельного влучання
       selected: false,
       overwatch: false,
@@ -1740,7 +1745,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         const ward = fa.shownWard.get(a.unitId) ?? st.units.find((u) => u.id === movingId)?.ward;
         if (ward !== undefined) a = { ...a, ward };
         const mover = st.units.find((u) => u.id === movingId);
-        if (mover !== undefined && cloaked(mover)) a = { ...a, cloak: true }; // п75.4
+        if (mover !== undefined && fa.cloaked(mover)) a = { ...a, cloak: true }; // п75.4
       }
       drawAnimFrame(ctx, a, deps.anim.now, BCELL, 8, world.width, world.height, muzzleHint);
     }
@@ -1965,6 +1970,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         toolbar.classList.toggle('tb-14', tiles >= 14);
         toolbar.classList.toggle('tb-15', tiles >= 15); // п33.5: з плиткою «Заряд» «Диверсії»
       }
+      renderTacticButtons(st, sel, busy); // до розміщення картки: ширина кнопок — за новими причинами (аудит PR #1237)
       const card = document.getElementById('btactics');
       if (card !== null) {
         card.hidden = tb.hidden || ui.tacticsOpen !== true;
@@ -1972,6 +1978,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         if (!card.hidden && bar !== null) placeTactics(card, tb, bar);
       }
     }
+  }
+
+  // «Тактика»: стан чотирьох кнопок картки
+  function renderTacticButtons(st: GameState, sel: Unit | undefined, busy: boolean): void {
     for (const item of TACTIC_ITEMS) {
       const b = document.getElementById('btn-' + item) as HTMLButtonElement | null;
       if (b === null) continue;

@@ -38,9 +38,9 @@ import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId }
 import { advanceTime, missionTargets, geoDay } from '../core/geo';
 import { WEAPONS } from '../core/weapons';
 import { BLINK_AP, BLINK_RANGE, makeEnemy } from '../core/enemies';
-import { blinkCells, placeTactics } from './loot-battle';
+import { blinkBlock, blinkCells, placeTactics } from './loot-battle';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
-import type { Anim } from '../core/render-core';
+import { makeTracerAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { OWN_WEB_COLOR, initPixelSprites } from '../render';
 import { CLOAK_COLOR, WEB_COLOR } from '../render-units';
@@ -279,6 +279,7 @@ describe('toolbar: gear-p29-10', () => {
     battle: ReturnType<typeof createBattleUI>;
     input: ReturnType<typeof createInput>;
     pushed: Anim[];
+    queue: Anim[];
     binfo(): string;
   }
 
@@ -298,13 +299,14 @@ describe('toolbar: gear-p29-10', () => {
       itemMode: null,
     };
     const pushed: Anim[] = [];
+    const queue: Anim[] = [];
     const deps: BattleDeps = {
       getParty: () => party,
       journal: vi.fn(),
       drainBattle: vi.fn(),
       resetBattleLog: vi.fn(),
       renderAll: vi.fn(),
-      anim: { active: () => null, now: 0, push: (a: Anim[]) => void pushed.push(...a), cancel: vi.fn(), queued: () => [] },
+      anim: { active: () => null, now: 0, push: (a: Anim[]) => void pushed.push(...a), cancel: vi.fn(), queued: () => queue },
       hasRaf: () => true, // черга анімацій пишеться (push) — кадри нових дій видно в тестах
       stopAuto: vi.fn(),
       autoBusy: () => false,
@@ -320,7 +322,7 @@ describe('toolbar: gear-p29-10', () => {
     });
     for (let i = 0; i < 3000 && missionTargets(party.geo).length === 0; i++) advanceTime(party.geo, 1);
     battle.launch(missionTargets(party.geo)[0]!.id);
-    return { party, ui, battle, input, pushed, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
+    return { party, ui, battle, input, pushed, queue, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
   }
 
   const click = (f: Fixture, c: { x: number; y: number }): void =>
@@ -554,6 +556,51 @@ describe('toolbar: gear-p29-10', () => {
       key(f, 'KeyB');
       click(f, { x, y });
       expect([f.binfo(), f.ui.tapCell]).toEqual(['✗ Клітинка зайнята', null]);
+    });
+
+    it('ворог у тумані: його клітинки в підсвітці немає, відмова — «не бачить», а не «зайнята»; видимий — «зайнята»', () => {
+      const { f, st, u } = withLoot('blink');
+      const k = [...blinkCells(st, u, vis(f))][0];
+      const [x, y] = k.split(',').map(Number);
+      st.units.push(makeEnemy('demon', 'a99', 0, { x, y }));
+      const fog = new Set([...vis(f)].filter((c) => c !== k));
+      expect(blinkCells(st, u, fog).has(k)).toBe(false);
+      expect(blinkBlock(st, u, { x, y }, fog)).toBe('Загін не бачить цієї клітинки');
+      expect(blinkBlock(st, u, { x, y }, vis(f))).toBe('Клітинка зайнята');
+    });
+
+    it('дозор знімає зведений виріб: підсвітки «Стрибка» немає', () => {
+      const { f } = withLoot('blink');
+      key(f, 'KeyB');
+      key(f, 'KeyO');
+      expect([f.ui.itemMode, f.ui.tapCell]).toEqual([null, null]);
+    });
+
+    it('«Плащ тіні» за чергою: знятий пострілом, чий кадр ще в черзі, — ще видно', () => {
+      const { f, u } = withLoot('cloak');
+      Object.assign(u, { cloak: true, revealed: true });
+      const shot = { ...makeTracerAnim('player', u.pos, { x: 9, y: 9 }, false, u.id), uncloak: u.id };
+      f.queue.push(shot);
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(ops).toContain('strokeStyle=' + CLOAK_COLOR);
+    });
+
+    it('прев’ю бонусу в підтвердженні: «Отрута рою» — пострілу, «Вибухова суміш» — снаряда', () => {
+      const { f, st, u } = withLoot('venom');
+      const foe = makeEnemy('demon', 'a98', 0, freeCell(f, u, 3, true));
+      st.units.push(foe);
+      f.battle.renderBattle();
+      key(f, 'Digit1');
+      click(f, foe.pos);
+      expect(f.binfo()).toMatch(/повторний тап у цю саму ціль.*«Отрута рою»: \+3 шкоди\.$/);
+      f.input.disarm();
+      st.units.pop();
+      st.items![u.id] = { medkit: false, grenade: false, loot: 'fuse' };
+      u.weapon = { ...WEAPONS.launcher };
+      key(f, 'KeyH');
+      click(f, freeCell(f, u, 6, true));
+      expect(f.binfo()).toMatch(/Зона вибуху снаряда.*«Вибухова суміш»: \+2 шкоди\.$/);
     });
 
     it('прев’ю бонусу: «Вибухова суміш» — у підтвердженні гранати, «Отрута рою» — в меню на ворогові; вжито — без нього', () => {
