@@ -44,7 +44,7 @@ export const AIM_ROWS: Readonly<Partial<Record<MuzzleKey, AimRow>>> = {
   shadow: { row: 5, ready: true, muzzle: [[22, 83], [22, 83], [22, 83], [10, 60], [12, 44], [20, 30], [22, 27], [39, 18], [41, 18]], poses: { back: [50, 16], front: [54, 91] } },
   caster: { row: 6, ready: true, muzzle: [[17, 91], [17, 91], [17, 91], [8, 64], [10, 48], [18, 34], [20, 17], [39, 9], [44, 8]], poses: { back: [39, 21], front: [35, 73] } },
   queen: { row: 7, ready: false, muzzle: [[28, 91], [28, 91], [28, 91], [35, 24], [35, 24], [35, 24], [44, 41], [44, 41], [44, 41]], poses: { back: [40, 48], front: [28, 78] } },
-  warden: { row: 8, ready: false, muzzle: [[13, 91], [13, 91], [13, 91], [0, 64], [2, 44], [12, 26], [12, 7], [22, 1], [22, 1]], poses: { back: [47, 9], front: [47, 56] } },
+  warden: { row: 8, ready: false, muzzle: [[13, 91], [13, 91], [13, 91], [0, 64], [2, 44], [12, 26], [12, 7], [22, 1], [22, 1]], poses: { back: [47, 10], front: [47, 56] } },
   avatar: { row: 9, ready: false, muzzle: [[39, 91], [39, 91], [-1, 63], [-1, 59], [3, 40], [14, 24], [17, 12], [38, 4], [43, 3]], poses: { back: [48, -2], front: [48, 59] } },
   cultist: { row: 10, ready: true, muzzle: [[15, 74], [15, 74], [15, 74], [3, 64], [5, 46], [14, 30], [15, 22], [33, 12], [38, 11]], poses: { back: [47, 16], front: [40, 83] } },
   blinker: { row: 11, ready: true, muzzle: [[8, 80], [8, 80], [8, 80], [7, 66], [9, 50], [17, 36], [18, 21], [30, 15], [41, 13]], poses: { back: [42, 21], front: [41, 83] } },
