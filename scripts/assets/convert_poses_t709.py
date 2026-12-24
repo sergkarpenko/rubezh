@@ -3,13 +3,15 @@
 
 Вхід — теки сирців (поза git, файли проєкту: p74-1/raw/ і теки наступних кроків) з файлами <вигляд>-back.jpg і
 <вигляд>-front.jpg: дві фігури на хромакеї #00FF00 — «наготові» й «постріл», зброя з правого боку малюнка. Файл, що є в
-кількох теках, береться з останньої (так перемальований малюнок заступає попередній).
+кількох теках, береться з останньої (так перемальований малюнок заступає попередній); звідки взято кожен — у виводі.
+Теки, якої немає, чи картинки з іншою назвою конвертер не приймає: інакше описка тихо лишила б старий малюнок.
 Кадр — 128 × 128 (кадр атласа 96 і поле 16, як в units-aim.webp); зріст і ступні — як у кадру «стій» атласа.
 Результат:
   assets/units-poses.webp — 4 стовпці (спина: наготові, постріл; обличчя: наготові, постріл) × 13 рядів у порядку ROWS
     `convert_aim_t704.py`, вигляди поза HEAD — порожні ряди; колір сирців не підганяється (ADR-0349 п. 12);
-  scripts/assets/poses-t709-report.json — точка дула (`poses` в AIM_ROWS, src/unit-aim.ts), кут спалаху від вертикалі
-    (ADR-0349 п. 11: обличчям — до 15°), масштаб і межі фігури.
+  scripts/assets/poses-t709-report.json — точка дула (`poses` в AIM_ROWS, src/unit-aim.ts), кут осі спалаху від
+    вертикалі (ADR-0349 п. 11: обличчям — до 15°; null — спалах круглий, кут ствола міряти на око), масштаб, рядок
+    маківки `head` (у «стій» — `stand`) і межі фігури.
 Запуск з кореня репозиторію: python3 scripts/assets/convert_poses_t709.py <тека сирців> [<тека> …]
 Новий вигляд — рядок у HEAD і два сирці; аркуш щоразу збирається з усіх сирців.
 """
@@ -34,6 +36,7 @@ VIEWS = ('back', 'front')
 # Де шукати маківку: півширина смуги довкола ступнів, частка висоти сирця (спина, обличчя). Піднята зброя має лишитись
 # поза смугою, інакше фігура змаліє; 0,5 — уся ширина.
 HEAD = {'player': (0.11, 0.5), 'alien': (0.05, 0.5)}
+LONG = 1.6  # спалах, менш видовжений за це, напрямку ствола не показує
 
 
 def bbox(alpha):
@@ -41,10 +44,23 @@ def bbox(alpha):
     return [int(v) for v in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
 
 
+def check_sources():
+    names = {f'{k}-{v}.jpg' for k in HEAD for v in VIEWS}
+    if not SRC:
+        raise SystemExit('не задано жодної теки сирців')
+    for d in SRC:
+        if not d.is_dir():
+            raise SystemExit(f'теки немає: {d}')
+        odd = [f.name for f in d.iterdir() if f.suffix.lower() in ('.jpg', '.jpeg', '.png', '.webp') and f.name not in names]
+        if odd:
+            raise SystemExit(f'{d}: чекаю <вигляд>-back.jpg і <вигляд>-front.jpg для {", ".join(HEAD)}, а є {", ".join(sorted(odd))}')
+
+
 def source(name):
     found = [d / name for d in SRC if (d / name).is_file()]
     if not found:
-        raise SystemExit(f'немає сирця {name} у теках: {", ".join(map(str, SRC)) or "не задано"}')
+        raise SystemExit(f'немає сирця {name} у теках: {", ".join(map(str, SRC))}')
+    print(name, '←', found[-1].parent)
     return found[-1]
 
 
@@ -63,7 +79,7 @@ def align(ready, fire):
 
 
 def flash(ready, fire, dx, dy):
-    """Спалах — яскраве в «пострілі», чого немає в «наготові»: центр у просторі «наготові» і кут осі від вертикалі."""
+    """Спалах — яскраве в «пострілі», чого немає в «наготові»: центр у просторі «наготові» і кут осі від вертикалі (круглий — None)."""
     h, w = fire.shape[:2]
     under = np.zeros_like(fire)
     x0, y0 = max(0, dx), max(0, dy)  # спільний прямокутник у просторі «наготові»
@@ -76,8 +92,10 @@ def flash(ready, fire, dx, dy):
     if n == 0:
         raise SystemExit('спалаху не знайдено')
     ys, xs = np.where((lbl == np.argmax(ndimage.sum(hot, lbl, range(1, n + 1))) + 1) & hot)
-    ax, ay = np.linalg.eigh(np.cov(xs, ys))[1][:, -1]
-    return xs.mean() + dx, ys.mean() + dy, float(np.degrees(np.arctan2(abs(ax), abs(ay))))
+    (short, long), axes = np.linalg.eigh(np.cov(xs, ys))
+    ax, ay = np.abs(axes[:, -1])
+    tilt = round(float(np.degrees(np.arctan2(ax, ay)))) if long > short * LONG**2 else None
+    return xs.mean() + dx, ys.mean() + dy, tilt
 
 
 def cell(fig, x, y, name):
@@ -113,19 +131,22 @@ def view(key, c, name, share):
     mx, my, tilt = flash(ready, fire, dx, dy)
     return cells, {
         'muzzle': [round(float(x + mx * scale - PAD)), round(float(y + my * scale - PAD))],
-        'tilt': round(tilt),
+        'tilt': tilt,
+        'head': head_top(cells[0], x + fx * scale, share * (ready.shape[0] * scale) / OUT_FR) - PAD,
         'scale': round(scale, 4),
         'box': [v - PAD for v in bbox(cells[0][..., 3])],
     }
 
 
 def main():
+    check_sources()
     sheet = np.zeros((OUT_FR * len(ROWS), OUT_FR * 4, 4), np.uint8)
     report = {}
     for row, (key, c) in enumerate(ROWS.items()):
         if key not in HEAD:
             continue
-        report[key] = {'row': row}
+        stand = np.asarray(atlas.crop((0, c['row'] * FR, FR, (c['row'] + 1) * FR)))[..., 3]
+        report[key] = {'row': row, 'stand': bbox(stand)[1]}
         for i, name in enumerate(VIEWS):
             cells, report[key][name] = view(key, c, name, HEAD[key][i])
             for k, img in enumerate(cells):

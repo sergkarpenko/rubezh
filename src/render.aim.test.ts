@@ -31,8 +31,8 @@ import p63 from '../scripts/assets/p63-t617-report.json';
 import p70 from '../scripts/assets/p70-t669-report.json';
 
 const aimReport: Record<string, { row: number; ready: boolean; muzzle: number[][]; tilt: number[] }> = aimJson;
-type PoseView = { muzzle: number[]; tilt: number; box: number[] };
-const posesReport: Record<string, { row: number; back: PoseView; front: PoseView }> = posesJson;
+type PoseView = { muzzle: number[]; tilt: number | null; head: number; box: number[] };
+const posesReport: Record<string, { row: number; stand: number; back: PoseView; front: PoseView }> = posesJson;
 // моки завантаження: лише аркуш довернутих поз (аркуш спини й обличчя ще вантажиться) або обидва
 const onlyAim =
   (aim: CanvasImageSource) =>
@@ -420,13 +420,16 @@ describe('Т.709: зі спини й обличчям', () => {
     expect(muzzlePoint('player', false, 120, 120, 3, undefined, 4)).toEqual({ x: o.x + sc(bx!), y: o.y + sc(by!) + 3 });
     expect(muzzlePoint('alien', false, 120, 120, 3, 'demon', -4)).toEqual({ x: o.x + sc(fx!), y: o.y + sc(fy!) - 3 });
   });
-  it('дихання, спалах влучання і прозорість привида — і на нових кадрах', () => {
+  it('дихання, спалах і відсмик влучання, прозорість привида — і на нових кадрах', () => {
     const lit = draws({ aim: 4, pose: undefined, flash: 0.5 });
     expect(lit).toHaveLength(2); // кадр і він же у «lighter»
     expect(lit[1]).toEqual(lit[0]);
     const c = ctxRec();
     drawUnitSprite(c.ctx, view({ aim: -4, pose: undefined, breath: 1 }));
     expect(c.calls.filter((q) => q.m === 'scale')).toHaveLength(1);
+    const s = ctxRec();
+    drawUnitSprite(s.ctx, view({ aim: 4, pose: undefined, shift: { dx: 3, dy: -2 } }));
+    expect(s.calls.find((q) => q.m === 'translate')!.args).toEqual([3, -2]);
     const alphas = (sheet: typeof both): unknown[] => {
       initUnitAim(sheet);
       const state: Record<string, unknown> = { globalAlpha: 1 };
@@ -482,7 +485,8 @@ describe('Т.709: зі спини й обличчям', () => {
   it('звіт конвертера: ряд — той самий, що в AIM_ROWS; зріст і ступні — як у кадру «стій»; зі спини ствол — до 15° від вертикалі', () => {
     for (const [k, r] of Object.entries(posesReport)) {
       expect(r.row, k).toBe(AIM_ROWS[k as keyof typeof AIM_ROWS]!.row);
-      expect(r.back.tilt, k).toBeLessThanOrEqual(15);
+      if (r.back.tilt !== null) expect(r.back.tilt, k).toBeLessThanOrEqual(15); // null — круглий спалах, без напрямку
+      for (const v of [r.back, r.front]) expect(Math.abs(v.head - r.stand), k).toBeLessThanOrEqual(1); // маківка — як у «стій»
       expect(r.back.muzzle[1], k).toBeLessThan(r.front.muzzle[1]!);
       expect([r.back.box[3], r.front.box[3]], k).toEqual([93, 93]); // перший рядок під ногами — ATLAS_FEET_ROW
     }
