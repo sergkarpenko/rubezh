@@ -314,11 +314,13 @@ for (const [wi, win] of WINDOWS.entries()) {
             };
           });
         await expect.poll(async () => (await driftAt()).running, { message: `${label}: поява закінчилась` }).not.toContain('lv-in');
+        const dialogWidth = () => page.locator('#loadout-dialog .screen-dialog').evaluate((e) => e.getBoundingClientRect().width);
         for (const [what, sel] of [
           ['броню', '#loadout-dialog button[id^="btn-lo-a-"][id$="-light"][aria-pressed="false"]'],
           ['склад загону', '#loadout-dialog .lo-pick[aria-pressed="true"]'],
         ] as const) {
           const before = await driftAt();
+          const width = await dialogWidth();
           const changed = await page.locator(sel).first().getAttribute('id');
           await tap(sel);
           await expect(page.locator(`#${changed!}`), `${label}: вікно змінило ${what}`).not.toHaveAttribute(
@@ -328,6 +330,7 @@ for (const [wi, win] of WINDOWS.entries()) {
           const after = await driftAt();
           expect(after.running, `${label}: змінити ${what} — поява не починається заново`).not.toContain('lv-in');
           expect(after.time, `${label}: змінити ${what} — наїзд іде далі`).toBeGreaterThan(before.time);
+          expect(await dialogWidth(), `${label}: змінити ${what} — ширина вікна стала (ADR-0353)`).toBe(width);
         }
 
         for (const [save, id, what, layers] of [
