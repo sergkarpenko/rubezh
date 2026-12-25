@@ -746,7 +746,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     if (!tiles || !note) return;
     const at = tiles.getBoundingClientRect();
     const r = note.getBoundingClientRect();
-    tiles.scrollTop += Math.max(0, Math.min(Math.ceil(r.bottom - at.bottom) + 3, r.top - at.top - 3));
+    tiles.scrollTop += Math.max(0, Math.min(Math.ceil(r.bottom - at.bottom) + 3, r.top - at.top - 2));
   }
 
   // Низьке вікно: бюсти одним рядом, що гортається вбік, — бюст бійця перед гравцем має бути видно

@@ -1084,6 +1084,11 @@ button.lo-zone.empty {
     width: calc((100% - 96px) * 0.62);
     padding-block: 2px;
   }
+  /* найдовший ефект («Тенета») — цілком у видимих 57 px на 568 × 320 */
+  .lo-sheet .lo-note {
+    font-size: 11px;
+    line-height: 13px;
+  }
 }
 @media (max-height: 480px) {
   #loadout-dialog .lo-carousel {
