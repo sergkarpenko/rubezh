@@ -115,8 +115,9 @@ def main():
     psnr = round(float(10 * np.log10(255**2 / ((back - atlas) ** 2).mean())), 2)
     if size > LIMIT or psnr < PSNR_MIN:
         raise SystemExit(f'{OUT.name}: {size} байтів (межа {LIMIT}), PSNR {psnr} дБ (не менше {PSNR_MIN})')
-    report = {'bytes': size, 'psnr': psnr, 'oldHeadH': old_head, 'cells': cells}
-    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n')
+    head = json.dumps({'bytes': size, 'psnr': psnr, 'oldHeadH': old_head})
+    rows = ',\n'.join('  ' + json.dumps(c, ensure_ascii=False) for c in cells)  # бюст — рядок: звіт рахує pr-size
+    REPORT.write_text(head[:-1] + ', "cells": [\n' + rows + '\n]}\n')
     print(OUT.name, atlas.shape[1], '×', atlas.shape[0], size, 'байтів, PSNR', psnr, 'дБ;', 'зразки збігаються' if SAMPLES else 'зі зразками не звірено')
 
 
