@@ -49,8 +49,29 @@ beforeEach(() => {
     getParty: () => party,
     journal: vi.fn(),
     renderAll: vi.fn(),
+    openProfile: vi.fn(),
     closed: vi.fn(),
   };
+});
+
+describe('бюст у шапці картки (ADR-0358 EARS 1)', () => {
+  it('кнопка профілю з іменем і позивним; тап просить профіль саме цього бійця, вікно й відкриті плитки лишаються', () => {
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    const s = chosenSquad(party.roster, 2)[0]!;
+    const face = btn('btn-lo-face-' + s.id);
+    expect(face.getAttribute('aria-label')).toBe(s.name + ' «' + party.roster.careers[s.id]!.callsign + '»');
+    expect(face.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(face.querySelector('.pt')).not.toBeNull();
+    face.click();
+    expect(deps.openProfile).toHaveBeenCalledExactlyOnceWith(s.id, face.id);
+    expect(deps.box.classList.contains('hidden')).toBe(false);
+    btn('btn-lo-next').click(); // після гортання — профіль бійця, що тепер перед гравцем
+    const next = deps.box.querySelector<HTMLElement>('.lo-card.on')!.dataset.unit!;
+    expect(next).not.toBe(s.id);
+    btn('btn-lo-face-' + next).click();
+    expect(deps.openProfile).toHaveBeenLastCalledWith(next, 'btn-lo-face-' + next);
+  });
 });
 
 describe('вміст вікна (рішення власника п20.4 «А. Як запропоновано»)', () => {
@@ -304,7 +325,7 @@ describe('контролер вікна', () => {
     ]);
     btn('btn-lo-i-' + a.id + '-optics').click();
     expect(party.workshop.equipped[a.id]?.optics).toBe(false);
-    const order = [...document.querySelectorAll('.lo-card.on button')].map((b) => (b as HTMLElement).dataset.zone ?? 'пояс');
+    const order = [...document.querySelectorAll('.lo-card.on button:not(.lo-face)')].map((b) => (b as HTMLElement).dataset.zone ?? 'пояс');
     expect(order).toEqual(['eye', 'armor', 'loot', 'weapon', 'mod', 'пояс']);
   });
 

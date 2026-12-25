@@ -2285,10 +2285,12 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   const first = page.locator('#roster .soldier').first();
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
-  // п71.2 (ADR-0335 п. 5): біографія — тапом по портрету
+  // ADR-0358: біографія — у профілі бійця, тапом по портрету
   await expect(first).not.toContainText('Роки в диспетчерській метро');
   await first.locator('.s-face').click();
-  await expect(first).toContainText('Роки в диспетчерській метро');
+  await expect(page.locator('#profile-dialog .pf-bio')).toContainText('Роки в диспетчерській метро');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#profile-dialog')).toBeHidden();
   // п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка і «досвід/поріг», рядок дослівно — aria-label
   await expect(first.locator('.s-xp')).toHaveAttribute('aria-label', 'досвід 2 · до «Сержант» 3');
   await expect(first.locator('.chev i')).toHaveCount(2);

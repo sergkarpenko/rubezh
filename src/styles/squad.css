@@ -353,24 +353,16 @@
 #roster .soldier {
   align-items: center;
 }
-#roster .soldier > .avatar {
-  flex: none;
-  margin-right: -4px;
-}
 /* п21.4 (ADR-0178; рішення власника «Б. Більші»): бюст 40 px ліворуч від усіх трьох рядків —
-   рядок не вищає, біографія й досвід — від лівого краю тексту, без відступу під аватар */
+   рядок не вищає, досвід — від лівого краю тексту, без відступу під аватар */
 #roster .soldier.with-pt {
   position: relative;
   padding-left: 48px;
   min-height: 46px;
 }
-#roster .soldier > .pt {
-  position: absolute;
-  left: 0;
-  top: 4px;
-}
-/* п71.2 (Т.675, ADR-0335 п. 5): портрет — кнопка біографії, ціль 44 × 44 навколо бюста 40 px */
-.s-face {
+/* ADR-0358: бюст — кнопка профілю бійця; у ростері ціль 44 × 44 навколо бюста 40 px */
+.s-face,
+.lo-face {
   flex: none;
   padding: 0;
   border: 0;
@@ -386,10 +378,6 @@
   height: 44px;
   border-radius: 50%;
 }
-.s-face[aria-expanded='true'] {
-  box-shadow: 0 0 8px rgb(var(--accent) / 0.8);
-}
-#roster .soldier.with-pt .s-bio,
 #roster .soldier.with-pt .s-stats {
   padding-left: 0;
 }
@@ -406,7 +394,7 @@
   background-repeat: no-repeat;
 }
 /* п16.4 (ADR-0147, рішення власника «А. Три рядки»): ім'я «позивний», шеврон, звання, роль;
-   біографія і досвід — окремими рядками під ними (з відступом під аватар) */
+   досвід — окремим рядком під ними (з відступом під аватар) */
 #roster .soldier {
   flex-wrap: wrap;
   row-gap: 0;
@@ -427,7 +415,6 @@
 #roster .s-role.s-norole {
   color: rgb(var(--nk-62));
 }
-#roster .s-bio,
 #roster .s-stats {
   flex-basis: 100%;
   padding-left: 30px;
@@ -785,8 +772,17 @@ button.lo-arrow {
   gap: 0 8px;
   text-align: left;
 }
-.lo-head > .pt {
+/* ADR-0358: ціль 44 × 44 навколо бюста 36 px; від'ємні поля — картка тієї самої висоти, бюст на тому самому місці */
+.lo-face {
   grid-row: 1 / 3;
+  display: grid;
+  place-content: start;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: -3px -5px -5px -3px;
+  padding: 3px;
+  border-radius: 50%;
 }
 .lo-name {
   font-size: 13px;

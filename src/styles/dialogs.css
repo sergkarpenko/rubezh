@@ -9,6 +9,7 @@
 #role-dialog,
 #story-card,
 #loadout-dialog,
+#profile-dialog,
 #settings-dialog,
 #save-dialog {
   position: fixed;
@@ -56,6 +57,7 @@
   #evac-confirm,
   #role-dialog,
   #loadout-dialog,
+  #profile-dialog,
   #settings-dialog,
   #save-dialog {
     padding-top: max(8px, env(safe-area-inset-top, 0px));

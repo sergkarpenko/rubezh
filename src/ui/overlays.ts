@@ -19,6 +19,7 @@ export const OVERLAY_IDS = [
   'evac-confirm',
   'role-dialog', // п16.4 (ADR-0147): вікно вибору ролі — Esc і клік поза ним його не закривають
   'loadout-dialog', // п20.4 (ADR-0168): «Спорядження перед вильотом»
+  'profile-dialog', // ADR-0358: профіль бійця — над ростером і вікном спорядження
   'story-card', // п27.3 (ADR-0222): сюжетна картка — Esc і клік поза нею не закривають (вибір чи «Далі»)
   'air-field', // п62.2 (ADR-0322 п. 1): поле перехоплення — Esc лише після кінця бою («На мапу»)
 ];
@@ -33,6 +34,7 @@ export function logModalOpen(): boolean {
 // Т.73: безпечна кнопка кожного вікна для Esc — у порядку, в якому Esc перебирає вікна (таблиця плану);
 // екрана перемоги кампанії (campaign-victory) тут немає — Esc його не закриває
 export const OVERLAY_ESC_CLOSE: Record<string, string> = {
+  'profile-dialog': 'btn-profile-close', // ADR-0358: перед вікном спорядження, бо стоїть над ним
   'loadout-dialog': 'btn-deploy-cancel', // п20.4: Esc — «Скасувати», бій не починається
   'evac-confirm': 'btn-evac-no',
   'exit-confirm': 'btn-exit-no',

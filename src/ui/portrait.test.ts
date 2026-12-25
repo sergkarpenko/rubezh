@@ -7,7 +7,17 @@ import { SOLDIER_NAMES } from '../core/squad';
 import { createResearch, hireScientist } from '../core/research';
 import { createEconomy } from '../core/economy';
 import { isFeminineName } from './text';
-import { OPERATIVE_FACES, PORTRAITS_PER_GENDER, PORTRAIT_INSET, portraitCell, portraitHtml, portraitKey } from './portrait';
+import {
+  OPERATIVE_FACES,
+  PORTRAITS_PER_GENDER,
+  PORTRAIT_INSET,
+  bigPortraitHtml,
+  bigPortraitUrl,
+  portraitCell,
+  portraitHtml,
+  portraitKey,
+  watchBigPortrait,
+} from './portrait';
 import opsReportRaw from '../../scripts/assets/portraits-t739-report.json?raw';
 import bigReportRaw from '../../scripts/assets/portraits-t746-report.json?raw';
 import { helmetSvg } from './avatar';
@@ -96,6 +106,26 @@ describe('великі портрети: assets/portraits/', () => {
     });
     expect(got).toEqual(want);
     expect([...files].sort()).toEqual([...want].sort());
+  });
+
+  it('bigPortraitUrl — файл, який звіт конвертера записав для клітинки малого бюста; друге коло — ті самі; інші — null', () => {
+    const byCell = new Map(faces.map((f) => [portraitKey({ sheet: f.sheet, col: f.cell[0], row: f.cell[1] }), f.file]));
+    for (let n = 1; n <= 64; n++) {
+      const id = 's' + n;
+      expect(bigPortraitUrl(id), id).toContain('/portraits/' + byCell.get(portraitKey(portraitCell(id)!))!);
+    }
+    for (const id of ['в1', 'в2', 't1', 's0']) expect(bigPortraitUrl(id), id).toBeNull();
+  });
+
+  it('файл не завантажився — на його місці чинна клітинка бюста, під нею шолом (ADR-0358 EARS 13)', () => {
+    const box = dom(bigPortraitHtml('s12'));
+    watchBigPortrait(box, 's12');
+    expect(box.querySelector('.bp .pt')).toBeNull();
+    box.querySelector('.bp > img')!.dispatchEvent(new Event('error'));
+    expect(box.querySelector('.bp > img')).toBeNull();
+    expect(box.querySelector<HTMLElement>('.bp > .pt')!.dataset.portrait).toBe(portraitKey(portraitCell('s12')!));
+    expect(box.querySelector('.bp > .pt > svg.avatar')).not.toBeNull();
+    expect(dom(bigPortraitHtml('в1')).querySelector('.bp > .pt')).not.toBeNull();
   });
 
   it('те саме обличчя, що мала клітинка: PSNR зі своєю — від 30 дБ, з рештою 31 — до 22 (міряє конвертер)', () => {

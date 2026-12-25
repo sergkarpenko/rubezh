@@ -585,6 +585,35 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     expect(document.activeElement?.id).toBe(m.id);
   });
 
+  step('ADR-0358: профіль бійця — з ростера й над вікном спорядження; Esc закриває лише його, фокус — на бюст', () => {
+    const shown = (id: string): boolean => !$(id).classList.contains('hidden');
+    const key = (k: string): KeyboardEvent => {
+      const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      (document.activeElement ?? document).dispatchEvent(ev);
+      return ev;
+    };
+    const face = document.querySelector<HTMLButtonElement>('#roster .s-face')!;
+    face.click();
+    expect(shown('profile-dialog')).toBe(true);
+    expect($('profile-title').textContent).toBe(face.getAttribute('aria-label'));
+    const clockBefore = $('clock').textContent;
+    key(' '); // вікно — у переліку OVERLAY_IDS: пробіл час не рухає
+    expect($('clock').textContent).toBe(clockBefore);
+    expect([key('Tab').defaultPrevented, document.activeElement?.id]).toEqual([true, 'btn-profile-close']); // пастка фокусу
+    key('Escape');
+    expect([shown('profile-dialog'), document.activeElement?.id]).toEqual([false, face.id]);
+
+    (document.querySelector('button.mission') as HTMLButtonElement).click();
+    const bust = document.querySelector<HTMLButtonElement>('.lo-card.on .lo-face')!;
+    bust.click();
+    expect([shown('profile-dialog'), shown('loadout-dialog')]).toEqual([true, true]);
+    key('Escape');
+    expect([shown('profile-dialog'), shown('loadout-dialog')]).toEqual([false, true]);
+    expect(document.activeElement?.id).toBe(bust.id);
+    key('Escape');
+    expect(shown('loadout-dialog')).toBe(false);
+  });
+
   step('запуск місії: панель бою відкрита, геосцена прихована, час геосцени заблоковано', () => {
     (document.querySelector('button.mission') as HTMLButtonElement).click();
     deploy();

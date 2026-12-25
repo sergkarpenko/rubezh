@@ -28,7 +28,8 @@ import {
 } from '../core/career';
 import { careerPicHtml } from './career-pic';
 import { iconSvgHtml, type IconName } from './icons';
-import { branchFxText, branchText, callsignText, rankText } from './core-names';
+import { branchFxText, branchText, callsignText, rankText, soldierNameText } from './core-names';
+import { attr } from './item-icon';
 import { t } from './i18n';
 import { lowerNoun } from './text';
 import { ruleUiText } from './rule-text';
@@ -97,6 +98,12 @@ export function chevronHtml(rank: number): string {
   return '<span class="chev" role="img" aria-label="' + rankText(rank) + '" title="' + rankText(rank) + '">' + bars + '</span>';
 }
 
+// ADR-0358 п. 11: бюст бійця (ростер, вікно спорядження) — кнопка його профілю
+export function faceButtonHtml(id: string, cls: string, name: string, career: SoldierCareer | undefined, face: string): string {
+  const who = soldierNameText(name) + (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '');
+  return `<button type="button" class="${cls}" id="${id}" aria-label="${attr(who)}" aria-haspopup="dialog">${face}</button>`;
+}
+
 // Рядок досвіду в ростері: «досвід 6 · до «Ветеран» 3»; найвище звання — без «до …».
 export function xpLine(career: SoldierCareer): string {
   const left = xpToNextRank(career.xp);
@@ -110,7 +117,7 @@ export function xpLine(career: SoldierCareer): string {
 const roleShort = (r: BattleRole): string => ROLE_INFO[r].glyph + ' ' + lowerNoun(ROLE_INFO[r].name);
 
 // Обрана гілка звання (1 — роль, 2 — спеціалізація, 3 — навичка); null — ще не обрано.
-function chosenBranch(career: SoldierCareer, rank: number): string | null {
+export function chosenBranch(career: SoldierCareer, rank: number): string | null {
   if (rank === ROLE_RANK) return career.role === null ? null : roleShort(career.role);
   const b = rank === VETERAN_RANK ? career.branches?.veteran : career.branches?.sergeant;
   return b === undefined ? null : branchText(b);
@@ -156,7 +163,7 @@ export function careerPathHtml(career: SoldierCareer): string {
 
 // п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка до наступного звання і «досвід/поріг» («0/2»); найвище звання —
 // повна смужка й число досвіду. Рядок `xpLine` дослівно — aria-label і title.
-function xpBarHtml(career: SoldierCareer): string {
+export function xpBarHtml(career: SoldierCareer): string {
   const left = xpToNextRank(career.xp);
   const goal = left === null ? career.xp : career.xp + left;
   const pct = goal === 0 ? 100 : Math.round((100 * career.xp) / goal);

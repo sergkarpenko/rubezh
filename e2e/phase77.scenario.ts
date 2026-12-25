@@ -232,12 +232,12 @@ for (const win of [
       if (await page.locator('#geo-tab-squad').isVisible()) await press('#geo-tab-squad');
       await expectPlace(page.locator('#roster .soldier > .s-face > .pt'), 'ростер', 40, 36, ALL);
       await page.evaluate((id) => (document.querySelector(`#op-probe-${id} button.mission`) as HTMLButtonElement).click(), probe);
-      await expectPlace(page.locator('#loadout-dialog .lo-card.on .lo-head > .pt'), 'спорядження: картка', 36, 32, [SQUAD[0]!]);
+      await expectPlace(page.locator('#loadout-dialog .lo-card.on .lo-face > .pt'), 'спорядження: картка', 36, 32, [SQUAD[0]!]);
       // сховані картки (видно одну) — теж зі своїм обличчям
       const cards = await page
         .locator('#loadout-dialog .lo-card')
         .evaluateAll((c) =>
-          c.map((x) => [(x as HTMLElement).dataset.unit, x.querySelector<HTMLElement>('.lo-head > .pt')!.dataset.portrait])
+          c.map((x) => [(x as HTMLElement).dataset.unit, x.querySelector<HTMLElement>('.lo-face > .pt')!.dataset.portrait])
         );
       expect(cards, 'спорядження: картки бійців').toEqual(SQUAD.map((face, i) => ['s' + (9 + i), face]));
       await expectPlace(page.locator('#loadout-dialog .lo-pick > .pt'), 'спорядження: ряд бюстів', 24, 20, ALL);

@@ -5,9 +5,13 @@
 // - assets/portraits.png, 768 × 192: ряд 0 — оперативники, ряд 1 — техноманти; стовпці 0–3 — чоловіки, 4–7 — жінки;
 // - assets/portraits-ops.webp, 1152 × 192 (п77.3, Т.739, ADR-0357): обличчя оперативників 4–15; ряд 0 — чоловіки, ряд 1 — жінки.
 // Бюст лягає поверх шолома кодом: якщо картинка не завантажилась — видно шолом (запасний вигляд).
+import { fighterLook } from '../core/render-core';
 import { helmetSvg } from './avatar';
 import portraitsUrl from '../../assets/portraits.png';
 import opsPortraitsUrl from '../../assets/portraits-ops.webp';
+
+// ADR-0358 п. 19: великі портрети — по файлу на обличчя, op-<m|f><01–16>.webp
+const BIG_URLS = import.meta.glob<string>('../../assets/portraits/*.webp', { eager: true, query: '?url', import: 'default' });
 
 const PORTRAIT_CELL = 96;
 const PORTRAIT_ROWS = 2; // в обох аркушах
@@ -76,4 +80,38 @@ export function portraitHtml(id: string, size = 24, clipPrefix?: string): string
     -+(cell.row * inner).toFixed(2) +
     'px"></i></span>'
   );
+}
+
+// Великий портрет оперативника: номер файла — обличчя за порядком найму у своїй статі, тож виводиться з клітинки малого
+// бюста — обличчя завжди те саме. Техномант, турель — null.
+export function bigPortraitUrl(id: string): string | null {
+  const cell = portraitCell(id);
+  if (cell === null || (cell.sheet === 'base' && cell.row !== 0)) return null;
+  const female = cell.sheet === 'ops' ? cell.row === 1 : cell.col >= PORTRAITS_PER_GENDER;
+  const face = cell.sheet === 'ops' ? PORTRAITS_PER_GENDER + cell.col : cell.col % PORTRAITS_PER_GENDER;
+  return BIG_URLS['../../assets/portraits/op-' + (female ? 'f' : 'm') + String(face + 1).padStart(2, '0') + '.webp'] ?? null;
+}
+
+const BIG_FALLBACK = 192; // бюст на місці великого портрета: уміщається в найменшу рамку профілю
+
+// Прозорий бюст на картині міста зі світінням кольору бійця; розмір — від рамки (`.bp`, profile.css). Ім'я — поруч.
+export function bigPortraitHtml(id: string): string {
+  const url = bigPortraitUrl(id);
+  return (
+    '<span class="bp" aria-hidden="true" style="--fc:' +
+    fighterLook(id).color +
+    '">' +
+    (url === null ? portraitHtml(id, BIG_FALLBACK, 'bp-') : '<img src="' + url + '" alt="" draggable="false">') +
+    '</span>'
+  );
+}
+
+// ADR-0358 п. 23: файл не завантажився — на його місці малий бюст, а без аркуша — шолом кодом під ним
+export function watchBigPortrait(root: ParentNode, id: string): void {
+  const img = root.querySelector<HTMLImageElement>('.bp > img');
+  img?.addEventListener('error', () => {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = portraitHtml(id, BIG_FALLBACK, 'bp-');
+    img.replaceWith(tpl.content);
+  });
 }

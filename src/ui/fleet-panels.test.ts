@@ -56,6 +56,7 @@ function makeFixture(party: Party, over: Partial<PanelsDeps> = {}) {
     isGameOver: () => false,
     journal: vi.fn(),
     renderAll: vi.fn(),
+    openProfile: vi.fn(),
     launchMission: vi.fn(),
     launchGate: vi.fn(),
     launchSeal: vi.fn(),
