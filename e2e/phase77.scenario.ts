@@ -1,7 +1,7 @@
 // e2e/phase77.scenario.ts — п77.4 (Т.740, ADR-0357): гейти нових облич оперативників.
 // - EARS 1, 6: у кожному місці показу з плану фази бюст бійця з обличчям нового аркуша завантажений, видимий, зі своєї
-//   клітинки й того самого розміру, що до фази: ростер, вікно спорядження, смуга загону, «ХІД ДЕМОНІВ», вікно
-//   результату, плитка бою й рядки журналу, сюжетна картка — на десктопі й телефоні.
+//   клітинки, того самого бійця й того самого розміру, що до фази: ростер, вікно спорядження, смуга загону, «ХІД ДЕМОНІВ», вікно
+//   результату, плитка бою й рядки журналу, сюжетна картка — 1440 × 900, 375 × 667 і 844 × 390.
 // - EARS 1, 3, 4: сейв v1.12.0 вантажиться без нової міграції (версія 9, ростер без нових полів), бійці s1–s40 показані
 //   за правилом: s1–s8 — чинні клітинки, s9–s32 — нові, з s33 — друге коло.
 // - EARS 5: аркуш нових облич не завантажився — у бійців з цими обличчями видно шолом кодом, решта бюстів — як були.
@@ -21,7 +21,8 @@ const BASE = ['0,0', '4,0', '1,0', '5,0', '2,0', '6,0', '3,0', '7,0'];
 const OPS = Array.from({ length: 12 }, (_, c) => ['ops:' + c + ',0', 'ops:' + c + ',1']).flat();
 const FACES = [...BASE, ...OPS, ...BASE]; // FACES[N − 1] — обличчя s<N>
 
-// Сід, на якому «Авто» першої місії з бійцями s9–s14 — перемога з пораненим, двома загиблими й підвищенням (скан)
+// Сід, на якому «Авто» першої місії з бійцями s9–s14 — перемога: Іван (s9) поранений і підвищений, Олена (s10) гине,
+// Тарас (s11) підвищений (скан; значків дозору в «ХОДІ ДЕМОНІВ» на ньому немає — їхній бюст той самий)
 const SEED = 14;
 
 // Партія, де весь загін — з новими обличчями: бійці s9–s14, перша місія відкрита
@@ -67,7 +68,11 @@ interface Bust {
   sheet: string; // 'ops' | 'base'
   natural: number[]; // розмір аркуша після decode
   visible: boolean;
+  look: string[]; // малюнок: клітинка на всю ширину, коло, непрозорий, без тла поверх шолома й без віддзеркалення; шолом під ним
+  onTop: boolean; // у колі бюста — сам малюнок: не накритий і не обрізаний
 }
+
+const LOOK = ['1', '50%', '1', 'rgba(0, 0, 0, 0)', 'none', 'шолом є'];
 
 // Що браузер показує в кожному .pt: аркуш (decode), клітинка з розміру й зсуву фону, розміри на екрані
 const measure = (pts: Locator): Promise<Bust[]> =>
@@ -84,9 +89,27 @@ const measure = (pts: Locator): Promise<Bust[]> =>
       const [bw, bh] = cs.backgroundSize.split(' ').map(parseFloat);
       const [x, y] = cs.backgroundPosition.split(' ').map(parseFloat);
       const side = bh! / 2; // клітинка в CSS px: два ряди в обох аркушах
+      el.scrollIntoView({ block: 'center', inline: 'center' }); // не під смугою вкладок чи шапкою
       const box = el.getBoundingClientRect();
       const pic = i.getBoundingClientRect();
+      const svg = el.querySelector(':scope > svg');
       out.push({
+        look: [
+          String(Math.round((side / i.clientWidth) * 100) / 100),
+          cs.borderRadius,
+          cs.opacity,
+          cs.backgroundColor,
+          cs.transform,
+          svg?.checkVisibility({ visibilityProperty: true }) ? 'шолом є' : 'без шолома',
+        ],
+        // центр і чотири точки на третині ширини від нього: обрізане предком scrollIntoView прокрутив би лише по центру
+        onTop: [
+          [0, 0],
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ].every(([x, y]) => document.elementFromPoint(pic.left + pic.width * (0.5 + x! / 3), pic.top + pic.height * (0.5 + y! / 3)) === i),
         key: (el as HTMLElement).dataset.portrait!,
         box: [Math.round(box.width), Math.round(box.height)],
         pic: [Math.round(pic.width), Math.round(pic.height)],
@@ -103,7 +126,11 @@ const measure = (pts: Locator): Promise<Bust[]> =>
 async function expectPlace(pts: Locator, place: string, box: number, pic: number, keys?: readonly string[]): Promise<void> {
   await expect(pts.first(), `${place}: бюст є`).toBeVisible();
   const busts = await measure(pts);
-  if (keys) expect(busts.map((b) => b.key).sort(), `${place}: бійці`).toEqual([...keys].sort());
+  if (keys)
+    expect(
+      busts.map((b) => b.key),
+      `${place}: обличчя по порядку бійців`
+    ).toEqual(keys);
   for (const b of busts) {
     const what = `${place}, ${b.key}`;
     expect(b.key, `${what}: боєць з новим обличчям`).toMatch(/^ops:/);
@@ -112,6 +139,8 @@ async function expectPlace(pts: Locator, place: string, box: number, pic: number
     expect(b.box, `${what}: розмір бюста`).toEqual([box, box]);
     expect(b.pic, `${what}: розмір малюнка`).toEqual([pic, pic]);
     expect(b.visible, `${what}: видно`).toBe(true);
+    expect(b.look, `${what}: вигляд`).toEqual(LOOK);
+    expect(b.onTop, `${what}: малюнок не накрито`).toBe(true);
   }
 }
 
@@ -126,24 +155,16 @@ interface StripBust {
   size: string;
   shift: string;
   visible: boolean;
+  look: string[];
+  title: string; // підказка значка — рядок про бійця з його іменем
 }
 
-test('п77.4: десктоп — бюст з новим обличчям у кожному місці показу, того самого розміру', async ({ page }) => {
-  const errors = watchErrors(page);
-  const { save, probe } = newFacesSave();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.clock.install();
-  await openGame(page, save);
+// Ім'я бійця → його обличчя: id зсунуто на s9–s11, імена — стартові
+const BY_NAME: Record<string, string> = { Іван: SQUAD[0]!, Олена: SQUAD[1]!, Тарас: SQUAD[2]! };
+const faceOf = (text: string): string | undefined => Object.entries(BY_NAME).find(([name]) => text.includes(name))?.[1];
 
-  await expectPlace(page.locator('#roster .soldier > .s-face > .pt'), 'ростер', 40, 36, ALL);
-  await page.evaluate((id) => (document.querySelector(`#op-probe-${id} button.mission`) as HTMLButtonElement).click(), probe);
-  await expectPlace(page.locator('#loadout-dialog .lo-card.on .lo-head > .pt'), 'спорядження: картка', 36, 32, [SQUAD[0]!]);
-  await expectPlace(page.locator('#loadout-dialog .lo-pick > .pt'), 'спорядження: ряд бюстів', 24, 20, ALL);
-  await page.locator('#btn-deploy').click();
-  await expect(page.locator('#battle-panel')).toBeVisible();
-  await expectPlace(page.locator('#bsquad .pt[data-portrait]'), 'смуга загону', 32, 28, SQUAD);
-
-  // «ХІД ДЕМОНІВ» — смуга тримається один хід: міряємо значки в ту мить, коли вони з'являються
+// «ХІД ДЕМОНІВ» тримається один хід: значки читаються в ту мить, коли з'являються
+async function watchStrip(page: Page): Promise<void> {
   await page.evaluate(() => {
     const seen: StripBust[] = [];
     (window as unknown as { __strip: StripBust[] }).__strip = seen;
@@ -162,62 +183,101 @@ test('п77.4: десктоп — бюст з новим обличчям у ко
           size: cs.backgroundSize,
           shift: cs.backgroundPosition,
           visible: i.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          look: [
+            cs.borderRadius,
+            cs.opacity,
+            cs.backgroundColor,
+            cs.transform,
+            el.querySelector(':scope > svg') ? 'шолом є' : 'без шолома',
+          ],
+          title: el.closest<HTMLElement>('.ts-bust')!.title,
         });
       }
     }).observe(document.getElementById('bturn')!, { childList: true, subtree: true, attributes: true });
   });
-  await page.locator('#btn-auto-battle').click();
-  const result = page.locator('#bresult .banner');
-  for (let i = 0; i < 600 && !(await result.isVisible()); i++) await page.clock.fastForward(2000);
-  await expect(result).toContainText('✓');
+}
 
-  const strip = await page.evaluate(() => (window as unknown as { __strip: StripBust[] }).__strip);
+function expectStrip(strip: readonly StripBust[]): void {
   expect(strip.length, '«ХІД ДЕМОНІВ»: значки були').toBeGreaterThan(0);
   for (const b of strip) {
-    const what = `«ХІД ДЕМОНІВ», ${b.key}`;
-    expect(SQUAD, `${what}: боєць із загону`).toContain(b.key);
-    // фон значка: url аркуша нових облич, ширина 12 клітинок по 22 px, зсув — на клітинку бійця
+    const what = `«ХІД ДЕМОНІВ», ${b.title}`;
+    expect(b.key, `${what}: обличчя цього бійця`).toBe(faceOf(b.title));
+    // фон значка: аркуш нових облич, 12 клітинок по 22 px, зсув — на клітинку бійця
     const [col, row] = b.key.slice(4).split(',').map(Number);
     expect(b.sheet, `${what}: аркуш`).toContain('portraits-ops');
     expect(b.size.split(' ').map(parseFloat), `${what}: спрайт`).toEqual([12 * 22, 2 * 22]);
     expect(b.shift.split(' ').map(parseFloat).map(Math.abs), `${what}: клітинка`).toEqual([col! * 22, row! * 22]);
     expect([b.box, b.pic, b.visible], `${what}: розмір і видимість`).toEqual([[26, 26], [22, 22], true]);
+    expect(b.look, `${what}: вигляд`).toEqual(LOOK.slice(1));
   }
+}
 
-  await expectPlace(page.locator('#bresult .rb-bust .pt'), 'вікно результату', 36, 32, SQUAD);
-  await page.clock.resume(); // далі — звичайні кліки: їхня перевірка стійкості чекає кадрів
-  await page.locator('#btn-close').click();
-  const promotion = page.locator('#role-dialog');
-  for (let i = 0; i < 8 && (await promotion.isVisible()); i++) await promotion.locator('button:not([disabled])').first().click();
-  await page.locator('#btn-log').click();
-  await expectPlace(page.locator('#journal .j-bust .pt'), 'плитка бою', 30, 26, SQUAD);
-  await page.locator('#journal .j-battle .j-shots').evaluateAll((d) => d.forEach((x) => ((x as HTMLDetailsElement).open = true)));
-  await expectPlace(page.locator('#journal .j-face .pt'), 'журнал: рядок підвищення', 30, 26);
-  await expectPlace(page.locator('#journal .j-f .pt'), 'журнал: рядок пострілу', 24, 20);
-  expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
-});
-
-// Телефон: інші розміри — смуга загону 24 px; ростер, спорядження — як на десктопі
+// Усі місця показу на трьох вікнах; від вікна залежить лише смуга загону (на телефоні — 24 px)
 for (const win of [
-  { width: 375, height: 667 },
-  { width: 844, height: 390 },
+  { width: 1440, height: 900, phone: false },
+  { width: 375, height: 667, phone: true },
+  { width: 844, height: 390, phone: true },
 ]) {
-  test.describe(`п77.4: телефон ${win.width} × ${win.height}`, () => {
-    test.use({ viewport: win, hasTouch: true, isMobile: true });
+  test.describe(`п77.4: місця показу — ${win.width} × ${win.height}`, () => {
+    test.use({ viewport: { width: win.width, height: win.height }, hasTouch: win.phone, isMobile: win.phone });
 
-    test('бюст з новим обличчям у ростері, спорядженні й смузі загону', async ({ page }) => {
+    test('бюст з новим обличчям у кожному місці показу, того самого розміру', async ({ page }) => {
       const errors = watchErrors(page);
+      const press = (sel: string): Promise<void> => (win.phone ? page.locator(sel).tap() : page.locator(sel).click());
       const { save, probe } = newFacesSave();
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.clock.install();
       await openGame(page, save);
-      const squadTab = page.locator('#geo-tab-squad');
-      if (await squadTab.isVisible()) await squadTab.tap();
+
+      if (await page.locator('#geo-tab-squad').isVisible()) await press('#geo-tab-squad');
       await expectPlace(page.locator('#roster .soldier > .s-face > .pt'), 'ростер', 40, 36, ALL);
       await page.evaluate((id) => (document.querySelector(`#op-probe-${id} button.mission`) as HTMLButtonElement).click(), probe);
       await expectPlace(page.locator('#loadout-dialog .lo-card.on .lo-head > .pt'), 'спорядження: картка', 36, 32, [SQUAD[0]!]);
+      // сховані картки (видно одну) — теж зі своїм обличчям
+      const cards = await page
+        .locator('#loadout-dialog .lo-card')
+        .evaluateAll((c) =>
+          c.map((x) => [(x as HTMLElement).dataset.unit, x.querySelector<HTMLElement>('.lo-head > .pt')!.dataset.portrait])
+        );
+      expect(cards, 'спорядження: картки бійців').toEqual(SQUAD.map((face, i) => ['s' + (9 + i), face]));
       await expectPlace(page.locator('#loadout-dialog .lo-pick > .pt'), 'спорядження: ряд бюстів', 24, 20, ALL);
-      await page.locator('#btn-deploy').tap();
+      await press('#btn-deploy');
       await expect(page.locator('#battle')).toBeVisible();
-      await expectPlace(page.locator('#bsquad .pt[data-portrait]'), 'смуга загону', 24, 21, SQUAD);
+      const [box, pic] = win.phone ? [24, 21] : [32, 28];
+      await expectPlace(page.locator('#bsquad .pt[data-portrait]'), 'смуга загону', box!, pic!, SQUAD);
+
+      await watchStrip(page);
+      await press('#btn-auto-battle');
+      const result = page.locator('#bresult .banner');
+      for (let i = 0; i < 600 && !(await result.isVisible()); i++) await page.clock.fastForward(2000);
+      await expect(result).toContainText('✓');
+      expectStrip(await page.evaluate(() => (window as unknown as { __strip: StripBust[] }).__strip));
+      await expectPlace(page.locator('#bresult .rb-bust .pt'), 'вікно результату', 36, 32, SQUAD);
+
+      await page.clock.resume(); // далі — звичайні кліки: їхня перевірка стійкості чекає кадрів
+      await press('#btn-close');
+      const promotion = page.locator('#role-dialog');
+      for (let i = 0; i < 8 && (await promotion.isVisible()); i++) {
+        const first = promotion.locator('button:not([disabled])').first();
+        await (win.phone ? first.tap() : first.click());
+      }
+      await press('#btn-log');
+      await expectPlace(page.locator('#journal .j-bust .pt'), 'плитка бою', 30, 26, SQUAD);
+      await page.locator('#journal .j-battle .j-shots').evaluateAll((d) => d.forEach((x) => ((x as HTMLDetailsElement).open = true)));
+      // нові записи — згори: Тарас (s11), потім Іван (s9)
+      await expectPlace(page.locator('#journal .j-face .pt'), 'журнал: рядок підвищення', 30, 26, [SQUAD[2]!, SQUAD[0]!]);
+      const shots = page.locator('#journal .j-f .pt');
+      await expectPlace(shots, 'журнал: рядок пострілу', 24, 20);
+      // рядок «А → Б (режим): …» — перший бюст стрільця, другий цілі
+      const rows = await shots.evaluateAll((pts) =>
+        pts.map((x) => {
+          const row = x.closest('.j-row')!;
+          const at = [...row.querySelectorAll('.j-f')].indexOf(x.parentElement!);
+          const text = row.querySelector('.j-sr')!.textContent!;
+          return { key: (x as HTMLElement).dataset.portrait, text, name: text.split('→')[at]! };
+        })
+      );
+      for (const r of rows) expect(r.key, 'рядок пострілу «' + r.text + '»: обличчя бійця').toBe(faceOf(r.name));
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
     });
   });
@@ -226,6 +286,7 @@ for (const win of [
 // Сюжетна картка — 88 px, у вікні до 420 px заввишки — zoom 0,73
 for (const win of [
   { width: 1440, height: 900, box: 90, pic: 84 },
+  { width: 375, height: 667, box: 90, pic: 84 },
   { width: 844, height: 390, box: 66, pic: 61 },
 ]) {
   test(`п77.4: сюжетна картка — бюст бійця з новим обличчям, ${win.width} × ${win.height}`, async ({ page }) => {
