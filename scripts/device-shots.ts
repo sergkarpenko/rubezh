@@ -26,9 +26,12 @@
 // п73.6 (Т.697): у вікні підвищення обирається «Рунник» (знімок спеціалізацій — з його значками), бій — тією самою
 // партією: ще зведений «Оберіг» із рамками цілей (battle-ward-aim) і бульбашка на собі (battle-ward). Спеціалізація —
 // перша в переліку, «Бастіон», тож «поглинає 6» на цих знімках — не помилка.
+// п78.6 (Т.751): наприкінці — великі портрети партією сіду 1: профіль (profile), картка найму (recruit), профіль зі
+// спорядження (loadout-profile), «Найкращий у бою» (result-best) і картка пам'яті (memorial).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { createParty, serializeParty } from '../src/core/save';
 import { launchChrome } from './launch-chrome';
 
 const args = process.argv.slice(process.argv.findIndex((a) => a.endsWith('.ts')) + 1).filter((a) => a !== '--');
@@ -307,6 +310,53 @@ for (const win of windows) {
     const screen = p.locator(state === 'victory' ? '#campaign-victory' : '#campaign-defeat');
     if (await screen.isVisible()) await snap(state);
     else problems.push(`${key}: після завантаження сейву «${status}» екрана немає — знімка ${state} немає`);
+  }
+  // п78.6 (Т.751, ADR-0358): великі портрети — профіль із ростера, картка найму, профіль зі спорядження, «Найкращий у бою»
+  // і картка пам'яті. Партія сіду 1: перший боєць із 3 HP — бій «Авто» дає пораненого найкращого й двох загиблих (той самий,
+  // що в e2e/phase78.scenario.ts).
+  {
+    const party = createParty(1, 'норма');
+    party.roster.soldiers[0]!.hp = 3;
+    for (const x of party.roster.soldiers) party.roster.careers[x.id]!.xp = 1;
+    await p.evaluate(
+      (data) => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('rubezh.save.')) localStorage.removeItem(k);
+        localStorage.setItem('rubezh.settings.tutorial', 'off'); // картка навчання накрила б кнопки бою
+        localStorage.setItem('rubezh.save.1', data);
+      },
+      serializeParty(party, '')
+    );
+    await p.goto(url);
+    await clickIfVisible(p, '#btn-help-close');
+    await p.locator('#btn-start-continue').click();
+    await clickIfVisible(p, '#geo-tab-squad');
+    await p.locator('#roster .s-face').first().click();
+    await snap('profile');
+    await p.locator('#btn-profile-close').click();
+    await p.locator('#btn-hire').click();
+    await snap('recruit');
+    await p.locator('#btn-profile-close').click();
+    await clickIfVisible(p, '#geo-tab-map');
+    const go = p.locator('#ops button.mission').first();
+    for (let i = 0; i < 200 && !(await go.isVisible()); i++) await p.locator('#btn-tick').click();
+    await go.click();
+    await p.locator('#loadout-dialog .lo-card.on .lo-face').click();
+    await snap('loadout-profile');
+    await p.locator('#btn-profile-close').click();
+    await p.locator('#btn-deploy').click();
+    // бій «Авто» на малому вікні — кадри дешевші (Т.750); знімки — у своєму розмірі
+    await p.setViewportSize({ width: 260, height: 260 });
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.locator('#btn-auto-battle').click();
+    await p.locator('#bresult .banner').waitFor({ state: 'attached', timeout: 600_000 });
+    // банер видно, коли догорять анімації останньої дії, — уже в своєму розмірі вікна
+    await p.setViewportSize({ width: win.width, height: win.height });
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await p.locator('#bresult .banner').waitFor({ timeout: 60_000 });
+    await snap('result-best');
+    await p.locator('#btn-close').click();
+    if (await p.locator('#profile-dialog .pf-dead').isVisible()) await snap('memorial');
+    else problems.push(`${key}: після бою сіду 1 картки пам'яті немає — знімка memorial немає`);
   }
   for (const e of errors) problems.push(`${key}: помилка сторінки — ${e}`);
   report[key] = shots;

@@ -14,7 +14,7 @@
 // перехоплення) на них не впливає, поки сценарій цих дій не робить, і
 // сценарієм не звіряється.
 
-import type { CampaignBattleOptions } from '../src/core/assault';
+import { createGateMission, type CampaignBattleOptions } from '../src/core/assault';
 import { createFinaleMission } from '../src/core/beyond';
 import { deployDoctrine } from '../src/core/doctrine';
 import { baseTick, healPct, rangeXp, sensorRadar } from '../src/core/base';
@@ -259,6 +259,12 @@ export class CoreMirror {
   // Т.712: фінал «джерело Голосу» (Аватар) — як launchFinale у src/ui/battle.ts
   launchFinale(): Mission {
     this.mission = createFinaleMission(this.party, this.deploy());
+    return this.mission;
+  }
+
+  // п78.6 (Т.751): Брама — як launchGate у src/ui/battle.ts
+  launchGate(): Mission {
+    this.mission = createGateMission(this.party, this.deploy());
     return this.mission;
   }
 
