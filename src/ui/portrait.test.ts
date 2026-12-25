@@ -7,7 +7,8 @@ import { SOLDIER_NAMES } from '../core/squad';
 import { createResearch, hireScientist } from '../core/research';
 import { createEconomy } from '../core/economy';
 import { isFeminineName } from './text';
-import { PORTRAITS_PER_GENDER, PORTRAIT_INSET, portraitCell, portraitHtml } from './portrait';
+import { OPERATIVE_FACES, PORTRAITS_PER_GENDER, PORTRAIT_INSET, portraitCell, portraitHtml, portraitKey } from './portrait';
+import opsReportRaw from '../../scripts/assets/portraits-t739-report.json?raw';
 import { helmetSvg } from './avatar';
 import { SQUAD_AVATAR, SQUAD_CLIP_PREFIX, squadCards, squadStripHtml } from './squad-strip';
 
@@ -18,16 +19,45 @@ const dom = (html: string): HTMLElement => {
 };
 
 describe('portraitCell', () => {
-  it('оперативник s<N>: ряд 0, стать — за іменем пулу, обличчя — по колу в пулі своєї статі', () => {
+  const key = (id: string): string => portraitKey(portraitCell(id)!);
+  const keys = (from: number, to: number, step = 1): string[] => {
+    const out: string[] = [];
+    for (let n = from; n <= to; n += step) out.push(key('s' + n));
+    return out;
+  };
+
+  it('оперативник s<N>: стать бюста — за іменем пулу, для всіх імен і на другому колі пулу', () => {
+    const female = (id: string): boolean => {
+      const c = portraitCell(id)!;
+      return c.sheet === 'ops' ? c.row === 1 : c.col >= PORTRAITS_PER_GENDER;
+    };
     SOLDIER_NAMES.forEach((name, i) => {
-      const c = portraitCell('s' + (i + 1))!;
-      expect(c.row).toBe(0);
-      expect(c.col >= PORTRAITS_PER_GENDER).toBe(isFeminineName(name));
+      expect(female('s' + (i + 1)), name).toBe(isFeminineName(name));
+      expect(female('s' + (i + 1 + SOLDIER_NAMES.length)), name + ' 2').toBe(isFeminineName(name));
     });
-    expect(['s1', 's3', 's5', 's7', 's9'].map((id) => portraitCell(id)!.col)).toEqual([0, 1, 2, 3, 0]);
-    expect(['s2', 's4', 's6', 's8', 's10'].map((id) => portraitCell(id)!.col)).toEqual([4, 5, 6, 7, 4]);
-    expect(portraitCell('s13')).toEqual(portraitCell('s5')); // 13-й найм (Максим) — те саме правило
-    expect(portraitCell('s61')).toEqual(portraitCell('s5')); // друге коло пулу імен (Іван 2)
+  });
+
+  it('п77.3 (ADR-0357 п. 5): s1–s8 — чинні клітинки, далі Ч1–Ч12 і Ж1–Ж12 нового аркуша, з s33 — друге коло', () => {
+    expect(keys(1, 8)).toEqual(['0,0', '4,0', '1,0', '5,0', '2,0', '6,0', '3,0', '7,0']);
+    expect(keys(9, 31, 2)).toEqual(Array.from({ length: 12 }, (_, i) => 'ops:' + i + ',0'));
+    expect(keys(10, 32, 2)).toEqual(Array.from({ length: 12 }, (_, i) => 'ops:' + i + ',1'));
+    expect(new Set(keys(1, 2 * OPERATIVE_FACES)).size).toBe(32);
+    expect(keys(33, 64)).toEqual(keys(1, 32));
+  });
+
+  it('п77.3: клітинки нового аркуша — у порядку кандидатів конвертера (звіт)', () => {
+    const report = JSON.parse(opsReportRaw) as { cells: { candidate: string; cell: [number, number] }[] };
+    const byCell = new Map(report.cells.map((c) => ['ops:' + c.cell.join(','), c.candidate]));
+    expect(byCell.size).toBe(24);
+    for (let i = 1; i <= 12; i++) {
+      expect(byCell.get(key('s' + (7 + 2 * i)))).toBe('Ч' + i);
+      expect(byCell.get(key('s' + (8 + 2 * i)))).toBe('Ж' + i);
+    }
+  });
+
+  it('п77.3 (ADR-0357 п. 12): клітинка кожного техноманта — як до нових облич, по 4 на стать', () => {
+    const got = Array.from({ length: 10 }, (_, i) => key('в' + (i + 1)));
+    expect(got).toEqual(['4,1', '0,1', '5,1', '1,1', '6,1', '2,1', '7,1', '3,1', '4,1', '0,1']);
   });
 
   it('техномант в<N>: ряд 1, стать — за іменем штату (Зінаїда, Ярослав, …; «Микола» і «Любов» — явним переліком)', () => {
@@ -61,6 +91,16 @@ describe('portraitHtml', () => {
     expect(i.style.backgroundSize).toBe(inner * 8 + 'px ' + inner * 2 + 'px');
     expect(i.style.backgroundPosition).toBe(-5 * inner + 'px 0px');
     expect(dom(portraitHtml('в2', 32)).querySelector<HTMLElement>('.pt i')!.style.backgroundPosition).toBe('0px -28px');
+  });
+
+  it('п77.3: обличчя з нового аркуша — та сама розмітка, спрайт 12 × 2 зі своїм файлом; решта — з чинного', () => {
+    const pic = (id: string): CSSStyleDeclaration => dom(portraitHtml(id, 40)).querySelector<HTMLElement>('.pt i')!.style;
+    const ops = pic('s12'); // Ж2
+    expect(ops.backgroundImage).toContain('portraits-ops.webp');
+    expect(ops.backgroundSize).toBe(36 * 12 + 'px ' + 36 * 2 + 'px');
+    expect(ops.backgroundPosition).toBe('-36px -36px');
+    expect(dom(portraitHtml('s12', 40, 'p-')).querySelector('svg.avatar')!.outerHTML).toBe(dom(helmetSvg('s12', 40, 'p-')).innerHTML);
+    for (const id of ['s8', 's33', 'в9']) expect(pic(id).backgroundImage, id).toContain('portraits.png');
   });
 
   it('без клітинки (турель) — лише шолом', () => {

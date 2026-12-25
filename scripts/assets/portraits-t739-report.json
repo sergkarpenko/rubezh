@@ -1,0 +1,487 @@
+{
+ "bytes": 62524,
+ "psnr": 34.56,
+ "oldHeadH": 58.5,
+ "cells": [
+  {
+   "candidate": "Ч1",
+   "cell": [
+    0,
+    0
+   ],
+   "sheet": "m1",
+   "bust": 1,
+   "split": [
+    0,
+    332
+   ],
+   "headTop": 182,
+   "bustH": 408,
+   "centerX": 172,
+   "side": 346,
+   "emptyBottom": 0,
+   "headH": 223,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч2",
+   "cell": [
+    1,
+    0
+   ],
+   "sheet": "m1",
+   "bust": 2,
+   "split": [
+    332,
+    661
+   ],
+   "headTop": 186,
+   "bustH": 404,
+   "centerX": 170,
+   "side": 346,
+   "emptyBottom": 0,
+   "headH": 221,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч3",
+   "cell": [
+    2,
+    0
+   ],
+   "sheet": "m1",
+   "bust": 3,
+   "split": [
+    661,
+    990
+   ],
+   "headTop": 171,
+   "bustH": 419,
+   "centerX": 178,
+   "side": 346,
+   "emptyBottom": 0,
+   "headH": 201,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч4",
+   "cell": [
+    3,
+    0
+   ],
+   "sheet": "m1",
+   "bust": 4,
+   "split": [
+    990,
+    1344
+   ],
+   "headTop": 180,
+   "bustH": 410,
+   "centerX": 172,
+   "side": 346,
+   "emptyBottom": 0,
+   "headH": 190,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч5",
+   "cell": [
+    4,
+    0
+   ],
+   "sheet": "m2",
+   "bust": 1,
+   "split": [
+    0,
+    332
+   ],
+   "headTop": 195,
+   "bustH": 410,
+   "centerX": 195,
+   "side": 324,
+   "emptyBottom": 0,
+   "headH": 206,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч6",
+   "cell": [
+    5,
+    0
+   ],
+   "sheet": "m2",
+   "bust": 2,
+   "split": [
+    332,
+    661
+   ],
+   "headTop": 153,
+   "bustH": 452,
+   "centerX": 169,
+   "side": 324,
+   "emptyBottom": 0,
+   "headH": 236,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч7",
+   "cell": [
+    6,
+    0
+   ],
+   "sheet": "m2",
+   "bust": 3,
+   "split": [
+    661,
+    990
+   ],
+   "headTop": 204,
+   "bustH": 401,
+   "centerX": 172,
+   "side": 324,
+   "emptyBottom": 0,
+   "headH": 189,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч8",
+   "cell": [
+    7,
+    0
+   ],
+   "sheet": "m2",
+   "bust": 4,
+   "split": [
+    990,
+    1344
+   ],
+   "headTop": 202,
+   "bustH": 403,
+   "centerX": 164,
+   "side": 324,
+   "emptyBottom": 0,
+   "headH": 188,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч9",
+   "cell": [
+    8,
+    0
+   ],
+   "sheet": "m3",
+   "bust": 1,
+   "split": [
+    0,
+    334
+   ],
+   "headTop": 231,
+   "bustH": 308,
+   "centerX": 174,
+   "side": 310,
+   "emptyBottom": 0,
+   "headH": 239,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч10",
+   "cell": [
+    9,
+    0
+   ],
+   "sheet": "m3",
+   "bust": 2,
+   "split": [
+    334,
+    662
+   ],
+   "headTop": 233,
+   "bustH": 306,
+   "centerX": 169,
+   "side": 310,
+   "emptyBottom": 0,
+   "headH": 188,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч11",
+   "cell": [
+    10,
+    0
+   ],
+   "sheet": "m3",
+   "bust": 3,
+   "split": [
+    662,
+    990
+   ],
+   "headTop": 228,
+   "bustH": 311,
+   "centerX": 164,
+   "side": 310,
+   "emptyBottom": 0,
+   "headH": 190,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ч12",
+   "cell": [
+    11,
+    0
+   ],
+   "sheet": "m3",
+   "bust": 4,
+   "split": [
+    990,
+    1344
+   ],
+   "headTop": 235,
+   "bustH": 303,
+   "centerX": 168,
+   "side": 310,
+   "emptyBottom": 0,
+   "headH": 156,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж1",
+   "cell": [
+    0,
+    1
+   ],
+   "sheet": "f1",
+   "bust": 1,
+   "split": [
+    0,
+    326
+   ],
+   "headTop": 212,
+   "bustH": 356,
+   "centerX": 165,
+   "side": 278,
+   "emptyBottom": 0,
+   "headH": 172,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж2",
+   "cell": [
+    1,
+    1
+   ],
+   "sheet": "f1",
+   "bust": 2,
+   "split": [
+    326,
+    660
+   ],
+   "headTop": 204,
+   "bustH": 364,
+   "centerX": 165,
+   "side": 278,
+   "emptyBottom": 0,
+   "headH": 180,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж3",
+   "cell": [
+    2,
+    1
+   ],
+   "sheet": "f1",
+   "bust": 3,
+   "split": [
+    660,
+    993
+   ],
+   "headTop": 216,
+   "bustH": 352,
+   "centerX": 176,
+   "side": 278,
+   "emptyBottom": 0,
+   "headH": 168,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж4",
+   "cell": [
+    3,
+    1
+   ],
+   "sheet": "f2",
+   "bust": 1,
+   "split": [
+    0,
+    337
+   ],
+   "headTop": 200,
+   "bustH": 353,
+   "centerX": 192,
+   "side": 328,
+   "emptyBottom": 0,
+   "headH": 254,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж5",
+   "cell": [
+    4,
+    1
+   ],
+   "sheet": "f2",
+   "bust": 3,
+   "split": [
+    666,
+    992
+   ],
+   "headTop": 239,
+   "bustH": 314,
+   "centerX": 157,
+   "side": 328,
+   "emptyBottom": 0,
+   "headH": 187,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж6",
+   "cell": [
+    5,
+    1
+   ],
+   "sheet": "f2",
+   "bust": 4,
+   "split": [
+    992,
+    1344
+   ],
+   "headTop": 230,
+   "bustH": 323,
+   "centerX": 158,
+   "side": 328,
+   "emptyBottom": 0,
+   "headH": 157,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж7",
+   "cell": [
+    6,
+    1
+   ],
+   "sheet": "f3",
+   "bust": 1,
+   "split": [
+    0,
+    336
+   ],
+   "headTop": 241,
+   "bustH": 285,
+   "centerX": 173,
+   "side": 296,
+   "emptyBottom": 0,
+   "headH": 205,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж8",
+   "cell": [
+    7,
+    1
+   ],
+   "sheet": "f3",
+   "bust": 2,
+   "split": [
+    336,
+    650
+   ],
+   "headTop": 242,
+   "bustH": 284,
+   "centerX": 170,
+   "side": 296,
+   "emptyBottom": 0,
+   "headH": 201,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж9",
+   "cell": [
+    8,
+    1
+   ],
+   "sheet": "f3",
+   "bust": 3,
+   "split": [
+    650,
+    974
+   ],
+   "headTop": 230,
+   "bustH": 297,
+   "centerX": 194,
+   "side": 296,
+   "emptyBottom": 0,
+   "headH": 181,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж10",
+   "cell": [
+    9,
+    1
+   ],
+   "sheet": "f3",
+   "bust": 4,
+   "split": [
+    974,
+    1344
+   ],
+   "headTop": 239,
+   "bustH": 287,
+   "centerX": 180,
+   "side": 296,
+   "emptyBottom": 0,
+   "headH": 203,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж11",
+   "cell": [
+    10,
+    1
+   ],
+   "sheet": "f4",
+   "bust": 1,
+   "split": [
+    0,
+    344
+   ],
+   "headTop": 234,
+   "bustH": 315,
+   "centerX": 175,
+   "side": 326,
+   "emptyBottom": 0,
+   "headH": 191,
+   "greenMax": 0
+  },
+  {
+   "candidate": "Ж12",
+   "cell": [
+    11,
+    1
+   ],
+   "sheet": "f4",
+   "bust": 2,
+   "split": [
+    344,
+    665
+   ],
+   "headTop": 185,
+   "bustH": 364,
+   "centerX": 193,
+   "side": 326,
+   "emptyBottom": 0,
+   "headH": 240,
+   "greenMax": 0
+  }
+ ]
+}
