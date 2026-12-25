@@ -17,7 +17,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DemoSteps } from '../src/core/ai-bot';
 import { healPct, rangeXp } from '../src/core/base';
-import { BIOGRAPHIES, newCareer } from '../src/core/career';
+import { BIOGRAPHIES, newCareer, rankOf } from '../src/core/career';
 import { missionOutcome, type Mission } from '../src/core/mission';
 import { NG_SEEN_CARDS } from '../src/core/new-game-plus';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
@@ -33,6 +33,14 @@ import { leaveBattle } from './leave-battle';
 
 const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
 const PEOPLE = { uk: PEOPLE_UK, en: PEOPLE_EN, de: PEOPLE_DE };
+// Звання, роль «Рунник», «Місії» й «Найкращий у бою» — літералом, а не зі словників гри
+const WORDS = {
+  uk: { ranks: ['Рекрут', 'Боєць', 'Сержант', 'Ветеран'], runesmith: 'рунник', missions: 'Місії', best: 'Найкращий у бою' },
+  en: { ranks: ['Recruit', 'Fighter', 'Sergeant', 'Veteran'], runesmith: 'runesmith', missions: 'Missions', best: 'Best in battle' },
+  de: { ranks: ['Rekrut', 'Kämpfer', 'Feldwebel', 'Veteran'], runesmith: 'runenschmied', missions: 'Einsätze', best: 'Bester im Gefecht' },
+} as const;
+// «Повне спорядження» fullRoster() — речі поза зброєю (data-item значка)
+const ITEMS = ['armor', 'breach-charge', 'cloak', 'grenade', 'jammer', 'long-barrel', 'medkit', 'optics', 'shield', 'smoke', 'stim'];
 
 // Шість вікон ADR-0358 п. 9; side — сторона квадрата портрета профілю (EARS 2); у низьких (альбом телефона) портрет — на
 // всю висоту картки, тож side там немає
@@ -136,6 +144,7 @@ interface Fighter {
   dead: boolean;
   hurt: boolean;
   promoted: boolean;
+  rank: number; // звання після бою
 }
 interface Outcome {
   outcome: string;
@@ -145,7 +154,8 @@ interface Outcome {
 
 // Той самий бій, що «Авто» на сторінці: DemoSteps без «Позиції» до результату
 function fight(party: Party, mission: Mission, squad: readonly string[]): Outcome {
-  const before = new Map(Object.entries(party.roster.careers).map(([id, c]) => [id, c.killsCounted]));
+  const careers = new Map(Object.entries(party.roster.careers)); // кар'єру загиблого ядро з ростера прибирає
+  const before = new Map([...careers].map(([id, c]) => [id, c.killsCounted]));
   const steps = new DemoSteps(240, false);
   for (;;) {
     const r = steps.step(mission.state);
@@ -165,6 +175,7 @@ function fight(party: Party, mission: Mission, squad: readonly string[]): Outcom
         dead: after.lost.includes(s),
         hurt: after.wounded.includes(s),
         promoted: after.promoted.some((u) => u.id === id),
+        rank: rankOf(careers.get(id)!.xp),
       };
     }),
   };
@@ -316,13 +327,27 @@ for (const win of WINDOWS) {
           expect(title, `${what}: ім'я в заголовку`).toContain(shown(lang, 'soldier', who));
           expect(await face.getAttribute('aria-label'), `${what}: кнопка-бюст названа як заголовок`).toBe(title);
           await expect(page.locator('.pf-bio'), `${what}: біографія`).toHaveText(shown(lang, 'bio', BIOGRAPHIES[i]!));
-          // звання, HP, вбивства, місії, шлях звань, зброя й усі 11 речей
+          // позивний, звання й роль, HP, вбивства, місії, шлях звань, зброя й усі 11 речей
+          const calls = i === 1 ? longest('de', 'callsign') : newCareer(i).callsign;
+          await expect(page.locator('.pf-call'), `${what}: позивний`).toContainText(shown(lang, 'callsign', calls));
+          await expect(dialog(page).locator('.pf-rank'), `${what}: звання`).toContainText(WORDS[lang].ranks[3]);
+          await expect(dialog(page).locator('.pf-role'), `${what}: роль`).toContainText(new RegExp(WORDS[lang].runesmith, 'i'));
           await expect(dialog(page).locator('.pf-hp b'), what).toHaveText(i === 1 ? /^2\/\d+$/ : /^\d+\/\d+$/);
           await expect(dialog(page).locator('.pf-kills'), what).toHaveText(i === 1 ? '⚔ 123' : '⚔ 0');
-          await expect(dialog(page).locator('.pf-missions'), what).toHaveText(i === 1 ? '✈ 123' : '✈ 0');
+          const missions = i === 1 ? 123 : 0;
+          await expect(dialog(page).locator('.pf-missions'), what).toHaveText(`✈ ${missions}`);
+          await expect(dialog(page).locator('.pf-missions'), what).toHaveAttribute('aria-label', `${WORDS[lang].missions} ${missions}`);
           await expect(dialog(page).locator('.pf-heal'), what).toHaveCount(i === 1 ? 1 : 0);
-          await expect(dialog(page).locator('.pf-step'), what).toHaveCount(3);
-          await expect(dialog(page).locator('.pf-gear > *'), `${what}: зброя й 11 речей`).toHaveCount(12);
+          await expect(dialog(page).locator('.pf-step.on'), `${what}: шлях звань`).toHaveCount(3);
+          const path = await dialog(page)
+            .locator('.pf-step .career-pic')
+            .evaluateAll((x) => x.map((e) => (e as HTMLElement).dataset.career));
+          expect(path, `${what}: обране — малюнками`).toEqual(['runesmith', 'bastion', 'hardened']);
+          await expect(dialog(page).locator('.pf-gear [data-weapon="sniper"]'), `${what}: зброя`).toBeVisible();
+          const items = await dialog(page)
+            .locator('.pf-gear [data-item]')
+            .evaluateAll((x) => x.map((e) => (e as HTMLElement).dataset.item!));
+          expect(items.sort(), `${what}: усі 11 речей`).toEqual(ITEMS);
           const m = await expectPortrait(page, '#profile-dialog', id, what);
           if (win.side !== null) {
             expect(m.pic, `${what}: квадрат портрета`).toEqual([win.side, win.side]);
@@ -390,6 +415,7 @@ for (const win of WINDOWS) {
           expect(title, `${what}: ім'я того, хто прийде`).toContain(shown(lang, 'soldier', soldierName(hired)));
           expect(title, `${what}: позивний того, хто прийде`).toContain(shown(lang, 'callsign', newCareer(hired).callsign));
           await expect(page.locator('.pf-bio'), what).toHaveText(shown(lang, 'bio', newCareer(hired).bio));
+          await expect(page.locator('.pf-rank'), `${what}: звання новобранця`).toContainText(WORDS[lang].ranks[0]);
           await expectPortrait(page, '#profile-dialog', id, what);
           await expectNoScroll(page, '#profile-dialog', what);
           if (i === 0) {
@@ -497,7 +523,27 @@ async function expectBest(page: Page, lang: Lang, b: Battle, label: string): Pro
   await expect(block.locator('.rbest-kills'), `${label}: вбивства за бій`).toContainText(`⚔ ${best.kills}`);
   await expect(block, `${label}: ${best.id} загиблий`).toHaveClass(best.dead ? /rbest-dead/ : /^rbest( rbest-hurt)?$/);
   await expect(block.locator('.rbest-heal'), `${label}: «✚ N т» пораненого`).toHaveCount(best.hurt && !best.dead ? 1 : 0);
-  await expect(block, `${label}: підказка «Найкращий у бою»`).toContainText('★');
+  const star = block.locator('.rbest-star');
+  await expect(star, `${label}: «★»`).toBeVisible();
+  await expect(star, `${label}: підказка`).toHaveAttribute('title', WORDS[lang].best);
+  await expect(star, label).toHaveAttribute('aria-label', WORDS[lang].best);
+  // те, що мусить бути на екрані: у високому вікні — ім'я й звання, у низькому під бюстом — «⚔ N» і позивний (у пораненого
+  // замість позивного — «✚ N т»)
+  await expect(block.locator('.rbest-kills'), `${label}: вбивства видно`).toBeVisible();
+  if (!low(win)) {
+    await expect(block.locator('.rbest-name b'), `${label}: ім'я видно`).toBeVisible();
+    await expect(block.locator('.rbest-rank'), `${label}: звання`).toContainText(WORDS[lang].ranks[best.rank]!);
+  }
+  const call = block.locator('.rbest-call');
+  await expect(call, `${label}: позивний`).toContainText(shown(lang, 'callsign', who.callsign));
+  if (best.hurt && !best.dead) await expect(block.locator('.rbest-heal'), `${label}: «✚ N т» видно`).toBeVisible();
+  else if (low(win)) expect((await call.boundingBox())!.width, `${label}: позивний під бюстом видно`).toBeGreaterThan(8);
+  const look = await block.locator('.bp').evaluate((f) => ({
+    filter: getComputedStyle(f.firstElementChild!).filter,
+    cross: getComputedStyle(f, '::after').content,
+  }));
+  expect(look.filter.includes('grayscale'), `${label}: сірий — лише загиблий`).toBe(best.dead);
+  expect(look.cross === '"✝"', `${label}: «✝» — лише в загиблого`).toBe(best.dead);
   const m = await expectPortrait(page, '#bresult', best.id, label);
   const side = low(win) ? 48 : 96;
   expect(m.frame, `${label}: портрет`).toEqual([side, side]);
@@ -525,8 +571,12 @@ async function expectMemorials(page: Page, lang: Lang, b: Battle, label: string,
     if (i > 0) await page.waitForTimeout(500); // другий тап одразу по тій самій «Далі» — подвійний, картку не гортає
     await expect(card, what).toBeVisible();
     await expect(page.locator('#profile-title'), what).toContainText(shown(lang, 'soldier', b.names[f.id]!.name));
+    await expect(card.locator('.pf-call'), `${what}: позивний`).toContainText(shown(lang, 'callsign', b.names[f.id]!.callsign));
     await expectPortrait(page, '#profile-dialog', f.id, what);
     await expect(card.locator('.pf-cross'), what).toBeVisible();
+    await expect(card.locator('.pf-cross'), what).toHaveText('✝');
+    const filter = await card.locator('.bp > img').evaluate((i) => getComputedStyle(i).filter);
+    expect(filter, `${what}: портрет сірий`).toContain('grayscale');
     await expectNoScroll(page, '#profile-dialog', what);
     for (const w of windows) {
       await resize(page, w);
@@ -551,6 +601,7 @@ const BATTLES: Record<string, { seed: number; hp: (number | undefined)[]; squad:
   загиблий: { seed: 60, hp: [3], squad: 's1:0† s2:2† s3:1' },
   порядок: { seed: 5, hp: [4, 4, 4], squad: 's1:1† s2:0† s3:1h' },
 };
+const NG = { seed: 6, hp: [3, 3, 3], squad: 's1:0† s2:0† s3:2h' };
 const signature = (r: Outcome): string => r.squad.map((f) => `${f.id}:${f.kills}${f.dead ? '†' : ''}${f.hurt ? 'h' : ''}`).join(' ');
 const battle = (key: string): Battle => {
   const spec = BATTLES[key]!;
@@ -652,18 +703,15 @@ test.describe(`п78.6: картки пам’яті без сюжетних ка
 
   test('«Нова гра+»: картки пам’яті є, а «перша втрата» вже показана попередній партії', async ({ page }) => {
     const errors = watchErrors(page);
-    let b: Battle | undefined;
-    for (let seed = 1; seed <= 40 && !b; seed++) {
-      const c = battleSave(seed, [3, 3, 3], (p) => {
-        p.campaign.ngPlus = 1;
-        p.story.seen = [...new Set([...p.story.seen, ...NG_SEEN_CARDS])];
-      });
-      if (fallenOf(c.result).length >= 2 && c.result.outcome !== 'евакуйовано') b = c;
-    }
-    expect(b, 'бій «Нової гри+» з двома загиблими').toBeDefined();
-    await battlePage(page, 'uk', b!, 'on');
+    // щабель і показані картки — як у createNewGamePlus
+    const b = battleSave(NG.seed, NG.hp, (p) => {
+      p.campaign.ngPlus = 1;
+      p.story.seen = [...new Set([...p.story.seen, ...NG_SEEN_CARDS])];
+    });
+    expect(signature(b.result), `бій «Нової гри+» (сід ${NG.seed})`).toBe(NG.squad);
+    await battlePage(page, 'uk', b, 'on');
     await page.locator('#btn-close').tap();
-    await expectMemorials(page, 'uk', b!, '«Нова гра+»');
+    await expectMemorials(page, 'uk', b, '«Нова гра+»');
     const role = page.locator('#role-dialog');
     for (let i = 0; i < 6 && (await role.isVisible()); i++) await role.locator('.role-pick').first().tap();
     await expect(page.locator('#story-card'), '«перша втрата» в НГ+ не повторюється').toBeHidden();
@@ -690,21 +738,27 @@ function gateBattle(): Battle {
 
 test.describe(`п78.6: перемога кампанії — ${size(WINDOWS[0])}`, () => {
   test.use(use(WINDOWS[0]));
-  test('картки пам’яті — раніше за екран перемоги', async ({ page }) => {
+  test('п’ятеро, німецькою: вікно результату в шести вікнах; картки пам’яті — раніше за екран перемоги', async ({ page }) => {
     test.slow();
     const errors = watchErrors(page);
     const b = gateBattle();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install();
-    await openGame(page, 'uk', b.save);
+    await openGame(page, 'de', b.save);
     await page.locator('#btn-gate').evaluate((e) => (e as HTMLButtonElement).click());
     await page.locator('#btn-deploy').tap();
     await expect(page.locator('#battle')).toBeVisible();
     await page.locator('#btn-auto-battle').tap();
     await finishAuto(page);
     await expect(page.locator('#campaign-victory'), 'поки вікно результату — екрана перемоги немає').toBeHidden();
+    expect(b.result.squad, 'найбільший загін').toHaveLength(5);
+    for (const w of WINDOWS) {
+      await resize(page, w);
+      await expectBest(page, 'de', b, `Брама, ${size(w)}`);
+    }
+    await resize(page, WINDOWS[0]);
     await page.locator('#btn-close').tap();
-    await expectMemorials(page, 'uk', b, 'Брама');
+    await expectMemorials(page, 'de', b, 'Брама');
     const role = page.locator('#role-dialog');
     for (let i = 0; i < 12 && (await role.isVisible()); i++) await role.locator('.role-pick').first().tap();
     await expect(page.locator('#campaign-victory'), 'після вікон — екран перемоги').toBeVisible();
@@ -724,14 +778,18 @@ for (const [name, sheets] of [
   test.describe(`п78.6: запасний вигляд — ${name}`, () => {
     test.use(use(WINDOWS[0]));
     test(`профіль, найм, підвищення, результат і картка пам’яті працюють — без: ${name}`, async ({ page }) => {
-      await page.route(BIG, (r) => r.abort());
-      if (sheets) await page.route(SHEETS, (r) => r.abort());
+      // лише винятки сторінки: помилки мережі в консолі тут очікувані
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(String(e)));
+      const cut = { big: 0, sheets: 0 };
+      await page.route(BIG, (r) => (cut.big++, r.abort()));
+      if (sheets) await page.route(SHEETS, (r) => (cut.sheets++, r.abort()));
       // малий бюст `.pt` з клітинкою; без аркуша його фон порожній і видно шолом кодом під ним
       const expectFallback = async (root: string, label: string): Promise<void> => {
         const pt = page.locator(`${root} .bp > .pt`);
         await expect(pt, `${label}: малий бюст замість великого`).toBeVisible();
         await expect(page.locator(`${root} .bp > img`)).toHaveCount(0);
-        await expect(pt.locator(':scope > svg'), `${label}: шолом під бюстом`).toHaveCount(1);
+        await expect(pt.locator(':scope > svg'), `${label}: шолом під бюстом`).toBeVisible();
         await expect(pt.locator(':scope > i')).toHaveCount(1);
       };
       const b = battle('поранений');
@@ -758,6 +816,9 @@ for (const [name, sheets] of [
       const count = await rows.count();
       await page.locator('#btn-recruit').tap();
       await expect(rows).toHaveCount(count + 1);
+      expect(cut.big, 'великі файли перехоплено').toBeGreaterThan(0);
+      if (sheets) expect(cut.sheets, 'аркуші перехоплено').toBeGreaterThan(0);
+      expect(errors, errors.join(' | ')).toEqual([]);
     });
   });
 }
