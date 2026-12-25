@@ -119,6 +119,7 @@ for (const win of WINDOWS) {
       const head = (await page.locator('#roster > .meta').first().textContent())!;
       const n = Number(/^(\d+) оперативник/.exec(head)![1]);
       await hire.click();
+      await page.locator('#btn-recruit').click(); // ADR-0358 п. 12: картка новобранця до оплати
       await expect(page.locator('#money')).toHaveText(String(money - price));
       await expect(page.locator('#roster > .meta').first()).toContainText(n + 1 + ' оперативник');
       // без кредитів — вимкнена, «чому» рядком під кнопкою (на дотику підказки немає)

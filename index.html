@@ -242,7 +242,7 @@
             <!-- п42.2 (ADR-0281, Ф-А): кнопка вербування — у заголовку «Ростера» (підпис і «чому» — renderFinances) -->
             <div class="panel-head">
               <h2 data-icon="roster">Ростер загону</h2>
-              <button id="btn-hire">＋ Вербувати</button>
+              <button id="btn-hire" aria-haspopup="dialog">＋ Вербувати</button>
             </div>
             <div id="roster"></div>
           </section>
@@ -363,7 +363,7 @@
     <section class="hidden" id="story-card" role="dialog" aria-modal="true" aria-labelledby="story-title"></section>
     <!-- п20.4 (ADR-0168): «Спорядження перед вильотом» — вміст будує src/ui/loadout.ts -->
     <section class="hidden" id="loadout-dialog" role="dialog" aria-modal="true" aria-labelledby="loadout-title"></section>
-    <!-- ADR-0358: профіль бійця — вміст будує src/ui/profile.ts; після вікна спорядження, бо відкривається над ним -->
+    <!-- ADR-0358: профіль бійця й картка новобранця — вміст будує src/ui/profile.ts; після вікна спорядження, бо відкривається над ним -->
     <section class="hidden" id="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title"></section>
     <!-- П12.3 (ADR-0065/0059): скелет вікна «Налаштування» — контент генерує
          src/ui/settings.ts; тумблер звуку мігрував сюди з топбара (П11.7) -->

@@ -30,6 +30,7 @@ import { careerPicHtml } from './career-pic';
 import { iconSvgHtml, type IconName } from './icons';
 import { branchFxText, branchText, callsignText, rankText, soldierNameText } from './core-names';
 import { attr } from './item-icon';
+import { bigPortraitHtml } from './portrait';
 import { t } from './i18n';
 import { lowerNoun } from './text';
 import { ruleUiText } from './rule-text';
@@ -196,26 +197,26 @@ export function roleDialogTitle(career: SoldierCareer): string {
 const pickHtml = (id: BattleRole | CareerBranch, name: string, desc: string): string =>
   careerPicHtml(id) + '<span class="role-pick-text"><b>' + name + '</b><span class="meta">' + desc + '</span></span>';
 
-// Вміст вікна вибору ролі: заголовок, примітка, чотири кнопки «Роль — «Дія»» з описом.
-export function roleDialogHtml(career: SoldierCareer): string {
-  return (
-    '<div class="panel screen-dialog"><h2 id="role-dialog-title" tabindex="-1">' +
-    roleDialogTitle(career) +
-    '</h2><p class="meta">' +
-    t('role.dialogNote') +
-    '</p><div class="role-picks">' +
-    ROLE_ORDER.map(
-      (r) =>
-        '<button type="button" class="role-pick" data-role="' +
-        r +
-        '" id="btn-role-' +
-        r +
-        '">' +
-        pickHtml(r, ROLE_INFO[r].name + ' — ' + t('shell.quoted', { s: ROLE_INFO[r].action }), ROLE_INFO[r].desc) +
-        '</button>'
-    ).join('') +
-    '</div></div>'
-  );
+// ADR-0358 п. 13: портрет бійця ліворуч від заголовка — 96 × 96, у низькому вікні 64 × 64 (`.role-head`, squad.css)
+export const PROMO_FACE = 96;
+const dialogHtml = (id: string, title: string, note: string, picks: string): string =>
+  `<div class="panel screen-dialog"><div class="role-head">${bigPortraitHtml(id, PROMO_FACE)}` +
+  `<div class="role-head-text"><h2 id="role-dialog-title" tabindex="-1">${title}</h2><p class="meta">${note}</p></div></div>` +
+  `<div class="role-picks">${picks}</div></div>`;
+
+// Вміст вікна вибору ролі бійця id: заголовок, примітка, чотири кнопки «Роль — «Дія»» з описом.
+export function roleDialogHtml(career: SoldierCareer, id: string): string {
+  const picks = ROLE_ORDER.map(
+    (r) =>
+      '<button type="button" class="role-pick" data-role="' +
+      r +
+      '" id="btn-role-' +
+      r +
+      '">' +
+      pickHtml(r, ROLE_INFO[r].name + ' — ' + t('shell.quoted', { s: ROLE_INFO[r].action }), ROLE_INFO[r].desc) +
+      '</button>'
+  ).join('');
+  return dialogHtml(id, roleDialogTitle(career), t('role.dialogNote'), picks);
 }
 
 // п22.3 (ADR-0185; тексти власника «Як на аркуші»): вікно вибору гілки за зразком вікна ролі.
@@ -233,28 +234,21 @@ export function branchDialogNote(career: SoldierCareer, tier: BranchTier): strin
   return t('role.specNote', { action: ROLE_INFO[career.role].action });
 }
 
-// Вміст вікна: заголовок, примітка, дві кнопки «Назва» з ефектом гілки (каталог п22.2).
-export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): string {
-  return (
-    '<div class="panel screen-dialog"><h2 id="role-dialog-title" tabindex="-1">' +
-    branchDialogTitle(career, tier) +
-    '</h2><p class="meta">' +
-    branchDialogNote(career, tier) +
-    '</p><div class="role-picks">' +
-    branchOptions(career, tier)
-      .map(
-        (b: CareerBranch) =>
-          '<button type="button" class="role-pick" data-branch="' +
-          b +
-          '" id="btn-branch-' +
-          b +
-          '">' +
-          pickHtml(b, branchText(b), branchFxText(b)) +
-          '</button>'
-      )
-      .join('') +
-    '</div></div>'
-  );
+// Вміст вікна бійця id: заголовок, примітка, дві кнопки «Назва» з ефектом гілки (каталог п22.2).
+export function branchDialogHtml(career: SoldierCareer, tier: BranchTier, id: string): string {
+  const picks = branchOptions(career, tier)
+    .map(
+      (b: CareerBranch) =>
+        '<button type="button" class="role-pick" data-branch="' +
+        b +
+        '" id="btn-branch-' +
+        b +
+        '">' +
+        pickHtml(b, branchText(b), branchFxText(b)) +
+        '</button>'
+    )
+    .join('');
+  return dialogHtml(id, branchDialogTitle(career, tier), branchDialogNote(career, tier), picks);
 }
 
 // Коротка причина під неактивною плиткою ролі (патерн Т.33) — за кодом відмови ядра (п55.4в).

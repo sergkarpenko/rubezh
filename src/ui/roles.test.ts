@@ -33,8 +33,10 @@ import {
   roleTileView,
   xpLine,
 } from './roles';
+import { bigPortraitUrl } from './portrait';
 import { squadCards, squadStripHtml } from './squad-strip';
 
+const face = (): string | null => document.querySelector('.role-head > .bp > img')!.getAttribute('src');
 const career = (xp: number, role: SoldierCareer['role'] = null, index = 1): SoldierCareer => ({ ...newCareer(index), xp, role });
 
 function game(roles?: Record<string, UnitRole>): GameState {
@@ -72,7 +74,8 @@ describe('п16.4: шеврон, ростер і вікно вибору ролі
     const c = career(RANK_THRESHOLDS[1]);
     expect(roleDialogTitle(c)).toBe('Підвищення: «Шрам» — Боєць. Оберіть роль');
     expect(roleDialogTitle(career(RANK_THRESHOLDS[2]))).toBe('Підвищення: «Шрам» — Сержант. Оберіть роль');
-    document.body.innerHTML = roleDialogHtml(c);
+    document.body.innerHTML = roleDialogHtml(c, 's2');
+    expect(face()).toBe(bigPortraitUrl('s2')); // ADR-0358 п. 13
     expect(document.querySelector('p.meta')!.textContent).toBe('Роль — назавжди. Дія ролі — раз за бій.');
     const picks = [...document.querySelectorAll<HTMLButtonElement>('.role-pick')];
     expect(picks.map((b) => b.dataset.role)).toEqual(['assault', 'sniper', 'medic', 'runesmith']);
@@ -265,7 +268,8 @@ describe('п22.3 (ADR-0185): смуга шляху в ростері і вікн
     const c = career(xpOf(2), 'medic', 4); // позивний «Сокіл»
     expect(branchDialogTitle(c, 'sergeant')).toBe('Підвищення: «Сокіл» — Сержант. Оберіть спеціалізацію');
     expect(branchDialogNote(c, 'sergeant')).toBe('Спеціалізація — назавжди. Підсилює дію ролі «Польова допомога».');
-    document.body.innerHTML = branchDialogHtml(c, 'sergeant');
+    document.body.innerHTML = branchDialogHtml(c, 'sergeant', 's2');
+    expect(face()).toBe(bigPortraitUrl('s2')); // ADR-0358 п. 13
     expect(document.querySelector('#role-dialog-title')!.textContent).toBe('Підвищення: «Сокіл» — Сержант. Оберіть спеціалізацію');
     const picks = [...document.querySelectorAll<HTMLButtonElement>('.role-pick')];
     expect(picks.map((b) => [b.id, b.dataset.branch, b.textContent])).toEqual([
@@ -277,7 +281,8 @@ describe('п22.3 (ADR-0185): смуга шляху в ростері і вікн
   it('вікно «Ветерана»: «Оберіть навичку», «Навичка — назавжди. Діє в кожному бою.»', () => {
     const c: SoldierCareer = { ...career(xpOf(3), 'sniper', 4), branches: { sergeant: 'hunter' } };
     expect(branchDialogTitle(c, 'veteran')).toBe('Підвищення: «Сокіл» — Ветеран. Оберіть навичку');
-    document.body.innerHTML = branchDialogHtml(c, 'veteran');
+    document.body.innerHTML = branchDialogHtml(c, 'veteran', 's2');
+    expect(face()).toBe(bigPortraitUrl('s2')); // ADR-0358 п. 13
     expect(document.querySelector('p.meta')!.textContent).toBe('Навичка — назавжди. Діє в кожному бою.');
     expect([...document.querySelectorAll('.role-pick')].map((b) => b.textContent)).toEqual(['Загартований+2 HP', 'Тактик+1 AP щоходу']);
   });

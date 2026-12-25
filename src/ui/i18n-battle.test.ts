@@ -111,7 +111,13 @@ describe('п55.4а: бій англійською без кирилиці', () =
     setLang('en');
     for (const xp of [0, 2, 5, 9]) {
       const c = { ...newCareer(0), xp, role: xp >= 2 ? ('sniper' as const) : null };
-      for (const h of [xpLine(c), careerPathHtml(c), roleDialogHtml(c), branchDialogHtml(c, 'sergeant'), branchDialogHtml(c, 'veteran')])
+      for (const h of [
+        xpLine(c),
+        careerPathHtml(c),
+        roleDialogHtml(c, 's1'),
+        branchDialogHtml(c, 'sergeant', 's1'),
+        branchDialogHtml(c, 'veteran', 's1'),
+      ])
         expect(h).not.toMatch(CYR);
     }
     expect(xpLine({ ...newCareer(0), xp: 5 })).toBe('experience 5 · to Veteran: 4');
