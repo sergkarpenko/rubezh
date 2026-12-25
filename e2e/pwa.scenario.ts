@@ -79,6 +79,8 @@ test('без мережі: усі картинки в кеші, гра відк�
   // кеш тримає кожну картинку збірки (крім terrain-tiles, якого гра не вживає), JS, CSS, сторінку, маніфест і значки
   const built = readdirSync('dist/assets').filter((f) => /\.(webp|png|js|css)$/.test(f) && !f.startsWith('terrain-tiles'));
   expect(built.filter((f) => /\.(webp|png)$/.test(f)).length).toBeGreaterThan(80);
+  // п76.5 (ADR-0356, рішення 9): фігура бійця — окремим файлом збірки, тож далі перевіряється й у кеші
+  expect(built.filter((f) => /^operative-figure-.*\.webp$/.test(f))).toHaveLength(1);
   const cached = await page.evaluate(async () => {
     const keys = await (await caches.open('rubezh-v1')).keys();
     return keys.map((r) => new URL(r.url).pathname);
