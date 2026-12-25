@@ -28,6 +28,7 @@ import { chosenSquad, deployRoles } from '../src/core/squad';
 import { deployConsumables, equipItem, LOOT_IDS, type ItemId, type LootItemId } from '../src/core/workshop';
 import { CoreMirror, unitLine } from './mirror';
 import { watchErrors, type Lang } from './lang-gates';
+import { leaveBattle } from './leave-battle';
 import { openZone, pickInZone } from './loadout';
 
 const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
@@ -225,7 +226,7 @@ test('п75.7: перемога в бою з новими ворогами — т
   await expect(result).toContainText('✓');
   await expect(page.locator('#log'), '«Авто» стрибок не вживає').not.toContainText('«Стрибок»');
   await page.clock.resume(); // далі — звичайні кліки: їхня перевірка стійкості чекає кадрів
-  await page.locator('#btn-close').click();
+  await leaveBattle(page);
   // після бою — вікна підвищення: обрати перше з кожного
   const promotion = page.locator('#role-dialog');
   for (let i = 0; i < 8 && (await promotion.isVisible()); i++) await promotion.locator('button:not([disabled])').first().click();

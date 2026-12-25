@@ -299,3 +299,165 @@
 #bturn .ts-wmiss::after {
   background: rgb(var(--nk-38));
 }
+/* ADR-0358 п. 14: найкращий у бою — портрет 96 × 96, ім'я, звання, «⚔ N»; --fc — колір бійця */
+.rsquad {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rsquad:empty {
+  display: none;
+}
+.rbest {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 16%, transparent), transparent);
+  text-align: left;
+}
+.rbest-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.rbest-name {
+  padding-right: 28px; /* місце «★» */
+  font-size: 15px;
+}
+.rbest-call {
+  color: var(--fc);
+  font-weight: 700;
+}
+:root[data-theme='noon'] .rbest-call {
+  color: color-mix(in srgb, var(--fc) 30%, rgb(var(--nk-95))); /* кольори бійців — для темного тла */
+}
+.rbest-rank {
+  color: rgb(var(--am-89));
+}
+.rbest-role {
+  color: rgb(var(--sky-84));
+}
+.rbest-kills {
+  color: rgb(var(--am-89));
+  font-size: 18px;
+  font-weight: 700;
+}
+.rbest-heal {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(var(--nk-26));
+  font-size: 12px;
+}
+.rbest-star {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  color: rgb(var(--am-89));
+  font-size: 24px;
+  line-height: 1;
+}
+/* загиблий — як малий бюст: сірий, з «✝» */
+.rbest-dead > .bp > * {
+  filter: grayscale(1) brightness(0.72);
+}
+.rbest-dead > .bp::after {
+  content: '✝';
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  color: #ff2e88;
+  font-size: 18px;
+  line-height: 1;
+}
+/* низьке вікно: найкращий — першим у ряду бюстів, 48 px проти 36; під ним позивний (у пораненого — «✚ N т») і «⚔ N» */
+@media (max-height: 500px) {
+  .rsquad {
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  /* один ряд: довгі позивні вкорочуються, а не переносять бюсти на другий */
+  .rsquad > .rbest + .rbusts {
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding-top: 12px;
+  }
+  .rbest + .rbusts > .rb-bust {
+    min-width: 0;
+  }
+  .rbest + .rbusts > .rb-bust::after {
+    max-width: min(64px, 100%);
+  }
+  .rbest {
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    background: none;
+  }
+  .rbest-text {
+    display: flex;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .rbest > .bp {
+    width: 48px;
+    height: 48px;
+  }
+  .rbest > .bp > .pt {
+    zoom: calc(48 / 96); /* запасний бюст — PROMO_FACE, roles.ts */
+  }
+  .rbest-name {
+    padding: 0;
+  }
+  .rbest-name,
+  .rbest-kills,
+  .rbest-heal {
+    font-size: 11px;
+  }
+  .rbest-name > b,
+  .rbest-rank,
+  .rbest-hurt .rbest-name {
+    display: none;
+  }
+  .rbest-heal {
+    padding: 0;
+    background: none;
+  }
+  .rbest-star {
+    top: -8px;
+    right: 0;
+    font-size: 16px;
+  }
+}
+/* зовсім низьке вікно (568 × 320): щільніше, щоб «Повернутись на геосцену» була видна без прокрутки і з довгим заголовком та рядком наслідків */
+@media (max-height: 400px) {
+  #bresult {
+    gap: 4px;
+    padding: 5px 12px 6px;
+  }
+  .banner .rb-head {
+    font-size: 16px;
+    letter-spacing: normal;
+  }
+  .banner .rb-line {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .rcard {
+    gap: 4px;
+  }
+  .rrow {
+    padding: 2px;
+    line-height: 1.05;
+  }
+  .rbark {
+    margin-top: 0;
+    line-height: 1.2;
+  }
+}

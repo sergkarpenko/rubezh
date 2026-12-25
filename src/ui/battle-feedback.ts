@@ -183,7 +183,8 @@ function resultBust(b: ResultBust, portrait: (id: string) => string): string {
 
 // Т.33 — картка рядками; п43.3 — три плитки (⧗ ходів, ✝ демонів N/M, ¤ премія) і бюсти загону.
 // Рядки поранених і втрат — прихованим текстом (.r-sr) і підказками на бюстах.
-export function resultCardHtml(c: ResultCard, portrait: (id: string) => string = () => ''): string {
+// ADR-0358 п. 14: best — блок найкращого в бою (`bestHtml`), перед бюстами решти загону.
+export function resultCardHtml(c: ResultCard, portrait: (id: string) => string = () => '', best = ''): string {
   const bonus = c.bonus === null ? t('card.noBonus') : t('card.bonus', { n: c.bonus });
   const squad = c.squad ?? [];
   return (
@@ -193,7 +194,10 @@ export function resultCardHtml(c: ResultCard, portrait: (id: string) => string =
     tile('kills', '✝', c.killed + '/' + c.aliens, t('card.kills'), t('card.killsOf', { k: c.killed, n: c.aliens })) +
     tile('bonus', '¤', c.bonus === null ? '—' : '+' + c.bonus, t('card.bonusLabel'), bonus) +
     '</div>' +
+    '<div class="rsquad">' +
+    best +
     (squad.length > 0 ? '<div class="rbusts" aria-hidden="true">' + squad.map((b) => resultBust(b, portrait)).join('') + '</div>' : '') +
+    '</div>' +
     (c.bark != null && c.bark !== '' ? '<div class="rbark">' + esc(c.bark) + '</div>' : '') +
     c.wounded.map((w) => '<div class="rwound r-sr">✚ ' + w + '</div>').join('') +
     c.lost.map((l) => '<div class="lose r-sr">✝ ' + l + '</div>').join('') +

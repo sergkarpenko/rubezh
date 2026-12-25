@@ -186,6 +186,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'card.kills': 'Dämonen vernichtet',
   'card.killsOf': '{k} von {n}',
   'card.bonusLabel': 'Prämie',
+  'card.best': 'Bester im Gefecht',
   'cv.miss': 'daneben',
   'cv.ward': 'Bann',
   'cv.shield': 'Schild',

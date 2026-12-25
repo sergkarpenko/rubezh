@@ -10,7 +10,7 @@ import { createGame, endTurn, makeUnit, moveUnit, type GameEvent, type GameState
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
 import { missionSeed } from '../core/mission';
 import { createParty, type Party } from '../core/save';
-import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
+import { awaitingBranch, newCareer, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
 import { completeAssault, completeGate } from '../core/assault';
 import { enterBetrayal } from '../core/betrayal';
@@ -69,6 +69,7 @@ import {
   validBarrelTargets,
 } from './battle';
 import { createToolbar } from './toolbar';
+import { bigPortraitUrl } from './portrait';
 import { FIRE_HOLD_MS, RESULT_HOLD_MS } from './battle-feedback';
 import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
 import { objectiveOf } from '../core/objective';
@@ -603,6 +604,78 @@ describe('battle: флоу місії (запуск/закриття/завер�
     expect(document.querySelector('#bresult .rb-head')!.textContent).toBe('ЗАЧИЩЕНО ✓');
     expect(document.querySelector('#bresult .banner')!.textContent).toMatch(/^ЗАЧИЩЕНО ✓ — загін повернувся на базу \(/);
     expect(document.getElementById('btn-close')!.textContent).toBe('← Повернутись на геосцену');
+  });
+
+  // ADR-0358 п. 14 (EARS 6, 7): вбивства — лише цього бою; найкращого в ряду малих бюстів немає (за id: підпис пораненого — тіки)
+  describe('ADR-0358: найкращий у бою і загиблі', () => {
+    type Mark = { kills?: number; dead?: boolean; hurt?: boolean };
+    const fight = (marks: Mark[], over: Partial<BattleDeps> = {}): { ids: string[]; f: Fixture } => {
+      const f = makeFixture(over);
+      for (const s of f.party.roster.soldiers) s.kills = f.party.roster.careers[s.id]!.killsCounted = 5; // до бою — в усіх порівну
+      f.party.roster.soldiers[0]!.kills = f.party.roster.careers['s1']!.killsCounted = 40; // а в першого — найбільше
+      f.battle.launch(firstTarget(f));
+      const st = f.ui.mission!.state;
+      for (const u of st.units) if (u.side === 'alien') u.alive = false;
+      const squad = st.units.filter((u) => u.side === 'player');
+      marks.forEach((m, i) => {
+        squad[i]!.kills += m.kills ?? 0;
+        if (m.dead) squad[i]!.alive = false;
+        if (m.hurt) squad[i]!.hp = squad[i]!.maxHp - 4;
+      });
+      f.battle.finish('перемога');
+      return { ids: squad.map((u) => u.id), f };
+    };
+    const best = (): HTMLElement | null => document.querySelector<HTMLElement>('#bresult .rbest');
+    const bestSrc = (): string | null => best()!.querySelector('.bp > img')!.getAttribute('src');
+    const busts = (): (string | undefined)[] => [...document.querySelectorAll<HTMLElement>('#bresult .rb-bust')].map((b) => b.dataset.c);
+    const callsigns = (f: Fixture, ids: string[]): string[] => ids.map((id) => newCareer(Number(id.slice(1)) - 1).callsign);
+
+    it('найбільше вбивств у цьому бою; у ряду — решта загону в порядку висадки', () => {
+      const { ids, f } = fight([{ kills: 1 }, { kills: 2 }, {}]);
+      expect(ids).toHaveLength(3);
+      expect(bestSrc()).toBe(bigPortraitUrl(ids[1]!));
+      expect(best()!.querySelector('.rbest-kills')!.textContent).toBe('⚔ 2');
+      expect(best()!.title).toBe(best()!.querySelector('.rbest-name')!.textContent);
+      expect(busts()).toEqual(callsigns(f, [ids[0]!, ids[2]!]));
+      expect(best()!.nextElementSibling!.className).toBe('rbusts');
+    });
+
+    it('рівність — перший у порядку висадки', () => {
+      const { ids } = fight([{}, { kills: 2 }, { kills: 2 }]);
+      expect(bestSrc()).toBe(bigPortraitUrl(ids[1]!));
+    });
+
+    it('поранений: «✚ N т», у ряду його немає', () => {
+      const { ids, f } = fight([{ kills: 1, hurt: true }]);
+      expect(bestSrc()).toBe(bigPortraitUrl(ids[0]!));
+      expect(best()!.className).toBe('rbest rbest-hurt');
+      expect(best()!.querySelector('.rbest-kills')!.textContent).toBe('⚔ 1 ✚ 8 т');
+      expect(busts()).toEqual(callsigns(f, ids.slice(1)));
+    });
+
+    it('загиблий найкращий: сірий, зі званням; «Повернутись» віддає всіх загиблих у порядку висадки, і його', () => {
+      const onReturn = vi.fn<NonNullable<BattleDeps['onReturn']>>();
+      const { ids, f } = fight([{ dead: true }, { kills: 3, dead: true }], { onReturn });
+      expect(bestSrc()).toBe(bigPortraitUrl(ids[1]!));
+      expect(best()!.className).toBe('rbest rbest-dead');
+      expect(best()!.querySelector('.rbest-rank')!.textContent).toContain('Рекрут');
+      expect(busts()).toEqual(callsigns(f, [ids[0]!, ids[2]!]));
+      onReturn.mockImplementation(() => expect(f.ui.mission).not.toBeNull()); // до закриття бою
+      document.getElementById('btn-close')!.click();
+      expect(f.ui.mission).toBeNull();
+      expect(onReturn).toHaveBeenCalledTimes(1);
+      const [a, b] = callsigns(f, ids);
+      expect(onReturn.mock.calls[0]![0].map((x) => [x.id, x.line])).toEqual([
+        [ids[0], `Втрата: рекрут «${a}» — 1 місія, 40 вбивств`],
+        [ids[1], `Втрата: рекрут «${b}» — 1 місія, 8 вбивств`],
+      ]);
+    });
+
+    it('ніхто нікого не вбив — блоку немає, усі в ряду', () => {
+      const { ids, f } = fight([]);
+      expect(best()).toBeNull();
+      expect(busts()).toEqual(callsigns(f, ids));
+    });
   });
 
   it('п43.3 (аудит PR #809): вікно результату — посередині канви, завширшки до 360 px, у межах поля бою', () => {

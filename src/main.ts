@@ -64,6 +64,7 @@ import { initGoalStrip } from './ui/goal-strip';
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
 import { createLoadout, type BriefTarget } from './ui/loadout';
 import { watchBigPortrait } from './ui/portrait';
+import { guardDoubleTap } from './ui/double-tap';
 import { createProfile } from './ui/profile';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar, relangToolbar } from './ui/toolbar';
@@ -404,6 +405,16 @@ const battle = createBattleUI(ui, {
   afterFinish: () => {
     if (app.party !== null) storyTick(app.party, app.party.story);
   },
+  // ADR-0358 п. 15: картки пам'яті — ще до закриття бою, тож вікно підвищення й сюжетна картка чекають під ними
+  onReturn: (fallen, tap) => {
+    app.returning = true;
+    if (fallen.length === 0) return;
+    guardDoubleTap(tap);
+    profile.mourn(fallen, () => {
+      renderAll();
+      focusTopbarOpener();
+    });
+  },
   clock: () => performance.now(), // Т.432: тримання пози пострілу й пауза перед вікном результату — шкала міток rAF
 });
 
@@ -692,9 +703,9 @@ const panels = createPanels({
   geoAnimNow: () => geoAnim.now,
   queuedGeoAnims: () => geoAnim.queued(),
   // Т.58: на стартовому екрані екран перемоги не показуємо — і коли невдале «Продовжити» перемальовує панелі
-  // Т.432 (аудит PR #814): екран перемоги кампанії — після вікна результату фінального бою, не поверх його анімацій
-  victoryDismissed: () => app.victoryDismissed || !app.partyOnScreen || battle.resultPending(),
-  partyOnScreen: () => app.partyOnScreen, // п18.5 (аудит PR #516): екран поразки — лише над грою, не над стартовим
+  // ADR-0358 п. 15: екран кінця кампанії — після вікна результату й усіх вікон після бою (`settleReturn`)
+  victoryDismissed: () => app.victoryDismissed || !app.partyOnScreen || ui.mission !== null || app.returning,
+  partyOnScreen: () => app.partyOnScreen && !app.returning, // п18.5 (аудит PR #516): екран поразки — лише над грою, не над стартовим
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
   // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази («База» на десктопі, вкладка «Вузол» на
   // дотику) і підсвітка кнопок замовлення перехоплювача
@@ -746,6 +757,7 @@ function adoptParty(p: Party): Party {
   app.stopBanner?.hide(); // Т.414: плашка — про зупинку цієї партії
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
   app.gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base)) || p.campaign.status === 'поразка';
+  app.returning = false;
   app.victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
   app.checkpoint = progressSnapshot(p);
   tutorial.reset(); // п24.5: нова чи завантажена партія — черга карток порожня
@@ -867,6 +879,7 @@ function startPendingAssault(p: Party): boolean {
 function renderAll(): void {
   districtSound.sync(); // п27.6: бій почався чи скінчився — фон району за ним
   if (app.party === null) return;
+  settleReturn(app.party);
   el('geo-panel').classList.toggle('hidden', ui.mission !== null);
   el('battle-panel').classList.toggle('hidden', ui.mission === null);
   // ADR-0027 (П6.3): у бою колонка стану приглушена й неактивна —
@@ -930,6 +943,20 @@ function renderAll(): void {
   }
 }
 
+// Перший у ростері, хто чекає ролі чи гілки
+const promotionPending = (p: Party): Party['roster']['soldiers'][number] | undefined =>
+  p.roster.soldiers.find((x) => {
+    const c = careerOf(p.roster, x.id);
+    return c !== undefined && (awaitingRole(c) || awaitingBranch(c) !== null);
+  });
+
+// ADR-0358 п. 15: вікна після бою — картки пам'яті, підвищення, сюжетні картки; коли минули всі, черга екрана кінця кампанії.
+// Сюжетна картка, що чекає кінця повітряного бою, його не тримає
+function settleReturn(p: Party): void {
+  if (profile.mourning() || promotionPending(p) !== undefined || (story.pending() && !inAirCombat(p))) return;
+  app.returning = false;
+}
+
 // п16.4 (ADR-0147 п. 5, 13; EARS 4, 10): вікно «Підвищення: «<позивний>» — Боєць. Оберіть роль» для
 // першого в ростері, хто досяг «Боєць» без ролі (після місії і після завантаження сейву v1). Esc і клік
 // поза вікном не закривають (вибір обов'язковий); кілька підвищень — вікна по черзі (наступне — після вибору).
@@ -938,13 +965,9 @@ function renderAll(): void {
 // сейв v4 із «Сержантами» без гілок — вікна після завантаження (рішення власника «Гравець у вікні»).
 function promptRole(): void {
   const box = el('role-dialog');
-  if (app.party === null || ui.mission !== null || !app.partyOnScreen || !box.classList.contains('hidden')) return;
+  if (app.party === null || ui.mission !== null || !app.partyOnScreen || !box.classList.contains('hidden') || profile.mourning()) return;
   const p = app.party;
-  const pending = (id: string): boolean => {
-    const c = careerOf(p.roster, id);
-    return c !== undefined && (awaitingRole(c) || awaitingBranch(c) !== null);
-  };
-  const s = p.roster.soldiers.find((x) => pending(x.id));
+  const s = promotionPending(p);
   if (s === undefined) return;
   const career = p.roster.careers[s.id];
   const tier = awaitingRole(career) ? null : awaitingBranch(career);
@@ -1471,7 +1494,7 @@ if (typeof document !== 'undefined') {
   // Т.73: Esc закриває відкрите вікно натисканням його безпечної кнопки. Слухач — ПІСЛЯ input.onKeyDown:
   // тоді onKeyDown бачить вікно ще відкритим і цей самий Esc не скасовує вибір чи зведений режим під вікном
   document.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape') return;
+    if (ev.key !== 'Escape' || (ev.repeat && profile.mourning())) return; // утриманий Esc карток пам'яті не перегортає
     for (const id of Object.keys(OVERLAY_ESC_CLOSE)) {
       if (!el(id).classList.contains('hidden')) {
         el<HTMLButtonElement>(OVERLAY_ESC_CLOSE[id]).click();

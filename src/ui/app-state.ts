@@ -20,6 +20,7 @@ export interface AppState {
   gameOver: boolean; // банкрутство (ADR-0021): боєготових немає і грошей на найм немає; п18.3 — і поразка за загрозою
   fromScenario: boolean; // Т.361 (аудит PR #709): партія з «Сценаріїв» — слот «Авто» не пишеться
   partyOnScreen: boolean; // Т.58: партію показано (не стартовий екран) — лише тоді ambient-цикл стартує
+  returning: boolean; // ADR-0358 п. 15: гравець повернувся з бою, вікна після бою ще йдуть — екран кінця кампанії після них
   victoryDismissed: boolean; // П8.3a: endless — гравець закрив екран перемоги і продовжує гру
   // П12.2 (ADR-0065): партія створюється лише вибором гравця на стартовому
   // екрані — до того її немає (стартовий екран живе без стану партії).
@@ -55,6 +56,7 @@ export function createAppState(): AppState {
     gameOver: false,
     fromScenario: false,
     partyOnScreen: false,
+    returning: false,
     victoryDismissed: false,
     party: null,
     checkpoint: null,

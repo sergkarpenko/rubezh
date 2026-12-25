@@ -87,8 +87,10 @@ async function runAutoSteps(): Promise<void> {
 }
 // п16.4 (ADR-0147, EARS 4): «← Повернутись на геосцену»; підвищений до «Боєць» без ролі отримує вікно
 // вибору ролі (п22.3 — і гілки; Esc і клік поза ним не закривають) — тест обирає першу кнопку, доки вікно відкривається.
+// ADR-0358 п. 15: спершу картки пам'яті загиблих — «Далі», доки картка є.
 function closeBattle(): void {
   btn('btn-close').click();
+  for (let i = 0; i < 12 && !$('profile-dialog').classList.contains('hidden'); i++) btn('btn-profile-close').click();
   for (let i = 0; i < 12 && !$('role-dialog').classList.contains('hidden'); i++)
     ($('role-dialog').querySelector('.role-pick') as HTMLButtonElement).click();
 }
@@ -4861,6 +4863,95 @@ describe('п27.3: сюжетна картка на сторінці', () => {
     expect($('clock').textContent).toBe(clock);
     expect(['first-win', 'first-death', 'first-rank']).toContain(card().dataset.card);
     expect(card().classList.contains('hidden')).toBe(false);
+  });
+
+  // ADR-0358 п. 15, 16 (EARS 9, 10): віха «Перед Брамою» — перемога, двоє загиблих; один з уцілілих — за крок до «Ветерана»
+  it.each([true, false])("вікна після бою: картки пам'яті → підвищення → сюжетна → екран перемоги (сюжетні картки: %s)", async (on) => {
+    const shown = (): string[] =>
+      ['profile-dialog', 'role-dialog', 'story-card', 'campaign-victory'].filter((id) => !$(id).classList.contains('hidden'));
+    const esc = (repeat = false): boolean => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat }));
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    if (!$('exit-confirm').classList.contains('hidden')) btn('btn-exit-yes').click();
+    if (!on) localStorage.setItem(STORY_KEY, 'off');
+    try {
+      btn('btn-start-scenarios').click();
+      document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!.click();
+      saveEdit((st) => {
+        const careers = (st.roster as unknown as { careers: Record<string, { xp: number; branches?: { veteran?: string } }> }).careers;
+        const c = Object.values(careers).find((x) => x.branches?.veteran !== undefined)!;
+        c.xp = 8;
+        delete c.branches!.veteran;
+      });
+      btn('btn-gate').click();
+      deploy();
+      await runAutoBattle();
+      expect($('bresult').textContent).toContain('ПЕРЕМОГА');
+      expect(shown(), 'екран перемоги чекає під вікном результату').toEqual([]);
+      const lost = [...document.querySelectorAll('#bresult .lose.r-sr')].map((e) => e.textContent!.replace('✝ ', ''));
+      expect(lost.length, 'загиблих').toBeGreaterThanOrEqual(2);
+      const clock = $('clock').textContent;
+      btn('btn-close').click();
+      for (const [i, line] of lost.entries()) {
+        expect(shown()).toEqual(['profile-dialog']);
+        expect($('profile-dialog').querySelector('.pf-bio')!.textContent).toBe(line);
+        esc(true); // утриманий Esc картки не гортає
+        expect($('profile-dialog').querySelector('.pf-bio')!.textContent).toBe(line);
+        if (i === 0) esc();
+        else btn('btn-profile-close').click();
+      }
+      expect(shown(), 'підвищення — після карток').toEqual(['role-dialog']);
+      for (let i = 0; i < 12 && shown()[0] === 'role-dialog'; i++) $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
+      const cards: string[] = [];
+      for (let i = 0; i < 12 && shown()[0] === 'story-card'; i++) {
+        expect(shown()).toEqual(['story-card']);
+        cards.push(card().dataset.card!);
+        card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+      }
+      if (on) expect(cards).toEqual(['victory']);
+      else expect(cards).toEqual([]);
+      expect(shown()).toEqual(['campaign-victory']);
+      expect($('clock').textContent).toBe(clock);
+      btn('btn-continue').click();
+      expect(shown().filter((id) => id !== 'story-card')).toEqual([]);
+    } finally {
+      localStorage.removeItem(STORY_KEY);
+    }
+  });
+
+  it("перша втрата кампанії (ADR-0358 п. 16): і картка пам'яті, і чинна сюжетна картка про того самого бійця", async () => {
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    if (!$('exit-confirm').classList.contains('hidden')) btn('btn-exit-yes').click();
+    startParty('3'); // сід 3: перший бій — перемога з двома загиблими
+    const read = (): void => {
+      for (let i = 0; i < 6 && !card().classList.contains('hidden'); i++) card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    };
+    read();
+    for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) {
+      btn('btn-tick').click();
+      read();
+    }
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    deploy();
+    await runAutoBattle();
+    const lost = document.querySelectorAll('#bresult .lose.r-sr').length;
+    btn('btn-close').click();
+    const mourned: string[] = [];
+    for (let i = 0; i < 12 && !$('profile-dialog').classList.contains('hidden'); i++) {
+      mourned.push(/«(.+)»/.exec($('profile-title').textContent)![1]!);
+      btn('btn-profile-close').click();
+    }
+    expect(mourned.length).toBe(lost);
+    expect(lost).toBeGreaterThan(0);
+    for (let i = 0; i < 12 && !$('role-dialog').classList.contains('hidden'); i++)
+      $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
+    const cards = new Map<string, string>();
+    for (let i = 0; i < 6 && !card().classList.contains('hidden'); i++) {
+      cards.set(card().dataset.card!, card().textContent);
+      card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    }
+    expect(mourned.filter((x) => cards.get('first-death')?.includes(x))).toHaveLength(1);
   });
 
   it('аудит PR #603: «Грати знов» поверх банера бою з підвищенням — вікна ролі старої партії немає, картка старту нової', async () => {

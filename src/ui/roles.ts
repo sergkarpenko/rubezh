@@ -188,6 +188,10 @@ export function roleLabel(career: SoldierCareer): string {
   return rankOf(career.xp) >= 1 ? t('role.none') : '';
 }
 
+// ADR-0358: рядок «шеврон, звання, роль» профілю (cls `pf`) і найкращого в бою (`rbest`)
+export const rankLineHtml = (c: SoldierCareer, cls: string): string =>
+  `<div class="${cls}-rank">${chevronHtml(rankOf(c.xp))} ${rankText(rankOf(c.xp))} <span class="${cls}-role">${roleLabel(c)}</span></div>`;
+
 // Заголовок вікна вибору ролі (EARS 4): «Підвищення: «Шрам» — Боєць. Оберіть роль».
 export function roleDialogTitle(career: SoldierCareer): string {
   return t('role.promoteRole', { callsign: callsignText(career.callsign), rank: rankText(rankOf(career.xp)) });

@@ -1,4 +1,4 @@
-// ADR-0358 п. 1, 8–12: профіль бійця й картка новобранця до оплати — вікно поверх ростера й вікна спорядження: великий портрет, ім'я, звання й роль,
+// ADR-0358 п. 1, 8–12, 15: профіль бійця, картка новобранця до оплати й картка пам'яті після бою — вікно поверх екрана: великий портрет, ім'я, звання й роль,
 // HP, вбивства, місії, шлях звань малюнками, біографія, зброя й видані речі. Дані ядра → HTML; DOM чіпає лише контролер.
 import { hireCutPct } from '../core/base';
 import { ROLE_RANK, SERGEANT_RANK, VETERAN_RANK, newCareer, rankOf, type SoldierCareer } from '../core/career';
@@ -15,22 +15,15 @@ import { attr, itemIconHtml } from './item-icon';
 import { BREW_EQUIP } from './loadout';
 import { EQUIP_ITEMS } from './panels';
 import { bigPortraitHtml, watchBigPortrait } from './portrait';
-import { chevronHtml, chosenBranch, roleLabel, xpBarHtml } from './roles';
+import { chevronHtml, chosenBranch, rankLineHtml, xpBarHtml } from './roles';
+import { guardDoubleTap } from './double-tap';
 import { ticksText } from './text';
 import { weaponIconHtml } from './weapon-icon';
 
+const DEAD_COLOR = '#8b93a8';
 const GEAR_PX = 40;
 const GEAR_WEAPON_W = 96;
 const GEAR_FEW = 6; // більше речей — значки дрібніші, щоб картка не прокручувалась (profile.css)
-
-const rankLine = (c: SoldierCareer): string =>
-  '<div class="pf-rank">' +
-  chevronHtml(rankOf(c.xp)) +
-  ' ' +
-  rankText(rankOf(c.xp)) +
-  ' <span class="pf-role">' +
-  roleLabel(c) +
-  '</span></div>';
 
 // Шлях звань: роль, спеціалізація, навичка — малюнок обраного чи порожня клітинка, під нею шеврон звання
 function pathHtml(c: SoldierCareer): string {
@@ -83,17 +76,19 @@ function gearHtml(party: Party, s: Unit): string {
   );
 }
 
-// Картка вікна: портрет з іменем, позивним і званням, під ним (у низькому вікні — праворуч) — info
-function cardHtml(id: string, name: string, c: SoldierCareer | undefined, info: string): string {
+// Картка вікна: портрет з іменем, позивним і званням, під ним (у низькому вікні — праворуч) — info; dead — картка пам'яті:
+// портрет сірий, з «✝», звання — у рядку втрати
+function cardHtml(id: string, name: string, c: SoldierCareer | undefined, info: string, dead = false): string {
   return (
-    `<div class="panel screen-dialog pf-card" style="--fc:${fighterLook(id).color}">` +
+    `<div class="panel screen-dialog pf-card${dead ? ' pf-dead' : ''}" style="--fc:${dead ? DEAD_COLOR : fighterLook(id).color}">` +
     '<div class="pf-hero">' +
     bigPortraitHtml(id) +
+    (dead ? '<span class="pf-cross" aria-hidden="true">✝</span>' : '') +
     '<div class="pf-title"><h2 id="profile-title" tabindex="-1">' +
     attr(soldierNameText(name)) +
     (c ? ' <span class="pf-call">' + attr(t('shell.quoted', { s: callsignText(c.callsign) })) + '</span>' : '') +
     '</h2>' +
-    (c ? rankLine(c) : '') +
+    (c && !dead ? rankLineHtml(c, 'pf') : '') +
     `</div></div><div class="pf-info">${info}</div></div>`
   );
 }
@@ -126,14 +121,29 @@ export function recruitHtml(party: Party): string {
   );
 }
 
+// ADR-0358 п. 15: загиблий бою — кар'єра (ядро її з ростера вже прибрало) і рядок втрати без «✝ »
+export interface Fallen {
+  id: string;
+  name: string;
+  career: SoldierCareer | undefined;
+  line: string;
+}
+export function memorialHtml(f: Fallen): string {
+  const next = `<div class="pf-actions"><button type="button" id="btn-profile-close">${t('sc.next')}</button></div>`;
+  return cardHtml(f.id, f.name, f.career, '<p class="pf-bio">' + attr(f.line) + '</p>' + next, true);
+}
+
 interface Profile {
   open(id: string, opener: string): void; // opener — id кнопки, що відкрила вікно: фокус вернеться на неї
   openRecruit(opener: string, hire: () => void): void; // hire — найм за «Взяти в загін»
+  mourn(fallen: readonly Fallen[], done: () => void): void; // картки пам'яті по черзі; done — після останньої
+  mourning(): boolean;
 }
 export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Profile {
   const { box } = deps;
   let opener = '';
   let onHire: (() => void) | null = null;
+  let onNext: (() => void) | null = null; // картка пам'яті: закрити — це «Далі»
   function show(html: string, id: string, from: string, hire: (() => void) | null): void {
     opener = from;
     onHire = hire;
@@ -148,6 +158,7 @@ export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Pr
     box.classList.add('hidden');
     box.innerHTML = '';
     onHire = null;
+    onNext = null;
     document.getElementById(opener)?.focus({ preventScroll: true });
   }
   // «✕» чи «Скасувати» (їх же натискає Esc, src/main.ts) і тап повз картку — закрити; «Взяти в загін» — закрити й найняти
@@ -155,9 +166,18 @@ export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Pr
     const on = (sel: string): boolean => ev.target instanceof Element && ev.target.closest(sel) !== null;
     const hire = on('#btn-recruit') ? onHire : null;
     if (ev.target !== box && !on('#btn-profile-close') && hire === null) return;
+    const next = onNext;
+    if (next !== null) guardDoubleTap(ev);
     close();
-    hire?.();
+    (hire ?? next)?.();
   });
+  // наступна картка відкривається тим самим ходом, що закрилась попередня: вікно під нею не блимає
+  function mourn(fallen: readonly Fallen[], done: () => void): void {
+    if (fallen.length === 0) return done();
+    const [f, ...rest] = fallen;
+    show(memorialHtml(f), f.id, '', null);
+    onNext = () => mourn(rest, done);
+  }
   return {
     open(id, from) {
       const party = deps.getParty();
@@ -168,5 +188,7 @@ export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Pr
       const party = deps.getParty();
       show(recruitHtml(party), recruitId(party), from, hire);
     },
+    mourn,
+    mourning: () => onNext !== null,
   };
 }

@@ -38,6 +38,7 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, regionOf } from '../src/core/
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { deserializeParty } from '../src/core/save';
 import { expectFogReads } from './fog';
+import { leaveBattle } from './leave-battle';
 import { closeZone, pickInZone } from './loadout';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
 import { FOLLOW_MARGIN_CELLS, followPoint } from '../src/ui/field-zoom';
@@ -1585,7 +1586,7 @@ test('сценарій приймання ADR-0030: партія → місія 
       'Демонів знищено' + aliens.filter((u) => !u.alive).length + ' з ' + aliens.length
     );
     await expectBattleFits(page, 'результат бою', 740);
-    await page.locator('#btn-close').click();
+    await leaveBattle(page);
     await expect(page.locator('#geo-panel')).toBeVisible();
     await expect(page.locator('#battle-panel')).toBeHidden();
     // п16.4 (EARS 4): підвищені до «Боєць» без ролі — вікно вибору ролі по черзі; сценарій обирає снайпера, дзеркало — теж;
@@ -4200,7 +4201,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     mirror.autoBattle();
     const banner = mirror.finish();
     await expect(page.locator('#bresult .banner')).toHaveText(banner, { timeout: AUTO_BATTLE_TIMEOUT_MS });
-    await page.locator('#btn-close').tap();
+    await leaveBattle(page, true);
     await expect(page.locator('#geo-panel')).toBeVisible();
     const head = await page.evaluate(() => {
       const bar = document.getElementById('topbar')!;
