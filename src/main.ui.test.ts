@@ -4869,7 +4869,7 @@ describe('п27.3: сюжетна картка на сторінці', () => {
   });
 
   // ADR-0358 п. 15, 16 (EARS 9, 10): віха «Перед Брамою» — перемога, двоє загиблих; один з уцілілих — за крок до «Ветерана»
-  // Бій Брами «Авто» під покриттям — 4–5 с (локально 4,0; CI 4,6, а 25.12 — понад 5,03): типових 5 с замало, і тест
+  // Бій Брами «Авто» під покриттям — 3–5 с (перший випадок на CI 4,6, а 25.12 — понад 5,03): типових 5 с замало, і тест
   // червонив main. 30 с — запас на повільний раннер.
   it.for([
     [true, true],
@@ -4878,7 +4878,12 @@ describe('п27.3: сюжетна картка на сторінці', () => {
   ])(
     "вікна після бою: картки пам'яті → підвищення → сюжетна → екран перемоги (сюжетні картки: %s, підвищення: %s)",
     { timeout: 30_000 },
-    async ([on, promo], { signal }) => {
+    async ([on, promo], { signal, onTestFinished }) => {
+      // прибирання — тут, не в finally: тіло після тайм-ауту доходить до finally вже під час наступного тесту
+      onTestFinished(() => {
+        vi.useRealTimers();
+        localStorage.removeItem(STORY_KEY);
+      });
       if (!$('help-screen').classList.contains('hidden')) btn('btn-help-close').click(); // перший на сторінці — «Як грати» спиняє «Авто»
       const shown = (): string[] =>
         ['profile-dialog', 'role-dialog', 'story-card', 'campaign-victory'].filter((id) => !$(id).classList.contains('hidden'));
@@ -4888,51 +4893,46 @@ describe('п27.3: сюжетна картка на сторінці', () => {
       btn('btn-menu-exit').click();
       if (!$('exit-confirm').classList.contains('hidden')) btn('btn-exit-yes').click();
       if (!on) localStorage.setItem(STORY_KEY, 'off');
-      try {
-        btn('btn-start-scenarios').click();
-        document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!.click();
-        saveEdit((st) => {
-          if (!promo) return;
-          const careers = (st.roster as unknown as { careers: Record<string, { xp: number; branches?: { veteran?: string } }> }).careers;
-          const c = Object.values(careers).find((x) => x.branches?.veteran !== undefined)!;
-          c.xp = 8;
-          delete c.branches!.veteran;
-        });
-        btn('btn-gate').click();
-        deploy();
-        await runAutoBattle(signal);
-        expect($('bresult').textContent).toContain('ПЕРЕМОГА');
-        expect(shown(), 'екран перемоги чекає під вікном результату').toEqual([]);
-        const lost = [...document.querySelectorAll('#bresult .lose.r-sr')].map((e) => e.textContent!.replace('✝ ', ''));
-        expect(lost.length, 'загиблих').toBeGreaterThanOrEqual(2);
-        const clock = $('clock').textContent;
-        btn('btn-close').click();
-        for (const [i, line] of lost.entries()) {
-          expect(shown()).toEqual(['profile-dialog']);
-          expect($('profile-dialog').querySelector('.pf-bio')!.textContent).toBe(line);
-          esc(true); // утриманий Esc картки не гортає
-          expect($('profile-dialog').querySelector('.pf-bio')!.textContent).toBe(line);
-          if (i === 0) esc();
-          else btn('btn-profile-close').click();
-        }
-        if (promo) expect(shown(), 'підвищення — після карток').toEqual(['role-dialog']);
-        for (let i = 0; i < 12 && shown()[0] === 'role-dialog'; i++)
-          $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
-        const cards: string[] = [];
-        for (let i = 0; i < 12 && shown()[0] === 'story-card'; i++) {
-          expect(shown()).toEqual(['story-card']);
-          cards.push(card().dataset.card!);
-          card().querySelector<HTMLButtonElement>('.story-pick')!.click();
-        }
-        if (on) expect(cards).toEqual(['victory']);
-        else expect(cards).toEqual([]);
-        expect(shown()).toEqual(['campaign-victory']);
-        expect($('clock').textContent).toBe(clock);
-        btn('btn-continue').click();
-        expect(shown().filter((id) => id !== 'story-card')).toEqual([]);
-      } finally {
-        localStorage.removeItem(STORY_KEY);
+      btn('btn-start-scenarios').click();
+      document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!.click();
+      saveEdit((st) => {
+        if (!promo) return;
+        const careers = (st.roster as unknown as { careers: Record<string, { xp: number; branches?: { veteran?: string } }> }).careers;
+        const c = Object.values(careers).find((x) => x.branches?.veteran !== undefined)!;
+        c.xp = 8;
+        delete c.branches!.veteran;
+      });
+      btn('btn-gate').click();
+      deploy();
+      await runAutoBattle(signal);
+      expect($('bresult').textContent).toContain('ПЕРЕМОГА');
+      expect(shown(), 'екран перемоги чекає під вікном результату').toEqual([]);
+      const lost = [...document.querySelectorAll('#bresult .lose.r-sr')].map((e) => e.textContent!.replace('✝ ', ''));
+      expect(lost.length, 'загиблих').toBeGreaterThanOrEqual(2);
+      const clock = $('clock').textContent;
+      btn('btn-close').click();
+      for (const [i, line] of lost.entries()) {
+        expect(shown()).toEqual(['profile-dialog']);
+        expect($('profile-dialog').querySelector('.pf-bio')!.textContent).toBe(line);
+        esc(true); // утриманий Esc картки не гортає
+        expect($('profile-dialog').querySelector('.pf-bio')!.textContent).toBe(line);
+        if (i === 0) esc();
+        else btn('btn-profile-close').click();
       }
+      if (promo) expect(shown(), 'підвищення — після карток').toEqual(['role-dialog']);
+      for (let i = 0; i < 12 && shown()[0] === 'role-dialog'; i++) $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
+      const cards: string[] = [];
+      for (let i = 0; i < 12 && shown()[0] === 'story-card'; i++) {
+        expect(shown()).toEqual(['story-card']);
+        cards.push(card().dataset.card!);
+        card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+      }
+      if (on) expect(cards).toEqual(['victory']);
+      else expect(cards).toEqual([]);
+      expect(shown()).toEqual(['campaign-victory']);
+      expect($('clock').textContent).toBe(clock);
+      btn('btn-continue').click();
+      expect(shown().filter((id) => id !== 'story-card')).toEqual([]);
     }
   );
 
