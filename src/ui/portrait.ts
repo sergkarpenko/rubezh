@@ -92,7 +92,7 @@ export function bigPortraitUrl(id: string): string | null {
   return BIG_URLS['../../assets/portraits/op-' + (female ? 'f' : 'm') + String(face + 1).padStart(2, '0') + '.webp'] ?? null;
 }
 
-const BIG_FALLBACK = 192; // бюст на місці великого портрета: уміщається в найменшу рамку профілю
+const BIG_FALLBACK = 160; // бюст на місці великого портрета: уміщається в найменшу рамку профілю
 
 // Прозорий бюст на картині міста зі світінням кольору бійця; розмір — від рамки (`.bp`, profile.css). Ім'я — поруч.
 export function bigPortraitHtml(id: string): string {

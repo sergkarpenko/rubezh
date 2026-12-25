@@ -2,6 +2,7 @@
 // ADR-0358 (EARS 1, 13): профіль бійця — вміст і контролер вікна.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newCareer } from '../core/career';
+import { fighterLook } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { hospitalTicks } from '../core/squad';
 import { setLang } from './i18n';
@@ -38,6 +39,8 @@ describe('profileHtml', () => {
     expect($('#profile-title').textContent).toBe(s.name + ' «' + c.callsign + '»');
     expect($('.pf-rank').textContent).toContain('Рекрут');
     expect([$('.pf-hp').textContent, $('.pf-hp').getAttribute('aria-label')]).toEqual(['3/' + s.maxHp, 'HP 3/' + s.maxHp]);
+    expect($('.pf-hp > i').style.width).toBe(Math.round(300 / s.maxHp) + '%');
+    expect($('.pf-card').style.getPropertyValue('--fc')).toBe(fighterLook(s.id).color);
     expect($('.pf-hp').classList.contains('low')).toBe(true);
     expect($('.pf-kills').textContent).toBe('⚔ 7');
     expect($('.pf-kills').title).toBe(''); // ADR-0358 п. 11: «⚔» — без підказки, як у ростері
@@ -95,6 +98,18 @@ describe('profileHtml', () => {
     expect(ids()).toEqual('sniper scope armor optics medkit grenade breach-charge jammer cloak stim shield smoke'.split(' '));
     expect(all('.pf-gear > *').every((e) => e.title !== '' && e.getAttribute('aria-label') === e.title)).toBe(true);
     expect($('.pf-gear').classList.contains('many')).toBe(true);
+  });
+
+  it('значки дрібніші лише від сьомої речі', () => {
+    const s = party.roster.soldiers[0]!;
+    const many = (): boolean => $('.pf-gear').classList.contains('many');
+    const six = { armor: true, optics: true, medkit: true, grenade: true, charge: true, jammer: true };
+    party.workshop.equipped[s.id] = six;
+    show(s.id);
+    expect([many(), all('.pf-gear > *').length]).toEqual([false, 7]);
+    party.workshop.equipped[s.id] = { ...six, smoke: true };
+    show(s.id);
+    expect([many(), all('.pf-gear > *').length]).toEqual([true, 8]);
   });
 
   it.each([

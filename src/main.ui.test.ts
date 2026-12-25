@@ -4215,7 +4215,7 @@ describePage('п16.4: вікно вибору ролі і ростер', () => {
     expect(rows[1]).toContain('Олена «Шрам»Сержант✚ медик');
     expect(rows[1]).toContain('✓ Боєць · ✚ медик● Сержант · Хірург○ Ветеран: Загартований — +2 HP · Тактик — +1 AP щоходу');
     expect(rows[2]).toContain('Тарас «Іскра»Рекрут');
-    expect(rows[2]).not.toContain('Перший рій пережито'); // п71.2 (ADR-0335 п. 5): біографія — тапом по портрету
+    expect(rows[2]).not.toContain('Перший рій пережито'); // ADR-0358: біографія — у профілі бійця
     expect(rows[2]).toContain('досвід 0 · до «Боєць» 2');
     expect(document.querySelectorAll('#roster .soldier')[1].querySelectorAll('.chev i')).toHaveLength(3);
   });

@@ -2310,6 +2310,12 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   const mission = page.locator('#ops button.mission').first();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
+  // ADR-0358 EARS 1: профіль — над вікном спорядження (клік Playwright не пройде крізь вікно, що накриває кнопку)
+  await page.locator('.lo-card.on .lo-face').click();
+  await expect(page.locator('#profile-title')).toHaveText('Іван «Крук»');
+  await expect(page.locator('#profile-dialog')).toHaveCSS('position', 'fixed');
+  await page.locator('#btn-profile-close').click();
+  await expect(page.locator('#profile-dialog')).toBeHidden();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
   await expect(page.locator('#battle-panel')).toBeVisible();
   const card = page.locator('#bsquad .sq-card').first();

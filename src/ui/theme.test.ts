@@ -210,6 +210,10 @@ describe('п28.4 src/styles/theme.css: палітри тем', () => {
       '.itm-n',
       '.lack-face.champ', // п75.4: ★ «чемпіона» на темному колі, як обличчя трофеїв
       '.sci-badge.ok',
+      '.pf-title', // ADR-0358: ім'я й звання — поверх великого портрета
+      '.pf-rank',
+      '.pf-role',
+      '.pf-hp > b', // число на смужці HP з власним темним тлом
     ];
     const found = [...CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter((m) => /(?<![-\w])color:\s*(#|rgba?\(\s*\d)/.test(m[2]!))
