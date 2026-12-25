@@ -33,7 +33,7 @@ import { completeHeart, completeSeal, enterSecondGoal } from './core/second-goal
 import { SORTIES, completeFinale, completeSortie, enterHoldCity, enterThirdGoal } from './core/third-goal';
 import { REGION_IDS } from './core/regions';
 import { createParty, serializeParty } from './core/save';
-import { bigPortraitUrl } from './ui/portrait';
+import { bigPortraitUrl, portraitCell, portraitKey } from './ui/portrait';
 import type { AnimEngine } from './core/render-core';
 import { missionSceneUrl } from './ui/mission-scene';
 
@@ -801,6 +801,10 @@ describeScenario('критичний флоу економіки: найм → �
     }
     recruit();
     expect(box.classList.contains('hidden')).toBe(true);
+    // Enter, утриманий на «Взяти в загін», картки наступного новобранця не відкриває
+    const enter = (repeat: boolean): boolean =>
+      btn('btn-hire').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true }));
+    expect([enter(true), enter(false)]).toEqual([false, true]);
     expect($('money').textContent).toBe('220');
     expect($('roster').textContent).toContain('7 оперативників (7 боєготових)');
     expect($('roster').textContent).toContain('Дмитро');
@@ -4212,14 +4216,16 @@ describePage('п16.4: вікно вибору ролі і ростер', () => {
     expect($('role-dialog-title').textContent).toBe('Підвищення: «Шрам» — Сержант. Оберіть роль');
     // ADR-0358 п. 13, 23: портрет — того, кого підвищують; файл не завантажився — малий бюст за розміром рамки
     const face = dialog.querySelector('.role-head > .bp > img')!;
-    expect(face.getAttribute('src')).toBe(bigPortraitUrl(dialog.dataset.unit!));
+    expect(face.getAttribute('src')).toBe(bigPortraitUrl('s2'));
     face.dispatchEvent(new Event('error'));
-    expect(dialog.querySelector<HTMLElement>('.role-head .pt')!.style.width).toBe('96px');
+    const bust = dialog.querySelector<HTMLElement>('.role-head .pt')!;
+    expect([bust.style.width, bust.dataset.portrait]).toEqual(['96px', portraitKey(portraitCell('s2')!)]);
     btn('btn-role-medic').click();
     // п22.3 (ADR-0185): «Сержант» без гілки — далі вікно спеціалізації, фокус знову на заголовку
     expect(dialog.classList.contains('hidden')).toBe(false);
     expect($('role-dialog-title').textContent).toBe('Підвищення: «Шрам» — Сержант. Оберіть спеціалізацію');
     expect(document.activeElement).toBe($('role-dialog-title'));
+    expect(dialog.querySelector('.role-head > .bp > img')!.getAttribute('src')).toBe(bigPortraitUrl('s2'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(dialog.classList.contains('hidden')).toBe(false); // вибір обов'язковий, як роль
     btn('btn-branch-surgeon').click();

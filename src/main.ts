@@ -1260,6 +1260,10 @@ if (typeof document !== 'undefined') {
     }
   };
   el('btn-hire').onclick = () => profile.openRecruit('btn-hire', hire);
+  // після найму фокус знову тут: Enter, утриманий на «Взяти в загін», не відкриває наступної картки
+  el('btn-hire').onkeydown = (ev) => {
+    if (ev.repeat) ev.preventDefault();
+  };
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
   app.geoTabs = createGeoTabs({
     onChange: () => {

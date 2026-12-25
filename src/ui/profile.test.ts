@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // ADR-0358 (EARS 1, 4, 13): профіль бійця, картка новобранця — вміст і контролер вікна.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { hireCutPct } from '../core/base';
 import { newCareer } from '../core/career';
 import { hirePrice } from '../core/economy';
 import { fighterLook } from '../core/render-core';
@@ -143,13 +144,15 @@ describe('recruitHtml', () => {
     ['uk', 'Взяти в загін', 'Скасувати'],
     ['en', 'Recruit', 'Cancel'],
     ['de', 'Anwerben', 'Abbrechen'],
-  ] as const)('кнопки мовою %s; ціна — зі складністю й бонусом «Нетрі»', (lang, take, cancel) => {
+  ] as const)('кнопки мовою %s; ціна — зі складністю, бонусом «Нетрі» і знижкою «Казарми»', (lang, take, cancel) => {
     setLang(lang);
     for (const preset of ['легкий', 'складний'] as const) {
       party.campaign.preset = preset;
+      party.base.places[4] = { kind: 'barracks', level: 2 };
       box.innerHTML = recruitHtml(party);
-      const price = hirePrice(preset, party.campaign.regions);
-      expect(price).not.toBe(hirePrice(preset));
+      const price = hirePrice(preset, party.campaign.regions, hireCutPct(party.base));
+      expect(price).toBeLessThan(hirePrice(preset, party.campaign.regions));
+      expect(price).toBeLessThan(hirePrice(preset, undefined, hireCutPct(party.base)));
       expect(all('.pf-actions > button').map((b) => b.textContent)).toEqual([take + ' · ¤' + price, cancel]);
     }
   });
