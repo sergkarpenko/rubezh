@@ -1,7 +1,7 @@
 // e2e/phase71.scenario.ts — п71.5 (Т.678, ADR-0335): гейти «Менше тексту, більше картинок» (п. 1–6) у справжньому браузері.
 // Критерії ADR-0335: (1) «Меню», «Збереження», вікна підвищення й «Мета кампанії» без горизонтальної прокрутки на вікнах
 // 320 × 568 … 1366 × 768 трьома мовами; (2) кнопка чи крок без слова зберігає його в aria-label; (3) тап по портрету в
-// ростері показує й ховає біографію; (5) екрани перемоги й поразки: кнопки, що вміщались без сцени, вміщаються і з нею.
+// ростері відкриває профіль з біографією; (5) екрани перемоги й поразки: кнопки, що вміщались без сцени, вміщаються і з нею.
 // Плюс видимий розмір значків підвищення й портретів смуги загону (п71.3, Т.676: юніт-тест його не бачить).
 // Відомі стани: на вузькому телефоні до 620 px заввишки й у низькому альбомі сцени кінця немає навмисно; на решті вікон
 // її немає лише там, де для неї бракує місця (#1174). Кнопки екранів кінця — плитки зі значками, три в
@@ -342,28 +342,25 @@ async function checkRoster(page: Page, win: Win, label: string): Promise<void> {
   const n = await rows.count();
   expect(n, `${label}: оперативники в ростері`).toBeGreaterThan(1);
   const ids = await rows.locator('.s-face').evaluateAll((b) => b.map((x) => x.id));
-  expect(ids.length, `${label}: портрет кожного — кнопка біографії`).toBe(n);
-  await expect(rows.locator('.s-bio'), `${label}: біографії сховані`).toHaveCount(0);
+  expect(ids.length, `${label}: портрет кожного — кнопка профілю`).toBe(n);
   const face = page.locator('#' + ids[0]!);
   const box = await face.boundingBox();
   expect(Math.min(box!.width, box!.height), `${label}: портрет — ціль 44 px`).toBeGreaterThanOrEqual(44);
-  await expect(face).toHaveAttribute('aria-expanded', 'false');
-  const closedLabel = (await face.getAttribute('aria-label'))!;
+  await expect(face).toHaveAttribute('aria-haspopup', 'dialog');
+  const who = (await face.getAttribute('aria-label'))!;
+  const before = await rows.nth(0).innerText();
+  // ADR-0358 EARS 1, 3: тап по бюсту — вікно профілю з біографією, рядок ростера не міняється
   await tap('#' + ids[0]!);
-  await expect(face, `${label}: тап — біографія відкрита`).toHaveAttribute('aria-expanded', 'true');
-  const bio = rows.nth(0).locator('.s-bio');
-  await expect(bio, `${label}: біографія видна`).toBeVisible();
-  const text = (await bio.textContent())!.trim();
-  expect(text, `${label}: біографія не порожня`).not.toBe('');
-  expect(closedLabel, `${label}: схована біографія — в aria-label портрета`).toContain(text);
-  await expect(page.locator('#roster .s-bio'), `${label}: лише в одного бійця`).toHaveCount(1);
-  await noSideScroll(page, '#roster', `${label}, ростер з біографією`);
-  await tap('#' + ids[1]!);
-  await expect(page.locator('#roster .s-bio'), `${label}: біографії незалежні`).toHaveCount(2);
-  await tap('#' + ids[0]!);
-  await expect(face, `${label}: другий тап — сховано`).toHaveAttribute('aria-expanded', 'false');
-  await expect(rows.nth(0).locator('.s-bio')).toHaveCount(0);
-  await expect(page.locator('#roster .s-bio'), `${label}: біографія другого лишається`).toHaveCount(1);
+  const profile = page.locator('#profile-dialog');
+  await expect(page.locator('#profile-title'), `${label}: профіль саме цього бійця`).toHaveText(who);
+  const bio = (await profile.locator('.pf-bio').innerText()).trim();
+  expect(bio, `${label}: біографія не порожня`).not.toBe('');
+  const scroll = await profile.evaluate((e) => [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]);
+  expect(scroll, `${label}: профіль без прокрутки`).toEqual([0, 0]);
+  await tap('#btn-profile-close');
+  await expect(profile).toBeHidden();
+  await expect(rows.nth(0)).not.toContainText(bio);
+  expect(await rows.nth(0).innerText(), `${label}: рядок той самий`).toBe(before);
 }
 
 // Порядок клітинок аркуша assets/career-icons.png

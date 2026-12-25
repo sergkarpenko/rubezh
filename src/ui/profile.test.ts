@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+// ADR-0358 (EARS 1, 13): профіль бійця — вміст і контролер вікна.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { newCareer } from '../core/career';
+import { fighterLook } from '../core/render-core';
+import { createParty, type Party } from '../core/save';
+import { hospitalTicks } from '../core/squad';
+import { setLang } from './i18n';
+import { bigPortraitUrl } from './portrait';
+import { createProfile, profileHtml } from './profile';
+
+let party: Party;
+let box: HTMLElement;
+const $ = (sel: string): HTMLElement => box.querySelector<HTMLElement>(sel)!;
+const all = (sel: string): HTMLElement[] => [...box.querySelectorAll<HTMLElement>(sel)];
+const show = (id: string): void => {
+  box.innerHTML = profileHtml(
+    party,
+    party.roster.soldiers.find((s) => s.id === id)!
+  );
+};
+
+beforeEach(() => {
+  document.body.innerHTML = '<button id="face"></button><section class="hidden" id="profile-dialog"></section>';
+  box = document.getElementById('profile-dialog')!;
+  party = createParty(42);
+});
+afterEach(() => setLang('uk'));
+
+describe('profileHtml', () => {
+  it("рекрут: портрет, ім'я й позивний, звання, HP, вбивства, місії, порожній шлях, біографія, «Гарт»", () => {
+    const s = party.roster.soldiers[0]!;
+    party.roster.careers[s.id]!.missions = 4;
+    s.kills = 7;
+    s.hp = 3;
+    show(s.id);
+    const c = party.roster.careers[s.id]!;
+    expect($('.bp > img').getAttribute('src')).toBe(bigPortraitUrl(s.id));
+    expect($('#profile-title').textContent).toBe(s.name + ' «' + c.callsign + '»');
+    expect($('.pf-rank').textContent).toContain('Рекрут');
+    expect([$('.pf-hp').textContent, $('.pf-hp').getAttribute('aria-label')]).toEqual(['3/' + s.maxHp, 'HP 3/' + s.maxHp]);
+    expect($('.pf-hp > i').style.width).toBe(Math.round(300 / s.maxHp) + '%');
+    expect($('.pf-card').style.getPropertyValue('--fc')).toBe(fighterLook(s.id).color);
+    expect($('.pf-hp').classList.contains('low')).toBe(true);
+    expect($('.pf-kills').textContent).toBe('⚔ 7');
+    expect($('.pf-kills').title).toBe(''); // ADR-0358 п. 11: «⚔» — без підказки, як у ростері
+    const missions = $('.pf-missions');
+    expect([missions.textContent, missions.title, missions.getAttribute('aria-label')]).toEqual(['✈ 4', 'Місії', 'Місії 4']);
+    expect(all('.pf-step').map((e) => e.getAttribute('aria-label'))).toEqual(['Боєць', 'Сержант', 'Ветеран']);
+    expect(all('.pf-step.on, .pf-step [data-career]')).toEqual([]);
+    expect($('.pf-bio').textContent).toBe(c.bio);
+    expect($('.pf-heal')).toBeNull();
+    expect(all('.pf-gear > *').map((e) => e.dataset.weapon ?? e.dataset.item)).toEqual(['rifle']);
+  });
+
+  it('шлях звань: обране — малюнком і назвою, звання без вибору — порожня клітинка', () => {
+    const s = party.roster.soldiers[0]!;
+    party.roster.careers[s.id] = { ...newCareer(0), xp: 9, role: 'sniper', branches: { sergeant: 'hunter' } };
+    show(s.id);
+    expect(all('.pf-step.on')).toHaveLength(3);
+    expect(all('.pf-step [data-career]').map((e) => e.dataset.career)).toEqual(['sniper', 'hunter']);
+    expect(all('.pf-step').map((e) => e.title)).toEqual(['Боєць · ◎ снайпер', 'Сержант · Мисливець', 'Ветеран']);
+    expect($('.pf-role').textContent).toBe('◎ снайпер');
+    expect($('.s-xp .xp-num').textContent).toBe('9');
+  });
+
+  it('поранений — «✚ N т» з лікарні', () => {
+    const s = party.roster.soldiers[1]!;
+    party.roster.hospital[s.id] = 5;
+    show(s.id);
+    expect(hospitalTicks(party.roster, s.id)).toBe(5);
+    expect($('.pf-heal').textContent).toMatch(/^✚ 5 /);
+    expect($('.pf-heal').title).toMatch(/^лікарня: 5 /);
+  });
+
+  it('зброя й усе видане: модуль, спорядження, виріб зі здобичі, вариво — кожне з назвою', () => {
+    const s = party.roster.soldiers[0]!;
+    const ids = (): (string | undefined)[] => all('.pf-gear > *').map((e) => e.dataset.weapon ?? e.dataset.item);
+    party.workshop.equipped[s.id] = { armor: true, optics: true, medkit: true, grenade: false };
+    show(s.id);
+    expect(ids()).toEqual(['rifle', 'armor', 'optics', 'medkit']);
+    expect($('.pf-gear').classList.contains('many')).toBe(false);
+    party.workshop.equipped[s.id] = {
+      weapon: 'sniper',
+      mod: 'scope',
+      loot: 'cloak',
+      armor: true,
+      optics: true,
+      medkit: true,
+      grenade: true,
+      charge: true,
+      jammer: true,
+      stim: true,
+      shield: true,
+      smoke: true,
+    };
+    show(s.id);
+    expect(ids()).toEqual('sniper scope armor optics medkit grenade breach-charge jammer cloak stim shield smoke'.split(' '));
+    expect(all('.pf-gear > *').every((e) => e.title !== '' && e.getAttribute('aria-label') === e.title)).toBe(true);
+    expect($('.pf-gear').classList.contains('many')).toBe(true);
+  });
+
+  it('значки дрібніші лише від сьомої речі', () => {
+    const s = party.roster.soldiers[0]!;
+    const many = (): boolean => $('.pf-gear').classList.contains('many');
+    const six = { armor: true, optics: true, medkit: true, grenade: true, charge: true, jammer: true };
+    party.workshop.equipped[s.id] = six;
+    show(s.id);
+    expect([many(), all('.pf-gear > *').length]).toEqual([false, 7]);
+    party.workshop.equipped[s.id] = { ...six, smoke: true };
+    show(s.id);
+    expect([many(), all('.pf-gear > *').length]).toEqual([true, 8]);
+  });
+
+  it.each([
+    ['en', 'Missions'],
+    ['de', 'Einsätze'],
+  ] as const)('підказка «✈» мовою %s — %s', (lang, text) => {
+    setLang(lang);
+    show(party.roster.soldiers[0]!.id);
+    expect($('.pf-missions').title).toBe(text);
+  });
+});
+
+describe('createProfile', () => {
+  it('відкриває картку бійця з фокусом на імені; «✕» і тап повз закривають, фокус — на бюст; тап по картці — ні', () => {
+    const p = createProfile({ box, getParty: () => party });
+    const hidden = (): boolean => box.classList.contains('hidden');
+    const s = party.roster.soldiers[2]!;
+    for (const how of ['#btn-profile-close', null]) {
+      p.open(s.id, 'face');
+      expect(hidden()).toBe(false);
+      expect($('#profile-title').textContent).toContain(s.name);
+      expect(document.activeElement).toBe($('#profile-title'));
+      $('.pf-bio').click();
+      expect(hidden()).toBe(false);
+      (how === null ? box : $(how)).click();
+      expect([hidden(), box.innerHTML, document.activeElement!.id]).toEqual([true, '', 'face']);
+    }
+  });
+
+  it('портрет не завантажився — у вікні малий бюст; невідомий id — вікна немає', () => {
+    const p = createProfile({ box, getParty: () => party });
+    p.open('s999', 'face');
+    expect(box.classList.contains('hidden')).toBe(true);
+    p.open(party.roster.soldiers[0]!.id, 'face');
+    $('.bp > img').dispatchEvent(new Event('error'));
+    expect($('.bp > .pt')).not.toBeNull();
+    $('#btn-profile-close').click();
+    expect(box.classList.contains('hidden')).toBe(true);
+  });
+});

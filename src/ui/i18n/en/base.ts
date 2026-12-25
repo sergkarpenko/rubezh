@@ -99,6 +99,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'roster.head': 'Operatives: {n} ({ready} fit)',
   'roster.armor': 'armor {n}',
   'roster.hospital': 'hospital: {ticks}',
+  'profile.missions': 'Missions',
   'equip.otherArmorLabel': '{name} — the operative already wears armor, remove it first',
   'equip.noStockLabel': '{name} — out of stock, order it at the Forge',
   'equip.remove': 'Remove “{name}” — back to storage',

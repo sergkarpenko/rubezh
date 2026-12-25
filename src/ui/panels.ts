@@ -44,7 +44,7 @@ export { fighterReady, nearestReady } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
 import { radarRange } from '../core/research';
 import { allowancePct, ngTier } from '../core/campaign';
-import type { Unit, Vec2 } from '../core/combat';
+import type { Vec2 } from '../core/combat';
 // П11.6 (ADR-0058): екіпірування в картці солдата ростеру — броня/оптика
 // (постійні), гель/граната (витратні); дії — лише на геосцені.
 import {
@@ -84,12 +84,11 @@ import { geoFlyer, lastFlightHeading, pendingFlyHeadings, pendingFlyStarts, type
 import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
-import { esc } from './enemy-menu';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
-import { rankOf, type SoldierCareer } from '../core/career';
-import { bioText, callsignText, clockText, itemText, rankText, soldierNameText } from './core-names';
-import { careerPathHtml, chevronHtml, roleLabel } from './roles';
+import { rankOf } from '../core/career';
+import { callsignText, clockText, itemText, rankText, soldierNameText } from './core-names';
+import { careerPathHtml, chevronHtml, faceButtonHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
@@ -207,6 +206,7 @@ export interface PanelsDeps {
   airFieldOpen?(): boolean; // п62.2: поле перехоплення відкрите (і з результатом бою) — час стоїть
   journal(text: string, cls?: string, cat?: LogCat): void;
   renderAll(): void;
+  openProfile(id: string, opener: string): void; // ADR-0358: профіль бійця; opener — id кнопки, куди вернути фокус
   launchMission(probeId: string): void;
   launchGate(): void; // п18.4 (ADR-0156): фінал «Брама Розриву»
   launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
@@ -920,17 +920,6 @@ export function createPanels(deps: PanelsDeps): Panels {
     return n;
   };
   let rosterKey: string | null = null;
-  // п71.2 (Т.675, ADR-0335 п. 5): бійці з відкритою біографією — лише вигляд; за об'єктом бійця, тож нова партія чи
-  // завантажений сейв починають зі схованих
-  const bioOpen = new WeakSet<object>();
-
-  // п71.2 (ADR-0335 п. 5): портрет — кнопка біографії; схований текст — в aria-label і title
-  function bioToggleHtml(s: Unit, career: SoldierCareer, face: string, open: boolean): string {
-    const bio = esc(bioText(career.bio));
-    const who = esc(soldierNameText(s.name) + ' ' + t('shell.quoted', { s: callsignText(career.callsign) }));
-    return `<button type="button" class="s-face" id="btn-bio-${s.id}" aria-expanded="${open}" aria-label="${who}. ${bio}" title="${bio}">${face}</button>`;
-  }
-
   interface EquipTileView {
     itemId: (typeof EQUIP_ITEMS)[number][0];
     on: boolean;
@@ -969,21 +958,19 @@ export function createPanels(deps: PanelsDeps): Panels {
       // п21.4 (ADR-0178): клас рядка з бюстом — відступ під бюст 40 px без `:has()` (аудит PR #541)
       const className = portraitCell(s.id) !== null ? 'soldier with-pt' : 'soldier';
       // п16.4 (ADR-0147 п. 6, EARS 8; рішення власника «А. Три рядки»): ім'я «позивний», шеврон, звання,
-      // роль, HP, вбивства; під ними — біографія і досвід до наступного звання
+      // роль, HP, вбивства; під ними — досвід до наступного звання
       const career = careerOf(party.roster, s.id);
       const rank = career ? rankOf(career.xp) : 0;
       const role = career ? roleLabel(career) : '';
       const face = portraitHtml(s.id, ROSTER_AVATAR); // п21.4 (ADR-0178): мальований бюст у кільці кольору бійця; шолом — запасний
-      const open = bioOpen.has(s);
       const html =
-        (career ? bioToggleHtml(s, career, face, open) : face) +
+        faceButtonHtml('btn-profile-' + s.id, 's-face', s.name, career, face) + // ADR-0358: тап — профіль бійця
         '<span class="s-name">' +
         soldierNameText(s.name) +
         (career ? ' <span class="s-call">' + t('shell.quoted', { s: callsignText(career.callsign) }) + '</span>' : '') +
         '</span>' +
         (career ? chevronHtml(rank) + '<span class="s-rank">' + rankText(rank) + '</span>' : '') +
         (role !== '' ? '<span class="s-role' + (career?.role === null ? ' s-norole' : '') + '">' + role + '</span>' : '') +
-        (career && open ? '<div class="meta s-bio">' + bioText(career.bio) + '</div>' : '') +
         (career ? '<div class="s-stats">' : '') +
         '<span style="color:' +
         hpColor(s.hp, s.maxHp) +
@@ -1070,13 +1057,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       const row = document.createElement('div');
       row.className = className;
       row.innerHTML = html;
-      const face = row.querySelector<HTMLButtonElement>('.s-face');
-      if (face)
-        face.onclick = () => {
-          if (!bioOpen.delete(s)) bioOpen.add(s);
-          renderRoster();
-          document.getElementById(face.id)?.focus({ preventScroll: true }); // рядки перебудовано — фокус на той самий портрет
-        };
+      row.querySelector<HTMLButtonElement>('.s-face')!.onclick = () => deps.openProfile(s.id, 'btn-profile-' + s.id);
       box.appendChild(row);
       const eqRow = document.createElement('div');
       eqRow.className = 'meta eq-row';

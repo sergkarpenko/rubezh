@@ -99,6 +99,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'roster.head': 'Agenten: {n} ({ready} einsatzfähig)',
   'roster.armor': 'Panzerung {n}',
   'roster.hospital': 'Lazarett: {ticks}',
+  'profile.missions': 'Einsätze',
   'equip.otherArmorLabel': '{name} — der Agent trägt schon eine Panzerung, zuerst abnehmen',
   'equip.noStockLabel': '{name} — nicht im Lager, in der Schmiede bestellen',
   'equip.remove': '„{name}“ abnehmen — zurück ins Lager',

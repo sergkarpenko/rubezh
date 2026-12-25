@@ -2285,10 +2285,12 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   const first = page.locator('#roster .soldier').first();
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
-  // п71.2 (ADR-0335 п. 5): біографія — тапом по портрету
+  // ADR-0358: біографія — у профілі бійця, тапом по портрету
   await expect(first).not.toContainText('Роки в диспетчерській метро');
   await first.locator('.s-face').click();
-  await expect(first).toContainText('Роки в диспетчерській метро');
+  await expect(page.locator('#profile-dialog .pf-bio')).toContainText('Роки в диспетчерській метро');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#profile-dialog')).toBeHidden();
   // п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка і «досвід/поріг», рядок дослівно — aria-label
   await expect(first.locator('.s-xp')).toHaveAttribute('aria-label', 'досвід 2 · до «Сержант» 3');
   await expect(first.locator('.chev i')).toHaveCount(2);
@@ -2308,6 +2310,12 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   const mission = page.locator('#ops button.mission').first();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
+  // ADR-0358 EARS 1: профіль — над вікном спорядження (клік Playwright не пройде крізь вікно, що накриває кнопку)
+  await page.locator('.lo-card.on .lo-face').click();
+  await expect(page.locator('#profile-title')).toHaveText('Іван «Крук»');
+  await expect(page.locator('#profile-dialog')).toHaveCSS('position', 'fixed');
+  await page.locator('#btn-profile-close').click();
+  await expect(page.locator('#profile-dialog')).toBeHidden();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
   await expect(page.locator('#battle-panel')).toBeVisible();
   const card = page.locator('#bsquad .sq-card').first();

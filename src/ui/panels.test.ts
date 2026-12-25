@@ -86,6 +86,7 @@ function makeFixture(over: Partial<PanelsDeps> = {}): Fixture {
     isGameOver: () => false,
     journal: vi.fn(),
     renderAll: vi.fn(),
+    openProfile: vi.fn(),
     launchMission: vi.fn(),
     launchGate: vi.fn(),
     launchSeal: vi.fn(),
@@ -923,27 +924,19 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     expect(pts[0]!.querySelector('i')!.style.backgroundImage).toContain('portraits');
   });
 
-  // п71.2 (Т.675, ADR-0335 п. 5, EARS 3)
-  it('біографія: схована (текст — в aria-label і title портрета), тап по портрету показує й ховає лише цього бійця', () => {
+  it("бюст — кнопка профілю: ім'я й позивний в aria-label, тап просить профіль цього бійця; біографії в рядку немає (ADR-0358 EARS 1, 3)", () => {
     const f = makeFixture();
     f.panels.renderRoster();
-    const [a, b] = f.party.roster.soldiers;
-    const face = (id: string): HTMLButtonElement => document.getElementById('btn-bio-' + id) as HTMLButtonElement;
-    const bios = (): (string | null)[] => [...document.querySelectorAll('#roster .s-bio')].map((e) => e.textContent);
-    const bio = f.party.roster.careers[a!.id]!.bio;
-    expect(bios()).toEqual([]);
-    expect(face(a!.id).getAttribute('aria-expanded')).toBe('false');
-    expect(face(a!.id).getAttribute('aria-label')).toContain(bio);
-    expect(face(a!.id).title).toBe(bio);
-    face(a!.id).click();
-    expect(bios()).toEqual([bio]);
-    expect(face(a!.id).getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(face(a!.id)); // рядки перебудовано — фокус на тому самому портреті
-    expect(face(b!.id).getAttribute('aria-expanded')).toBe('false');
-    f.panels.renderRoster(); // перемальовка тіком відкритої не ховає
-    expect(bios()).toEqual([bio]);
-    face(a!.id).click();
-    expect(bios()).toEqual([]);
+    const s = f.party.roster.soldiers[1]!;
+    const career = f.party.roster.careers[s.id]!;
+    const face = document.getElementById('btn-profile-' + s.id) as HTMLButtonElement;
+    expect(face.getAttribute('aria-label')).toBe(s.name + ' «' + career.callsign + '»');
+    expect(face.getAttribute('aria-haspopup')).toBe('dialog');
+    const before = document.getElementById('roster')!.innerHTML;
+    face.click();
+    expect(f.deps.openProfile).toHaveBeenCalledExactlyOnceWith(s.id, face.id);
+    expect(document.getElementById('roster')!.innerHTML).toBe(before);
+    expect(before).not.toContain(career.bio);
   });
 
   it('п20.5 (ADR-0169; рішення власника «Б. + ростер «Загін»»): у третьому рядку — іконка зброї бійця', () => {

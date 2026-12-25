@@ -38,6 +38,7 @@ import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml, itemTileLabel } from './item-toggle';
 import { portraitHtml } from './portrait';
+import { faceButtonHtml } from './roles';
 import figureUrl from '../../assets/operative-figure.webp';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -200,17 +201,14 @@ export const LOADOUT_TILE_PX = 36;
 
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): витратники казана — лише у вікні перед вильотом
 // (картка ростера їх не показує — висота картки без змін). Еліксир уже містить стимулятор і щит.
-const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
+export const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
   ['stim', 'stim'],
   ['shield', 'shield'],
   ['elixir', 'elixir'],
+  ['smoke', 'smoke'],
 ];
-// Пояс фігури (ADR-0356): броня й око — зони; «Димова шашка» казана — поруч зі стимулятором
-const BELT_ITEMS = [
-  ...EQUIP_ITEMS.filter(([, slot]) => slot !== 'armor' && slot !== 'light' && slot !== 'optics'),
-  ...BREW_EQUIP,
-  ['smoke', 'smoke'] as [SoldierItemId, ItemSlot],
-];
+// Пояс фігури (ADR-0356): броня й око — зони
+const BELT_ITEMS = [...EQUIP_ITEMS.filter(([, slot]) => slot !== 'armor' && slot !== 'light' && slot !== 'optics'), ...BREW_EQUIP];
 
 // Видати зараз не можна: еліксир разом зі стимулятором чи щитом (equipItem ядра — той самий throw).
 function clashes(eq: SoldierEquipment | undefined, slot: keyof SoldierEquipment): boolean {
@@ -446,6 +444,7 @@ const PICK_WEAPON_W = 40;
 function issuedCount(party: Party, id: string): number {
   return Object.values(equipmentOf(party.workshop, id) ?? {}).filter((v) => v !== undefined && v !== false).length;
 }
+const faceId = (id: string): string => 'btn-lo-face-' + id;
 export const pickId = (id: string): string => 'btn-lo-pick-' + id;
 
 function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | undefined): string {
@@ -526,7 +525,7 @@ function cardHtml(party: Party, s: Unit, on: boolean, touched: Touched | undefin
     s.id +
     // п52.3 (Т.497, ADR-0293 п. 4): бюст, ім'я з позивним, смужка HP; «HP» і «Предмети:» — для читача екрана
     '"><div class="lo-head">' +
-    portraitHtml(s.id, LOADOUT_BUST, 'lo' + s.id + '-') +
+    faceButtonHtml(faceId(s.id), 'lo-face', s.name, career, portraitHtml(s.id, LOADOUT_BUST, 'lo' + s.id + '-')) +
     '<span class="lo-name"><b>' +
     esc(soldierNameText(s.name)) +
     '</b>' +
@@ -626,6 +625,7 @@ export interface LoadoutDeps {
   getParty(): Party;
   journal(text: string, cls: string): void;
   renderAll(): void; // панелі (склад, ростер) після видачі
+  openProfile(id: string, opener: string): void; // ADR-0358: бюст у шапці картки — профіль бійця
   closed(): void; // вікно закрито без бою — фокус назад
 }
 
@@ -795,6 +795,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   // Кнопки картки перед гравцем: зони, плитки вибору й пояс
   function wireCard(party: Party, s: Unit): void {
     const eq = equipmentOf(party.workshop, s.id);
+    onTap(faceId(s.id), () => deps.openProfile(s.id, faceId(s.id)));
     for (const zone of PICK_ZONES) onTap(zoneId(zone, s.id), () => toggleZone(zone));
     for (const p of weaponPicks(party, s))
       onTap(weaponPickId(s, p), () => {

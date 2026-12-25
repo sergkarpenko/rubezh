@@ -79,6 +79,7 @@ const DIALOGS = [
   'settings-dialog',
   'new-game-dialog',
   'game-menu',
+  'profile-dialog', // ADR-0358: над вікном спорядження, тож перед ним
   'loadout-dialog',
   'save-dialog',
   'role-dialog', // п36.2 (Т.368)

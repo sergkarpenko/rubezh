@@ -100,6 +100,7 @@ export const BASE_UK = {
   'roster.head': '{n} оперативників ({ready} боєготових)',
   'roster.armor': 'броня {n}',
   'roster.hospital': 'лікарня: {ticks}',
+  'profile.missions': 'Місії',
   'equip.otherArmorLabel': '{name} — оперативник уже в броні, спершу зніміть її',
   'equip.noStockLabel': '{name} — немає на складі, замовте в «Кузні»',
   'equip.remove': 'Зняти «{name}» — назад на склад',
