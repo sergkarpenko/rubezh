@@ -1,0 +1,375 @@
+{
+  "version": 9,
+  "seed": 42,
+  "savedAt": "",
+  "state": {
+    "geo": {
+      "rngState": 42,
+      "minute": 0,
+      "base": { "x": 8, "y": 4 },
+      "ufos": [],
+      "log": [],
+      "spawnChance": 0.03,
+      "maxUfos": 3,
+      "nextId": 1
+    },
+    "roster": {
+      "soldiers": [
+        {
+          "name": "Іван",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 8,
+          "maxAp": 8,
+          "firingAccuracy": 0.65,
+          "weapon": {
+            "name": "Гвинтівка «Голка»",
+            "damage": [4, 7],
+            "range": 18,
+            "modes": {
+              "auto": { "apCost": 6, "accuracyMod": 1.3, "shots": 1 },
+              "snap": { "apCost": 6, "accuracyMod": 1.3, "shots": 1 },
+              "aimed": { "apCost": 6, "accuracyMod": 1.3, "shots": 1 }
+            },
+            "only": ["aimed"],
+            "mod": "scope",
+            "accBonus": 0.1
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s1",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 },
+          "armor": 1
+        },
+        {
+          "name": "Олена",
+          "hp": 11,
+          "maxHp": 11,
+          "ap": 12,
+          "maxAp": 12,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "Дробовик «Шквал»",
+            "damage": [4, 8],
+            "range": 6,
+            "modes": {
+              "auto": { "apCost": 3, "accuracyMod": 1, "shots": 1 },
+              "snap": { "apCost": 3, "accuracyMod": 1, "shots": 1 },
+              "aimed": { "apCost": 3, "accuracyMod": 1, "shots": 1 }
+            },
+            "only": ["snap"]
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s2",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Тарас",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "Кулемет «Град»",
+            "damage": [3, 5],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 5, "accuracyMod": 0.6, "shots": 5 },
+              "snap": { "apCost": 5, "accuracyMod": 0.6, "shots": 5 },
+              "aimed": { "apCost": 5, "accuracyMod": 0.6, "shots": 5 }
+            },
+            "only": ["auto"],
+            "mod": "mag"
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s3",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Марія",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s4",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Богдан",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s5",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        },
+        {
+          "name": "Софія",
+          "hp": 10,
+          "maxHp": 10,
+          "ap": 10,
+          "maxAp": 10,
+          "firingAccuracy": 0.6,
+          "weapon": {
+            "name": "АР-14 «Гарт»",
+            "damage": [3, 6],
+            "range": 12,
+            "modes": {
+              "auto": { "apCost": 4, "accuracyMod": 0.5, "shots": 3 },
+              "snap": { "apCost": 3, "accuracyMod": 0.8, "shots": 1 },
+              "aimed": { "apCost": 5, "accuracyMod": 1.15, "shots": 1 }
+            }
+          },
+          "alive": true,
+          "kills": 0,
+          "overwatch": false,
+          "id": "s6",
+          "side": "player",
+          "pos": { "x": 0, "y": 0 }
+        }
+      ],
+      "hired": 6,
+      "hospital": {},
+      "careers": {
+        "s1": {
+          "callsign": "Крук",
+          "bio": "Роки в диспетчерській метро — знає тунелі напам'ять.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s2": {
+          "callsign": "Шрам",
+          "bio": "Майстерня дронів на Подолі, поки не прийшли зонди.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s3": {
+          "callsign": "Іскра",
+          "bio": "Перший рій пережито в підвалі лікарні.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s4": {
+          "callsign": "Тінь",
+          "bio": "Студентські роки — кібербезпека, тепер — фазові різаки.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s5": {
+          "callsign": "Сокіл",
+          "bio": "З ночі першої посадки не пропускає жодного сигналу.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        },
+        "s6": {
+          "callsign": "Байт",
+          "bio": "Мисливство в Карпатах навчило чекати й не промахуватись.",
+          "xp": 0,
+          "missions": 0,
+          "killsCounted": 0,
+          "role": null
+        }
+      }
+    },
+    "econ": { "money": 5000, "lastAllowanceDay": 0, "log": [] },
+    "intercept": {
+      "rngState": 42,
+      "fighters": [
+        {
+          "id": 1,
+          "region": "north",
+          "hp": 4,
+          "pos": { "x": 0, "y": 0 },
+          "status": "на базі",
+          "targetId": null,
+          "pilot": { "callsign": "Вектор", "downed": 0 }
+        }
+      ],
+      "ufoHp": {},
+      "activeUfoId": null,
+      "round": 0,
+      "log": []
+    },
+    "campaign": {
+      "status": "триває",
+      "preset": "норма",
+      "score": null,
+      "victoryDay": null,
+      "defeatDay": null,
+      "threat": 0,
+      "threatCursor": 0,
+      "regions": {
+        "west": { "trust": 100, "out": false },
+        "north": { "trust": 100, "out": false },
+        "east": { "trust": 100, "out": false },
+        "south": { "trust": 100, "out": false }
+      },
+      "trustCursor": 0,
+      "incidents": { "list": [], "nextId": 1, "day": 1 }
+    },
+    "hints": { "intercept": false, "mission": false, "repair": false, "evac": false },
+    "research": {
+      "scientists": [],
+      "hired": 0,
+      "slots": 2,
+      "active": [],
+      "completed": [],
+      "pool": 0,
+      "lastSalaryDay": 0,
+      "log": [],
+      "trophies": { "demon": 0, "hound": 0, "golem": 0, "eye": 0 }
+    },
+    "workshop": {
+      "queue": [],
+      "store": {
+        "medkit": 1,
+        "grenade": 2,
+        "optics": 2,
+        "armor": 2,
+        "gun-module": 3,
+        "armor-plates": 3,
+        "sensor-mast": 3,
+        "afterburner": 3,
+        "breach-charge": 2,
+        "shotgun": 2,
+        "sniper": 2,
+        "mg": 2,
+        "launcher": 3,
+        "jet": 3,
+        "scope": 2,
+        "mag": 2,
+        "long-barrel": 3,
+        "stim": 2,
+        "shield": 2,
+        "elixir": 2,
+        "light-armor": 2,
+        "jammer": 2,
+        "smoke": 2,
+        "venom": 3,
+        "fuse": 3,
+        "web": 2,
+        "cloak": 2,
+        "rune": 2,
+        "blink": 3
+      },
+      "equipped": {
+        "s1": {
+          "armor": true,
+          "optics": true,
+          "medkit": true,
+          "grenade": true,
+          "weapon": "sniper",
+          "mod": "scope",
+          "charge": true,
+          "stim": true,
+          "shield": true,
+          "smoke": true,
+          "jammer": true,
+          "loot": "cloak"
+        },
+        "s2": {
+          "armor": false,
+          "optics": false,
+          "medkit": true,
+          "grenade": false,
+          "weapon": "shotgun",
+          "light": true,
+          "elixir": true,
+          "loot": "rune"
+        },
+        "s3": { "armor": false, "optics": false, "medkit": false, "grenade": false, "weapon": "mg", "mod": "mag", "loot": "web" }
+      },
+      "log": [
+        { "type": "mod_fit", "weapon": "sniper", "id": "scope" },
+        { "type": "mod_fit", "weapon": "mg", "id": "mag" },
+        { "type": "equip", "soldierId": "s1", "id": "sniper", "mod": "scope" },
+        { "type": "equip", "soldierId": "s1", "id": "armor" },
+        { "type": "equip", "soldierId": "s1", "id": "optics" },
+        { "type": "equip", "soldierId": "s1", "id": "medkit" },
+        { "type": "equip", "soldierId": "s1", "id": "grenade" },
+        { "type": "equip", "soldierId": "s1", "id": "breach-charge" },
+        { "type": "equip", "soldierId": "s1", "id": "stim" },
+        { "type": "equip", "soldierId": "s1", "id": "shield" },
+        { "type": "equip", "soldierId": "s1", "id": "smoke" },
+        { "type": "equip", "soldierId": "s1", "id": "jammer" },
+        { "type": "equip", "soldierId": "s1", "id": "cloak" },
+        { "type": "equip", "soldierId": "s2", "id": "shotgun" },
+        { "type": "equip", "soldierId": "s2", "id": "light-armor" },
+        { "type": "equip", "soldierId": "s2", "id": "elixir" },
+        { "type": "equip", "soldierId": "s2", "id": "medkit" },
+        { "type": "equip", "soldierId": "s2", "id": "rune" },
+        { "type": "equip", "soldierId": "s3", "id": "mg", "mod": "mag" },
+        { "type": "equip", "soldierId": "s3", "id": "web" }
+      ],
+      "brew": []
+    },
+    "base": {
+      "places": [
+        { "kind": "lab", "level": 1 },
+        { "kind": "forge", "level": 1 },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "build": null,
+      "recruited": 0
+    },
+    "story": { "seen": ["start"], "queue": [{ "card": "start" }], "cursor": 0 }
+  }
+}
