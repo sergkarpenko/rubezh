@@ -1,4 +1,4 @@
-{"bytes": 62524, "psnr": 34.56, "oldHeadH": 58.5, "cells": [
+{"bytes": 70344, "sha256": "98664b7ef95d156739262f02e1523ee6cb37ce3ab0c2b5da5175db176744a0ef", "psnr": 36.3, "oldHeadH": 58.5, "cells": [
   {"candidate": "Ч1", "cell": [0, 0], "sheet": "m1", "bust": 1, "split": [0, 332], "headTop": 182, "bustH": 408, "centerX": 172, "side": 346, "emptyBottom": 0, "headH": 223, "greenMax": 0},
   {"candidate": "Ч2", "cell": [1, 0], "sheet": "m1", "bust": 2, "split": [332, 661], "headTop": 186, "bustH": 404, "centerX": 170, "side": 346, "emptyBottom": 0, "headH": 221, "greenMax": 0},
   {"candidate": "Ч3", "cell": [2, 0], "sheet": "m1", "bust": 3, "split": [661, 990], "headTop": 171, "bustH": 419, "centerX": 178, "side": 346, "emptyBottom": 0, "headH": 201, "greenMax": 0},

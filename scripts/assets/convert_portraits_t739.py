@@ -6,17 +6,24 @@
   клітинки-зразки (p77-1/cells/) — m01..m12.png і f01..f12.png, які бачив власник: клітинки до стиснення мають збігтися піксель у піксель.
 Результат:
   assets/portraits-ops.webp — 1152 × 192, клітинки 96 × 96: ряд 0 — Ч1–Ч12, ряд 1 — Ж1–Ж12 (порядок — MEN і WOMEN);
-                              клітинка непрозора — бюст на тлі аватара #0F1A2E (коло дає CSS); WebP якості 90;
-  scripts/assets/portraits-t739-report.json — межі поділу, кадр, зелений відблиск кожного бюста, вага аркуша й PSNR.
+                              клітинка непрозора — бюст на тлі аватара #0F1A2E (коло дає CSS); WebP якості 90 з точним
+                              зменшенням кольору (-sharp_yuv): без нього блідли тонкі кольорові лінії на обличчях;
+  scripts/assets/portraits-t739-report.json — межі поділу, кадр, зелений відблиск кожного бюста, вага, SHA-256 і PSNR аркуша.
+Потрібен cwebp (пакет webp, перевірено 1.3.2): Pillow параметра sharp_yuv не має.
 Поділ аркуша, тло й межа відблиску — з convert_portraits_t222.py. Кадр — за висотою голови, а не бюста (Gemini зрізав бюсти на
 різній висоті): медіана голів аркуша дорівнює медіані чинних облич оперативників у assets/portraits.png; сторона не більша
 за найкоротший бюст аркуша з полем над маківкою, щоб під зрізом не лишалось порожньої смуги.
-Помилка (код 1): відблиск понад GREEN_MAX, порожня смуга під зрізом, розбіжність зі зразком, вага понад LIMIT, PSNR нижчий за PSNR_MIN.
+Помилка (код 1): відблиск понад GREEN_MAX, порожня смуга під зрізом, розбіжність зі зразком, вага понад LIMIT, PSNR нижчий за PSNR_MIN;
+тоді ні аркуш, ні звіт не змінюються.
 """
 
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import json
+import subprocess
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image
@@ -90,6 +97,15 @@ def sheet_cells(name, old_head):
     return out
 
 
+def encode(atlas):
+    with tempfile.TemporaryDirectory() as tmp:
+        png, webp = Path(tmp) / 'sheet.png', Path(tmp) / 'sheet.webp'
+        Image.fromarray(atlas, 'RGB').save(png)
+        options = ['-preset', 'icon', '-q', str(QUALITY), '-m', '6', '-sharp_yuv']
+        subprocess.run(['cwebp', '-quiet', *options, str(png), '-o', str(webp)], check=True)
+        return webp.read_bytes()
+
+
 def main():
     old_head = old_head_height()
     sheets = {name: sheet_cells(name, old_head) for name in sorted({s for s, _ in MEN + WOMEN})}
@@ -109,13 +125,14 @@ def main():
                     raise SystemExit(f'{who}: клітинка відрізняється від зразка')
             atlas[row * CELL : (row + 1) * CELL, col * CELL : (col + 1) * CELL] = cell
             cells.append({'candidate': who, 'cell': [col, row], **info})
-    Image.fromarray(atlas, 'RGB').save(OUT, 'WEBP', quality=QUALITY, method=6)
-    size = OUT.stat().st_size
-    back = np.asarray(Image.open(OUT).convert('RGB')).astype(float)
+    data = encode(atlas)
+    size = len(data)
+    back = np.asarray(Image.open(BytesIO(data)).convert('RGB')).astype(float)
     psnr = round(float(10 * np.log10(255**2 / ((back - atlas) ** 2).mean())), 2)
     if size > LIMIT or psnr < PSNR_MIN:
         raise SystemExit(f'{OUT.name}: {size} байтів (межа {LIMIT}), PSNR {psnr} дБ (не менше {PSNR_MIN})')
-    head = json.dumps({'bytes': size, 'psnr': psnr, 'oldHeadH': old_head})
+    OUT.write_bytes(data)
+    head = json.dumps({'bytes': size, 'sha256': sha256(data).hexdigest(), 'psnr': psnr, 'oldHeadH': old_head})
     rows = ',\n'.join('  ' + json.dumps(c, ensure_ascii=False) for c in cells)  # бюст — рядок: звіт рахує pr-size
     REPORT.write_text(head[:-1] + ', "cells": [\n' + rows + '\n]}\n')
     print(OUT.name, atlas.shape[1], '×', atlas.shape[0], size, 'байтів, PSNR', psnr, 'дБ;', 'зразки збігаються' if SAMPLES else 'зі зразками не звірено')

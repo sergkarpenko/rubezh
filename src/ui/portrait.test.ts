@@ -47,6 +47,7 @@ describe('portraitCell', () => {
 
   it('п77.3: клітинки нового аркуша — у порядку кандидатів конвертера (звіт)', () => {
     const report = JSON.parse(opsReportRaw) as { cells: { candidate: string; cell: [number, number] }[] };
+    // чи файл аркуша — той самий, що у звіті, звіряє «вага assets» в e2e/item-pics.scenario.ts
     const byCell = new Map(report.cells.map((c) => ['ops:' + c.cell.join(','), c.candidate]));
     expect(byCell.size).toBe(24);
     for (let i = 1; i <= 12; i++) {

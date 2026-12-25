@@ -9,6 +9,7 @@
 // - вага assets: аркуші предметів, нових облич (п77.3) і сума теки assets не ростуть непомітно;
 // - п77.3 (ADR-0357): нові обличчя оперативників у ростері — аркуш завантажено, кожна клітинка — малюнок.
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { openZone, pickInZone } from './loadout';
 
@@ -468,6 +469,12 @@ test('п44.5: вага assets — аркуші предметів і вся те
   }
   expect(size('operative-figure.webp'), 'ADR-0356: фігура бійця ≤ 40 КБ').toBeLessThanOrEqual(40 * 1024);
   expect(size('portraits-ops.webp'), 'ADR-0357 п. 11: нові обличчя ≤ 72 000 байтів').toBeLessThanOrEqual(72_000);
+  // порядок клітинок юніт-тест звіряє зі звітом конвертера; переставлені у файлі ряди чи обличчя ловить відбиток
+  const report = JSON.parse(readFileSync(new URL('../scripts/assets/portraits-t739-report.json', import.meta.url), 'utf8')) as {
+    sha256: string;
+  };
+  const sheet = readFileSync(new URL('../assets/portraits-ops.webp', import.meta.url));
+  expect(createHash('sha256').update(sheet).digest('hex'), 'portraits-ops.webp — той, що записав конвертер').toBe(report.sha256);
   expect(total, 'уся тека assets ≤ 5 МБ (на п44.5 — 4,4 МБ)').toBeLessThanOrEqual(5 * 1024 * 1024);
   // аркуш — справжній PNG (сигнатура), а не заглушка
   expect(
