@@ -10,7 +10,17 @@ import { expect, test, type Page } from '@playwright/test';
 import operativeReport from '../scripts/assets/operative-t714-report.json' with { type: 'json' };
 import posesReport from '../scripts/assets/poses-t709-report.json' with { type: 'json' };
 import { nearestFoe, UNIT_TORSO_DY, unitFigure, unitFrameOrigin } from '../src/core/render-core';
-import { coverOf, distance, hasLineOfSight, hiddenFrom, throwGrenade, throwSmoke, type Unit, type Vec2 } from '../src/core/combat';
+import {
+  coverOf,
+  distance,
+  hasLineOfSight,
+  hiddenFrom,
+  throwGrenade,
+  throwSmoke,
+  VISION_RANGE,
+  type Unit,
+  type Vec2,
+} from '../src/core/combat';
 import { findPath, pathApCost } from '../src/core/map';
 import { deserializeParty } from '../src/core/save';
 import { scenarioParty, scenarioSave, type ScenarioId } from '../src/core/scenarios';
@@ -264,24 +274,50 @@ function inCover(mirror: CoreMirror, u: Unit, foes: Unit[]): boolean {
   return threats.length > 0 && threats.every((f) => coverOf(st.map, u.pos, f.pos) !== 'none');
 }
 
-// Стійка після анімацій (ADR-0347, ADR-0349 п. 4): юніт стежить за тим, у кого стріляв (доки той видимий і сам не
-// ходив), інакше — за найближчим видимим ворогом; рівно вгорі чи внизу — кадр «наготові» аркуша поз
-function standing(mirror: CoreMirror, covered: Set<string>): { poses: string[]; aims: string[]; low: string[] } {
+// Т.749 (ADR-0361): за ким юніт стежить — у кого стріляв чи хто останнім стріляв у нього (смертельний постріл — ні), доки
+// той видимий і сам не ходив. `upTo` — скільки подій журналу вже враховано: хто зник з очей, забутий назавжди.
+interface Watch {
+  by: Map<string, string>;
+  upTo: number;
+}
+const posAt = (mirror: CoreMirror, id: string, at: number): Vec2 => {
+  for (const m of mirror.state.log.slice(at)) if ((m.type === 'move' || m.type === 'blink') && m.unitId === id) return m.from;
+  return mirror.state.units.find((u) => u.id === id)!.pos;
+};
+function follow(mirror: CoreMirror, watch: Watch, covered: Set<string>): void {
+  const st = mirror.state;
+  for (let i = watch.upTo; i < st.log.length; i++) {
+    const e = st.log[i]!;
+    if (e.type === 'move') watch.by.delete(e.unitId);
+    if (e.type !== 'shot') continue;
+    watch.by.set(e.shooterId, e.targetId);
+    const before = st.log[i - 1];
+    if (before?.type === 'death' && before.unitId === e.targetId) continue; // смертельний
+    // постріл з туману (край туману — ADR-0361 п. 4) — у юніт-тестах; трапився тут — перепідібрати рядок дій
+    const d = distance(posAt(mirror, e.shooterId, i), posAt(mirror, e.targetId, i));
+    expect(d, `${e.shooterId} → ${e.targetId}: стрілець у межах огляду`).toBeLessThanOrEqual(st.map.vision ?? VISION_RANGE);
+    if (watch.by.get(e.targetId) !== e.shooterId) covered.add('turned');
+    watch.by.set(e.targetId, e.shooterId);
+  }
+  watch.upTo = st.log.length;
+}
+
+// Стійка після анімацій (ADR-0347, ADR-0349 п. 4): юніт стежить за своїм ворогом (`follow`), інакше — за найближчим
+// видимим; рівно вгорі чи внизу — кадр «наготові» аркуша поз
+function standing(mirror: CoreMirror, covered: Set<string>, watch: Watch): { poses: string[]; aims: string[]; low: string[] } {
   const st = mirror.state;
   const seen = mirror.seen();
-  const watched = new Map<string, string>();
-  for (const e of st.log) {
-    if (e.type === 'shot') watched.set(e.shooterId, e.targetId);
-    if (e.type === 'move') watched.delete(e.unitId);
-  }
+  follow(mirror, watch, covered);
+  const watched = watch.by;
   const poses: string[] = [];
   const aims: string[] = [];
   const low: string[] = [];
   const live = st.units.filter((u) => u.alive);
   for (const u of live) {
-    if (u.side === 'alien' && !alienSeen(mirror, u, seen)) continue;
     const all = live.filter((f) => f.side !== u.side);
     const foes = u.side === 'alien' ? all : all.filter((f) => alienSeen(mirror, f, seen));
+    if (!foes.some((f) => f.id === watched.get(u.id))) watched.delete(u.id);
+    if (u.side === 'alien' && !alienSeen(mirror, u, seen)) continue;
     const row = rowOf(u);
     const t =
       foes.length === 0
@@ -419,12 +455,13 @@ async function act(page: Page, mirror: CoreMirror, a: Act): Promise<void> {
 // Бій по діях: після кожної — кадри «постріл» і лінії пострілів, далі стійка всіх видимих. Повертає пройдене.
 async function play(page: Page, mirror: CoreMirror, acts: readonly Act[]): Promise<Set<string>> {
   const covered = new Set<string>();
+  const watch: Watch = { by: new Map(), upTo: 0 };
   await expect(page.locator('#battle-panel')).toBeVisible();
   const check = async (label: string): Promise<void> => {
     await still(page);
     await page.keyboard.press('Escape'); // вибір і зведення не повертають бійця за прицілом
     await page.mouse.move(0, 0);
-    const want = standing(mirror, covered);
+    const want = standing(mirror, covered, watch);
     const redraw = (): Promise<Log> =>
       page.evaluate(() => {
         const log = (window as unknown as { poses: Log }).poses;
@@ -522,6 +559,7 @@ test('Т.712: бій — оперативник і демон: стійка й �
     'stand alien demon front',
     'stand player player back',
     'stand player player front',
+    'turned',
   ]);
   expect(errors).toEqual([]);
 });
@@ -550,6 +588,7 @@ test('Т.712: фінал — Аватар стоїть і стріляє спи�
     'stand alien golem back',
     'stand player player back',
     'stand player player front',
+    'turned',
   ]);
   expect(errors).toEqual([]);
 });

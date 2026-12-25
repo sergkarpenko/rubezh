@@ -1732,7 +1732,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const edge = shotFrom.get(u.id);
       // доки трасер летить — туди, звідки він видний: стрілець міг і загинути чи піти далі в тій самій пачці
       if (shot !== null) to = shot.from;
-      else if (edge !== undefined && st.turn <= edge.until) to = edge.at;
+      else if (edge !== undefined && (st.turn < edge.until || (st.turn === edge.until && st.activeSide === 'player'))) to = edge.at;
       else if (foes.length > 0) to = shownAt(shotAt ?? foes[nearestFoe(from, foes.map(shownAt))]);
     }
     if (to !== undefined && to.x !== from.x) facing.set(u.id, to.x > from.x ? 1 : -1);
