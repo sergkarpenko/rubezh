@@ -197,6 +197,7 @@ export const COMBAT_UK = {
   'card.kills': 'Демонів знищено',
   'card.killsOf': '{k} з {n}',
   'card.bonusLabel': 'Премія',
+  'card.best': 'Найкращий у бою',
   // канва бою (render-fx.ts, render-units.ts)
   'cv.miss': 'промах',
   'cv.ward': 'оберіг',

@@ -9,7 +9,7 @@ import { createParty, type Party } from '../core/save';
 import { hospitalTicks, recruitSoldier } from '../core/squad';
 import { setLang } from './i18n';
 import { bigPortraitUrl } from './portrait';
-import { createProfile, profileHtml, recruitHtml } from './profile';
+import { createProfile, memorialHtml, profileHtml, recruitHtml, type Fallen } from './profile';
 
 let party: Party;
 let box: HTMLElement;
@@ -158,7 +158,69 @@ describe('recruitHtml', () => {
   });
 });
 
+// ADR-0358 п. 15 (EARS 9)
+const fallen = (n: number): Fallen => ({ id: 's' + n, name: 'Олена', career: newCareer(n - 1), line: 'Втрата <' + n + '>' });
+
+describe('memorialHtml', () => {
+  it.each([
+    ['uk', 'Далі'],
+    ['en', 'Next'],
+    ['de', 'Weiter'],
+  ] as const)("портрет з «✝», ім'я й позивний, рядок втрати, одна кнопка — мовою %s; звання й кольору бійця немає", (lang, next) => {
+    box.innerHTML = memorialHtml(fallen(10));
+    const name = $('#profile-title').textContent;
+    expect(name).toBe('Олена «' + newCareer(9).callsign + '»');
+    setLang(lang);
+    box.innerHTML = memorialHtml(fallen(10));
+    expect($('.bp > img').getAttribute('src')).toBe(bigPortraitUrl('s10'));
+    expect($('.pf-card').classList.contains('pf-dead')).toBe(true);
+    expect($('.pf-cross').textContent).toBe('✝');
+    expect($('.pf-bio').textContent).toBe('Втрата <10>');
+    expect(all('button').map((b) => b.textContent)).toEqual([next]);
+    expect($('.pf-rank')).toBeNull();
+    expect($('.pf-card').style.getPropertyValue('--fc')).not.toBe(fighterLook('s10').color);
+  });
+});
+
 describe('createProfile', () => {
+  it("картки пам'яті: по черзі, «Далі» і тап повз — наступна; done — раз, після останньої, з закритим вікном", () => {
+    const p = createProfile({ box, getParty: () => party });
+    const seen: string[] = [];
+    let done: unknown[] = [];
+    const see = (): void => void seen.push($('.pf-bio').textContent, document.activeElement!.id);
+    p.mourn([fallen(3), fallen(1), fallen(2)], () => done.push([box.classList.contains('hidden'), p.mourning()]));
+    see();
+    $('.pf-bio').click(); // тап по картці нічого не міняє
+    $('#btn-profile-close').click();
+    see();
+    box.click();
+    see();
+    expect([p.mourning(), done]).toEqual([true, []]);
+    $('#btn-profile-close').click();
+    expect(seen).toEqual(['Втрата <3>', 'profile-title', 'Втрата <1>', 'profile-title', 'Втрата <2>', 'profile-title']);
+    expect(done).toEqual([[true, false]]);
+    p.open(party.roster.soldiers[0]!.id, 'face'); // далі вікно знову звичайне
+    expect(p.mourning()).toBe(false);
+    $('#btn-profile-close').click();
+    done = [];
+    p.mourn([], () => done.push(p.mourning()));
+    expect([done, box.classList.contains('hidden')]).toEqual([[false], true]);
+  });
+
+  it('подвійний тап по «Далі» наступної картки не гортає', () => {
+    const p = createProfile({ box, getParty: () => party });
+    p.mourn([fallen(3), fallen(1)], () => undefined);
+    const tap = (): boolean =>
+      $('#btn-profile-close').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 50, clientY: 50 })
+      );
+    tap();
+    tap();
+    expect($('.pf-bio').textContent).toBe('Втрата <1>');
+    $('#btn-profile-close').click(); // клавіатура — одразу
+    expect(box.classList.contains('hidden')).toBe(true);
+  });
+
   it('картка новобранця: фокус на імені, наймає лише «Взяти в загін» — раз і вже з закритим вікном', () => {
     const p = createProfile({ box, getParty: () => party });
     const hidden = (): boolean => box.classList.contains('hidden');

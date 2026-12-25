@@ -173,6 +173,25 @@
 .pf-gear.many {
   zoom: 0.8;
 }
+/* картка пам'яті (ADR-0358 п. 15): сірий портрет з «✝», рамка й позивний — без кольору бійця (DEAD_COLOR, profile.ts) */
+.pf-dead .bp {
+  background:
+    radial-gradient(ellipse 70% 80% at 50% 62%, rgb(255 46 136 / 0.3), transparent 72%),
+    linear-gradient(180deg, rgb(6 10 20 / 0.6), rgb(6 10 20 / 0.9)),
+    url('../../assets/base-bg.webp') 30% 0 / auto 232% no-repeat,
+    rgb(var(--nk-14));
+}
+.pf-dead .bp > * {
+  filter: grayscale(1) brightness(0.72) contrast(1.05);
+}
+.pf-cross {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  color: #c3cbdc;
+  font-size: 28px;
+  line-height: 1;
+}
 /* планшет: картка ширша, портрет квадратний; нижчі вікна (ноутбук) квадрата не вміщують */
 @media (min-width: 700px) and (min-height: 820px) {
   #profile-dialog .pf-card {

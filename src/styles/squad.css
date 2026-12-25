@@ -560,7 +560,8 @@
 .role-head-text {
   min-width: 0;
 }
-.role-head > .bp {
+.role-head > .bp,
+.rbest > .bp {
   flex: none;
   width: 96px;
   height: 96px;
@@ -569,7 +570,8 @@
     0 0 0 1px var(--fc),
     0 0 14px color-mix(in srgb, var(--fc) 45%, transparent);
 }
-.role-head > .bp > img {
+.role-head > .bp > img,
+.rbest > .bp > img {
   height: 100%;
 }
 /* тісне вікно: заголовок поруч із портретом — менше рядків, щоб і німецькою вікно не прокручувалось */

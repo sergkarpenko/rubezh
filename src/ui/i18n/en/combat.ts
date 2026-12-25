@@ -185,6 +185,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'card.kills': 'Demons destroyed',
   'card.killsOf': '{k} of {n}',
   'card.bonusLabel': 'Bonus',
+  'card.best': 'Best in battle',
   'cv.miss': 'miss',
   'cv.ward': 'ward',
   'cv.shield': 'shield',

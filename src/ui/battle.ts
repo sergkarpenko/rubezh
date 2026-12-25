@@ -199,7 +199,7 @@ import { BCELL, fitBattleCanvas } from './grid';
 import { fitFullBattle, openField } from './full-battle';
 import { broodLines, lossLineText, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
-import { ROLE_INFO, roleTileView } from './roles';
+import { PROMO_FACE, ROLE_INFO, roleTileView } from './roles';
 import { isFeminineName, lowerNoun, probeNo, regionIn, regionName, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
@@ -221,14 +221,15 @@ import {
   RESULT_BUST,
   RESULT_W,
   turnStripHtml,
-  type ResultBust,
   type AlienTurnSummary,
   TURN_PLATE_MIN_MS,
   FIRE_HOLD_MS,
   RESULT_HOLD_MS,
   TURN_STRIP_BUST,
 } from './battle-feedback';
-import { portraitHtml } from './portrait';
+import { portraitHtml, watchBigPortrait } from './portrait';
+import type { Fallen } from './profile';
+import { bestFighter, bestHtml } from './result-best';
 import { districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
 import { aimStep, type AimStep, type Toss } from '../unit-aim';
 import { battleDayLevel } from './daylight';
@@ -364,6 +365,7 @@ export interface BattleDeps {
   ambient: BattleAmbient; // П14.8: ефекти поверх кадру (без впливу на клік-математику)
   afterRender?(): void; // п24.5 (ADR-0204): після кадру бою — правила карток навчання (src/ui/tutorial.ts)
   afterFinish?(): void; // п27.3 (аудит PR #591): результат бою застосовано — тригери сюжетних карток бою без тіку часу
+  onReturn?(fallen: readonly Fallen[], tap: MouseEvent): void; // ADR-0358 п. 15: «Повернутись на геосцену», до закриття бою
   clock?(): number; // Т.432: час кадру (performance.now — та сама шкала, що мітки rAF); без нього — мітка останнього кадру черги
 }
 
@@ -952,12 +954,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // а його картка лишається з позивним і шевроном, з якими він ішов у бій
   const squadCareers = new WeakMap<Mission, Record<string, SoldierCareer>>();
   let squadHtml = '';
+  function deployOrder(mission: Mission): string[] {
+    const order = squadOrders.get(mission) ?? squadOrder(mission.state);
+    squadOrders.set(mission, order);
+    return order;
+  }
   function renderSquadStrip(mission: Mission): void {
-    let order = squadOrders.get(mission);
-    if (order === undefined) {
-      order = squadOrder(mission.state);
-      squadOrders.set(mission, order);
-    }
+    const order = deployOrder(mission);
     // #639: HP карток — за чергою анімацій, як смуга HP на полі (Т.218): число міняється у мить влучання, а не раніше трасера
     const hp = pendingHp(deps.anim.queued());
     const html = squadStripHtml(squadCards(mission.state, order, ui.selectedId, squadCareers.get(mission), hp));
@@ -2303,8 +2306,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       plate = { acting: true, skip: null, summary: null };
     } else dropPlate(); // Т.33: бій скінчився — замість плашки ходу картка результату
     const party = deps.getParty();
-    // п43.3: позивні — до наслідків бою (кар'єра загиблого зникає з ростеру разом із ним)
-    const callsigns = new Map(Object.entries(party.roster.careers).map(([id, c]) => [id, c.callsign]));
+    // п43.3: кар'єри — до наслідків бою (кар'єра загиблого зникає з ростеру разом із ним); ADR-0358 п. 14: і вбивства до бою
+    const careers = new Map(Object.entries(party.roster.careers));
+    const killsBefore = new Map([...careers].map(([id, c]) => [id, c.killsCounted]));
     const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base), rangeXp(party.base));
     // п22.3 (ADR-0185): гілки «Сержанта» і «Ветерана» обирає гравець у вікні після бою (promptRole у main.ts)
     // Т.28 (ADR-0091): броня й око загиблих повертаються на склад, витратники зникають.
@@ -2354,6 +2358,23 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.33: картка результату під банером — хід, демони, премія, поранені й загиблі поіменно
     const aliens = battleDemons(mission.state);
     const won = outcome === 'перемога' && op === undefined && (incident === undefined || rewardPremium(mission.briefing.reward));
+    // ADR-0358 п. 14–15: хто був у загоні, у порядку висадки (турель, цивільний, генератор — поза ростером)
+    const fighters = deployOrder(mission).flatMap((id) => {
+      const li = aftermath.lost.findIndex((u) => u.id === id);
+      const s = li >= 0 ? aftermath.lost[li] : aftermath.survivors.find((u) => u.id === id);
+      if (s === undefined) return [];
+      const ticks = li < 0 && aftermath.wounded.includes(s) ? (party.roster.hospital[id] ?? null) : null;
+      const career = careers.get(id);
+      const callsign = callsignText(career?.callsign ?? s.name);
+      const title =
+        li >= 0
+          ? lossLineText(aftermath.losses[li])
+          : ticks !== null
+            ? '✚ ' + t('res.hospital', { name: soldierNameText(s.name), time: ticksText(ticks) })
+            : t('res.bustTitle', { name: soldierNameText(s.name), callsign });
+      return [{ id, name: s.name, career, callsign, kills: s.kills - (killsBefore.get(id) ?? 0), ticks, dead: li >= 0, title }];
+    });
+    const best = bestFighter(fighters);
     let bustNo = 0;
     const card = resultCardHtml(
       {
@@ -2373,23 +2394,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ),
         lost: aftermath.losses.map((l) => lossLineText(l).replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
         // п43.3 (ADR-0282): бюсти загону в порядку висадки (як смуга загону); підказка — рядок картки Т.33
-        squad: squadOrder(mission.state).flatMap((id): ResultBust[] => {
-          const li = aftermath.lost.findIndex((u) => u.id === id);
-          const s = li >= 0 ? aftermath.lost[li] : aftermath.survivors.find((u) => u.id === id);
-          if (s === undefined) return []; // турель, цивільний, генератор — поза ростером
-          const callsign = callsignText(callsigns.get(id) ?? s.name);
-          const ticks = li < 0 && aftermath.wounded.includes(s) ? (party.roster.hospital[id] ?? null) : null;
-          const title =
-            li >= 0
-              ? lossLineText(aftermath.losses[li])
-              : ticks !== null
-                ? '✚ ' + t('res.hospital', { name: soldierNameText(s.name), time: ticksText(ticks) })
-                : t('res.bustTitle', { name: soldierNameText(s.name), callsign });
-          return [{ id, callsign, ticks, dead: li >= 0, title }];
-        }),
+        squad: fighters.filter((f) => f !== best),
         bark: deps.resultBark?.(mission.state, outcome) ?? null, // п61.3 (ADR-0318 п. 7)
       },
-      (id) => portraitHtml(id, RESULT_BUST, 'rb' + bustNo++ + '-')
+      (id) => portraitHtml(id, RESULT_BUST, 'rb' + bustNo++ + '-'),
+      best === null ? '' : bestHtml(best)
     );
     // п52.2 (ADR-0293): плитка бою в журналі — назва й результат, ходи, демони ✝, влучання, премія, бюсти
     deps.drainBattle(); // останні події бою — у плитку до її закриття
@@ -2421,7 +2430,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           : incident !== undefined
             ? incidentBonus(party.campaign.preset)
             : missionBonus(mission.briefing.kind, party.campaign.preset),
-        squad: squadOrder(mission.state).flatMap((id) => {
+        squad: deployOrder(mission).flatMap((id) => {
           const dead = aftermath.lost.find((u) => u.id === id);
           const s = dead ?? aftermath.survivors.find((u) => u.id === id);
           if (s === undefined) return [];
@@ -2477,9 +2486,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п43.3 (Т.428, ADR-0282, варіант А): вікно результату над полем — заголовок, плитки, бюсти, кнопка
     el('bresult').innerHTML =
       resultBannerHtml(outcome === 'перемога', banner) + card + '<button id="btn-close">' + t('res.back') + '</button>';
+    if (best !== null) watchBigPortrait(el('bresult'), best.id, PROMO_FACE);
     resultPlace = '';
     placeResult();
-    (document.getElementById('btn-close') as HTMLButtonElement).onclick = close;
+    const fallen = fighters.filter((f) => f.dead).map((f): Fallen => ({ ...f, line: f.title.replace(/^✝ /, '') }));
+    (document.getElementById('btn-close') as HTMLButtonElement).onclick = (ev) => {
+      deps.onReturn?.(fallen, ev);
+      close();
+    };
     if (defer) {
       resultPending = true;
       el('bresult').classList.add('r-wait');

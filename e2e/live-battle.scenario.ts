@@ -256,8 +256,10 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
     await expect(res.locator('.rt-turns')).toHaveAttribute('data-v', String(turns));
     await expect(res.locator('.rt-kills')).toHaveAttribute('data-v', killed + '/' + aliens);
     await expect(res.locator('.rt-bonus')).toHaveAttribute('data-v', '+' + missionBonus(mission.briefing.kind, 'норма'));
-    await expect(res.locator('.rb-bust')).toHaveCount(squad);
-    await expect(res.locator('.rb-bust.rb-dead')).toHaveCount(squad - alive);
+    // ADR-0358 п. 14: найкращий у бою — окремим блоком, у ряду бюстів — решта загону
+    await expect(res.locator('.rbest')).toHaveCount(1);
+    await expect(res.locator('.rb-bust')).toHaveCount(squad - 1);
+    await expect(res.locator('.rb-bust.rb-dead, .rbest-dead')).toHaveCount(squad - alive);
     await expect(res.locator('#btn-close')).toHaveText('← Повернутись на геосцену');
     // над полем: вікно — у межах канви по горизонталі, верх — за 8 px від верху поля
     const m = await page.evaluate(() => {

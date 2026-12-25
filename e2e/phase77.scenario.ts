@@ -15,6 +15,7 @@ import { createParty, deserializeParty, serializeParty } from '../src/core/save'
 import { recruitSoldier } from '../src/core/squad';
 import { CoreMirror } from './mirror';
 import { watchErrors } from './lang-gates';
+import { leaveBattle } from './leave-battle';
 
 // Клітинки «стовпець,ряд» літералами (не з portraitCell): s1–s8 — чинний аркуш, s9–s32 — новий, s33–s40 — знову чинний
 const BASE = ['0,0', '4,0', '1,0', '5,0', '2,0', '6,0', '3,0', '7,0'];
@@ -252,10 +253,14 @@ for (const win of [
       for (let i = 0; i < 600 && !(await result.isVisible()); i++) await page.clock.fastForward(2000);
       await expect(result).toContainText('✓');
       expectStrip(await page.evaluate(() => (window as unknown as { __strip: StripBust[] }).__strip));
-      await expectPlace(page.locator('#bresult .rb-bust .pt'), 'вікно результату', 36, 32, SQUAD);
+      // ADR-0358 п. 14: найкращий у бою — окремим портретом, у ряду бюстів — решта загону
+      const best = faceOf((await page.locator('#bresult .rbest b').textContent())!);
+      const rest = SQUAD.filter((face) => face !== best);
+      expect(rest.length, 'найкращий у бою — з загону').toBe(SQUAD.length - 1);
+      await expectPlace(page.locator('#bresult .rb-bust .pt'), 'вікно результату', 36, 32, rest);
 
       await page.clock.resume(); // далі — звичайні кліки: їхня перевірка стійкості чекає кадрів
-      await press('#btn-close');
+      await leaveBattle(page, win.phone);
       const promotion = page.locator('#role-dialog');
       for (let i = 0; i < 8 && (await promotion.isVisible()); i++) {
         const first = promotion.locator('button:not([disabled])').first();
