@@ -250,6 +250,9 @@ describe('контролер вікна', () => {
     btn('btn-lo-i-' + a.id + '-medkit').click(); // річ на поясі — і закриває, і видає
     expect([open(), party.workshop.equipped[a.id]?.medkit]).toEqual([[], true]);
     btn(weapon).click();
+    btn(pickId(a.id)).click(); // бюст показаного бійця лише закриває плитки — із загону не прибирає
+    expect([open(), btn(pickId(a.id)).getAttribute('aria-pressed')]).toEqual([[], 'true']);
+    btn(weapon).click();
     key('ArrowRight');
     expect([open(), document.activeElement?.id]).toEqual([[], zoneId('weapon', b.id)]);
     expect(deps.box.classList.contains('hidden')).toBe(false);

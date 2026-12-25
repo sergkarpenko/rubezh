@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
+import { closeZone } from './loadout';
 
 type Lang = 'uk' | 'en' | 'de';
 const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
@@ -322,6 +323,7 @@ for (const [wi, win] of WINDOWS.entries()) {
           ['броню', '.lo-sheet button[id^="btn-lo-a-"][id$="-light"][aria-pressed="false"]'],
           ['склад загону', '#loadout-dialog .lo-pick[aria-pressed="true"]'],
         ] as const) {
+          if (sel.includes('lo-pick')) await closeZone(page, win.touch); // з відкритими плитками тап бюста лише закриває їх
           const before = await driftAt();
           const width = await dialogWidth();
           const changed = await page.locator(sel).first().getAttribute('id');

@@ -692,8 +692,11 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   deps.box.addEventListener(
     'click',
     (ev) => {
-      if (sheet !== undefined && ev.target instanceof Element && ev.target.closest('.lo-sheet, .lo-zone[aria-expanded]') === null)
-        closeSheet();
+      if (sheet === undefined || !(ev.target instanceof Element) || ev.target.closest('.lo-sheet, .lo-zone[aria-expanded]') !== null)
+        return;
+      // бюст бійця перед гравцем прибирає його із загону (ADR-0354) — тап, що лише закриває плитки, цього не робить
+      if (ev.target.closest('.lo-pick[aria-current]') !== null) ev.stopPropagation();
+      closeSheet();
     },
     true
   );
@@ -716,6 +719,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   function actOn(what: Touched | undefined, f: () => void): void {
     touched = what;
     act(f);
+    revealNote();
   }
 
   // п72.2 (ADR-0339 EARS 1): смуга брифінгу та сама — її вузол лишається на місці, міняється решта вікна: знятий зі сторінки
@@ -733,6 +737,16 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       e.scrollLeft = left;
       e.scrollTop = top;
     }
+  }
+
+  // Плитки, вищі за видиму частину картки: назва й ефект натиснутої речі — останнім рядком, тож докрутити до них
+  function revealNote(): void {
+    const tiles = deps.box.querySelector('.lo-sheet');
+    const note = tiles?.querySelector('.lo-notes > .on');
+    if (!tiles || !note) return;
+    const at = tiles.getBoundingClientRect();
+    const r = note.getBoundingClientRect();
+    tiles.scrollTop += Math.max(0, Math.min(Math.ceil(r.bottom - at.bottom) + 3, r.top - at.top - 3));
   }
 
   // Низьке вікно: бюсти одним рядом, що гортається вбік, — бюст бійця перед гравцем має бути видно
@@ -866,6 +880,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       target = null;
       return;
     }
+    seen = undefined;
     show(squadNow()[0]?.id);
     deps.box.classList.remove('hidden');
     render();

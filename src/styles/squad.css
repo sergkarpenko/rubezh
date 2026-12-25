@@ -827,14 +827,14 @@ button.lo-arrow {
     --fig-h: 160px;
   }
 }
-@media (max-width: 359px) {
-  #loadout-dialog {
-    --fig-h: 114px;
-  }
-}
 @media (max-height: 480px) {
   #loadout-dialog {
     --fig-h: 148px;
+  }
+}
+@media (max-width: 359px) {
+  #loadout-dialog {
+    --fig-h: 114px;
   }
 }
 .lo-stage {
@@ -971,7 +971,8 @@ button.lo-zone.empty {
   right: 1px;
   bottom: 1px;
 }
-/* під фігурою — рівно один рядок (рішення 5): довша назва («Granatwerfer „Donner“ · Zielfernrohr» на 320 px) — з «…» */
+/* під фігурою — рівно один рядок (рішення 5): довша назва на вузькій картці
+   («Granatwerfer „Donner“ · Zielfernrohr» на 320 і 568 × 320) — з «…» */
 .lo-card > .lo-note {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -983,6 +984,7 @@ button.lo-zone.empty {
 }
 .lo-notes > span {
   grid-area: 1 / 1;
+  align-self: start;
   visibility: hidden;
 }
 .lo-notes > .on {
@@ -1058,8 +1060,9 @@ button.lo-zone.empty {
     margin-top: 0;
   }
 }
-/* низьке вікно (ADR-0356 рішення 6): фігура із зонами — ліворуч, ім'я, пояс і назва — праворуч, плитки вибору — теж */
-@media (max-height: 480px) {
+/* низьке вікно (ADR-0356 рішення 6): фігура із зонами — ліворуч, ім'я, пояс і назва — праворуч, плитки вибору — теж;
+   вужче за 540 px зони в пів картки не влазять — там картка в один стовпець, як на телефоні */
+@media (min-width: 540px) and (max-height: 480px) {
   .lo-card {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1081,6 +1084,8 @@ button.lo-zone.empty {
     width: calc((100% - 96px) * 0.62);
     padding-block: 2px;
   }
+}
+@media (max-height: 480px) {
   #loadout-dialog .lo-carousel {
     margin-top: 3px;
   }
@@ -1096,7 +1101,7 @@ button.lo-zone.empty {
     scale: 0.78;
   }
 }
-@media (max-width: 689px) and (max-height: 480px) {
+@media (min-width: 540px) and (max-width: 689px) and (max-height: 480px) {
   .lo-zone .wpn-icon {
     scale: 0.62;
   }

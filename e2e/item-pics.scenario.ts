@@ -310,6 +310,13 @@ for (const win of SIZES) {
       }
       // зброя «Кузні» в одного — його картка має зону модуля: без спільної клітинки сітки вікно стрибало б
       await pickInZone(page, full.shown[0]!, 'w', 'shotgun', win.touch);
+      // плитки вищі за видиму частину картки докручуються до назви натиснутого (EARS 3)
+      const note = await page.locator('.lo-sheet').evaluate((e) => {
+        const at = e.getBoundingClientRect();
+        const on = e.querySelector('.lo-notes > .on')!.getBoundingClientRect();
+        return Math.max(at.top - on.top, on.bottom - at.bottom);
+      });
+      expect(note, `${label}: назва натиснутої плитки — в межах видимого`).toBeLessThanOrEqual(0);
       const first = await view();
       await act('#btn-lo-next');
       const second = await view();
