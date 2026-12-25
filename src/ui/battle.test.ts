@@ -1773,6 +1773,202 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         vi.useRealTimers();
       }
     });
+    // Т.749 (ADR-0361): у кого стріляють, той повертається до стрільця й далі стежить за ним
+    describe('Т.749: поворот на постріл', () => {
+      type Shot = { from: Vec2; to: Vec2; by: string; at: string; fog?: true };
+      const play = (f: Fixture, s: Shot): void => {
+        const a = makeTracerAnim(s.by.startsWith('s') ? 'player' : 'alien', s.from, s.to, false, s.by);
+        a.targetId = s.at;
+        if (s.fog) a.fog = true;
+        a.start = 0;
+        (f.deps.anim as { now: number }).now = 0;
+        f.deps.anim.active = () => a;
+        f.deps.anim.queued = () => [a];
+      };
+      const rest = (f: Fixture): void => {
+        f.deps.anim.active = () => null;
+        f.deps.anim.queued = () => [];
+        (f.deps.anim as { now: number }).now = 10_000;
+      };
+      const flips = (f: Fixture): number => withRecCtx(() => f.battle.renderBattle()).filter((o) => o === 'scale(-1,1)').length;
+
+      it('боєць: стріляє дальший — дивиться на нього в пострілі й потім; той загинув — на найближчого', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 7, 8), demon('a2', 2, 5)]);
+        expect(cols(f)).toEqual([]);
+        expect(flips(f)).toBe(1); // лише a2 дивиться праворуч
+        play(f, { from: at(2, 5), to: at(5, 8), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(2)]);
+        expect(flips(f)).toBe(2);
+        rest(f);
+        expect(cols(f)).toEqual([idle(2)]);
+        expect(flips(f)).toBe(2);
+        g.units.find((u) => u.id === 'a2')!.alive = false;
+        expect(cols(f)).toEqual([]);
+        expect(flips(f)).toBe(0);
+      });
+      it('демон — так само; постріл в іншого його не повертає', () => {
+        const { f } = field([soldier(5, 8), makeUnit({ ...soldier(11, 5), id: 's2' }), demon('a1', 8, 8)]);
+        expect(cols(f, 1)).toEqual([]);
+        play(f, { from: at(11, 5), to: at(8, 8), by: 's2', at: 'a2' });
+        expect(cols(f, 1)).toEqual([]);
+        play(f, { from: at(11, 5), to: at(8, 8), by: 's2', at: 'a1' });
+        expect(cols(f, 1)).toEqual([idle(2)]);
+        rest(f);
+        expect(cols(f, 1)).toEqual([idle(2)]);
+      });
+      it('стрілець у тумані — дивиться на край туману, звідки видно промінь, до кінця ходу загону', () => {
+        const { f, g } = field([soldier(5, 15), demon('a1', 7, 15), demon('a9', 5, 0)]);
+        expect(f.battle.visibleCells().has('5,0')).toBe(false);
+        play(f, { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        expect(cols(f)).toEqual([idle(4)]);
+        rest(f);
+        expect(cols(f)).toEqual([idle(4)]);
+        g.turn += 1;
+        expect(cols(f)).toEqual([]);
+      });
+      it('«Авто»: туман у ході ворогів пам’ятається й у наступному ході загону', () => {
+        const { f, g } = field([soldier(5, 15), demon('a1', 7, 15)]);
+        g.activeSide = 'alien';
+        play(f, { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        cols(f);
+        rest(f);
+        expect(cols(f)).toEqual([idle(4)]); // той самий хід ворогів
+        g.activeSide = 'player';
+        g.turn += 1;
+        expect(cols(f)).toEqual([idle(4)]);
+        g.activeSide = 'alien'; // хід загону скінчився — номер ходу ще той самий
+        expect(cols(f)).toEqual([]);
+        g.activeSide = 'player';
+        g.turn += 1;
+        expect(cols(f)).toEqual([]);
+      });
+      it('після пострілу з туману — постріл видимого ворога: лишається останній стрілець', () => {
+        const { f } = field([soldier(5, 15), demon('a1', 7, 15), demon('a2', 8, 12)]);
+        play(f, { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        expect(cols(f)).toEqual([idle(4)]);
+        play(f, { from: at(8, 12), to: at(5, 15), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(2)]);
+        rest(f);
+        expect(cols(f)).toEqual([idle(2)]);
+      });
+      it('після видимого ворога — постріл з туману: видимого забуто, далі — найближчий', () => {
+        const { f, g } = field([soldier(5, 15), demon('a1', 7, 15), demon('a2', 8, 12)]);
+        play(f, { from: at(8, 12), to: at(5, 15), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(2)]);
+        play(f, { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        expect(cols(f)).toEqual([idle(4)]);
+        rest(f);
+        g.activeSide = 'alien'; // хід загону скінчився
+        expect(cols(f)).toEqual([]);
+      });
+      it('смертельний постріл не повертає: до падіння стоїть, як стояв (події ядра)', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 7, 8), demon('a2', 5, 4)]);
+        g.units.push(makeUnit({ ...soldier(5, 10), id: 's2' })); // бачить поле після смерті s1
+        const s2 = cols(f);
+        const s1 = g.units[0]!;
+        s1.alive = false;
+        s1.hp = 0;
+        const evs: GameEvent[] = [
+          { type: 'death', unitId: 's1', killerId: 'a2' },
+          { type: 'shot', shooterId: 'a2', targetId: 's1', hit: true, damage: 10, mode: 'snap' },
+        ];
+        const anims = animsFromEvents(evs, g.units);
+        anims[0]!.start = 0;
+        expect(anims[0]).toMatchObject({ kind: 'tracer', shooterId: 'a2' });
+        f.deps.anim.active = () => anims[0]!;
+        f.deps.anim.queued = () => anims;
+        expect(cols(f)).toEqual(s2);
+      });
+      it('новий бій — без пам’яті про туман попереднього', () => {
+        const { f, g } = field([soldier(5, 15), demon('a1', 7, 15)]);
+        play(f, { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        expect(cols(f)).toEqual([idle(4)]);
+        rest(f);
+        f.battle.close();
+        f.battle.launch(firstTarget(f));
+        f.ui.mission!.state = g;
+        f.ui.selectedId = null;
+        expect(cols(f)).toEqual([]);
+      });
+      it('туман упритул (видно лише клітинку цілі) — погляд не міняється', () => {
+        const { f } = field([soldier(5, 15), demon('a1', 5, 10)]);
+        play(f, { from: at(5, 15), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        expect(cols(f)).toEqual([idle(4)]);
+      });
+      it('стрілець, що пішов чи загинув у тій самій пачці: у пострілі — туди, звідки промінь, далі — на найближчого', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 7, 8), demon('a2', 5, 4)]);
+        g.units.find((u) => u.id === 'a2')!.alive = false;
+        play(f, { from: at(5, 4), to: at(5, 8), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(4)]);
+        rest(f);
+        expect(cols(f)).toEqual([]);
+      });
+      it('сам вистрілив в іншого чи пішов — стежить уже не за стрільцем', () => {
+        const { f, g } = field([soldier(5, 15), demon('a1', 7, 15)]);
+        const fog: Shot = { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true };
+        play(f, fog);
+        cols(f);
+        play(f, { from: at(5, 15), to: at(7, 15), by: 's1', at: 'a1' });
+        cols(f);
+        rest(f);
+        expect(cols(f)).toEqual([]);
+        play(f, fog);
+        cols(f);
+        const move = makeMoveAnim(g.units[0]!, [at(4, 15), at(5, 15)], false);
+        move.start = 0;
+        f.deps.anim.active = () => move;
+        f.deps.anim.queued = () => [move];
+        f.deps.anim.now = 0;
+        cols(f);
+        rest(f);
+        expect(cols(f)).toEqual([]);
+      });
+      it('вибраний боєць зі зведеним пострілом цілить, куди цілив; потім дивиться на стрільця', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 7, 8), demon('a2', 5, 4)]);
+        f.ui.selectedId = 's1';
+        f.ui.fireMode = 'snap';
+        f.ui.aimCell = at(5, 12);
+        play(f, { from: at(5, 4), to: at(5, 8), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(-4)]);
+        f.ui.aimCell = null;
+        rest(f);
+        expect(cols(f)).toEqual([idle(4)]);
+      });
+      it('загине пізніше в тій самій пачці — на пережитий постріл теж повертається', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 7, 8), demon('a2', 5, 4)]);
+        cols(f);
+        const s1 = g.units[0]!;
+        play(f, { from: at(5, 4), to: at(5, 8), by: 'a2', at: 's1' });
+        const tracer = f.deps.anim.active()!;
+        const death = makeDeathAnim(s1);
+        s1.alive = false;
+        g.units.push(makeUnit({ ...soldier(5, 10), id: 's2' })); // хтось бачить поле
+        f.deps.anim.queued = () => [tracer, death];
+        // s2 дивиться на найближчого a1 (крок 2 вгору праворуч), загиблий — рівно вгору
+        expect(cols(f).sort()).toEqual([idle(2), idle(4)].sort());
+      });
+      it('постріл у відповідь скидає тримання свого пострілу', () => {
+        let now = 0;
+        const f = makeFixture({ clock: () => now });
+        f.battle.launch(firstTarget(f));
+        f.ui.mission!.state = createGame({
+          map: { width: 20, height: 20, blocked: new Set<string>() },
+          units: [soldier(5, 8), demon('a1', 5, 12), demon('a2', 5, 4)],
+        });
+        f.ui.selectedId = null;
+        play(f, { from: at(5, 8), to: at(5, 12), by: 's1', at: 'a1' });
+        expect(cols(f)).toEqual([0]);
+        now = 200; // ще тримає постріл униз
+        play(f, { from: at(5, 4), to: at(5, 8), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(4)]);
+      });
+      it('цивільний, доки не ходив, стоїть, як стояв', () => {
+        const { f } = field([soldier(5, 8), makeUnit({ ...soldier(5, 12), id: 'c1', civilian: true }), demon('a1', 2, 8)]);
+        expect(flips(f)).toBe(2); // боєць і демон — один до одного
+        play(f, { from: at(2, 8), to: at(5, 12), by: 'a1', at: 'c1' });
+        expect(flips(f)).toBe(2);
+      });
+    });
     // Т.716 (аудит PR #1221): ворог посеред ходу зник у тумані — боєць не відвертається до іншого й не повертається назад
     it('Т.716: гончак проходить туман посеред ходу — боєць дивиться туди ж увесь цей час', () => {
       const { f, g } = field([soldier(6, 9), makeEnemy('hound', 'a1', 0, at(12, 5)), demon('a2', 14, 9)]);
