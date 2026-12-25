@@ -11,6 +11,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'hire.btn': 'Anwerben · {n}',
   'hire.noMoney': 'Zu wenig Credits (Anwerben kostet {n})',
   'hire.title': 'Ein neuer Agent am Ende der Truppliste (−{n})',
+  'hire.take': 'Anwerben · ¤{n}',
   'fighter.status.base': 'in der Basis',
   'fighter.status.chase': 'Verfolgung',
   'fighter.status.fight': 'Kampf',

@@ -12,6 +12,7 @@ export const BASE_UK = {
   'hire.btn': 'Вербувати · {n}',
   'hire.noMoney': 'Недостатньо кредитів (ціна вербування {n})',
   'hire.title': 'Новий оперативник у кінець ростеру (−{n})',
+  'hire.take': 'Взяти в загін · ¤{n}',
   'fighter.status.base': 'на базі',
   'fighter.status.chase': 'погоня',
   'fighter.status.fight': 'бій',

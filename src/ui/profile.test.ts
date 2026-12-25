@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
-// ADR-0358 (EARS 1, 13): профіль бійця — вміст і контролер вікна.
+// ADR-0358 (EARS 1, 4, 13): профіль бійця, картка новобранця — вміст і контролер вікна.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { hireCutPct } from '../core/base';
 import { newCareer } from '../core/career';
+import { hirePrice } from '../core/economy';
 import { fighterLook } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
-import { hospitalTicks } from '../core/squad';
+import { hospitalTicks, recruitSoldier } from '../core/squad';
 import { setLang } from './i18n';
 import { bigPortraitUrl } from './portrait';
-import { createProfile, profileHtml } from './profile';
+import { createProfile, profileHtml, recruitHtml } from './profile';
 
 let party: Party;
 let box: HTMLElement;
@@ -122,7 +124,58 @@ describe('profileHtml', () => {
   });
 });
 
+describe('recruitHtml', () => {
+  it("картка — того, хто прийде: ім'я, позивний, портрет і біографія; партія не змінюється", () => {
+    for (let n = 0; n < 40; n++) {
+      const before = JSON.stringify(party);
+      box.innerHTML = recruitHtml(party);
+      expect(JSON.stringify(party)).toBe(before);
+      const card = [$('#profile-title').textContent, $('.pf-bio').textContent, $('.bp > img').getAttribute('src')];
+      const s = recruitSoldier(party.roster);
+      const c = party.roster.careers[s.id]!;
+      expect(card).toEqual([s.name + ' «' + c.callsign + '»', c.bio, bigPortraitUrl(s.id)]);
+      expect($('.pf-card').style.getPropertyValue('--fc')).toBe(fighterLook(s.id).color);
+    }
+    expect($('.pf-rank').textContent).toContain('Рекрут');
+    expect($('.pf-stats, .pf-path, .pf-gear, .pf-x')).toBeNull();
+  });
+
+  it.each([
+    ['uk', 'Взяти в загін', 'Скасувати'],
+    ['en', 'Recruit', 'Cancel'],
+    ['de', 'Anwerben', 'Abbrechen'],
+  ] as const)('кнопки мовою %s; ціна — зі складністю, бонусом «Нетрі» і знижкою «Казарми»', (lang, take, cancel) => {
+    setLang(lang);
+    for (const preset of ['легкий', 'складний'] as const) {
+      party.campaign.preset = preset;
+      party.base.places[4] = { kind: 'barracks', level: 2 };
+      box.innerHTML = recruitHtml(party);
+      const price = hirePrice(preset, party.campaign.regions, hireCutPct(party.base));
+      expect(price).toBeLessThan(hirePrice(preset, party.campaign.regions));
+      expect(price).toBeLessThan(hirePrice(preset, undefined, hireCutPct(party.base)));
+      expect(all('.pf-actions > button').map((b) => b.textContent)).toEqual([take + ' · ¤' + price, cancel]);
+    }
+  });
+});
+
 describe('createProfile', () => {
+  it('картка новобранця: фокус на імені, наймає лише «Взяти в загін» — раз і вже з закритим вікном', () => {
+    const p = createProfile({ box, getParty: () => party });
+    const hidden = (): boolean => box.classList.contains('hidden');
+    let hired: boolean[] = [];
+    for (const how of ['#btn-profile-close', null, '#btn-recruit']) {
+      hired = [];
+      p.openRecruit('face', () => hired.push(hidden()));
+      expect([hidden(), document.activeElement]).toEqual([false, $('#profile-title')]);
+      $('.pf-bio').click();
+      expect(hidden()).toBe(false);
+      const target = how === null ? box : $(how);
+      target.click();
+      target.click();
+      expect([hidden(), hired, document.activeElement!.id]).toEqual([true, how === '#btn-recruit' ? [true] : [], 'face']);
+    }
+  });
+
   it('відкриває картку бійця з фокусом на імені; «✕» і тап повз закривають, фокус — на бюст; тап по картці — ні', () => {
     const p = createProfile({ box, getParty: () => party });
     const hidden = (): boolean => box.classList.contains('hidden');

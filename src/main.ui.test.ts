@@ -33,6 +33,7 @@ import { completeHeart, completeSeal, enterSecondGoal } from './core/second-goal
 import { SORTIES, completeFinale, completeSortie, enterHoldCity, enterThirdGoal } from './core/third-goal';
 import { REGION_IDS } from './core/regions';
 import { createParty, serializeParty } from './core/save';
+import { bigPortraitUrl, portraitCell, portraitKey } from './ui/portrait';
 import type { AnimEngine } from './core/render-core';
 import { missionSceneUrl } from './ui/mission-scene';
 
@@ -56,6 +57,8 @@ const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElemen
 const btn = (id: string): HTMLButtonElement => $(id) as HTMLButtonElement;
 // п20.4 (ADR-0168): «Запустити місію» і «Атакувати Браму» відкривають вікно спорядження — «Висадити загін»
 const deploy = (): void => document.querySelector<HTMLButtonElement>('#btn-deploy')?.click();
+// ADR-0358 п. 12: найм — «Вербувати» і «Взяти в загін» на картці новобранця
+const recruit = (): void => ['btn-hire', 'btn-recruit'].forEach((id) => document.getElementById(id)!.click());
 // Т.130: вибраний боєць — підпис вибраної картки смуги загону (замість плашки «Юніт»)
 const unitLabel = (): string => document.querySelector('#bsquad .sq-card.sel')?.getAttribute('aria-label') ?? 'не вибраний';
 
@@ -784,7 +787,24 @@ describeScenario('критичний флоу економіки: найм → �
 
   // п23.2 (ADR-0193): довіра «Нетрі» 100 — бонус найму ×0,8: вербування 80 замість 100
   step('найм: −80, новобранець «Дмитро» в кінці ростеру', () => {
-    btn('btn-hire').click();
+    // ADR-0358 EARS 4: картка до оплати; «Скасувати», Esc і тап повз — без списання й новобранця
+    const box = $('profile-dialog');
+    const esc = (): boolean => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (const cancel of [() => btn('btn-profile-close').click(), esc, () => box.click()]) {
+      btn('btn-hire').click();
+      expect(box.classList.contains('hidden')).toBe(false);
+      expect($('profile-title').textContent).toBe('Дмитро «Грім»');
+      expect(btn('btn-recruit').textContent).toBe('Взяти в загін · ¤80');
+      cancel();
+      expect([box.classList.contains('hidden'), document.activeElement?.id]).toEqual([true, 'btn-hire']);
+      expect([$('money').textContent, document.querySelectorAll('#roster .soldier').length]).toEqual(['300', 6]);
+    }
+    recruit();
+    expect(box.classList.contains('hidden')).toBe(true);
+    // Enter, утриманий на «Взяти в загін», картки наступного новобранця не відкриває
+    const enter = (repeat: boolean): boolean =>
+      btn('btn-hire').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true }));
+    expect([enter(true), enter(false)]).toEqual([false, true]);
     expect($('money').textContent).toBe('220');
     expect($('roster').textContent).toContain('7 оперативників (7 боєготових)');
     expect($('roster').textContent).toContain('Дмитро');
@@ -887,7 +907,7 @@ describePage('журнал з фільтрами-вкладками (П6.2, ADR-
   it('новий запис під активним фільтром видимий, під іншим — приховується', () => {
     btn('log-tab-econ').click();
     expect($('money').textContent).toBe('364'); // 300 + дотація 64 (п23.2: радар 5 — інша доба 1 сіду, довіра нижча)
-    btn('btn-hire').click(); // 364 → 284 (два записи: «Найм» + «Витрати»; п23.2: вербування 80)
+    recruit(); // 364 → 284 (два записи: «Найм» + «Витрати»; п23.2: вербування 80)
     const hireLi = Array.from(document.querySelectorAll('#log li[data-cat="econ"]')).find((li) =>
       li.textContent!.includes('Вербування')
     ) as HTMLElement;
@@ -2253,7 +2273,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect($('roster').firstElementChild).toBe(first);
     expect($('roster').querySelector('.itm-tile')).toBe(tile);
     const rows = $('roster').querySelectorAll('.soldier').length;
-    btn('btn-hire').click();
+    recruit();
     expect($('roster').querySelectorAll('.soldier').length).toBe(rows + 1);
     expect($('roster').firstElementChild).not.toBe(first);
     // та сама розкладка в новій партії з тим самим сідом — нові вузли (замикання кнопок тримають нову партію)
@@ -4194,11 +4214,18 @@ describePage('п16.4: вікно вибору ролі і ростер', () => {
     btn('btn-role-sniper').click();
     expect(dialog.classList.contains('hidden')).toBe(false); // наступне підвищення — по черзі
     expect($('role-dialog-title').textContent).toBe('Підвищення: «Шрам» — Сержант. Оберіть роль');
+    // ADR-0358 п. 13, 23: портрет — того, кого підвищують; файл не завантажився — малий бюст за розміром рамки
+    const face = dialog.querySelector('.role-head > .bp > img')!;
+    expect(face.getAttribute('src')).toBe(bigPortraitUrl('s2'));
+    face.dispatchEvent(new Event('error'));
+    const bust = dialog.querySelector<HTMLElement>('.role-head .pt')!;
+    expect([bust.style.width, bust.dataset.portrait]).toEqual(['96px', portraitKey(portraitCell('s2')!)]);
     btn('btn-role-medic').click();
     // п22.3 (ADR-0185): «Сержант» без гілки — далі вікно спеціалізації, фокус знову на заголовку
     expect(dialog.classList.contains('hidden')).toBe(false);
     expect($('role-dialog-title').textContent).toBe('Підвищення: «Шрам» — Сержант. Оберіть спеціалізацію');
     expect(document.activeElement).toBe($('role-dialog-title'));
+    expect(dialog.querySelector('.role-head > .bp > img')!.getAttribute('src')).toBe(bigPortraitUrl('s2'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(dialog.classList.contains('hidden')).toBe(false); // вибір обов'язковий, як роль
     btn('btn-branch-surgeon').click();

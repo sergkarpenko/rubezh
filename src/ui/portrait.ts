@@ -92,26 +92,26 @@ export function bigPortraitUrl(id: string): string | null {
   return BIG_URLS['../../assets/portraits/op-' + (female ? 'f' : 'm') + String(face + 1).padStart(2, '0') + '.webp'] ?? null;
 }
 
-const BIG_FALLBACK = 160; // бюст на місці великого портрета: уміщається в найменшу рамку профілю
+const BIG_FALLBACK = 160; // бюст на місці великого портрета: уміщається в найменшу рамку профілю; меншій рамці — свій розмір
 
 // Прозорий бюст на картині міста зі світінням кольору бійця; розмір — від рамки (`.bp`, profile.css). Ім'я — поруч.
-export function bigPortraitHtml(id: string): string {
+export function bigPortraitHtml(id: string, fallback = BIG_FALLBACK): string {
   const url = bigPortraitUrl(id);
   return (
     '<span class="bp" aria-hidden="true" style="--fc:' +
     fighterLook(id).color +
     '">' +
-    (url === null ? portraitHtml(id, BIG_FALLBACK, 'bp-') : '<img src="' + url + '" alt="" draggable="false">') +
+    (url === null ? portraitHtml(id, fallback, 'bp-') : '<img src="' + url + '" alt="" draggable="false">') +
     '</span>'
   );
 }
 
 // ADR-0358 п. 23: файл не завантажився — на його місці малий бюст, а без аркуша — шолом кодом під ним
-export function watchBigPortrait(root: ParentNode, id: string): void {
+export function watchBigPortrait(root: ParentNode, id: string, fallback = BIG_FALLBACK): void {
   const img = root.querySelector<HTMLImageElement>('.bp > img');
   img?.addEventListener('error', () => {
     const tpl = document.createElement('template');
-    tpl.innerHTML = portraitHtml(id, BIG_FALLBACK, 'bp-');
+    tpl.innerHTML = portraitHtml(id, fallback, 'bp-');
     img.replaceWith(tpl.content);
   });
 }

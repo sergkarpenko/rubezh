@@ -28,7 +28,7 @@
     inset 0 0 0 1px color-mix(in srgb, var(--fc) 70%, transparent),
     inset 0 0 28px rgb(var(--accent) / 0.12);
 }
-#btn-profile-close {
+#profile-dialog .pf-x {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -157,6 +157,18 @@
   font-size: 14px;
   line-height: 1.4;
 }
+/* картка новобранця (ADR-0358 п. 12): дві кнопки порівну, напис — в один рядок */
+.pf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pf-actions > button {
+  flex: 1 1 0;
+  min-width: max-content;
+  min-height: 44px;
+  margin: 0;
+}
 /* більше шести виданих речей (GEAR_FEW, profile.ts) — дрібніші значки: картка не прокручується */
 .pf-gear.many {
   zoom: 0.8;
@@ -191,6 +203,14 @@
     min-width: 0;
     gap: 4px;
     padding: 6px 56px 6px 12px;
+  }
+  .pf-info:has(.pf-actions) {
+    gap: 12px;
+    padding: 12px; /* «✕» немає */
+  }
+  /* кнопки — внизу картки: угорі «Взяти в загін» лягала б під палець, що тисне «Вербувати», і подвійний тап наймав би */
+  .pf-actions {
+    margin-top: auto;
   }
   .pf-stats {
     gap: 4px;

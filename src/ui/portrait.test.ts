@@ -126,6 +126,11 @@ describe('великі портрети: assets/portraits/', () => {
     expect(box.querySelector<HTMLElement>('.bp > .pt')!.dataset.portrait).toBe(portraitKey(portraitCell('s12')!));
     expect(box.querySelector('.bp > .pt > svg.avatar')).not.toBeNull();
     expect(dom(bigPortraitHtml('в1')).querySelector('.bp > .pt')).not.toBeNull();
+    const small = dom(bigPortraitHtml('s12', 96)); // меншій рамці — свій розмір запасного бюста
+    watchBigPortrait(small, 's12', 96);
+    small.querySelector('.bp > img')!.dispatchEvent(new Event('error'));
+    expect(small.querySelector<HTMLElement>('.bp > .pt')!.style.width).toBe('96px');
+    expect(dom(bigPortraitHtml('в1', 96)).querySelector<HTMLElement>('.bp > .pt')!.style.width).toBe('96px');
   });
 
   it('те саме обличчя, що мала клітинка: PSNR зі своєю — від 30 дБ, з рештою 31 — до 22 (міряє конвертер)', () => {

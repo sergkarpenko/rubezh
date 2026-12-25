@@ -153,7 +153,7 @@ describe('п56.4: бій німецькою — без кирилиці', () => 
       ...(['full', 'half', 'none'] as const).map((c) => coverMenuLine(c) ?? ''),
       ...[0, 2, 5, 9].flatMap((xp) => {
         const c = { ...newCareer(0), xp, role: xp >= 2 ? ('sniper' as const) : null };
-        return [xpLine(c), careerPathHtml(c), roleDialogHtml(c)];
+        return [xpLine(c), careerPathHtml(c), roleDialogHtml(c, 's1')];
       }),
       JSON.stringify([roleTileView(st, null), roleTileView(st, 's1')]),
       ...[undefined, fighter('launcher', 10), fighter('jet', 1)].map(heavyTileView).flatMap((v) => [v.label, v.hint, v.reason ?? '']),

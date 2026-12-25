@@ -16,7 +16,7 @@ import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
 import { chooseBranch, chooseRole, hireSoldier, hospitalTick, isBankrupt, readySoldiers, careerOf } from './core/squad';
 import { completeAssault } from './core/assault';
 import { awaitingBranch, awaitingRole, type CareerBranch, type SoldierRole } from './core/career';
-import { branchDialogHtml, roleDialogHtml } from './ui/roles';
+import { PROMO_FACE, branchDialogHtml, roleDialogHtml } from './ui/roles';
 import { economyTick } from './core/economy';
 import { totalTrust, type RegionId } from './core/regions';
 // П11.2 (ADR-0058): тік науки — після дотації того ж дня; без вчених — no-op.
@@ -63,6 +63,7 @@ import { initGoalStrip } from './ui/goal-strip';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
 import { createLoadout, type BriefTarget } from './ui/loadout';
+import { watchBigPortrait } from './ui/portrait';
 import { createProfile } from './ui/profile';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar, relangToolbar } from './ui/toolbar';
@@ -947,7 +948,8 @@ function promptRole(): void {
   if (s === undefined) return;
   const career = p.roster.careers[s.id];
   const tier = awaitingRole(career) ? null : awaitingBranch(career);
-  box.innerHTML = tier === null ? roleDialogHtml(career) : branchDialogHtml(career, tier);
+  box.innerHTML = tier === null ? roleDialogHtml(career, s.id) : branchDialogHtml(career, tier, s.id);
+  watchBigPortrait(box, s.id, PROMO_FACE);
   box.dataset.unit = s.id;
   box.classList.remove('hidden');
   for (const b of box.querySelectorAll<HTMLButtonElement>('.role-pick')) {
@@ -1246,8 +1248,8 @@ if (typeof document !== 'undefined') {
   const escOwned = (): boolean => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden'));
   initRegionCard({ getParty: () => app.party, onMap: () => app.party !== null && ui.mission === null, overlayOpen: escOwned });
   initMapMenu({ overlayOpen: escOwned, openHangar });
-  // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру
-  el('btn-hire').onclick = () => {
+  // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру; ADR-0358 п. 12: з картки новобранця
+  const hire = (): void => {
     try {
       const p = activeParty();
       const s = hireSoldier(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base));
@@ -1256,6 +1258,11 @@ if (typeof document !== 'undefined') {
     } catch (e) {
       journal('✗ ' + errorText(e), 'lose', 'econ');
     }
+  };
+  el('btn-hire').onclick = () => profile.openRecruit('btn-hire', hire);
+  // після найму фокус знову тут: Enter, утриманий на «Взяти в загін», не відкриває наступної картки
+  el('btn-hire').onkeydown = (ev) => {
+    if (ev.repeat) ev.preventDefault();
   };
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
   app.geoTabs = createGeoTabs({

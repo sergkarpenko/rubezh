@@ -551,6 +551,58 @@
   gap: 6px;
   margin: 6px 0;
 }
+/* ADR-0358 п. 13: портрет бійця ліворуч від заголовка; кадр квадратний, тож малюнок дорівнює рамці */
+.role-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.role-head-text {
+  min-width: 0;
+}
+.role-head > .bp {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--fc),
+    0 0 14px color-mix(in srgb, var(--fc) 45%, transparent);
+}
+.role-head > .bp > img {
+  height: 100%;
+}
+/* тісне вікно: заголовок поруч із портретом — менше рядків, щоб і німецькою вікно не прокручувалось */
+@media (max-width: 400px), (max-height: 500px), (max-width: 540px) and (max-height: 570px) {
+  .role-head h2 {
+    margin-bottom: 2px;
+    letter-spacing: normal;
+    line-height: 1.2;
+  }
+  .role-head .meta {
+    margin: 0;
+    line-height: 1.2;
+  }
+}
+/* найвужче: примітка обтікає портрет */
+@media (max-width: 359px), (max-width: 400px) and (max-height: 570px) {
+  .role-head {
+    display: flow-root;
+  }
+  .role-head > .bp {
+    float: left;
+    margin-right: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .role-head > .bp {
+    width: 64px;
+    height: 64px;
+  }
+  .role-head > .bp > .pt {
+    zoom: calc(64 / 96); /* запасний бюст — PROMO_FACE, roles.ts */
+  }
+}
 .role-pick {
   display: flex;
   align-items: center;
@@ -575,6 +627,15 @@
 .career-pic > i {
   width: 58px;
   height: 58px;
+}
+/* ADR-0358 п. 13: невисоке вузьке вікно — кнопки щільніше на стільки, скільки додав портрет */
+@media (max-width: 540px) and (min-height: 501px) and (max-height: 570px) {
+  .role-picks {
+    gap: 4px;
+  }
+  .role-pick {
+    padding: 5px 8px;
+  }
 }
 /* п73.3 (ADR-0340 п. 11): чотири ролі у вузькому вікні — щільніше, без прокрутки й німецькою */
 @media (max-width: 359px) and (min-height: 481px) {

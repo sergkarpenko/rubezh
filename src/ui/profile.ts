@@ -1,10 +1,12 @@
-// ADR-0358 п. 1, 8–11: профіль бійця — вікно поверх ростера й вікна спорядження: великий портрет, ім'я, звання й роль,
+// ADR-0358 п. 1, 8–12: профіль бійця й картка новобранця до оплати — вікно поверх ростера й вікна спорядження: великий портрет, ім'я, звання й роль,
 // HP, вбивства, місії, шлях звань малюнками, біографія, зброя й видані речі. Дані ядра → HTML; DOM чіпає лише контролер.
-import { ROLE_RANK, SERGEANT_RANK, VETERAN_RANK, rankOf, type SoldierCareer } from '../core/career';
+import { hireCutPct } from '../core/base';
+import { ROLE_RANK, SERGEANT_RANK, VETERAN_RANK, newCareer, rankOf, type SoldierCareer } from '../core/career';
 import type { Unit } from '../core/combat';
+import { hirePrice } from '../core/economy';
 import { fighterLook } from '../core/render-core';
 import type { Party } from '../core/save';
-import { careerOf, hospitalTicks } from '../core/squad';
+import { careerOf, hospitalTicks, soldierName } from '../core/squad';
 import { equipmentOf } from '../core/workshop';
 import { careerPicHtml } from './career-pic';
 import { bioText, callsignText, rankText, soldierNameText } from './core-names';
@@ -81,50 +83,90 @@ function gearHtml(party: Party, s: Unit): string {
   );
 }
 
-export function profileHtml(party: Party, s: Unit): string {
-  const c = careerOf(party.roster, s.id);
-  const close = attr(t('common.close'));
+// Картка вікна: портрет з іменем, позивним і званням, під ним (у низькому вікні — праворуч) — info
+function cardHtml(id: string, name: string, c: SoldierCareer | undefined, info: string): string {
   return (
-    `<div class="panel screen-dialog pf-card" style="--fc:${fighterLook(s.id).color}">` +
+    `<div class="panel screen-dialog pf-card" style="--fc:${fighterLook(id).color}">` +
     '<div class="pf-hero">' +
-    bigPortraitHtml(s.id) +
+    bigPortraitHtml(id) +
     '<div class="pf-title"><h2 id="profile-title" tabindex="-1">' +
-    attr(soldierNameText(s.name)) +
+    attr(soldierNameText(name)) +
     (c ? ' <span class="pf-call">' + attr(t('shell.quoted', { s: callsignText(c.callsign) })) + '</span>' : '') +
     '</h2>' +
     (c ? rankLine(c) : '') +
-    '</div></div><div class="pf-info">' +
-    statsHtml(party, s, c) +
-    (c ? pathHtml(c) + '<p class="pf-bio">' + attr(bioText(c.bio)) + '</p>' : '') +
-    gearHtml(party, s) +
-    `</div><button type="button" id="btn-profile-close" aria-label="${close}" title="${close}">✕</button></div>`
+    `</div></div><div class="pf-info">${info}</div></div>`
+  );
+}
+const bioHtml = (c: SoldierCareer): string => '<p class="pf-bio">' + attr(bioText(c.bio)) + '</p>';
+
+export function profileHtml(party: Party, s: Unit): string {
+  const c = careerOf(party.roster, s.id);
+  const close = attr(t('common.close'));
+  const info = statsHtml(party, s, c) + (c ? pathHtml(c) + bioHtml(c) : '') + gearHtml(party, s);
+  return cardHtml(
+    s.id,
+    s.name,
+    c,
+    info + `<button type="button" id="btn-profile-close" class="pf-x" aria-label="${close}" title="${close}">✕</button>`
   );
 }
 
-// open: opener — id кнопки-бюста, фокус вернеться на неї
-export function createProfile(deps: { box: HTMLElement; getParty(): Party }): { open(id: string, opener: string): void } {
+// ADR-0358 п. 12: картка новобранця, який прийде за лічильником найму (`recruitSoldier` ядра), — партію не змінює
+const recruitId = (party: Party): string => 's' + (party.roster.hired + 1);
+export function recruitHtml(party: Party): string {
+  const c = newCareer(party.roster.hired);
+  const price = hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base));
+  return cardHtml(
+    recruitId(party),
+    soldierName(party.roster.hired),
+    c,
+    bioHtml(c) +
+      `<div class="pf-actions"><button type="button" id="btn-recruit">${t('hire.take', { n: price })}</button>` +
+      `<button type="button" id="btn-profile-close">${t('common.cancel')}</button></div>`
+  );
+}
+
+interface Profile {
+  open(id: string, opener: string): void; // opener — id кнопки, що відкрила вікно: фокус вернеться на неї
+  openRecruit(opener: string, hire: () => void): void; // hire — найм за «Взяти в загін»
+}
+export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Profile {
   const { box } = deps;
   let opener = '';
+  let onHire: (() => void) | null = null;
+  function show(html: string, id: string, from: string, hire: (() => void) | null): void {
+    opener = from;
+    onHire = hire;
+    box.innerHTML = html;
+    watchBigPortrait(box, id);
+    box.classList.remove('hidden');
+    box.scrollTop = 0;
+    // фокус — на ім'я, а не на кнопку: утриманий Enter не наймає
+    box.querySelector<HTMLElement>('#profile-title')!.focus({ preventScroll: true });
+  }
   function close(): void {
     box.classList.add('hidden');
     box.innerHTML = '';
+    onHire = null;
     document.getElementById(opener)?.focus({ preventScroll: true });
   }
-  // «✕» (його ж натискає Esc, src/main.ts) і тап повз картку
+  // «✕» чи «Скасувати» (їх же натискає Esc, src/main.ts) і тап повз картку — закрити; «Взяти в загін» — закрити й найняти
   box.addEventListener('click', (ev) => {
-    if (ev.target === box || (ev.target instanceof Element && ev.target.closest('#btn-profile-close') !== null)) close();
+    const on = (sel: string): boolean => ev.target instanceof Element && ev.target.closest(sel) !== null;
+    const hire = on('#btn-recruit') ? onHire : null;
+    if (ev.target !== box && !on('#btn-profile-close') && hire === null) return;
+    close();
+    hire?.();
   });
   return {
     open(id, from) {
       const party = deps.getParty();
       const s = party.roster.soldiers.find((x) => x.id === id);
-      if (s === undefined) return;
-      opener = from;
-      box.innerHTML = profileHtml(party, s);
-      watchBigPortrait(box, id);
-      box.classList.remove('hidden');
-      box.scrollTop = 0;
-      box.querySelector<HTMLElement>('#profile-title')!.focus({ preventScroll: true });
+      if (s !== undefined) show(profileHtml(party, s), id, from, null);
+    },
+    openRecruit(from, hire) {
+      const party = deps.getParty();
+      show(recruitHtml(party), recruitId(party), from, hire);
     },
   };
 }
