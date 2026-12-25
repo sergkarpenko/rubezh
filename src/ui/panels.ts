@@ -1057,8 +1057,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       const row = document.createElement('div');
       row.className = className;
       row.innerHTML = html;
-      const face = row.querySelector<HTMLButtonElement>('.s-face')!;
-      face.onclick = () => deps.openProfile(s.id, face.id);
+      row.querySelector<HTMLButtonElement>('.s-face')!.onclick = () => deps.openProfile(s.id, 'btn-profile-' + s.id);
       box.appendChild(row);
       const eqRow = document.createElement('div');
       eqRow.className = 'meta eq-row';

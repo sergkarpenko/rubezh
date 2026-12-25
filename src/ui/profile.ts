@@ -86,7 +86,6 @@ export function profileHtml(party: Party, s: Unit): string {
   const close = attr(t('common.close'));
   return (
     `<div class="panel screen-dialog pf-card" style="--fc:${fighterLook(s.id).color}">` +
-    `<button type="button" id="btn-profile-close" aria-label="${close}" title="${close}">✕</button>` +
     '<div class="pf-hero">' +
     bigPortraitHtml(s.id) +
     '<div class="pf-title"><h2 id="profile-title" tabindex="-1">' +
@@ -98,15 +97,12 @@ export function profileHtml(party: Party, s: Unit): string {
     statsHtml(party, s, c) +
     (c ? pathHtml(c) + '<p class="pf-bio">' + attr(bioText(c.bio)) + '</p>' : '') +
     gearHtml(party, s) +
-    '</div></div>'
+    `</div><button type="button" id="btn-profile-close" aria-label="${close}" title="${close}">✕</button></div>`
   );
 }
 
-export interface Profile {
-  open(id: string, opener: string): void; // opener — id кнопки-бюста: фокус вернеться на неї
-}
-
-export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Profile {
+// open: opener — id кнопки-бюста, фокус вернеться на неї
+export function createProfile(deps: { box: HTMLElement; getParty(): Party }): { open(id: string, opener: string): void } {
   const { box } = deps;
   let opener = '';
   function close(): void {

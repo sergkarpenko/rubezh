@@ -456,20 +456,21 @@
   width: 15px;
   height: 15px;
 }
-#roster .s-xp {
+/* смужка досвіду — ростер і профіль бійця */
+.s-xp {
   display: flex;
   align-items: center;
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
-#roster .xp-bar {
+.xp-bar {
   flex: 0 1 120px;
   height: 4px;
   border-radius: 2px;
   background: rgb(var(--lift) / 0.12);
   overflow: hidden;
 }
-#roster .xp-bar i {
+.xp-bar i {
   display: block;
   height: 100%;
   background: rgb(var(--am-82));

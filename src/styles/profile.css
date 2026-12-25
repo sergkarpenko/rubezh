@@ -32,7 +32,6 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 2;
   width: 44px;
   height: 44px;
   margin: 0;
@@ -49,9 +48,7 @@
 }
 .pf-title {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: auto 0 0;
   padding: 28px 16px 8px;
   background: linear-gradient(180deg, transparent, rgb(var(--nk-14) / 0.92) 62%);
 }
@@ -81,7 +78,9 @@
   gap: 10px;
   padding: 10px 16px 16px;
 }
-.pf-stats {
+.pf-stats,
+.pf-path,
+.pf-gear {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -89,6 +88,8 @@
 }
 .pf-hp {
   position: relative;
+  display: grid;
+  place-items: center;
   flex: 1;
   height: 22px;
   border-radius: 6px;
@@ -105,9 +106,6 @@
 }
 .pf-hp > b {
   position: relative;
-  display: block;
-  text-align: center;
-  line-height: 22px;
   font-size: 13px;
   text-shadow: 0 1px 2px #000;
 }
@@ -122,8 +120,6 @@
   color: rgb(var(--am-89));
 }
 .pf-path {
-  display: flex;
-  align-items: center;
   justify-content: center;
   gap: 4px;
 }
@@ -132,13 +128,10 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  opacity: 0.35;
-}
-.pf-step > [aria-hidden]:last-child {
   line-height: 0;
 }
-.pf-step.on {
-  opacity: 1;
+.pf-step:not(.on) {
+  opacity: 0.35;
 }
 .career-pic.pf-empty {
   border: 1px dashed rgb(var(--nk-38));
@@ -151,23 +144,8 @@
   margin-bottom: 18px;
   background: rgb(var(--am-66) / 0.6);
 }
-.pf-info .s-xp {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
 .pf-info .xp-bar {
   flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: rgb(var(--lift) / 0.12);
-  overflow: hidden;
-}
-.pf-info .xp-bar i {
-  display: block;
-  height: 100%;
-  background: rgb(var(--am-82));
 }
 #profile-dialog .pf-bio {
   margin: 0;
@@ -176,10 +154,7 @@
   line-height: 1.4;
 }
 .pf-gear {
-  display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
 }
 /* більше шести виданих речей (GEAR_FEW, profile.ts) — дрібніші значки: картка не прокручується */
 .pf-gear.many {
@@ -224,12 +199,7 @@
     font-size: 13px;
   }
   .pf-step .career-pic {
-    width: 48px;
-    height: 48px;
-  }
-  .pf-step .career-pic > i {
-    width: 44px;
-    height: 44px;
+    zoom: 0.75;
   }
   .pf-gear.many {
     zoom: 0.7;
