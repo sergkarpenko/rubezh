@@ -234,7 +234,7 @@ This recursion answers one question: which enemies are seen. An enemy is *seen b
 
 **The fog of a side** is then drawn with the rule of 3.2, where the blockers are the side’s own units and the enemies seen by the side: it is the union, over the living units that have sight, of the cells in view with a clear line, plus the cells of the seen enemies.
 
-**Special cases.** A smoke cloud blocks lines for both sides, and a unit inside a cloud sees and is seen only at distance 1. A Wraith (and an operative in a Shadow Cloak) is invisible until it attacks or an enemy stands next to it ($d_{\infty} \le 1$). The Rift Anchor, a shield node of the Heart and the Defense generator have no sight: they block lines, but see nothing themselves and reveal no cells to their side. (Standing next to an invisible unit is not sight: there any living enemy unit counts.)
+**Special cases.** A smoke cloud blocks lines for both sides, and a unit inside a cloud sees and is seen only at distance 1. A Wraith (and an operative in a Shadow Cloak) is invisible until it attacks or an enemy stands next to it ($d_{\infty} \le 1$). The Rift Anchor, a shield node of the Heart and the Defense generator have no sight: they block lines, but see nothing themselves and reveal no cells to their side. Nor do they expose an invisible unit next to them: only a living enemy unit that has sight does.
 
 **Source.** `sightOf`, `firstPassSees`, `hiddenFrom` in [`src/core/combat.ts`](../src/core/combat.ts); `sideVisibleCells` in [`src/core/map.ts`](../src/core/map.ts).
 

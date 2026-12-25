@@ -73,7 +73,7 @@ import {
 } from './enemies';
 import { createGeoGame, type GeoState } from './geo';
 import { findPath, reachableCells, sideVisibleCells } from './map';
-import { ALIEN_SPAWN, createMission, missionSeed, textSeed } from './mission';
+import { ALIEN_SPAWN, createMission, makeCivilian, makeGenerator, missionSeed, textSeed } from './mission';
 import { describe, expect, it } from 'vitest';
 
 // src/core/enemies.test.ts
@@ -571,6 +571,31 @@ describe('enemies: enemies-p29-3', () => {
       expect(hiddenFrom(st, s, 'player')).toBe(true);
       s.alive = false;
       expect(hiddenFrom(st, s, 'player')).toBe(false); // загиблий — не прихований
+    });
+
+    it('генератор упритул привида не викриває, цивільний і турель — викривають (ADR-0359)', () => {
+      const s = makeEnemy('shadow', 'a1', 0, at(8, 10));
+      const p = op('p1', at(3, 10));
+      const gen = makeGenerator(at(9, 11));
+      const st = battle([p, s, gen], alwaysMiss, 'player');
+      expect(hiddenFrom(st, s, 'player')).toBe(true);
+      expect(seenEnemies(st, 'player')).toEqual([]);
+      const civ = Object.assign(makeCivilian(0), { pos: at(9, 9) });
+      const withCiv = battle([p, s, gen, civ], alwaysMiss, 'player');
+      expect(hiddenFrom(withCiv, s, 'player')).toBe(false);
+      expect(seenEnemies(withCiv, 'player')).toEqual([s]);
+      civ.alive = false;
+      expect(hiddenFrom(withCiv, s, 'player')).toBe(true);
+      const turret = Object.assign(op('t1', at(7, 11)), { turret: true });
+      expect(hiddenFrom(battle([p, s, gen, turret], alwaysMiss, 'player'), s, 'player')).toBe(false);
+    });
+
+    it('постріл привида поруч із генератором — з невидимості: подія unveil, далі видно до кінця бою', () => {
+      const s = makeEnemy('shadow', 'a1', 0, at(8, 10));
+      const st = battle([op('p1', at(3, 10), 30), s, makeGenerator(at(9, 11))], alwaysMiss);
+      resolveAttack(st, 'a1', 'p1', 'snap');
+      expect(st.log.map((e) => e.type)).toEqual(['unveil', 'shot']);
+      expect(seenEnemies(st, 'player')).toEqual([s]);
     });
 
     it('невидимий привид не закриває гравцеві огляд: ворог за ним видно', () => {

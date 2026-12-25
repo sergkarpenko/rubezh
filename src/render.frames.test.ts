@@ -1407,6 +1407,9 @@ describe('render.frames: render.p31-6', () => {
     it('veiledSeen — лише впритул до живого бійця; знімок — нерозкриті живі привиди', () => {
       const { units, ghost } = ghostBatch();
       expect([1, 2, 3, 4].map((x) => veiledSeen({ x, y: 5 }, units))).toEqual([false, false, false, true]);
+      units[0]!.objective = true; // генератор — без огляду (ADR-0359)
+      expect(veiledSeen({ x: 4, y: 5 }, units)).toBe(false);
+      delete units[0]!.objective;
       units[0]!.alive = false;
       expect(veiledSeen({ x: 4, y: 5 }, units)).toBe(false);
       expect(veiledSnapshot([ghost])).toEqual(new Set());

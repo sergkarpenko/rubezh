@@ -689,13 +689,19 @@ function firstPassSees(
   return r;
 }
 
+// Чи викриває хтось зі сторони side невидимого в клітинці at: живий юніт з оглядом упритул (Чебишев 1). Юніт без огляду
+// («Якір», вузол щита, генератор) нічого не помічає (ADR-0359). Одне правило для ядра й шару відображення.
+export function exposedAt(units: readonly Unit[], at: Vec2, side: Side): boolean {
+  return units.some((o) => o.alive && o.side === side && !sightless(o) && distance(o.pos, at) <= 1);
+}
+
 // п29.3 (ADR-0237 п. 4; ADR-0235 п. 12, EARS 4): привид невидимий для сторони side, доки не стріляв у цьому бою
-// (`revealed`) і жоден живий юніт side не стоїть до нього впритул (Чебишев 1). п75.3 (ADR-0352 п. 20): так само боєць у
+// (`revealed`) і ніхто з side його не викриває (`exposedAt`). п75.3 (ADR-0352 п. 20): так само боєць у
 // «Плащі тіні» — для ворогів. Решта юнітів — не приховані.
 const veils = (u: Unit): boolean => u.kind === 'shadow' || u.cloak === true;
 export function hiddenFrom(state: { readonly units: readonly Unit[] }, u: Unit, side: Side): boolean {
   if (!u.alive || !veils(u) || u.side === side || u.revealed) return false;
-  return !state.units.some((o) => o.alive && o.side === side && distance(o.pos, u.pos) <= 1);
+  return !exposedAt(state.units, u.pos, side);
 }
 
 // Закривачі огляду для сторони: свої живі юніти і чужі, яких сторона бачить (п17.4).

@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { aiStep } from './ai';
 import { botTurn } from './ai-bot';
+import { makeNode } from './assault';
 import {
   FUSE_DAMAGE,
   GRENADE_AP_COST,
@@ -42,7 +43,7 @@ import { createBasePlan } from './base';
 import { createEconomy } from './economy';
 import { BLINK_AP, BLINK_RANGE, makeEnemy, type EnemyKind } from './enemies';
 import { throwWeb, useBlink } from './loot';
-import { makeSoldier } from './mission';
+import { makeAnchor, makeSoldier } from './mission';
 import { createResearch } from './research';
 import { createParty, deserializeParty, serializeParty } from './save';
 import { applyMissionResult } from './squad';
@@ -436,6 +437,25 @@ describe('п75.3: «Плащ тіні» (EARS 9)', () => {
     expect(seenEnemies(s, 'alien')).toEqual([s.units[0]]);
     s.units[1].pos = at(8, 5);
     expect(seenEnemies(s, 'alien')).toEqual([]); // відійшов — знову не видно
+  });
+
+  it.each<[string, () => Unit]>([
+    ['«Якір»', makeAnchor],
+    ['вузол щита «Серця»', () => makeNode(0, at(0, 0))],
+  ])('%s упритул бійця не викриває, демон упритул — викриває; атака — до кінця бою (ADR-0359)', (_, make) => {
+    const s = scene();
+    s.units.push(Object.assign(make(), { pos: at(4, 6) }));
+    expect(hiddenFrom(s, s.units[0], 'alien')).toBe(true);
+    expect(seenEnemies(s, 'alien')).toEqual([]);
+    endTurn(s);
+    aiStep(s, [at(20, 20)]);
+    expect(types(s)).not.toContain('shot');
+    s.units[1].pos = at(2, 4);
+    expect(seenEnemies(s, 'alien')).toEqual([s.units[0]]);
+    s.units[1].pos = at(8, 5);
+    expect(seenEnemies(s, 'alien')).toEqual([]);
+    s.units[0].revealed = true;
+    expect(seenEnemies(s, 'alien')).toEqual([s.units[0]]);
   });
 
   it('без плаща той самий ворог стріляє', () => {
