@@ -1778,6 +1778,16 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         rest(f);
         expect(cols(f)).toEqual([idle(2)]);
       });
+      it('після видимого ворога — постріл з туману: видимого забуто, далі — найближчий', () => {
+        const { f, g } = field([soldier(5, 15), demon('a1', 7, 15), demon('a2', 8, 12)]);
+        play(f, { from: at(8, 12), to: at(5, 15), by: 'a2', at: 's1' });
+        expect(cols(f)).toEqual([idle(2)]);
+        play(f, { from: at(5, 3), to: at(5, 15), by: 'a9', at: 's1', fog: true });
+        expect(cols(f)).toEqual([idle(4)]);
+        rest(f);
+        g.activeSide = 'alien'; // хід загону скінчився
+        expect(cols(f)).toEqual([]);
+      });
       it('смертельний постріл не повертає: до падіння стоїть, як стояв (події ядра)', () => {
         const { f, g } = field([soldier(5, 8), demon('a1', 7, 8), demon('a2', 5, 4)]);
         g.units.push(makeUnit({ ...soldier(5, 10), id: 's2' })); // бачить поле після смерті s1

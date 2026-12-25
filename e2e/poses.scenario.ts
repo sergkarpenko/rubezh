@@ -278,26 +278,31 @@ function inCover(mirror: CoreMirror, u: Unit, foes: Unit[]): boolean {
 // той видимий і сам не ходив. `upTo` — скільки подій журналу вже враховано: хто зник з очей, забутий назавжди.
 interface Watch {
   by: Map<string, string>;
+  shotBy: Map<string, string>; // лише ті, хто стріляв у нього, — для позначки `turned`
   upTo: number;
 }
 const posAt = (mirror: CoreMirror, id: string, at: number): Vec2 => {
   for (const m of mirror.state.log.slice(at)) if ((m.type === 'move' || m.type === 'blink') && m.unitId === id) return m.from;
   return mirror.state.units.find((u) => u.id === id)!.pos;
 };
-function follow(mirror: CoreMirror, watch: Watch, covered: Set<string>): void {
+function follow(mirror: CoreMirror, watch: Watch): void {
   const st = mirror.state;
   for (let i = watch.upTo; i < st.log.length; i++) {
     const e = st.log[i]!;
-    if (e.type === 'move') watch.by.delete(e.unitId);
+    if (e.type === 'move') {
+      watch.by.delete(e.unitId);
+      watch.shotBy.delete(e.unitId);
+    }
     if (e.type !== 'shot') continue;
     watch.by.set(e.shooterId, e.targetId);
+    watch.shotBy.delete(e.shooterId);
     const before = st.log[i - 1];
     if (before?.type === 'death' && before.unitId === e.targetId) continue; // смертельний
     // постріл з туману (край туману — ADR-0361 п. 4) — у юніт-тестах; трапився тут — перепідібрати рядок дій
     const d = distance(posAt(mirror, e.shooterId, i), posAt(mirror, e.targetId, i));
     expect(d, `${e.shooterId} → ${e.targetId}: стрілець у межах огляду`).toBeLessThanOrEqual(st.map.vision ?? VISION_RANGE);
-    if (watch.by.get(e.targetId) !== e.shooterId) covered.add('turned');
     watch.by.set(e.targetId, e.shooterId);
+    watch.shotBy.set(e.targetId, e.shooterId);
   }
   watch.upTo = st.log.length;
 }
@@ -307,7 +312,7 @@ function follow(mirror: CoreMirror, watch: Watch, covered: Set<string>): void {
 function standing(mirror: CoreMirror, covered: Set<string>, watch: Watch): { poses: string[]; aims: string[]; low: string[] } {
   const st = mirror.state;
   const seen = mirror.seen();
-  follow(mirror, watch, covered);
+  follow(mirror, watch);
   const watched = watch.by;
   const poses: string[] = [];
   const aims: string[] = [];
@@ -319,16 +324,16 @@ function standing(mirror: CoreMirror, covered: Set<string>, watch: Watch): { pos
     if (!foes.some((f) => f.id === watched.get(u.id))) watched.delete(u.id);
     if (u.side === 'alien' && !alienSeen(mirror, u, seen)) continue;
     const row = rowOf(u);
-    const t =
+    const closest =
       foes.length === 0
         ? undefined
-        : (foes.find((f) => f.id === watched.get(u.id)) ??
-          foes[
+        : foes[
             nearestFoe(
               u.pos,
               foes.map((f) => f.pos)
             )
-          ]!);
+          ]!;
+    const t = foes.find((f) => f.id === watched.get(u.id)) ?? closest;
     const side = t === undefined ? null : vertical(u.pos, t.pos);
     // найближчий ворог — у тумані, рівно вгорі чи внизу, а видимі дають інший вигляд: поза мусить бути за видимими
     if (u.side === 'player' && all.length > 0) {
@@ -348,8 +353,12 @@ function standing(mirror: CoreMirror, covered: Set<string>, watch: Watch): { pos
       covered.add(`crouch ${side ?? 'side'}`);
       continue;
     }
+    const ready = (to: Vec2): string | null => (AIM_READY.includes(lookOf(u)) ? aimKey(row, u.pos, to, false, u.pos) : null);
+    // Т.749: кадр саме за стрільцем, а не за найближчим, — звірка бачить поворот на постріл
+    if (t.id === watch.shotBy.get(u.id) && (vertical(u.pos, closest!.pos) !== side || ready(closest!.pos) !== ready(t.pos)))
+      covered.add('turned');
     if (side === null) {
-      const aim = AIM_READY.includes(lookOf(u)) ? aimKey(row, u.pos, t.pos, false, u.pos) : null;
+      const aim = ready(t.pos);
       if (aim !== null) aims.push(aim);
       continue;
     }
@@ -455,7 +464,7 @@ async function act(page: Page, mirror: CoreMirror, a: Act): Promise<void> {
 // Бій по діях: після кожної — кадри «постріл» і лінії пострілів, далі стійка всіх видимих. Повертає пройдене.
 async function play(page: Page, mirror: CoreMirror, acts: readonly Act[]): Promise<Set<string>> {
   const covered = new Set<string>();
-  const watch: Watch = { by: new Map(), upTo: 0 };
+  const watch: Watch = { by: new Map(), shotBy: new Map(), upTo: 0 };
   await expect(page.locator('#battle-panel')).toBeVisible();
   const check = async (label: string): Promise<void> => {
     await still(page);
