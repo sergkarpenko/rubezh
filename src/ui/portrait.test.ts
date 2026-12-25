@@ -9,6 +9,7 @@ import { createEconomy } from '../core/economy';
 import { isFeminineName } from './text';
 import { OPERATIVE_FACES, PORTRAITS_PER_GENDER, PORTRAIT_INSET, portraitCell, portraitHtml, portraitKey } from './portrait';
 import opsReportRaw from '../../scripts/assets/portraits-t739-report.json?raw';
+import bigReportRaw from '../../scripts/assets/portraits-t746-report.json?raw';
 import { helmetSvg } from './avatar';
 import { SQUAD_AVATAR, SQUAD_CLIP_PREFIX, squadCards, squadStripHtml } from './squad-strip';
 
@@ -76,6 +77,33 @@ describe('portraitCell', () => {
 
   it('турель, ворог, порожній чи нульовий номер — без бюста', () => {
     for (const id of ['t1', 'd1', 'x', 's0', 'в0', 'sx']) expect(portraitCell(id)).toBeNull();
+  });
+});
+
+// п78.2 (Т.746, ADR-0358 п. 18–22, EARS 12): файл — з того самого сирця, що у звіті, звіряє «вага assets» в e2e/item-pics.scenario.ts
+describe('великі портрети: assets/portraits/', () => {
+  const { faces } = JSON.parse(bigReportRaw) as {
+    faces: { file: string; sheet: 'base' | 'ops'; cell: [number, number]; own: number; other: number }[];
+  };
+  const files = Object.keys(import.meta.glob('../../assets/portraits/*')).map((f) => f.slice(f.lastIndexOf('/') + 1));
+
+  it('кожне з 32 облич s1–s32 має файл: стать — за іменем пулу, номер — за порядком найму у своїй статі', () => {
+    const byCell = new Map(faces.map((f) => [portraitKey({ sheet: f.sheet, col: f.cell[0], row: f.cell[1] }), f.file]));
+    const got = Array.from({ length: 2 * OPERATIVE_FACES }, (_, i) => byCell.get(portraitKey(portraitCell('s' + (i + 1))!)));
+    const want = Array.from({ length: 2 * OPERATIVE_FACES }, (_, i) => {
+      const sex = isFeminineName(SOLDIER_NAMES[i % SOLDIER_NAMES.length]!) ? 'f' : 'm';
+      return 'op-' + sex + String(Math.floor(i / 2) + 1).padStart(2, '0') + '.webp';
+    });
+    expect(got).toEqual(want);
+    expect([...files].sort()).toEqual([...want].sort());
+  });
+
+  it('те саме обличчя, що мала клітинка: PSNR зі своєю — від 30 дБ, з рештою 31 — до 22 (міряє конвертер)', () => {
+    expect(faces).toHaveLength(32);
+    for (const f of faces) {
+      expect(f.own, f.file).toBeGreaterThanOrEqual(30);
+      expect(f.other, f.file).toBeLessThanOrEqual(22);
+    }
   });
 });
 

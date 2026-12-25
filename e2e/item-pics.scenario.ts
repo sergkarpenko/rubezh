@@ -6,7 +6,7 @@
 //   у вікні вшир, плитки «Лабораторії» (і «Кузні» в альбомі 568 × 320) і рецепти «Алхімічної» в один ряд; без прокрутки всередині
 //   (знахідка п44.1 — прокрутка «Кузні» й «Алхімічної» — виправлена в п45.3, ADR-0285, #826);
 // - ширина 320 px (порада аудиту п44.4): без прокрутки вбік у картках, вікні спорядження й ростері;
-// - вага assets: аркуші предметів, нових облич (п77.3) і сума теки assets не ростуть непомітно;
+// - вага assets: аркуші предметів, нових облич (п77.3), великі портрети (п78.2) і сума теки assets не ростуть непомітно;
 // - п77.3 (ADR-0357): нові обличчя оперативників у ростері — аркуш завантажено, кожна клітинка — малюнок.
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -475,6 +475,22 @@ test('п44.5: вага assets — аркуші предметів і вся те
   };
   const sheet = readFileSync(new URL('../assets/portraits-ops.webp', import.meta.url));
   expect(createHash('sha256').update(sheet).digest('hex'), 'portraits-ops.webp — той, що записав конвертер').toBe(report.sha256);
+  // п78.2 (ADR-0358 п. 18, 20, 22; EARS 12, 14): великі портрети — ті, що записав конвертер, звірені з чинними малими бюстами
+  const big = JSON.parse(readFileSync(new URL('../scripts/assets/portraits-t746-report.json', import.meta.url), 'utf8')) as {
+    small: Record<string, string>;
+    faces: { file: string; sha256: string }[];
+  };
+  const hash = (f: string): string =>
+    createHash('sha256')
+      .update(readFileSync(new URL(f, dir)))
+      .digest('hex');
+  const portraits = readdirSync(new URL('portraits/', dir)).sort();
+  expect(portraits, 'assets/portraits/ — рівно файли зі звіту').toEqual(big.faces.map((f) => f.file).sort());
+  for (const f of big.faces) expect(hash('portraits/' + f.file), `${f.file} — той, що записав конвертер`).toBe(f.sha256);
+  expect(Object.keys(big.small).sort()).toEqual(['portraits-ops.webp', 'portraits.png']);
+  for (const [f, sha] of Object.entries(big.small)) expect(hash(f), `${f} — малі бюсти, з якими звірено великі`).toBe(sha);
+  const weight = portraits.reduce((sum, f) => sum + size('portraits/' + f), 0);
+  expect(weight, 'ADR-0358 п. 20: великі портрети ≤ 480 000 байтів (на п78.2 — 460 192)').toBeLessThanOrEqual(480_000);
   expect(total, 'уся тека assets ≤ 5 МБ (на п44.5 — 4,4 МБ)').toBeLessThanOrEqual(5 * 1024 * 1024);
   // аркуш — справжній PNG (сигнатура), а не заглушка
   expect(
