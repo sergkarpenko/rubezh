@@ -26,7 +26,7 @@ import {
   readyToIssue,
   type PanelsDeps,
 } from './panels';
-import { portraitCell } from './portrait';
+import { portraitCell, portraitKey } from './portrait';
 import { regionRect } from './regions-panel';
 import { DAY_FROM, TWILIGHT } from './daylight';
 import { SNIPER_RIFLE } from '../core/weapons';
@@ -914,12 +914,7 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     const f = makeFixture();
     f.panels.renderRoster();
     const pts = [...document.querySelectorAll<HTMLElement>('#roster .soldier > .s-face > .pt')];
-    expect(pts.map((p) => p.dataset.portrait)).toEqual(
-      f.party.roster.soldiers.map((s) => {
-        const c = portraitCell(s.id)!;
-        return c.col + ',' + c.row;
-      })
-    );
+    expect(pts.map((p) => p.dataset.portrait)).toEqual(f.party.roster.soldiers.map((s) => portraitKey(portraitCell(s.id)!)));
     expect(pts[0]!.style.width).toBe(ROSTER_AVATAR + 'px');
     expect(pts.map((p) => p.querySelector('svg.avatar')!.getAttribute('data-color'))).toEqual(
       f.party.roster.soldiers.map((s) => fighterLook(s.id).color)

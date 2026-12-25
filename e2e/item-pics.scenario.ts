@@ -6,8 +6,10 @@
 //   у вікні вшир, плитки «Лабораторії» (і «Кузні» в альбомі 568 × 320) і рецепти «Алхімічної» в один ряд; без прокрутки всередині
 //   (знахідка п44.1 — прокрутка «Кузні» й «Алхімічної» — виправлена в п45.3, ADR-0285, #826);
 // - ширина 320 px (порада аудиту п44.4): без прокрутки вбік у картках, вікні спорядження й ростері;
-// - вага assets: аркуші предметів і сума теки assets не ростуть непомітно.
+// - вага assets: аркуші предметів, нових облич (п77.3) і сума теки assets не ростуть непомітно;
+// - п77.3 (ADR-0357): нові обличчя оперативників у ростері — аркуш завантажено, кожна клітинка — малюнок.
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { openZone, pickInZone } from './loadout';
 
@@ -27,7 +29,7 @@ function watchSheets(page: Page): string[] {
   const bad: string[] = [];
   page.on('response', (r) => {
     if (
-      /(item-icons|project-icons|enemy-portraits|loot-icons)[\w.-]*\.(png|webp)/.test(r.url()) &&
+      /(item-icons|project-icons|enemy-portraits|loot-icons|portraits-ops)[\w.-]*\.(png|webp)/.test(r.url()) &&
       (r.status() !== 200 || !(r.headers()['content-type'] ?? '').startsWith('image/'))
     )
       bad.push(`${r.url()} → ${r.status()}`);
@@ -390,6 +392,70 @@ test('п44.5: аркуші предметів завантажуються, де
   expect(bad, 'аркуші — лише 200 image/*').toEqual([]);
 });
 
+// п77.3 (ADR-0357 п. 5, 10): бійці s1–s32 у ростері — вісім бюстів з чинного аркуша, 24 — з нового; кожна клітинка — малюнок
+test('п77.3: нові обличчя в ростері — аркуш 1152 × 192, 32 різні бюсти, жодної порожньої клітинки', async ({ page }) => {
+  const bad = watchSheets(page);
+  await newGame(page);
+  await editSave(page, (raw) => {
+    const roster = raw.state.roster;
+    const { soldiers, careers } = roster;
+    const [first] = soldiers;
+    roster.soldiers = Array.from({ length: 32 }, (_, i) => soldiers[i] ?? { ...first, id: 's' + (i + 1) });
+    for (const s of roster.soldiers) careers[s.id] ??= careers[first.id];
+    roster.hired = 32;
+  });
+  const pts = page.locator('#roster .soldier > .s-face > .pt');
+  await expect(pts).toHaveCount(32);
+  const faces = await pts.evaluateAll(async (els) => {
+    const sheets = new Map<string, HTMLImageElement>();
+    const out: { sheet: string; w: number; h: number; light: number[]; spread: number; size: number }[] = [];
+    for (const el of els) {
+      const i = el.querySelector('i')!;
+      const css = getComputedStyle(i);
+      const url = /url\("?([^")]+)"?\)/.exec(css.backgroundImage)![1]!;
+      if (!sheets.has(url)) {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        sheets.set(url, img);
+      }
+      const img = sheets.get(url)!;
+      // клітинка аркуша — з розміру й зсуву фону, як її показує браузер
+      const [x, y] = css.backgroundPosition.split(' ').map((v) => Math.round((-parseFloat(v) / i.clientWidth) * 96));
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 96;
+      const g = canvas.getContext('2d')!;
+      g.drawImage(img, x!, y!, 96, 96, 0, 0, 96, 96);
+      const { data } = g.getImageData(0, 0, 96, 96);
+      const light = Array.from({ length: 96 * 96 }, (_, p) => data[4 * p]! + data[4 * p + 1]! + data[4 * p + 2]!);
+      const mean = light.reduce((a, b) => a + b, 0) / light.length;
+      out.push({
+        sheet: /portraits-ops/.test(url) ? 'ops' : 'base',
+        w: img.naturalWidth,
+        h: img.naturalHeight,
+        light,
+        spread: Math.sqrt(light.reduce((a, b) => a + (b - mean) ** 2, 0) / light.length),
+        size: el.getBoundingClientRect().width,
+      });
+    }
+    return out;
+  });
+  expect(faces.map((f) => f.sheet)).toEqual([...Array<string>(8).fill('base'), ...Array<string>(24).fill('ops')]);
+  for (const [n, f] of faces.entries()) {
+    expect([f.w, f.h], `s${n + 1}: розмір аркуша`).toEqual(f.sheet === 'ops' ? [1152, 192] : [768, 192]);
+    expect(f.spread, `s${n + 1}: клітинка — малюнок, а не суцільне тло`).toBeGreaterThan(30);
+    expect(f.size, `s${n + 1}: бюст 40 px, як був`).toBe(40);
+  }
+  // різні люди, а не той самий бюст з іншим шумом стиснення: середня різниця яскравості (0–765) найсхожішої пари
+  const gap = (a: number[], b: number[]): number => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]!), 0) / a.length;
+  const gaps = faces.flatMap((a, n) =>
+    faces.slice(n + 1).map((b, k) => ({ pair: `s${n + 1} і s${n + k + 2}`, gap: gap(a.light, b.light) }))
+  );
+  const closest = gaps.reduce((a, b) => (b.gap < a.gap ? b : a));
+  expect(closest.gap, `усі 32 бюсти різні; найсхожіші — ${closest.pair}`).toBeGreaterThan(15);
+  expect(bad, 'аркуші — лише 200 image/*').toEqual([]);
+});
+
 test('п44.5: вага assets — аркуші предметів і вся тека не ростуть непомітно', () => {
   const size = (f: string): number => statSync(new URL('../assets/' + f, import.meta.url)).size;
   // п75.5 (ADR-0355): вироби зі здобичі — окремий аркуш, межа 60 КБ — спільна на обидва (на п75.5 — 59,7 КБ)
@@ -402,6 +468,13 @@ test('п44.5: вага assets — аркуші предметів і вся те
     if (st.isFile()) total += st.size;
   }
   expect(size('operative-figure.webp'), 'ADR-0356: фігура бійця ≤ 40 КБ').toBeLessThanOrEqual(40 * 1024);
+  expect(size('portraits-ops.webp'), 'ADR-0357 п. 11: нові обличчя ≤ 72 000 байтів').toBeLessThanOrEqual(72_000);
+  // порядок клітинок юніт-тест звіряє зі звітом конвертера; переставлені у файлі ряди чи обличчя ловить відбиток
+  const report = JSON.parse(readFileSync(new URL('../scripts/assets/portraits-t739-report.json', import.meta.url), 'utf8')) as {
+    sha256: string;
+  };
+  const sheet = readFileSync(new URL('../assets/portraits-ops.webp', import.meta.url));
+  expect(createHash('sha256').update(sheet).digest('hex'), 'portraits-ops.webp — той, що записав конвертер').toBe(report.sha256);
   expect(total, 'уся тека assets ≤ 5 МБ (на п44.5 — 4,4 МБ)').toBeLessThanOrEqual(5 * 1024 * 1024);
   // аркуш — справжній PNG (сигнатура), а не заглушка
   expect(
