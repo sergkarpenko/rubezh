@@ -9,7 +9,7 @@
 import { itemAt } from './lookup';
 import type { BroodId } from './broods';
 import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
-import { JAM_RADIUS, VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
+import { JAM_RADIUS, VISION_RANGE, distance, exposedAt, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
 import type { EnemyKind } from './enemies';
 import { TECH_ID } from './mission';
 // П14.5: розкладка геосцени 16×8 і хвіст перехоплення читають розміри світу та
@@ -584,10 +584,10 @@ export function pendingCloak(queue: readonly Anim[]): Set<string> {
   return new Set(queue.flatMap((a) => (a.start === null && a.uncloak !== undefined ? [a.uncloak] : [])));
 }
 
-// п31.6 (284 (а)): невидимого привида видно лише впритул до живого юніта гравця (правило hiddenFrom, ADR-0237 п. 4).
+// п31.6 (284 (а)): невидимого привида видно лише впритул до живого юніта гравця з оглядом (правило hiddenFrom, ADR-0359).
 // Живі — за станом після пачки: боєць, загиблий у ній, уже не «відкриває» привида (аудит PR #677: це ховає зайве, не видає)
 export function veiledSeen(at: Vec2, units: readonly Unit[]): boolean {
-  return units.some((o) => o.alive && o.side === 'player' && distance(o.pos, at) <= 1);
+  return exposedAt(units, at, 'player');
 }
 
 // п31.6 (284 (а)): id привидів, ще не розкритих (знімок після пачки — `veiled` наступної пачки)
