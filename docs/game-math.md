@@ -1,5 +1,7 @@
 # The Mathematics of “Rubizh”
 
+English version · [Українська версія](game-math.uk.md)
+
 A guide to the algorithms and formulas the game uses when it calculates something: who sees whom, whether a shot hits, how a map is built, how much a recruit costs.
 
 “Rubizh” is a turn-based tactical game that runs in a browser. A squad of operatives defends a city from creatures that come through the Rift: on the city map the player tracks Rift probes, sends interceptors and missions, and each mission is a battle on a square grid, usually 20 × 20 cells. All the rules live in a small “core” of pure TypeScript ([`src/core/`](../src/core/)) that never touches the screen, so every formula below can be read in one place and run on its own.
