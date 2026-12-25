@@ -573,7 +573,7 @@ describe('enemies: enemies-p29-3', () => {
       expect(hiddenFrom(st, s, 'player')).toBe(false); // загиблий — не прихований
     });
 
-    it('генератор упритул привида не викриває, цивільний — викриває (ADR-0359)', () => {
+    it('генератор упритул привида не викриває, цивільний і турель — викривають (ADR-0359)', () => {
       const s = makeEnemy('shadow', 'a1', 0, at(8, 10));
       const p = op('p1', at(3, 10));
       const gen = makeGenerator(at(9, 11));
@@ -586,6 +586,8 @@ describe('enemies: enemies-p29-3', () => {
       expect(seenEnemies(withCiv, 'player')).toEqual([s]);
       civ.alive = false;
       expect(hiddenFrom(withCiv, s, 'player')).toBe(true);
+      const turret = Object.assign(op('t1', at(7, 11)), { turret: true });
+      expect(hiddenFrom(battle([p, s, gen, turret], alwaysMiss, 'player'), s, 'player')).toBe(false);
     });
 
     it('постріл привида поруч із генератором — з невидимості: подія unveil, далі видно до кінця бою', () => {
