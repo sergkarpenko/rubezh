@@ -2,7 +2,7 @@
 
 A guide to the algorithms and formulas the game uses when it calculates something: who sees whom, whether a shot hits, how a map is built, how much a recruit costs.
 
-“Rubizh” is a turn-based tactical game that runs in a browser. A squad of operatives defends a city from creatures that come through the Rift: on the city map the player tracks Rift probes, sends interceptors and missions, and each mission is a battle on a 20 × 20 grid. All the rules live in a small “core” of pure TypeScript ([`src/core/`](../src/core/)) that never touches the screen, so every formula below can be read in one place and run on its own.
+“Rubizh” is a turn-based tactical game that runs in a browser. A squad of operatives defends a city from creatures that come through the Rift: on the city map the player tracks Rift probes, sends interceptors and missions, and each mission is a battle on a square grid, usually 20 × 20 cells. All the rules live in a small “core” of pure TypeScript ([`src/core/`](../src/core/)) that never touches the screen, so every formula below can be read in one place and run on its own.
 
 The guide is written for a student who has not seen the code. Each topic follows the same order: **what is computed**, **the formula**, **what the variables mean**, **a short example with numbers**, and **the file to open**. The numbers describe version 1.14.0 of the game. Every example was produced by calling the game’s own functions, so it shows what the game really computes (see [Appendix B](#appendix-b-how-the-examples-were-checked)).
 
@@ -62,7 +62,7 @@ $$
 
 **Variables.** $s$ is the state that goes into the saved game; $t$ is a scratch value; $\mid$ is bitwise OR. The first line walks through all $2^{32}$ states one after another (the added constant is odd), the other lines scramble the state so that neighbouring states give unrelated outputs.
 
-**Example.** Seed 42. After the first call $s = 42 + 1\,831\,565\,813 = 1\,831\,565\,855$, the scrambled value is $2\,581\,720\,956$, and $u_1 = 2\,581\,720\,956 / 2^{32} = 0.6011\ldots$ The first three numbers are $0.6011$, $0.4483$, $0.8525$.
+**Example.** Seed 42. After the first call $s = 42 + 1\thinspace 831\thinspace 565\thinspace 813 = 1\thinspace 831\thinspace 565\thinspace 855$, the scrambled value is $2\thinspace 581\thinspace 720\thinspace 956$, and $u_1 = 2\thinspace 581\thinspace 720\thinspace 956 / 2^{32} = 0.6011\ldots$ The first three numbers are $0.6011$, $0.4483$, $0.8525$.
 
 **Source.** `mulberry32` in [`src/core/combat.ts`](../src/core/combat.ts).
 
@@ -94,11 +94,11 @@ $$
 h \leftarrow \bigl((h \oplus c) \cdot \mathtt{01000193}_{16}\bigr) \bmod 2^{32}
 $$
 
-- *Multiplicative hashing.* To choose a name from a pool without spending a random number, the seed is multiplied by a large odd constant and reduced: $\mathit{index} = \bigl((\mathit{seed} \cdot \mathtt{9E3779B1}_{16}) \bmod 2^{32}\bigr) \bmod n$. The constant $2\,654\,435\,761$ is a prime close to $2^{32}/\varphi$, where $\varphi$ is the golden ratio; multiplying by it spreads nearby seeds far apart.
+- *Multiplicative hashing.* To choose a name from a pool without spending a random number, the seed is multiplied by a large odd constant and reduced: $\mathit{index} = \bigl((\mathit{seed} \cdot \mathtt{9E3779B1}_{16}) \bmod 2^{32}\bigr) \bmod n$. The constant $2\thinspace 654\thinspace 435\thinspace 761$ is a prime close to $2^{32}/\varphi$, where $\varphi$ is the golden ratio; multiplying by it spreads nearby seeds far apart. Pilot call signs are chosen this way: pilot number $j$ gets name $(\mathit{index} + j - 1) \bmod n$. Enemy names use the same idea with other constants.
 
-**Example.** The first probe of a game is attacked at minute 1440 (the start of day 2). The hashed string is `ufo1:1440` and the mission seed is $2\,157\,930\,961$. The map, the landing corner, the enemy line-up and the dice of the battle all follow from this one number.
+**Example.** The first probe of a game is attacked at minute 1440 (the start of day 2). The hashed string is `ufo1:1440` and the mission seed is $2\thinspace 157\thinspace 930\thinspace 961$. The map, the landing corner, the enemy line-up and the dice of the battle all follow from this one number.
 
-**Source.** `textSeed`, `missionSeed` in [`src/core/mission.ts`](../src/core/mission.ts); `incidentSeed` in [`src/core/incidents.ts`](../src/core/incidents.ts); `pilotCallsign` in [`src/core/intercept.ts`](../src/core/intercept.ts); `enemyNameStart` in [`src/core/enemies.ts`](../src/core/enemies.ts).
+**Source.** `textSeed`, `missionSeed` in [`src/core/mission.ts`](../src/core/mission.ts); `incidentSeed` in [`src/core/incidents.ts`](../src/core/incidents.ts); `pilotCallsign` in [`src/core/intercept.ts`](../src/core/intercept.ts).
 
 ---
 
@@ -171,7 +171,7 @@ y = 2   . . . . # #
 | Ring | cells with $d_{\infty}$ exactly $r$ | placing extra enemies around a full spawn zone: rings $r = 2, 3, \dots$ are scanned in order |
 | Ray | $c + k \cdot (d_x, d_y)$ for $k = 1, 2, \dots$ in one of 8 directions | steam jet of the ‘Geyser’ |
 | Beam | the Bresenham line from the shooter through the target, continued to the weapon range | a boss’s beam hits every operative on it |
-| Mirror | $x' = x_{\mathit{from}} + x_{\mathit{to}} - x$ | moving a landing zone to another map corner |
+| Mirror | $x' = x_{\mathit{from}} + x_{\mathit{to}} - x$ along an axis where the two corners differ (the same for $y$); otherwise the coordinate is kept | moving a landing zone to another map corner |
 
 **Beam formula.** The line must continue past the target. With $\mathit{len} = d_{\infty}(\mathit{from}, \mathit{to})$ the game takes $k = \lceil \mathit{range} / \mathit{len} \rceil$, the far point $\mathit{far} = \mathit{from} + k \cdot (\mathit{to} - \mathit{from})$, draws the Bresenham line to $\mathit{far}$ and cuts it at the weapon range or at the first wall.
 
@@ -228,7 +228,9 @@ y = 8      . . . . . . . . . . . . . . . .
 
 This definition refers to itself, yet it is sound. Every inner cell of a Bresenham line is strictly closer to $v$ (in $d_{\infty}$) than the end $c$, so “does $v$ see $c$?” only ever asks about nearer cells and the recursion must stop. The code keeps the answers in a table, so each cell is evaluated once per viewer. The result depends only on units the side has a right to know about.
 
-**The fog of a side** is then the union, over its living units, of the cells each of them sees, plus the cells of the seen enemies.
+This recursion answers one question: which enemies are seen. An enemy is *seen by the side* when at least one of its living units sees the enemy’s cell.
+
+**The fog of a side** is then drawn with the rule of 3.2, where the blockers are the side’s own units and the enemies seen by the side: it is the union, over the living units, of the cells in view with a clear line, plus the cells of the seen enemies.
 
 **Special cases.** A smoke cloud blocks lines for both sides, and a unit inside a cloud sees and is seen only at distance 1. A Wraith (and an operative in a Shadow Cloak) is invisible until it attacks or an enemy stands next to it ($d_{\infty} \le 1$).
 
@@ -279,7 +281,7 @@ y = 4   . . 4 5 6 7
 
 **Example.** On open ground the cells reachable in at most $n$ steps form a diamond of $2n(n + 1)$ cells. With 4 AP that is $2 \cdot 4 \cdot 5 = 40$ cells; the game returns the same 40.
 
-**Fog-aware planning.** A unit hidden in the fog does not cut the zone and does not bend the planned path, otherwise the shape of the zone would reveal it. If the walker then bumps into the hidden unit, the move simply stops one cell earlier.
+**Fog-aware planning.** For the player’s squad, a unit hidden in the fog does not cut the zone and does not bend the planned path, otherwise the shape of the zone would reveal it. If the walker then bumps into the hidden unit, the move simply stops one cell earlier.
 
 **Other uses of BFS in the game.** Checking that a generated map is connected (7.4); finding a route for an enemy that avoids cells covered by overwatch (6.4); setting the speed of the Rift Courier, which must reach its exit in about six turns: $\mathit{AP} = \max\bigl(1, \operatorname{round}(d / 6)\bigr)$, where $d$ is the BFS distance to the exit.
 
@@ -296,7 +298,7 @@ y = 4   . . 4 5 6 7
 **Formula.** Let $b = \mathit{shooter} - \mathit{target}$ and let $a$ be the step from the target to one of its eight neighbouring cells. The neighbour lies “towards the shooter” when the angle between $a$ and $b$ is at most 45°:
 
 $$
-a \cdot b \gt 0 \quad \text{and} \quad 2\,(a \cdot b)^2 \ge \lvert a \rvert^2\, \lvert b \rvert^2
+a \cdot b \gt 0 \quad \text{and} \quad 2\thinspace (a \cdot b)^2 \ge \lvert a \rvert^2\thinspace \lvert b \rvert^2
 $$
 
 **Where it comes from.** The angle $\theta$ between two vectors satisfies $\cos\theta = \dfrac{a \cdot b}{\lvert a \rvert \lvert b \rvert}$, and $\theta \le 45^\circ$ means $\cos\theta \ge \tfrac{1}{\sqrt{2}}$. For a positive dot product both sides can be squared, which removes the square roots. Only whole numbers remain, so the boundary case of exactly 45° is decided exactly, with no rounding error.
@@ -328,7 +330,7 @@ $$
 
 | Symbol | Meaning | Values |
 | --- | --- | --- |
-| $A$ | accuracy of the shooter | 0.60 for a recruit, +0.03 per rank; enemies 0.40–0.85 |
+| $A$ | accuracy of the shooter | 0.60 for a recruit, +0.03 per rank, +0.05 with a Cybernetic Eye (at most 0.95); enemies 0.40–0.85 |
 | $B$ | bonuses added to accuracy | balcony +0.10, scope +0.10, squad doctrine +0.10 |
 | $m$ | multiplier of the firing mode | see the weapon table |
 | $c$ | cover of the target | flanked 1.2, half cover 0.75, full cover 0.5 |
@@ -350,7 +352,7 @@ Distance is not in the formula: inside the weapon’s range a far shot is as goo
 - Burst at a flanked target: $0.6 \cdot 0.5 \cdot 1.2 = 0.36$ for each of the three bullets.
 - A veteran sniper ($A = 0.69$) with the ‘Needle’ at a flanked target: $0.69 \cdot 1.3 \cdot 1.2 = 1.076$, clamped to $0.95$.
 
-**Overwatch.** A unit on overwatch fires one Snap shot at an enemy that moves in its sight. The chance gets one more factor, the reaction penalty $0.7$: for a recruit against a target in half cover $0.6 \cdot 0.8 \cdot 0.7 \cdot 0.75 = 0.252$.
+**Overwatch.** A unit on overwatch fires one shot at an enemy that moves in its sight: a Snap shot, or the only mode of a single-mode weapon. The chance gets one more factor, the reaction penalty $0.7$ (1 for the Sentinel specialization, 0.85 with the second tier of the squad’s Overwatch doctrine): for a recruit against a target in half cover $0.6 \cdot 0.8 \cdot 0.7 \cdot 0.75 = 0.252$.
 
 **Source.** `calculateHitChance`, `fireReaction`, `COVER_MULT` in [`src/core/combat.ts`](../src/core/combat.ts); weapons in [`src/core/weapons.ts`](../src/core/weapons.ts).
 
@@ -368,7 +370,7 @@ D_2 &= D_1 - \min(\mathit{ward},\ D_1)
 \end{aligned}
 $$
 
-**Variables.** $d_{\min}, d_{\max}$ are the weapon’s damage limits; $u$ is a fresh random number; $k$ is 1.5 for a sniper’s Precise Shot (2 for the Hunter specialization) and 1 otherwise; $\mathit{bonus}$ is +1 for the Ash brood and +3 for venom ammunition. Armor subtracts a fixed amount but a hit always does at least 1. A one-use Shield sets the whole hit to 0 before the last line. A Ward is a magical buffer: it soaks up damage until it runs out.
+**Variables.** $d_{\min}, d_{\max}$ are the weapon’s damage limits; $u$ is a fresh random number; $k$ is 1.5 for a sniper’s Precise Shot (2 for the Hunter specialization) and 1 otherwise; $\mathit{bonus}$ is +1 for the Ash brood and +3 for venom ammunition (only on the unit’s first hit of a battle). Armor subtracts a fixed amount but a hit always does at least 1. A one-use Shield sets the whole hit to 0 before the last line. A Ward is a magical buffer: it soaks up damage until it runs out.
 
 **Examples.**
 
@@ -417,7 +419,7 @@ The burst deals the most damage on average, both per action and per AP. The aime
 
 ## 6. How the computer decides
 
-The enemies, and the “Auto” mode that can lead the player’s squad, do not search through future turns. They follow *greedy* rules: look at the current position, score the options, take the best one. Each call performs one action of one unit. The computer knows only what its side sees (Section 3); it does not cheat.
+The enemies, and the “Auto” mode that can lead the player’s squad, do not search through future turns. They follow *greedy* rules: look at the current position, score the options, take the best one. Each call performs one action of one unit. The computer picks its targets only among the units its side sees (Section 3). There is one simplification: when an enemy plans a path, every unit on the map is an obstacle, including operatives it has not seen yet, so its route may bend around a hidden unit.
 
 ### 6.1 Target and firing mode
 
@@ -432,7 +434,7 @@ The basic target is the nearest visible enemy: the one with the smallest $d_{\in
 **Formula.** Every candidate cell gets a key, a list of five numbers:
 
 $$
-K = (\,\mathit{cover},\ \mathit{fire},\ -d,\ \mathit{balcony},\ -\mathit{steps}\,)
+K = (\thinspace \mathit{cover},\ \mathit{fire},\ -d,\ \mathit{balcony},\ -\mathit{steps}\thinspace )
 $$
 
 Two keys are compared *lexicographically*, like words in a dictionary: the first position where they differ decides, and the bigger number wins.
@@ -475,7 +477,7 @@ An enemy shoots a barrel when at least two operatives and none of its own units 
 
 **What is computed.** Where each of three Drones wants to stand around a common target.
 
-**Formula.** The eight directions are numbered clockwise on the screen: $0 = (1, 0)$, $1 = (1, 1)$, $2 = (0, 1)$, …, $7 = (1, -1)$. Let $i_0$ be the number of the direction from the target towards the first Drone. Drone $k$ aims for
+**Formula.** The eight directions are numbered clockwise on the screen: $0 = (1, 0)$, $1 = (1, 1)$, $2 = (0, 1)$, …, $7 = (1, -1)$. Let $i_0$ be the number of the direction $(\operatorname{sign} \Delta x, \operatorname{sign} \Delta y)$ from the target towards the first Drone. Drone $k$ aims for
 
 $$
 \mathit{spot}_k = \mathit{target} + 3 \cdot \mathit{dir}\bigl((i_0 + s_k) \bmod 8\bigr), \qquad s = (0, 3, 5)
@@ -542,7 +544,7 @@ and doubled Ash or Rust bonuses.
 
 **What is computed.** A 20 × 20 battlefield with walls and low obstacles that is different for every mission and always playable.
 
-**Step 1: random relief.** The simplest generator (the battle at the Rift Gate uses it) makes every cell a wall with probability $q = 0.08$, then clears 3 × 3 squares for the two starting zones. The expected number of walls is $400 \cdot 0.08 = 32$ before clearing; the average over seeds 1–200 is 30.4.
+**Step 1: random relief.** The simplest generator makes every cell a wall with probability $q = 0.08$, then clears 3 × 3 squares for the starting zones. On a 20 × 20 map the expected number of walls is $400 \cdot 0.08 = 32$ before clearing; the average over seeds 1–200 is 30.4. The game uses this generator, on a larger 24 × 24 map, for the battle at the Rift Gate.
 
 Each city district has its own generator on top of the same idea:
 
@@ -559,7 +561,7 @@ Each city district has its own generator on top of the same idea:
 
 **Step 4: who lands where.** In a probe mission the squad’s corner is one of four with equal probability; a coin decides whether the enemies start at the other end of the same horizontal edge or of the same vertical edge; the zones are moved by the mirror formula of 2.4.
 
-**Example.** For seed 1 the basic generator gives 39 walls, which pass the connectivity test at the first attempt, and 23 low obstacles.
+**Example.** For seed 1 the basic generator on a 20 × 20 map gives 39 walls, which pass the connectivity test at the first attempt, and 23 low obstacles.
 
 **Source.** `makeTestMap` in [`src/core/map.ts`](../src/core/map.ts); `connectedMap`, `districtMap`, `lowObstacles` in [`src/core/mission.ts`](../src/core/mission.ts); [`src/core/district-map.ts`](../src/core/district-map.ts); `missionLanding` in [`src/core/landing.ts`](../src/core/landing.ts).
 
@@ -587,7 +589,7 @@ $$
 
 **What is computed.** Whether a new Rift probe appears on this tick.
 
-**Rule.** If fewer than $\mathit{cap}$ probes are in the air, a probe appears with probability $p$ (recipe 1 of 1.3). It is a scout with probability 0.7, otherwise a harvester. Its starting cell and its target cell are uniform over the 144 cells of the map.
+**Rule.** If fewer than $\mathit{cap}$ probes are on the map (flying or landed; probes that were shot down do not count), a probe appears with probability $p$ (recipe 1 of 1.3). It is a scout with probability 0.7, otherwise a harvester. Its starting cell and its target cell are uniform over the 144 cells of the map.
 
 **Variables.** $p = 0.03$ and $\mathit{cap} = 3$ on “Normal” and “Hard”. On “Easy” both are multiplied by 0.7: $p = 0.021$ and $\mathit{cap} = \operatorname{round}(2.1) = 2$.
 
@@ -611,7 +613,7 @@ Because every step follows one axis, the flight takes $\lvert \Delta x \rvert + 
 
 **Rule.** A probe is detected when $d_{\mathit{wrap}}(\mathit{base}, \mathit{probe}) \le R$ (2.2), or when it is within the sensor radius of a hangar that holds an interceptor (radius 2, or 3 with a Sensor Mast).
 
-**Variables.** The base stands on $(8, 4)$. $R = 4$ at the start and 6 after the protocol “Gate Bearing”; a trusted Spires district adds 1 (2 as patron); Radar Rooms add up to 2 more; the total is capped at 7.
+**Variables.** The base stands on $(8, 4)$. $R = 4$ at the start and 6 after the protocol “Gate Bearing”; a trusted Spires district adds 1 (2 as patron); Radar Rooms add up to 2 more, but never lift the radius above 7. (“Gate Bearing” with the Spires as patron gives 8 without them.)
 
 **Example.** With $R = 4$ the radar covers a 9 × 9 square, 81 of the 144 cells (56 %). With $R = 6$ it covers 13 × 9 = 117 cells (81 %). A probe whose whole route stays outside is never seen, which is why losing it costs less (Section 9).
 
@@ -641,7 +643,7 @@ An interceptor has 4 HP, a scout 3, a harvester 5. A probe at 0 HP is shot down 
 | Medium | 0.831 | 4.5 | 0.624 | 6.3 |
 | Close | 0.900 | 2.0 | 0.756 | 2.8 |
 
-The medium range is the worst of the three on both counts: less safe than far, slower than close. 100 000 fights played with the game’s own round function gave 0.959, 0.831 and 0.899 against a scout.
+The medium range gives the lowest chance of winning, and the close range beats it on both counts: safer and faster. The far range is the safest of the three but takes several times longer. 100 000 fights played with the game’s own round function gave 0.959, 0.831 and 0.899 against a scout.
 
 **Source.** `interceptRound`, `pilotOdds`, `RANGE_PROFILES`, `chaseTick` in [`src/core/intercept.ts`](../src/core/intercept.ts).
 
@@ -733,11 +735,11 @@ The total is 11, which is exactly $5 \cdot 2 \cdot 1.1$. Nothing was lost and no
 
 ### 9.5 Incidents
 
-**Rule.** At every day boundary the game hashes the text `seed:incident:day` (FNV-1a, 1.4) into a seed for a fresh generator and makes the draws in a fixed order: an incident happens with probability 0.5; its district, its cell and its type are uniform picks; with probability 0.25 a second incident appears in another district (only when no incident is active).
+**Rule.** At every day boundary the game hashes the text `seed:incident:day` (FNV-1a, 1.4) into a seed for a fresh generator and makes the draws in a fixed order: an incident happens with probability 0.5; its district, its cell and its type are uniform picks; with probability 0.25 a second incident appears in another district (only when no incident is active). Only districts still in the alliance can be picked, and rarer incident types join the list as the threat grows.
 
-Hashing the day into the seed means that the incident of day 20 does not depend on what happened on days 1–19: no state has to be carried.
+Hashing the day into the seed means that the random draws of day 20 do not depend on the draws of days 1–19: no generator state has to be carried. The outcome still depends on the campaign through the list of districts and incident types.
 
-**Example.** Over 200 campaign seeds × 50 days an incident appeared on 49.95 % of the days, and 24.6 % of them came as a pair.
+**Example.** With all four districts in the alliance and the four basic incident types, over 200 campaign seeds × 50 days an incident appeared on 49.95 % of the days, and 24.6 % of them came as a pair.
 
 **Source.** `rollIncident` in [`src/core/incidents.ts`](../src/core/incidents.ts).
 
@@ -759,7 +761,7 @@ $$
 
 ### 10.1 Difficulty as multipliers
 
-A difficulty level does not change the rules, only four multipliers.
+A difficulty level works mainly through four multipliers.
 
 | Level | Probes $m_p$ | Operative HP $m_h$ | Money $m_e$ | Science prices $m_s$ |
 | --- | --- | --- | --- | --- |
@@ -767,7 +769,9 @@ A difficulty level does not change the rules, only four multipliers.
 | “Normal” | 1.0 | 1.0 | 1.0 | 1.0 |
 | “Hard” | 1.0 | 0.9 | 0.9 | 0.9 |
 
-**Source.** `DIFFICULTY_MULTIPLIERS` in [`src/core/campaign.ts`](../src/core/campaign.ts).
+A few rules also read the level directly. On “Easy” and “Normal” an enemy flanks only to a cell that has cover of its own; on “Hard” it has no such limit. Some story battles field more enemies on a higher level.
+
+**Source.** `DIFFICULTY_MULTIPLIERS` in [`src/core/campaign.ts`](../src/core/campaign.ts); `flankCoverFor`, `RITUAL_EXTRA` in [`src/core/mission.ts`](../src/core/mission.ts); `HEART_ESCORT` in [`src/core/assault.ts`](../src/core/assault.ts).
 
 ### 10.2 The daily subsidy
 
@@ -840,8 +844,8 @@ $$
 
 | Who | Experience $x$ | Thresholds | What a rank gives |
 | --- | --- | --- | --- |
-| Operative | 1 per mission survived + 1 per kill | 0, 2, 5, 9 | +1 HP and +0.03 accuracy |
-| Pilot | probes shot down | 0, 3, 8, 15 | a skill to choose |
+| Operative | 1 per mission survived + 1 per kill (a Firing Range at the base adds 1 or 2 per mission) | 0, 2, 5, 9 | +1 HP and +0.03 accuracy |
+| Pilot | probes shot down (plus experience from mentoring) | 0, 3, 8, 15 | a skill to choose |
 | Technomancer | protocols completed | 0, 2, 5 | level 1, 2, 3 |
 
 **Example.** An operative who survives a mission with two kills gets 3 experience and becomes a Fighter (rank 1): accuracy 0.63, HP 11. A Veteran (rank 3) has accuracy $0.60 + 3 \cdot 0.03 = 0.69$ and HP 13. The gaps between thresholds grow (2, 3, 4), so every next rank takes longer.
@@ -984,7 +988,7 @@ $$
 
 **What is computed.** Small variations that should look random but must be the same on every frame: the shade of a floor tile, the direction of an explosion particle.
 
-**Formula.** A hash of the cell’s coordinates. After every line the value is cut to 32 bits:
+**Formula.** A hash of the cell’s coordinates. After every line the value is cut to a signed 32-bit integer (JavaScript’s `| 0`):
 
 $$
 \begin{aligned}
@@ -997,9 +1001,9 @@ $$
 
 A particle number $i$ of an explosion takes its direction from such a hash, $\mathit{angle} = (h \bmod 360)^\circ$, and its distance from the centre grows as $1 - (1 - t)^2$: fast at first, then slowing down (*ease-out*).
 
-**Example.** $\mathit{cellHash}(3, 4) = 536\,746\,366$ on every frame, on every computer.
+**Example.** $\mathit{cellHash}(3, 4) = 536\thinspace 746\thinspace 366$ on every frame, on every computer.
 
-**A detail for those who reimplement it.** The third line multiplies two large numbers in JavaScript’s ordinary floating-point arithmetic, where a product above $2^{53}$ loses its lowest bits before it is cut to 32 bits. Exact 32-bit multiplication (as in 1.2, where the code uses `Math.imul`) gives $536\,746\,374$ for the same cell. For decoration this does not matter, as long as everybody computes it the same way, and floating-point multiplication is standardized.
+**A detail for those who reimplement it.** The third line multiplies two large numbers in JavaScript’s ordinary floating-point arithmetic, where a product above $2^{53}$ loses its lowest bits before it is cut to 32 bits. Exact 32-bit multiplication (as in 1.2, where the code uses `Math.imul`) gives $536\thinspace 746\thinspace 374$ for the same cell. For decoration this does not matter, as long as everybody computes it the same way, and floating-point multiplication is standardized.
 
 **Source.** `cellHash`, `boomParticleOffset` in [`src/core/render-core.ts`](../src/core/render-core.ts).
 
@@ -1015,7 +1019,7 @@ A particle number $i$ of an explosion takes its direction from such a hash, $\ma
 | [`src/core/ai.ts`](../src/core/ai.ts), [`src/core/ai-utils.ts`](../src/core/ai-utils.ts) | Decision rules of the enemies; shared helpers |
 | [`src/core/ai-bot.ts`](../src/core/ai-bot.ts) | The “Auto” mode that leads the player’s squad |
 | [`src/core/enemies.ts`](../src/core/enemies.ts), [`src/core/broods.ts`](../src/core/broods.ts) | Enemy kinds, line-ups, broods, champions |
-| [`src/core/mission.ts`](../src/core/mission.ts), [`src/core/district-map.ts`](../src/core/district-map.ts), [`src/core/landing.ts`](../src/core/landing.ts) | Building a battle: seeds, maps, landing zones |
+| [`src/core/mission.ts`](../src/core/mission.ts), [`src/core/district-map.ts`](../src/core/district-map.ts), [`src/core/landing.ts`](../src/core/landing.ts), [`src/core/assault.ts`](../src/core/assault.ts) | Building a battle: seeds, maps, landing zones; the Rift Gate battle |
 | [`src/core/geo.ts`](../src/core/geo.ts) | The city map: time, probes, radar |
 | [`src/core/intercept.ts`](../src/core/intercept.ts) | Interceptors, pilots, air combat |
 | [`src/core/campaign.ts`](../src/core/campaign.ts), [`src/core/regions.ts`](../src/core/regions.ts), [`src/core/incidents.ts`](../src/core/incidents.ts) | Threat, difficulty, New Game+, score; trust; incidents |
@@ -1029,7 +1033,7 @@ A particle number $i$ of an explosion takes its direction from such a hash, $\ma
 Every number in an **Example** was obtained by calling the function named under **Source** on the stated input, at the commit of game version 1.14.0. Three kinds of numbers appear:
 
 - **Exact values** (a hit chance, a price, a path, a seed) are the function’s return value.
-- **Simulated frequencies** (“over 4000 seeds”, “200 000 attacks”) come from calling the game’s function in a loop with a seeded generator. They are estimates: with $N$ trials a frequency near $p$ wobbles by about $\sqrt{p(1 - p)/N}$, which is 0.001 for $N = 200\,000$ and $p = 0.5$.
+- **Simulated frequencies** (“over 4000 seeds”, “200 000 attacks”) come from calling the game’s function in a loop with a seeded generator. They are estimates: with $N$ trials a frequency near $p$ wobbles by about $\sqrt{p(1 - p)/N}$, which is 0.001 for $N = 200\thinspace 000$ and $p = 0.5$.
 - **Derived values** (expected damage in 5.4, the air-combat table in 8.5) are computed from the game’s tables by the formula shown and then compared with a simulation.
 
 The constants of the game are tuned from time to time. When a number here disagrees with the code, the code is right.
