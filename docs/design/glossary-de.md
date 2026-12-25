@@ -149,6 +149,7 @@
 | вогонь з дозору · лінія вогню · лінія кидка · у полі зору | Reaktionsfeuer · Schusslinie · Wurflinie · in Sicht |
 | граната · снаряд («Грім») · струмінь («Гейзер») · димова шашка · глушник · стимулятор · щит · гель | Granate · Geschoss · (Dampf-)Strahl · Rauchbombe · Störsender · Stimulans · Schild · Gel |
 | «Здобич» (вкладка й плитка, п75.4): Отрута рою · Вибухова суміш · Тенета · Плащ тіні · Руна оберегу · Стрибок | Beute: Schwarmgift · Sprengmischung · Netz · Schattenmantel · Bannrune · Sprung |
+| зони фігури (читач екрана, п76.2): Зброя: {item} — змінити · Броня / Модуль / Здобич: {item} — змінити чи зняти · Броня / Модуль: обрати · на складі {n} · Здобич: обрати виріб · на складі {n} · Броня / Модуль / Здобич / Кібернетичне око: на складі нічого | Waffe: {item} — wechseln · Panzerung / Modul / Beute: {item} — wechseln oder abnehmen · Panzerung / Modul: wählen · im Lager {n} · Beute: Gegenstand wählen · im Lager {n} · Panzerung / Modul / Beute / Kybernetisches Auge: nichts im Lager |
 | точка падіння · зона (хрест) · клітинка | Einschlagpunkt · Fläche (Kreuz) · Feld |
 | синя клітинка висадки · зона висадки · точка евакуації | blaues Landefeld · Landezone · Evakuierungspunkt |
 | бочка · заряд · коло (ритуалу) | Fass · Ladung · Kreis |

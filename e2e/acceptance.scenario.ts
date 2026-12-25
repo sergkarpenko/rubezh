@@ -38,6 +38,7 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, regionOf } from '../src/core/
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { deserializeParty } from '../src/core/save';
 import { expectFogReads } from './fog';
+import { closeZone, pickInZone } from './loadout';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
 import { FOLLOW_MARGIN_CELLS, followPoint } from '../src/ui/field-zoom';
 
@@ -1080,10 +1081,17 @@ test('сценарій приймання ADR-0030: партія → місія 
     const box = page.locator('#loadout-dialog');
     await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
     await expect(box.locator('.lo-card')).toHaveCount(mission.state.units.filter((u) => u.side === 'player').length);
-    // ADR-0354: видно одну картку, зброя — значком, назва — рядком під ними
-    await expect(box.locator('.lo-weapon[aria-pressed="true"]')).toHaveCount(3);
+    // ADR-0354, ADR-0356: видно одну картку; фігура із зонами, зброя — у своїй зоні, назва — рядком під поясом
+    await expect(box.locator('.lo-zone[data-zone="weapon"] [data-weapon="rifle"]')).toHaveCount(3);
     await expect(box.locator('.lo-card').filter({ visible: true })).toHaveCount(1);
-    await expect(box.locator('.lo-card.on .lo-wname')).toHaveText('АР-14 «Гарт»');
+    await expect(box.locator('.lo-card.on .lo-figure')).toBeVisible();
+    await expect(box.locator('.lo-card.on > .lo-note')).toHaveText('АР-14 «Гарт»');
+    // перший Esc закриває лише плитки вибору зони
+    await box.locator('.lo-card.on .lo-zone[data-zone="weapon"]').click();
+    await expect(box.locator('.lo-sheet button')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(box.locator('.lo-sheet')).toHaveCount(0);
+    await expect(box).toBeVisible();
     // п34.3 (Т.352, ADR-0267 П6): вікно спорядження — непрозора панель «Нової партії» (решта вікон — у тесті тем п28.4)
     const panel = await box.locator('.screen-dialog').evaluate((d) => {
       const cs = getComputedStyle(d);
@@ -2595,11 +2603,12 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
   for (let i = 0; i < 200 && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
   const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
-  await page.locator(`#btn-lo-w-${id}-launcher`).click();
-  await page.locator(`#btn-lo-m-${id}-mag`).click();
+  await pickInZone(page, id!, 'w', 'launcher');
+  await pickInZone(page, id!, 'm', 'mag');
   await expect(page.locator(`#btn-lo-m-${id}-mag`)).toHaveAttribute('aria-pressed', 'true');
-  await page.locator(`#btn-lo-a-${id}-light`).click();
+  await pickInZone(page, id!, 'a', 'light');
   await expect(page.locator(`#btn-lo-a-${id}-light`)).toHaveAttribute('aria-pressed', 'true');
+  await closeZone(page); // плитки броні — поверх пояса
   await page.locator(`#btn-lo-i-${id}-smoke`).click();
   await page.locator(`#btn-lo-i-${id}-jammer`).click();
   await expect(page.locator(`#btn-lo-i-${id}-jammer`)).toHaveAttribute('aria-pressed', 'true'); // п45.2: плитка М1
@@ -3567,7 +3576,8 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
     await openProbes(page);
     await page.locator('#ops button.mission').first().click();
     const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
-    await page.locator(`#btn-lo-w-${id}-launcher`).click();
+    await pickInZone(page, id!, 'w', 'launcher');
+    await closeZone(page); // плитки зброї — поверх пояса
     for (const item of win.tiles === 14 ? ['smoke', 'jammer', 'stim'] : ['smoke', 'jammer']) {
       await page.locator(`#btn-lo-i-${id}-${item}`).click();
     }
@@ -3678,7 +3688,8 @@ test('п33.5: «Диверсія» — мета в «Операціях», 12 і
     await page.locator('#btn-incident-' + incId).click();
     if (win.tiles === 15) {
       const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
-      await page.locator(`#btn-lo-w-${id}-launcher`).click();
+      await pickInZone(page, id!, 'w', 'launcher');
+      await closeZone(page); // плитки зброї — поверх пояса
       for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
     }
     await page.locator('#btn-deploy').click();

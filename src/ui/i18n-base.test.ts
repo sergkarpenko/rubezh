@@ -82,8 +82,8 @@ describe('п55.3б: панелі бази англійською', () => {
   it('«Спорядження перед вильотом»: заголовок, кнопки, смуга брифінгу; стан і дальність перехоплювача', () => {
     const party = createParty(42);
     setLang('en');
-    const html = textOf(loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' })));
-    for (const w of ['Loadout before the sortie', 'Deploy squad', 'Cancel', 'Seal', 'Port district', 'Weapon:']) expect(html).toContain(w);
+    const html = loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' }));
+    for (const w of ['Loadout before the sortie', 'Deploy squad', 'Cancel', 'Seal', 'Port district', 'Weapon: ']) expect(html).toContain(w);
     for (const w of ['Спорядження', 'Висадити', 'Скасувати', 'Печать', 'район']) expect(html).not.toContain(w);
     expect(missionBrief(party, { kind: 'sortie' })?.title).toBe('Sortie 1 Beyond');
     expect(missionBrief(party, { kind: 'last-stand' })?.title).toBe('Last Stand');

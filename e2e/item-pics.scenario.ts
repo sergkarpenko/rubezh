@@ -9,6 +9,7 @@
 // - вага assets: аркуші предметів і сума теки assets не ростуть непомітно.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { openZone, pickInZone } from './loadout';
 
 type Raw = { state: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -226,14 +227,11 @@ for (const win of SIZES) {
       const dlg = page.locator('#loadout-dialog');
       await expect(dlg).toBeVisible();
       const m = await dlg.evaluate((d) => {
-        // п75.4: порожня плитка «Здобич» — флакон із зіркою в SVG; самі вироби — спрайт (п75.5)
-        const flask = (p: Element): boolean => p.querySelector('.loot-flask svg path') !== null;
         const pics = [...d.querySelectorAll<HTMLElement>('.itm-icon')];
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
           pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !flask(p)))
-            .length,
+          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: document.documentElement.clientWidth,
@@ -254,6 +252,21 @@ for (const win of SIZES) {
       expect(m.empty, `${label}: порожні картинки у вікні спорядження`).toBe(0);
       expect(m.maxRight, `${label}: кнопка вікна за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.xOver, `${label}: прокрутка вбік у вікні спорядження`).toBeLessThanOrEqual(0);
+      // ADR-0356: фігура завантажена, лінії ведуть від кожної зони, зони — цілі 44 px у межах картки
+      const figure = await dlg.locator('.lo-card.on .lo-stage').evaluate(async (s) => {
+        const img = s.querySelector<HTMLImageElement>('.lo-figure')!;
+        await img.decode();
+        const card = s.closest('.lo-card')!.getBoundingClientRect();
+        const zones = [...s.querySelectorAll('.lo-zone')].map((z) => z.getBoundingClientRect());
+        return {
+          size: [img.naturalWidth, img.naturalHeight],
+          lines: [...s.querySelectorAll('.lo-lines line')].filter((l) => l.getBoundingClientRect().width > 0).length,
+          zones: zones.length,
+          min: Math.min(...zones.flatMap((r) => [r.width, r.height])),
+          out: zones.filter((r) => r.left < card.left || r.right > card.right).length,
+        };
+      });
+      expect(figure, `${label}: фігура й зони`).toEqual({ size: [289, 589], lines: 4, zones: 4, min: 48, out: 0 });
       // ADR-0354: карусель — видно одну картку, стрілка гортає, висота вікна від цього стала; повний склад — прокрутка не
       // більша за вимір (на планшеті, комп'ютері й телефоні від 375 px — жодної)
       const act = async (sel: string): Promise<void> => void (await (win.touch ? page.locator(sel).tap() : page.locator(sel).click()));
@@ -268,22 +281,35 @@ for (const win of SIZES) {
             height: d.querySelector('.screen-dialog')!.getBoundingClientRect().height,
             arrow: Math.min(...[...d.querySelectorAll('.lo-arrow')].map((b) => b.getBoundingClientRect().width)),
             // значок зброї цілий у своїй плитці, назва зброї — в один рядок
-            cut: [...d.querySelectorAll<HTMLElement>('.lo-weapon > .wpn-icon')].filter(
+            cut: [...d.querySelectorAll<HTMLElement>('.lo-weapon > .wpn-icon, .lo-zone > .wpn-icon')].filter(
               (i) => i.getBoundingClientRect().width > i.parentElement!.clientWidth
             ).length,
-            name: d.querySelector('.lo-card.on .lo-wname')!.getBoundingClientRect().height,
+            name: d.querySelector('.lo-card.on > .lo-note')!.getBoundingClientRect().height,
           };
         });
       const full = await view();
       expect(full.shown.length, `${label}: видно одну картку`).toBe(1);
+      // межі — ADR-0356, «Межі прокрутки», стан `full`
       expect(full.over, `${label}: прокрутка картки з повним складом`).toBeLessThanOrEqual(
-        win.width === 320 ? 135 : win.width === 568 ? 155 : 0
+        win.width === 320 ? 50 : win.width === 568 ? 148 : 0
       );
       expect(full.arrow, `${label}: ціль дотику стрілки`).toBeGreaterThanOrEqual(44);
       expect(full.cut, `${label}: значок зброї ширший за плитку`).toBe(0);
       expect(full.name, `${label}: назва зброї в один рядок`).toBeLessThanOrEqual(16);
-      // зброя «Кузні» в одного — його картка вища на ряд модулів: без спільної клітинки сітки вікно стрибало б
-      await act(`#btn-lo-w-${full.shown[0]}-shotgun`);
+      // плитки вибору — поверх картки: ні висоти вікна, ні прокрутки картки не додають (EARS 2)
+      for (const zone of ['a', 'l', 'w'] as const) {
+        await openZone(page, full.shown[0]!, zone, win.touch);
+        const opened = await view();
+        expect([opened.height, opened.over, opened.cut], `${label}: плитки зони «${zone}»`).toEqual([full.height, full.over, 0]);
+      }
+      // дотик до вимкненого бюста (загін повний) — теж «поза плитками»: сам він click не дає
+      if (win.touch) {
+        const off = (await page.locator('.lo-pick[aria-pressed="false"]:disabled').first().boundingBox())!;
+        await page.touchscreen.tap(off.x + off.width / 2, off.y + off.height / 2);
+        await expect(page.locator('.lo-sheet'), `${label}: дотик до вимкненої кнопки закриває плитки`).toHaveCount(0);
+      }
+      // зброя «Кузні» в одного — його картка має зону модуля: без спільної клітинки сітки вікно стрибало б
+      await pickInZone(page, full.shown[0]!, 'w', 'shotgun', win.touch);
       const first = await view();
       await act('#btn-lo-next');
       const second = await view();
@@ -293,7 +319,7 @@ for (const win of SIZES) {
       // видане видно на бюсті, назва натиснутого — на картці
       await act(`#btn-lo-i-${second.shown[0]}-medkit`);
       await expect(page.locator(`#btn-lo-pick-${second.shown[0]} .lo-issued`), `${label}: позначка виданого`).toHaveText('✓1');
-      await expect(page.locator('.lo-card.on > .lo-note').last(), `${label}: назва натиснутого`).toHaveText('Регенеративний гель');
+      await expect(page.locator('.lo-card.on > .lo-note'), `${label}: назва натиснутого`).toHaveText('Регенеративний гель');
       expect((await view()).height, `${label}: висота вікна від видачі стала`).toBe(first.height);
       await act(`#btn-lo-pick-${first.shown[0]}`);
       expect((await view()).shown, `${label}: торкання бюста показує його картку`).toEqual(first.shown);
@@ -368,6 +394,7 @@ test('п44.5: вага assets — аркуші предметів і вся те
     const st = statSync(new URL(f, dir));
     if (st.isFile()) total += st.size;
   }
+  expect(size('operative-figure.webp'), 'ADR-0356: фігура бійця ≤ 40 КБ').toBeLessThanOrEqual(40 * 1024);
   expect(total, 'уся тека assets ≤ 5 МБ (на п44.5 — 4,4 МБ)').toBeLessThanOrEqual(5 * 1024 * 1024);
   // аркуш — справжній PNG (сигнатура), а не заглушка
   expect(

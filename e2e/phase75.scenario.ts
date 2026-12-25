@@ -28,6 +28,7 @@ import { chosenSquad, deployRoles } from '../src/core/squad';
 import { deployConsumables, equipItem, LOOT_IDS, type ItemId, type LootItemId } from '../src/core/workshop';
 import { CoreMirror, unitLine } from './mirror';
 import { watchErrors, type Lang } from './lang-gates';
+import { openZone, pickInZone } from './loadout';
 
 const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
 const SHOTS = process.env.PHASE75_SHOTS; // тека для знімків пристроїв (не в CI)
@@ -295,10 +296,7 @@ async function showCard(page: Page, id: string, touch = false): Promise<void> {
 
 async function takeLoot(page: Page, unit: string, id: LootItemId, touch: boolean): Promise<void> {
   await showCard(page, unit, touch);
-  for (const sel of ['#btn-lo-loot-' + unit, `#btn-lo-l-${unit}-${id}`]) {
-    const b = page.locator(sel);
-    await (touch ? b.tap() : b.click());
-  }
+  await pickInZone(page, unit, 'l', id, touch);
 }
 
 // Видима клітинка в межах дальності, куди можна дивитись з бійця (вільна й прохідна — для «Стрибка»)
@@ -530,9 +528,9 @@ const WINDOWS = [
   { width: 1366, height: 768, touch: false, mobile: false },
 ] as const;
 
-// Прокрутка карток перед вильотом із відкритим списком шести виробів, px: межа з невеликим запасом на шрифти
-// (виміряно 151, 20, 155, 18; Issue #1249); на решті вікон прокрутки немає
-const LIST_SCROLL: Record<number, number> = { 320: 170, 375: 40, 568: 170, 956: 36 };
+// Прокрутка картки перед вильотом із відкритими плитками шести виробів, px — ADR-0356, «Межі прокрутки», стан `all12`; на
+// решті вікон прокрутки немає
+const LOOT_SCROLL: Record<number, number> = { 320: 88, 568: 148 };
 
 function crowdedParty(): { save: string; probe: string } {
   const p = createParty(ACTION_SEED, 'норма');
@@ -625,19 +623,16 @@ for (const win of WINDOWS) {
         await toLoadout(page, probe);
         const third = chosenSquad(deserializeParty(save).roster, 3)[2]!.id;
         await showCard(page, third);
-        await page.locator('#btn-lo-loot-' + third).click();
-        await expect(page.locator('.lo-loot-row'), `${label}: усі вироби складу`).toHaveCount(6);
+        await openZone(page, third, 'l', win.touch);
+        await expect(page.locator('.lo-sheet .itm-tile'), `${label}: усі вироби складу`).toHaveCount(6);
         const list = await fits(page, '#loadout-dialog');
-        expect([list.x, list.doc, list.out], `${label}: список виробів перед вильотом`).toEqual([0, 0, 0]);
+        expect([list.x, list.doc, list.out], `${label}: плитки виробів перед вильотом`).toEqual([0, 0, 0]);
         const scroll = await page.locator('.lo-cards').evaluate((e) => e.scrollHeight - e.clientHeight);
-        expect(scroll, `${label}: прокрутка карток зі списком виробів`).toBeLessThanOrEqual(LIST_SCROLL[win.width] ?? 0);
+        expect(scroll, `${label}: прокрутка картки з плитками виробів`).toBeLessThanOrEqual(LOOT_SCROLL[win.width] ?? 0);
         if (win.touch) {
           expect(list.small, `${label}: кнопки вікна — цілі 44 px`).toEqual([]);
-          const rows = await page.locator('.lo-loot-row').evaluateAll((r) => r.map((x) => x.getBoundingClientRect().height));
-          expect(Math.min(...rows), `${label}: рядок виробу — ціль 44 px`).toBeGreaterThanOrEqual(44);
         }
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/loadout-${win.width}x${win.height}-${lang}.png` });
-        await page.locator('#btn-deploy-cancel').click(); // «Назад» — до карток
         await page.locator('#btn-deploy').click();
         await expect(page.locator('#battle-panel')).toBeVisible();
         await page.locator(`#bsquad .sq-card[data-unit="${chosenSquad(deserializeParty(save).roster, 3)[0]!.id}"]`).click();

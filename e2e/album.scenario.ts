@@ -11,6 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
+import { closeZone, pickInZone } from './loadout';
 
 const ALBUMS = [
   { width: 568, height: 320 },
@@ -91,7 +92,8 @@ for (const win of ALBUMS) {
       if (await map.isVisible()) await map.tap();
       await page.locator('#ops button[id^="btn-incident-"]').first().tap();
       const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
-      await page.locator(`#btn-lo-w-${id}-launcher`).tap();
+      await pickInZone(page, id!, 'w', 'launcher', true);
+      await closeZone(page, true); // плитки зброї — поверх пояса
       for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).tap();
       await page.locator('#btn-deploy').tap();
       await expect(page.locator('#btn-plant')).toBeVisible();

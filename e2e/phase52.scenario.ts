@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
+import { closeZone, pickInZone } from './loadout';
 
 type Raw = { state: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -113,7 +114,7 @@ test.describe('п52.4: журнал — значки Gemini', () => {
 const BRIEFING_WINDOWS = [
   { width: 1366, height: 768, touch: false, maxScroll: 0 },
   { width: 375, height: 667, touch: true, maxScroll: 0 },
-  { width: 320, height: 568, touch: true, maxScroll: 0 },
+  { width: 320, height: 568, touch: true, maxScroll: 88 }, // межа ADR-0356 (на бійцеві все спорядження)
 ] as const;
 
 for (const win of BRIEFING_WINDOWS) {
@@ -176,7 +177,8 @@ for (const win of BRIEFING_WINDOWS) {
       await expect(dlg).toBeVisible();
       await expect(dlg.locator('.lo-card'), `${label}: загін 5 плитками`).toHaveCount(5);
       const id = await dlg.locator('.lo-card').first().getAttribute('data-unit');
-      await page.locator(`#btn-lo-w-${id}-launcher`).click();
+      await pickInZone(page, id!, 'w', 'launcher');
+      await closeZone(page); // плитки зброї — поверх пояса
       for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
       const m = await dlg.evaluate(async (d) => {
         const scene = d.querySelector<HTMLImageElement>('.lo-scene img');
@@ -202,7 +204,7 @@ for (const win of BRIEFING_WINDOWS) {
       expect(m.maxRight, `${label}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.cardRight, `${label}: плитка бійця за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.xOver, `${label}: прокрутка вбік у брифінгу`).toBeLessThanOrEqual(0);
-      // висота: вікно — в межах екрана; картка одна (ADR-0354), тож прокрутки `.lo-cards` немає і на телефонах
+      // висота: вікно — в межах екрана; картка одна (ADR-0354), тож прокрутка `.lo-cards` — лише на 320 × 568
       // (загін із п'яти картками поруч прокручувався на 288 і 464 px)
       expect(m.boxTop, `${label}: вікно брифінгу не вище за екран`).toBeGreaterThanOrEqual(0);
       expect(m.boxBottom, `${label}: вікно брифінгу не нижче за екран`).toBeLessThanOrEqual(m.vh);

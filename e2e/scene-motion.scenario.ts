@@ -24,6 +24,7 @@ type Size = readonly [w: number, h: number];
 // ADR-0353 (п75.4): вікно брифінгу щільніше й на широких екранах ширше на 100 px — `brief`, `dialog` і `cards` зняті наново:
 // картина ширша (висота та сама), прокрутка карток не більша, ніж до фази.
 // ADR-0354: одна картка бійця каруселлю — `dialog` і `cards` зняті ще раз (вікно до 18 px вище, прокрутка менша всюди).
+// ADR-0356 (п76.2): фігура бійця із зонами — `dialog` і `cards` зняті ще раз (межа прокрутки на 568 × 320 — 103).
 const WINDOWS: readonly {
   width: number;
   height: number;
@@ -37,13 +38,13 @@ const WINDOWS: readonly {
   cards: number;
 }[] = (
   [
-    [320, 568, true, true, [258, 145], [294, 120], null, 411, 522, 0],
-    [375, 667, true, true, [313, 176], [325, 120], [335, 104], 441, 522, 0],
-    [440, 956, true, true, [378, 213], [390, 120], [400, 300], 459, 522, 0],
-    [568, 320, true, true, [223, 125], [498, 64], null, 218, 288, 63],
-    [956, 440, true, true, [251, 141], [618, 64], null, 257, 363, 0],
-    [834, 1194, true, false, [430, 242], [618, 120], [534, 300], 488, 547, 0],
-    [1366, 768, false, false, [430, 242], [618, 120], [534, 300], 483, 528, 0],
+    [320, 568, true, true, [258, 145], [294, 120], null, 411, 531, 0],
+    [375, 667, true, true, [313, 176], [325, 120], [335, 104], 441, 577, 0],
+    [440, 956, true, true, [378, 213], [390, 120], [400, 300], 459, 637, 0],
+    [568, 320, true, true, [223, 125], [498, 64], null, 218, 288, 101],
+    [956, 440, true, true, [251, 141], [618, 64], null, 257, 401, 0],
+    [834, 1194, true, false, [430, 242], [618, 120], [534, 300], 488, 674, 0],
+    [1366, 768, false, false, [430, 242], [618, 120], [534, 300], 483, 665, 0],
   ] as const
 ).map(([width, height, touch, mobile, story, brief, end, card, dialog, cards]) => ({
   width,
@@ -316,8 +317,9 @@ for (const [wi, win] of WINDOWS.entries()) {
           });
         await expect.poll(async () => (await driftAt()).running, { message: `${label}: поява закінчилась` }).not.toContain('lv-in');
         const dialogWidth = () => page.locator('#loadout-dialog .screen-dialog').evaluate((e) => e.getBoundingClientRect().width);
+        await tap('#loadout-dialog .lo-card.on .lo-zone[data-zone="armor"]'); // ADR-0356: броня — плитками своєї зони
         for (const [what, sel] of [
-          ['броню', '#loadout-dialog button[id^="btn-lo-a-"][id$="-light"][aria-pressed="false"]'],
+          ['броню', '.lo-sheet button[id^="btn-lo-a-"][id$="-light"][aria-pressed="false"]'],
           ['склад загону', '#loadout-dialog .lo-pick[aria-pressed="true"]'],
         ] as const) {
           const before = await driftAt();
