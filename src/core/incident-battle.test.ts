@@ -10,6 +10,7 @@ import {
   mulberry32,
   resolveAttack,
   setOverwatch,
+  sideSees,
   type GameMap,
   type GameState,
   type Unit,
@@ -36,7 +37,8 @@ import {
 } from './mission';
 import { aiStep } from './ai';
 import { autoBattle, botTurn } from './ai-bot';
-import { visibleEnemies } from './map';
+import { sideVisibleCells, visibleEnemies } from './map';
+import { makeNode } from './assault';
 import { applyMissionResult, createRoster, missionSquad } from './squad';
 import { makeEnemy } from './enemies';
 import type { RegionId } from './regions';
@@ -219,6 +221,41 @@ describe('п23.5: «Якір Розриву» (ADR-0192 п. 15, EARS 7)', () => 
     expect(aiStep(s)).toBe(false);
     expect(visibleEnemies(s, 'alien')).toEqual([]);
     expect(visibleEnemies(s, 'player').map((u) => u.id)).toEqual(['anchor']);
+  });
+
+  // #1266: туман сторони й `sideSees` мають тих самих глядачів, що й перелік видимих ворогів
+  it.each([
+    ['якір', makeAnchor],
+    ['вузол щита «Серця»', () => makeNode(0, at(0, 0))],
+  ])('%s клітинок стороні не відкриває: туман, sideSees і видимі вороги узгоджені', (_name, make) => {
+    const a = make();
+    a.pos = at(6, 10);
+    const p = makeUnit({ id: 'p', side: 'player', pos: at(3, 10) });
+    const s = createGame({ map: OPEN, units: [p, a], startingSide: 'alien' });
+    expect(visibleEnemies(s, 'alien')).toEqual([]);
+    expect(sideSees(s, 'alien', p.pos)).toBe(false);
+    expect(sideVisibleCells(s, 'alien').size).toBe(0);
+    // звичайний демон на тому самому місці бачить
+    const d = makeEnemy('demon', 'd', 0, at(6, 11));
+    const t = createGame({ map: OPEN, units: [p, a, d], startingSide: 'alien' });
+    expect(visibleEnemies(t, 'alien')).toEqual([p]);
+    expect(sideSees(t, 'alien', p.pos)).toBe(true);
+    expect(sideVisibleCells(t, 'alien').has('3,10')).toBe(true);
+  });
+
+  it('дозор «Ока» за межами його огляду: якір біля бійця ціль не підсвічує, демон — підсвічує', () => {
+    const shots = (spotter: Unit): number => {
+      const eye = makeEnemy('eye', 'eye', 0, at(18, 10)); // зброя б'є на 16, огляд — 12
+      const p = makeUnit({ id: 'p', side: 'player', pos: at(3, 10), hp: 99, maxHp: 99 });
+      spotter.pos = at(4, 14);
+      const s = createGame({ map: OPEN, units: [p, eye, spotter], startingSide: 'alien' });
+      setOverwatch(s, 'eye');
+      endTurn(s);
+      moveUnit(s, 'p', [at(3, 11)]);
+      return s.log.filter((e) => e.type === 'shot').length;
+    };
+    expect(shots(makeAnchor())).toBe(0);
+    expect(shots(makeEnemy('demon', 'd', 0, at(0, 0)))).toBe(1);
   });
 
   it('кличе демона поруч у кінці кожного 3-го ходу ворогів, не більше двох; бойовий RNG не зсувається', () => {

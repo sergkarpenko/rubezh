@@ -629,6 +629,10 @@ interface SightCache {
 }
 const sightCache = new WeakMap<GameState, SightCache>();
 
+// Юніт без огляду: закриває лінії, але сам не бачить — «Якір» і вузол щита «Серця» (`anchor`, ADR-0196, ADR-0239),
+// генератор «Оборони» (`objective`, ADR-0238). Одне правило для `sightOf`, `sideSees` і `sideVisibleCells` (#1266).
+export const sightless = (u: Unit): boolean => u.anchor === true || u.objective === true;
+
 function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: Unit[]; lined?: Set<string> } {
   // ключ кешу — живі юніти з позиціями і стіни (у тестах стан міняють напряму)
   let sig = state.map.width + 'x' + state.map.height + '#' + state.map.blocked.size + ':';
@@ -646,9 +650,7 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
   for (const u of state.units) if (u.alive && !hiddenFrom(state, u, side)) at.set(key(u.pos), u);
   const own = state.units.filter((u) => u.alive && u.side === side);
   const foes = state.units.filter((u) => u.alive && u.side !== side && !hiddenFrom(state, u, side));
-  // п23.5 (ADR-0196): якір огляду не має — він закриває лінії, але сам не бачить
-  // п29.4 (ADR-0238): генератор «Оборони» теж без огляду
-  const viewers = own.filter((u) => !u.anchor && !u.objective);
+  const viewers = own.filter((u) => !sightless(u));
   const memo = new Map<Unit, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
   const smoke = c.smoke;
   const seen = foes.filter((e) => viewers.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>, smoke)));
@@ -1256,8 +1258,8 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
 export function sideSees(state: GameState, side: Side, pos: Vec2): boolean {
   if (seenEnemies(state, side).some((e) => e.pos.x === pos.x && e.pos.y === pos.y)) return true;
   return state.units.some(
-    // п26.4: огляд мапи; п29.4 (аудит PR #613): генератор огляду не має
-    (u) => u.alive && u.side === side && !u.objective && inView(state, u, pos) && hasLineOfSight(state, u.pos, pos, side)
+    // п26.4: огляд мапи; #1266: ті самі глядачі, що в `sightOf`
+    (u) => u.alive && u.side === side && !sightless(u) && inView(state, u, pos) && hasLineOfSight(state, u.pos, pos, side)
   );
 }
 
