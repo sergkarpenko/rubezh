@@ -243,8 +243,9 @@ describe('п56.3: геосцена й база німецькою — без к�
     for (const w of ['Neuer Abfangjäger', ' · vorhanden 1 von 3', 'Hangar:', 'Bestellen: ']) expect(fighter).toContain(w);
     const alchemy = textOf(alchemyCardHtml(party, newForgeCardState(), false, '', ''));
     for (const w of ['Braulinien: ', 'Rezepte']) expect(alchemy).toContain(w);
-    const loadout = textOf(loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' })));
-    for (const w of ['Ausrüstung vor dem Einsatz', 'Trupp einsetzen', 'Bezirk „Hafen“', 'Waffe:']) expect(loadout).toContain(w);
+    const loadout = loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' }));
+    for (const w of ['Ausrüstung vor dem Einsatz', 'Trupp einsetzen', 'Bezirk „Hafen“', 'Waffe: ', 'Beute: nichts im Lager'])
+      expect(loadout).toContain(w);
     for (const s of [lab, forge, alchemy, loadout]) expect(s).not.toMatch(CYR);
   });
 });

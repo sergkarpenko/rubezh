@@ -748,6 +748,7 @@
 /* ADR-0354: карусель — стрілки на всю висоту картки поза її прокруткою; усі картки загону в одній клітинці, видно одну:
    висота вікна від гортання не міняється */
 #loadout-dialog .lo-carousel {
+  position: relative; /* плитки вибору — від неї */
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
@@ -811,21 +812,157 @@ button.lo-arrow {
 .lo-row {
   margin-top: 4px;
 }
-.lo-wpn {
+/* ADR-0356: фігура бійця, обабіч — зони-кнопки, лінії від них веде drawLines (src/ui/loadout.ts). Висота фігури — за
+   екраном: з нею вікно вкладається в межі прокрутки ADR-0356 (EARS 9) */
+#loadout-dialog {
+  --fig-h: 240px;
+}
+@media (max-width: 689px) {
+  #loadout-dialog {
+    --fig-h: 220px;
+  }
+}
+@media (max-width: 419px), (max-height: 700px) {
+  #loadout-dialog {
+    --fig-h: 160px;
+  }
+}
+@media (max-height: 480px) {
+  #loadout-dialog {
+    --fig-h: 148px;
+  }
+}
+@media (max-width: 359px) {
+  #loadout-dialog {
+    --fig-h: 114px;
+  }
+}
+.lo-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.lo-figure {
+  flex: none;
+  width: auto;
+  height: var(--fig-h);
+  filter: drop-shadow(0 0 10px rgb(var(--accent) / 0.25));
+}
+.lo-side {
+  display: flex;
+  flex: 0 1 76px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-evenly;
+  gap: 4px;
+  min-width: 48px;
+}
+.lo-side:first-child {
+  align-items: flex-end;
+}
+button.lo-zone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+button.lo-zone[data-zone='weapon'] {
+  width: 100%;
+}
+button.lo-zone.held:not(:has([data-weapon='rifle'])) {
+  border-color: rgb(var(--action));
+  background: rgb(var(--action) / 0.12);
+}
+button.lo-zone[aria-expanded='true'] {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 0 1px rgb(var(--accent));
+}
+/* порожня зона: пунктир і блідий значок; нема чого видати — ще блідіша й вимкнена */
+button.lo-zone.none,
+button.lo-zone.empty {
+  border-style: dashed;
+  background: rgb(var(--shade) / 0.15);
+}
+.lo-zone.none .itm-icon,
+.lo-zone.empty .itm-icon {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+button.lo-zone.empty {
+  opacity: 0.55;
+}
+.lo-zone .itm-icon {
+  display: block;
+  background-repeat: no-repeat;
+}
+.lo-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.lo-lines line {
+  stroke: rgb(var(--accent) / 0.55);
+}
+.lo-lines circle {
+  fill: rgb(var(--accent));
+}
+/* ADR-0356 рішення 4: плитки вибору зони — поверх картки й поза її прокруткою; вищі за видиму частину — гортаються самі */
+.lo-sheet {
+  position: absolute;
+  right: 48px;
+  bottom: 0;
+  left: 48px;
+  z-index: 1;
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: 6px 4px;
+  overflow-y: auto;
+  text-align: center;
+  border: 1px solid rgb(var(--accent));
+  border-radius: 6px;
+  background: rgb(var(--nk-14));
+  box-shadow: 0 -6px 16px rgb(0 0 0 / 0.5);
+}
+/* Дотик браузер притягує до найближчої кнопки, а вимкнена не дає click — тап поруч із нею не закрив би плиток */
+#loadout-dialog:has(.lo-sheet) button:disabled {
+  pointer-events: none;
+}
+.lo-sheet .lo-row {
+  margin-top: 0;
+}
+.lo-tiles {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px;
 }
-.lo-wpn button.lo-weapon {
+.lo-tiles button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+.lo-tiles button[aria-pressed='true'] {
+  border-color: rgb(var(--action));
+}
+.lo-tiles button.lo-weapon {
   position: relative;
   flex: 1 1 60px;
   max-width: 92px;
-  min-height: 44px;
-  margin: 0;
   padding: 2px;
 }
-.lo-wpn .lo-weapon .wpn-icon {
+.lo-weapon .wpn-icon {
   display: block;
   margin: 0 auto;
 }
@@ -833,9 +970,27 @@ button.lo-arrow {
   position: absolute;
   right: 1px;
   bottom: 1px;
-  margin: 0;
 }
-/* назва зброї в руках і натиснутої речі; порожній рядок теж тримає місце — вікно не стрибає від торкання */
+/* під фігурою — рівно один рядок (рішення 5): довша назва на вузькій картці
+   («Granatwerfer „Donner“ · Zielfernrohr» на 320 і 568 × 320) — з «…» */
+.lo-card > .lo-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* усі можливі написи — в одній клітинці, видно один: плитки не зсуваються, коли напис міняється */
+.lo-notes {
+  display: grid;
+}
+.lo-notes > span {
+  grid-area: 1 / 1;
+  align-self: start;
+  visibility: hidden;
+}
+.lo-notes > .on {
+  visibility: visible;
+}
+/* назва зброї в руках чи натиснутої речі; порожній рядок теж тримає місце — вікно не стрибає від торкання */
 .lo-note {
   min-height: 15px;
   margin-top: 2px;
@@ -851,55 +1006,6 @@ button.lo-arrow {
 }
 .lo-items button.itm-tile {
   margin: 0;
-}
-/* п75.4 (ADR-0352 п. 23): список виробів зі здобичі — замість карток загону; картинка, назва, ефект */
-.lo-loot {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: 6px;
-}
-.lo-loot .lo-pick-cap {
-  grid-column: 1 / -1;
-}
-button.lo-loot-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  margin: 0;
-  padding: 4px 8px;
-  text-align: left;
-}
-.lo-loot-row b {
-  display: block;
-  font-size: 13px;
-}
-.lo-loot-row b i {
-  color: rgb(var(--action));
-  font-style: normal;
-}
-.lo-loot-row small {
-  display: block;
-  font-size: 11px;
-  line-height: 1.3;
-}
-.lo-loot-row .itm-icon {
-  flex: none;
-}
-.lo-loot-row[aria-pressed='true'] {
-  border-color: rgb(var(--action));
-}
-/* п75.4: порожня плитка «Здобич» — флакон із зіркою кодом; масштаб — за обгорткою */
-.loot-flask {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.loot-flask svg {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 .lo-slot {
   width: 44px;
@@ -954,20 +1060,55 @@ button.lo-loot-row {
     margin-top: 0;
   }
 }
-/* низьке вікно: картка у два стовпці — ліворуч зброя, праворуч броня й предмети */
-@media (max-height: 480px) {
+/* низьке вікно (ADR-0356 рішення 6): фігура із зонами — ліворуч, ім'я, пояс і назва — праворуч, плитки вибору — теж;
+   вужче за 540 px зони в пів картки не влазять — там картка в один стовпець, як на телефоні */
+@media (min-width: 540px) and (max-height: 480px) {
   .lo-card {
-    columns: 2;
-    column-gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto;
+    gap: 0 8px;
+    align-items: start;
   }
-  .lo-card > * {
-    break-inside: avoid;
+  .lo-stage {
+    grid-row: 1 / 4;
+    margin-top: 0;
   }
+  .lo-card > :not(.lo-stage) {
+    grid-column: 2;
+  }
+  .lo-sheet {
+    top: 0;
+    bottom: auto;
+    left: auto;
+    width: calc((100% - 96px) * 0.62);
+    padding-block: 2px;
+  }
+  /* найдовший ефект («Тенета») — цілком у видимих 57 px на 568 × 320 */
+  .lo-sheet .lo-note {
+    font-size: 11px;
+    line-height: 13px;
+  }
+}
+@media (max-height: 480px) {
   #loadout-dialog .lo-carousel {
     margin-top: 3px;
   }
-  .lo-wpn {
-    gap: 2px;
+}
+@media (max-width: 479px) {
+  .lo-stage {
+    gap: 6px;
+  }
+}
+/* вузька колонка зон: значок зброї — у свою плитку */
+@media (max-width: 419px) {
+  .lo-zone .wpn-icon {
+    scale: 0.78;
+  }
+}
+@media (min-width: 540px) and (max-width: 689px) and (max-height: 480px) {
+  .lo-zone .wpn-icon {
+    scale: 0.62;
   }
 }
 #lo-bonus {
@@ -978,18 +1119,12 @@ button.lo-loot-row {
 .lo-brief .lo-cap #lo-bonus span {
   color: inherit;
 }
-.lo-row button {
-  margin: 2px 4px 2px 0;
-}
 /* п20.5 (ADR-0169): мальована іконка зброї — спрайт аркуша, розмір і зсув задає weaponIconHtml */
 .wpn-icon {
   display: inline-block;
   flex: none;
   background-repeat: no-repeat;
   vertical-align: middle;
-}
-.lo-weapon .wpn-icon {
-  margin-right: 6px;
 }
 /* у ряду над полем (телефон, вужче за 900 px) картка вузька — іконка забирала б місце позивного;
    зброю там видно в ростері й вікні спорядження (e2e: ім'я на картці не обрізане) */
@@ -1003,18 +1138,21 @@ button.lo-loot-row {
 }
 /* п58.2 (ADR-0307 п. 1; макет t568/pick.jpg): рядок вибору загону над картками — бюст і позивний; обраний —
    рамка дії, поранений — сірий з часом лікарні; рядок не прокручується разом із картками */
-#loadout-dialog .lo-pickrow {
+.lo-pickbox {
   flex: none;
+  margin-top: 4px;
+}
+.lo-pickrow {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
-  margin-top: 4px;
+  margin-top: 3px;
   /* великий ростер — не більше двох рядків бюстів, решта прокручується: картки загону лишаються видимими */
-  max-height: 126px;
+  max-height: 111px;
   overflow-y: auto;
 }
 .lo-pick-cap {
-  flex: 0 0 100%;
   font-size: 10px;
   line-height: 1.2;
   letter-spacing: 0.06em;
@@ -1046,8 +1184,17 @@ button.lo-loot-row {
 .lo-pickrow button.lo-pick {
   position: relative;
 }
-/* низьке вікно: зброя під іменем не додає рядкові висоти — плитка 46 px */
+/* низьке вікно: бюсти — один ряд, що гортається вбік (#1244); зброя під іменем не додає висоти — плитка 46 px */
 @media (max-height: 480px) {
+  .lo-pickrow {
+    flex-wrap: nowrap;
+    margin-top: 1px;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+  }
+  .lo-pickrow button.lo-pick {
+    flex: none;
+  }
   .lo-pickrow button.lo-pick {
     padding-block: 0;
     line-height: 1;
@@ -1064,17 +1211,6 @@ button.lo-loot-row {
   font-size: 9px;
   color: inherit;
 }
-/* п44.4 (Т.438, ADR-0284): картинка модуля чи броні замість слова — на кнопках вікна перед вильотом.
-   Від'ємне поле — кнопка не вища, ніж зі словом (картинка 28 px у рядку тексту) */
-.lo-row .itm-icon {
-  display: inline-block;
-  background-repeat: no-repeat;
-  vertical-align: middle;
-  margin: -8px 0;
-}
-.lo-row button.lo-pic {
-  padding-inline: 6px;
-}
 /* п45.2 (Т.443, ADR-0285 М1): «видати/зняти» — плитка-перемикач у вікні перед вильотом і ростері «Загону»:
    лише картинка; видано — рамка кольору дії і «✓» у куті, на складі — «×N» у куті */
 button.itm-tile {
@@ -1086,7 +1222,6 @@ button.itm-tile {
   padding: 3px;
   line-height: 0;
 }
-/* стоїть після «.lo-row .itm-icon» (та сама специфічність) — скасовує його від'ємне поле */
 .itm-tile .itm-icon {
   display: block;
   background-repeat: no-repeat;

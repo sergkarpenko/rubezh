@@ -73,7 +73,7 @@ describe('іконка зброї на картці смуги загону і �
     const party = createParty(42);
     party.workshop.store.shotgun = 1;
     const squad = missionSquad(party.roster);
-    const box = dom(loadoutHtml(party, squad));
+    const box = dom(loadoutHtml(party, squad, null, { open: 'weapon' }));
     const s = squad[0]!;
     for (const w of ['rifle', 'shotgun'] as const) {
       const b = box.querySelector<HTMLElement>('#btn-lo-w-' + s.id + '-' + w)!;

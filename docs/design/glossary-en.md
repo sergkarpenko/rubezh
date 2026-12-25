@@ -145,6 +145,7 @@
 | «Покращити» · «Знести» | Upgrade · Demolish |
 | «Спорядження перед вильотом» · «Висадити загін» | Loadout before the sortie · Deploy squad |
 | видати · зняти на склад | issue · remove to storage |
+| зони фігури (читач екрана): Зброя: {item} — змінити · Броня / Модуль / Здобич: {item} — змінити чи зняти · Броня / Модуль: обрати · на складі {n} · Здобич: обрати виріб · на складі {n} · Броня / Модуль / Здобич / Кібернетичне око: на складі нічого | Weapon: {item} — change · Armor / Mod / Loot: {item} — change or remove · Armor / Mod: choose · in storage {n} · Loot: choose an item · in storage {n} · Armor / Mod / Loot / Cybernetic eye: nothing in storage |
 
 ## Назви з ядра (п55.3в)
 
