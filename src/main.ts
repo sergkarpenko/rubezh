@@ -408,8 +408,8 @@ const battle = createBattleUI(ui, {
   // ADR-0358 п. 15: картки пам'яті — ще до закриття бою, тож вікно підвищення й сюжетна картка чекають під ними
   onReturn: (fallen, tap) => {
     app.returning = true;
+    guardDoubleTap(tap); // і без загиблих: під «Повернутись» може відкритись вікно ролі
     if (fallen.length === 0) return;
-    guardDoubleTap(tap);
     profile.mourn(fallen, () => {
       renderAll();
       focusTopbarOpener();

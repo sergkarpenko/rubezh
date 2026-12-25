@@ -954,12 +954,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // а його картка лишається з позивним і шевроном, з якими він ішов у бій
   const squadCareers = new WeakMap<Mission, Record<string, SoldierCareer>>();
   let squadHtml = '';
+  function deployOrder(mission: Mission): string[] {
+    const order = squadOrders.get(mission) ?? squadOrder(mission.state);
+    squadOrders.set(mission, order);
+    return order;
+  }
   function renderSquadStrip(mission: Mission): void {
-    let order = squadOrders.get(mission);
-    if (order === undefined) {
-      order = squadOrder(mission.state);
-      squadOrders.set(mission, order);
-    }
+    const order = deployOrder(mission);
     // #639: HP карток — за чергою анімацій, як смуга HP на полі (Т.218): число міняється у мить влучання, а не раніше трасера
     const hp = pendingHp(deps.anim.queued());
     const html = squadStripHtml(squadCards(mission.state, order, ui.selectedId, squadCareers.get(mission), hp));
@@ -2358,7 +2359,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const aliens = battleDemons(mission.state);
     const won = outcome === 'перемога' && op === undefined && (incident === undefined || rewardPremium(mission.briefing.reward));
     // ADR-0358 п. 14–15: хто був у загоні, у порядку висадки (турель, цивільний, генератор — поза ростером)
-    const fighters = squadOrder(mission.state).flatMap((id) => {
+    const fighters = deployOrder(mission).flatMap((id) => {
       const li = aftermath.lost.findIndex((u) => u.id === id);
       const s = li >= 0 ? aftermath.lost[li] : aftermath.survivors.find((u) => u.id === id);
       if (s === undefined) return [];
@@ -2429,7 +2430,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           : incident !== undefined
             ? incidentBonus(party.campaign.preset)
             : missionBonus(mission.briefing.kind, party.campaign.preset),
-        squad: squadOrder(mission.state).flatMap((id) => {
+        squad: deployOrder(mission).flatMap((id) => {
           const dead = aftermath.lost.find((u) => u.id === id);
           const s = dead ?? aftermath.survivors.find((u) => u.id === id);
           if (s === undefined) return [];

@@ -421,9 +421,16 @@
     font-size: 11px;
   }
   .rbest-name > b,
-  .rbest-rank,
-  .rbest-hurt .rbest-name {
+  .rbest-rank {
     display: none;
+  }
+  /* на місці позивного — «✚ N т»; для читача екрана позивний лишається */
+  .rbest-hurt .rbest-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .rbest-heal {
     padding: 0;

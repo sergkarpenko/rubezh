@@ -645,6 +645,31 @@ describe('battle: флоу місії (запуск/закриття/завер�
       expect(bestSrc()).toBe(bigPortraitUrl(ids[1]!));
     });
 
+    it('рівність, а перший евакуювався: порядок висадки той самий', () => {
+      const f = makeFixture();
+      f.battle.launch(firstTarget(f));
+      const st = f.ui.mission!.state;
+      const squad = st.units.filter((u) => u.side === 'player');
+      f.battle.renderBattle();
+      for (const u of squad.slice(0, 2)) u.kills += 1;
+      st.units.splice(st.units.indexOf(squad[0]!), 1); // як evacuate() ядра
+      st.evacuated = [squad[0]!];
+      f.battle.finish('перемога');
+      expect(bestSrc()).toBe(bigPortraitUrl(squad[0]!.id));
+      expect(busts()).toEqual(
+        callsigns(
+          f,
+          squad.slice(1).map((u) => u.id)
+        )
+      );
+    });
+
+    it('EARS 13: портрет не завантажився — малий бюст 96 px на його місці', () => {
+      fight([{ kills: 1 }]);
+      best()!.querySelector('.bp > img')!.dispatchEvent(new Event('error'));
+      expect(best()!.querySelector<HTMLElement>('.bp > .pt')!.style.width).toBe('96px');
+    });
+
     it('поранений: «✚ N т», у ряду його немає', () => {
       const { ids, f } = fight([{ kills: 1, hurt: true }]);
       expect(bestSrc()).toBe(bigPortraitUrl(ids[0]!));

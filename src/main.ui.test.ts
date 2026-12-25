@@ -4866,7 +4866,12 @@ describe('п27.3: сюжетна картка на сторінці', () => {
   });
 
   // ADR-0358 п. 15, 16 (EARS 9, 10): віха «Перед Брамою» — перемога, двоє загиблих; один з уцілілих — за крок до «Ветерана»
-  it.each([true, false])("вікна після бою: картки пам'яті → підвищення → сюжетна → екран перемоги (сюжетні картки: %s)", async (on) => {
+  it.each([
+    [true, true],
+    [false, true],
+    [false, false],
+  ])("вікна після бою: картки пам'яті → підвищення → сюжетна → екран перемоги (сюжетні картки: %s, підвищення: %s)", async (on, promo) => {
+    if (!$('help-screen').classList.contains('hidden')) btn('btn-help-close').click(); // перший на сторінці — «Як грати» спиняє «Авто»
     const shown = (): string[] =>
       ['profile-dialog', 'role-dialog', 'story-card', 'campaign-victory'].filter((id) => !$(id).classList.contains('hidden'));
     const esc = (repeat = false): boolean => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat }));
@@ -4878,6 +4883,7 @@ describe('п27.3: сюжетна картка на сторінці', () => {
       btn('btn-start-scenarios').click();
       document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!.click();
       saveEdit((st) => {
+        if (!promo) return;
         const careers = (st.roster as unknown as { careers: Record<string, { xp: number; branches?: { veteran?: string } }> }).careers;
         const c = Object.values(careers).find((x) => x.branches?.veteran !== undefined)!;
         c.xp = 8;
@@ -4900,7 +4906,7 @@ describe('п27.3: сюжетна картка на сторінці', () => {
         if (i === 0) esc();
         else btn('btn-profile-close').click();
       }
-      expect(shown(), 'підвищення — після карток').toEqual(['role-dialog']);
+      if (promo) expect(shown(), 'підвищення — після карток').toEqual(['role-dialog']);
       for (let i = 0; i < 12 && shown()[0] === 'role-dialog'; i++) $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
       const cards: string[] = [];
       for (let i = 0; i < 12 && shown()[0] === 'story-card'; i++) {
@@ -4914,6 +4920,40 @@ describe('п27.3: сюжетна картка на сторінці', () => {
       expect($('clock').textContent).toBe(clock);
       btn('btn-continue').click();
       expect(shown().filter((id) => id !== 'story-card')).toEqual([]);
+    } finally {
+      localStorage.removeItem(STORY_KEY);
+    }
+  });
+
+  it('без загиблих: подвійний тап по «Повернутись» не обирає роль у вікні під ним', () => {
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    if (!$('exit-confirm').classList.contains('hidden')) btn('btn-exit-yes').click();
+    localStorage.setItem(STORY_KEY, 'off');
+    try {
+      startParty();
+      for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
+      saveEdit((st) => {
+        for (const c of Object.values((st.roster as unknown as { careers: Record<string, { xp: number }> }).careers)) c.xp = 1; // місія — і «Боєць»
+      });
+      document.querySelector<HTMLButtonElement>('button.mission')!.click();
+      deploy();
+      document.querySelectorAll<HTMLButtonElement>('#bsquad .sq-card').forEach((_, i) => {
+        document.querySelectorAll<HTMLButtonElement>('#bsquad .sq-card')[i]!.click();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', code: 'KeyV', bubbles: true }));
+      });
+      btn('btn-evac-yes').click();
+      const tap = (el: Element): boolean =>
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 200, clientY: 460 }));
+      tap($('btn-close'));
+      expect($('role-dialog').classList.contains('hidden')).toBe(false);
+      const title = $('role-dialog-title').textContent;
+      tap($('role-dialog').querySelector('.role-pick')!);
+      expect($('role-dialog-title').textContent, 'другий тап ролі не обрав').toBe(title);
+      $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
+      expect($('role-dialog-title')?.textContent ?? '', 'звичайний вибір працює').not.toBe(title);
+      for (let i = 0; i < 9 && !$('role-dialog').classList.contains('hidden'); i++)
+        $('role-dialog').querySelector<HTMLButtonElement>('.role-pick')!.click();
     } finally {
       localStorage.removeItem(STORY_KEY);
     }
