@@ -230,11 +230,11 @@ y = 8      . . . . . . . . . . . . . . . .
 
 This definition refers to itself, yet it is sound. Every inner cell of a Bresenham line is strictly closer to $v$ (in $d_{\infty}$) than the end $c$, so “does $v$ see $c$?” only ever asks about nearer cells and the recursion must stop. The code keeps the answers in a table, so each cell is evaluated once per viewer. The result depends only on units the side has a right to know about.
 
-This recursion answers one question: which enemies are seen. An enemy is *seen by the side* when at least one of its living units sees the enemy’s cell.
+This recursion answers one question: which enemies are seen. An enemy is *seen by the side* when at least one of its living units that have sight sees the enemy’s cell.
 
 **The fog of a side** is then drawn with the rule of 3.2, where the blockers are the side’s own units and the enemies seen by the side: it is the union, over the living units that have sight, of the cells in view with a clear line, plus the cells of the seen enemies.
 
-**Special cases.** A smoke cloud blocks lines for both sides, and a unit inside a cloud sees and is seen only at distance 1. A Wraith (and an operative in a Shadow Cloak) is invisible until it attacks or an enemy stands next to it ($d_{\infty} \le 1$). The Rift Anchor, a shield node of the Heart and the Defense generator have no sight: they block lines, but see nothing themselves and reveal no cells to their side.
+**Special cases.** A smoke cloud blocks lines for both sides, and a unit inside a cloud sees and is seen only at distance 1. A Wraith (and an operative in a Shadow Cloak) is invisible until it attacks or an enemy stands next to it ($d_{\infty} \le 1$). The Rift Anchor, a shield node of the Heart and the Defense generator have no sight: they block lines, but see nothing themselves and reveal no cells to their side. (Standing next to an invisible unit is not sight: there any living enemy unit counts.)
 
 **Source.** `sightOf`, `firstPassSees`, `hiddenFrom` in [`src/core/combat.ts`](../src/core/combat.ts); `sideVisibleCells` in [`src/core/map.ts`](../src/core/map.ts).
 
@@ -354,7 +354,7 @@ Distance is not in the formula: inside the weapon’s range a far shot is as goo
 - Burst at a flanked target: $0.6 \cdot 0.5 \cdot 1.2 = 0.36$ for each of the three bullets.
 - A veteran sniper ($A = 0.69$) with the ‘Needle’ at a flanked target: $0.69 \cdot 1.3 \cdot 1.2 = 1.076$, clamped to $0.95$.
 
-**Overwatch.** A unit on overwatch fires one shot at an enemy that moves in its sight: a Snap shot, or the only mode of a single-mode weapon. The chance gets one more factor, the reaction penalty $0.7$ (1 for the Sentinel specialization, 0.85 with the second tier of the squad’s Overwatch doctrine): for a recruit against a target in half cover $0.6 \cdot 0.8 \cdot 0.7 \cdot 0.75 = 0.252$.
+**Overwatch.** A unit on overwatch fires one shot at an enemy that moves within its weapon range, on a clear line, where the unit or its side can see it: a Snap shot, or the only mode of a single-mode weapon. The chance gets one more factor, the reaction penalty $0.7$ (1 for the Sentinel specialization, 0.85 with the second tier of the squad’s Overwatch doctrine): for a recruit against a target in half cover $0.6 \cdot 0.8 \cdot 0.7 \cdot 0.75 = 0.252$.
 
 **Source.** `calculateHitChance`, `fireReaction`, `COVER_MULT` in [`src/core/combat.ts`](../src/core/combat.ts); weapons in [`src/core/weapons.ts`](../src/core/weapons.ts).
 
@@ -465,7 +465,7 @@ Lexicographic keys are a simple way to state priorities (“safety first, then a
 
 **What is computed.** The set of cells where a step would draw a reaction shot.
 
-**Definition.** A cell is in the zone if some visible enemy on overwatch has it within weapon range, has a clear line of fire to it and sees it. The computer first tries to find a path (BFS) that avoids the zone. If none exists it waits in cover.
+**Definition.** A cell is in the zone if some visible enemy on overwatch has it within weapon range, has a clear line of fire to it and sees it (itself or through its side). The computer first tries to find a path (BFS) that avoids the zone. If none exists it waits in cover.
 
 **Source.** `overwatchZone`, `pathAvoiding` in [`src/core/ai-utils.ts`](../src/core/ai-utils.ts).
 
