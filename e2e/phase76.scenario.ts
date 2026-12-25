@@ -84,7 +84,7 @@ async function openLoadout(page: Page, probe: string): Promise<void> {
 }
 
 // Склад, спорядження й бійці — те, що гра записала б у сейв
-function gearOf(text: string): unknown {
+function gearOf(text: string) {
   const s = (JSON.parse(text) as Raw).state;
   return {
     store: s.workshop.store,
@@ -100,6 +100,28 @@ function gearOf(text: string): unknown {
       armor: u.armor ?? null,
       accuracy: u.firingAccuracy,
     })),
+  };
+}
+
+// Значок і зайнятість кожної зони картки: зайнята показує видане, порожня — блідий значок (ADR-0356, рішення 2 і 3)
+const zonesShown = (page: Page, unit: string): Promise<Record<string, string>> =>
+  page.locator(`.lo-card[data-unit="${unit}"]`).evaluate((card) =>
+    Object.fromEntries(
+      [...card.querySelectorAll<HTMLElement>('.lo-zone')].map((z) => {
+        const pic = z.querySelector<HTMLElement>('[data-weapon], [data-item]')!;
+        return [z.dataset.zone!, (z.classList.contains('held') ? 'held ' : 'free ') + (pic.dataset.weapon ?? pic.dataset.item)];
+      })
+    )
+  );
+
+function zonesExpected(eq: SoldierEquipment | undefined): Record<string, string> {
+  const zone = (held: string | undefined, faded: string): string => (held === undefined ? 'free ' + faded : 'held ' + held);
+  return {
+    eye: zone(eq?.optics === true ? 'optics' : undefined, 'optics'),
+    armor: zone(eq?.armor === true ? 'armor' : eq?.light === true ? 'light-armor' : undefined, 'light-armor'),
+    loot: zone(eq?.loot, 'cloak'),
+    weapon: 'held ' + (eq?.weapon ?? 'rifle'),
+    ...(eq?.weapon === undefined ? {} : { mod: zone(eq.mod, 'scope') }),
   };
 }
 
@@ -271,6 +293,7 @@ for (const m of MODES) {
         await runStep(page, a, step, m.mode, i);
         step.core(oracle.workshop, unit(a));
         await check(label);
+        expect(await zonesShown(page, a), label).toEqual(zonesExpected(equipmentOf(oracle.workshop, a)));
         // знята плитка «без» і «Гарт» лишаються натиснутими: вони кажуть, що тепер у бійця
         await expect(page.locator('#' + step.btn(a)), label).toHaveAttribute('aria-pressed', String(step.on));
         if (step.zone !== undefined) await expect(page.locator(`.lo-sheet[data-zone="${step.zone}"]`), label).toBeVisible();
@@ -289,6 +312,7 @@ for (const m of MODES) {
         await runStep(page, b, step, m.mode, i);
         step.core(oracle.workshop, unit(b));
         await check(`другий боєць, ${step.btn(b)}`);
+        expect(await zonesShown(page, b), step.btn(b)).toEqual(zonesExpected(equipmentOf(oracle.workshop, b)));
       }
       await closeSheet(page, m.mode);
       expect(errors, errors.join(' | ')).toEqual([]);
@@ -429,6 +453,11 @@ for (const m of MODES.slice(0, 2)) {
       }
       if (m.mode === 'mouse') {
         await open();
+        await page.keyboard.press('ArrowRight');
+        await expect(sheet, '← → гортають і закривають плитки').toHaveCount(0);
+        await expect(page.locator('.lo-card.on')).not.toHaveAttribute('data-unit', unit);
+        await page.keyboard.press('ArrowLeft');
+        await open();
         await page.keyboard.press('Escape');
         await expect(sheet, 'Esc').toHaveCount(0);
         await expect(page.locator('#loadout-dialog')).toBeVisible();
@@ -523,6 +552,10 @@ const STATES = {
     gear(raw);
     raw.state.research.completed.push('tac-net-1', 'tac-net-2');
   },
+  // склад порожній, усе — на першому: картки різної висоти, тож гортання тримає лише спільна клітинка сітки (EARS 10)
+  solo: (raw: Raw) => {
+    raw.state.workshop.equipped[raw.state.roster.soldiers[0].id] = { ...ALL12 };
+  },
   hurt: (raw: Raw) => {
     gear(raw);
     raw.state.roster.hospital[raw.state.roster.soldiers[3].id] = 900;
@@ -544,6 +577,8 @@ const LIMITS: Record<StateName, Readonly<Record<string, number>>> = {
   full: { '320x568': 50, '568x320': 148 },
   all12: { '320x568': 88, '568x320': 148 },
   five: { '320x568': 88, '568x320': 148 },
+  // межа більшої з двох карток — `all12` (перший) чи `empty` (решта)
+  solo: { '320x568': 88, '568x320': 148 },
   hurt: { '956x440': 6, '375x667': 4, '320x568': 95, '568x320': 155 },
   roster11: { '375x667': 50, '320x568': 141, '568x320': 146, '667x375': 50, '844x390': 35 },
   roster14: { '375x667': 55, '320x568': 146, '568x320': 146, '667x375': 50, '844x390': 35 },
@@ -562,26 +597,45 @@ const WINDOWS = [
   { width: 844, height: 390, touch: true, only: ['roster11', 'roster14'] },
 ] as const;
 
-const measure = (page: Page) =>
-  page.evaluate(() => {
-    const d = document.getElementById('loadout-dialog')!;
-    const cards = d.querySelector('.lo-cards')!;
-    const row = d.querySelector('.lo-pickrow')!;
-    const bust = row.querySelector('[aria-current="true"]')!.getBoundingClientRect();
-    const at = row.getBoundingClientRect();
-    const buttons = [...d.querySelectorAll('button')]
-      .filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible' && !b.closest('.lo-card:not(.on)'))
-      .map((b) => ({ id: b.id, min: Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height) }));
-    return {
-      over: cards.scrollHeight - cards.clientHeight,
-      height: d.querySelector('.screen-dialog')!.getBoundingClientRect().height,
-      xOver: Math.max(cards.scrollWidth - cards.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      small: buttons.filter((b) => b.min < 43.9).map((b) => `${b.id}:${Math.round(b.min)}`),
-      bustRows: new Set([...row.children].map((c) => Math.round(c.getBoundingClientRect().top))).size,
-      rowOver: row.scrollWidth - row.clientWidth,
-      bustOut: Math.max(at.left - bust.left, bust.right - at.right),
+// Виміри вікна; turns > 0 — ще й після кожного з turns натискань «›». Усе — одним заходом у сторінку: так гейт удвічі
+// коротший, ніж із кліком і виміром окремо
+const measureAll = (page: Page, turns = 0) =>
+  page.evaluate((turns) => {
+    const one = () => {
+      const d = document.getElementById('loadout-dialog')!;
+      const cards = d.querySelector('.lo-cards')!;
+      const row = d.querySelector('.lo-pickrow')!;
+      const bust = row.querySelector('[aria-current="true"]')!.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      const figure = d.querySelector('.lo-card.on .lo-figure')!;
+      const fig = figure.getBoundingClientRect();
+      const sheet = d.querySelector('.lo-sheet')?.getBoundingClientRect();
+      const buttons = [...d.querySelectorAll('button')]
+        .filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible' && !b.closest('.lo-card:not(.on)'))
+        .map((b) => ({ id: b.id, min: Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height) }));
+      return {
+        over: cards.scrollHeight - cards.clientHeight,
+        height: d.querySelector('.screen-dialog')!.getBoundingClientRect().height,
+        xOver: Math.max(cards.scrollWidth - cards.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        small: buttons.filter((b) => b.min < 43.9).map((b) => `${b.id}:${Math.round(b.min)}`),
+        bustRows: new Set([...row.children].map((c) => Math.round(c.getBoundingClientRect().top))).size,
+        rowOver: row.scrollWidth - row.clientWidth,
+        bustOut: Math.max(at.left - bust.left, bust.right - at.right),
+        // фігура видима й не менша за найменшу з макета (114 px на 320)
+        figure: getComputedStyle(figure).visibility === 'visible' ? Math.round(fig.height) : 0,
+        // наскільки плитки вибору заходять на фігуру по ширині
+        onFigure: sheet === undefined ? 0 : Math.round(fig.right - sheet.left),
+      };
     };
-  });
+    const got = [one()];
+    for (let i = 0; i < turns; i++) {
+      document.getElementById('btn-lo-next')!.click();
+      got.push(one());
+    }
+    return got;
+  }, turns);
+
+const measure = async (page: Page) => (await measureAll(page))[0]!;
 
 for (const win of WINDOWS) {
   const key = `${win.width}x${win.height}`;
@@ -601,31 +655,35 @@ for (const win of WINDOWS) {
           await openLoadout(page, probe);
           if (state === 'five') await expect(page.locator('.lo-card'), label).toHaveCount(5);
           const limit = LIMITS[state][key] ?? 0;
-          const at = async (what: string): Promise<Awaited<ReturnType<typeof measure>>> => {
-            const got = await measure(page);
+          const within = (got: Awaited<ReturnType<typeof measure>>, what: string): void => {
             expect(got.over, `${label} ${what}: прокрутка картки`).toBeLessThanOrEqual(limit);
             expect(got.xOver, `${label} ${what}: прокрутка вбік`).toBeLessThanOrEqual(0);
+            expect(got.figure, `${label} ${what}: фігура на картці`).toBeGreaterThanOrEqual(114);
             if (win.touch) expect(got.small, `${label} ${what}: цілі менші за 44 px`).toEqual([]);
             if (win.height <= 480) {
               expect(got.bustRows, `${label} ${what}: бюсти одним рядом`).toBe(1);
               expect(got.bustOut, `${label} ${what}: бюст бійця перед гравцем видно`).toBeLessThanOrEqual(1);
             }
-            return got;
           };
-          const first = await at('перший боєць');
-          // рядок бюстів гортається вбік там, де ростер із 11 і 14 не вміщається (EARS 11)
+          const cards = await page.locator('.lo-card').count();
+          const turned = await measureAll(page, cards);
+          const first = turned[0]!;
+          for (const [i, got] of turned.entries()) {
+            within(got, i === 0 ? 'перший боєць' : `гортання ${i}`);
+            expect(got.height, `${label}: висота вікна від гортання ${i}`).toBe(first.height);
+          }
+          // рядок бюстів гортається вбік там, де ростер із 14 не вміщається (EARS 11)
           if (win.height <= 480 && win.width < 956 && state === 'roster14')
             expect(first.rowOver, `${label}: рядок бюстів гортається вбік`).toBeGreaterThan(0);
-          const cards = await page.locator('.lo-card').count();
-          for (let i = 0; i < cards; i++) {
-            await page.locator('#btn-lo-next').click();
-            expect((await at(`гортання ${i + 1}`)).height, `${label}: висота вікна від гортання`).toBe(first.height);
-          }
           if (state === 'all12') {
             const unit = (await page.locator('.lo-card.on').getAttribute('data-unit'))!;
             for (const zone of ['w', 'a', 'm', 'l'] as const) {
               await openZone(page, unit, zone, win.touch);
-              const open = await at(`плитки «${ZONE_NAMES[zone]}»`);
+              const open = await measure(page);
+              within(open, `плитки «${ZONE_NAMES[zone]}»`);
+              // у двох стовпцях низького вікна плитки — праворуч від фігури (ADR-0356, рішення 6)
+              if (win.height <= 480 && win.width >= 540)
+                expect(open.onFigure, `${label}: плитки «${ZONE_NAMES[zone]}» не на фігурі`).toBeLessThanOrEqual(0);
               expect(open.height, `${label}: плитки «${ZONE_NAMES[zone]}» не міняють висоти`).toBe(first.height);
               await closeZone(page, win.touch);
             }
@@ -726,34 +784,32 @@ test.describe('п76.5: прокрутка й бюст у низькому вік
 for (const version of ['1.8.0', '1.11.0', '1.12.0']) {
   test(`п76.5: сейв v${version} вантажиться з тим самим спорядженням`, async ({ page }) => {
     const errors = watchErrors(page);
-    // місія — тим самим сідом (як phase75): сейв до фази з нею не зрушує спорядження
+    // гра читає сам файл, а еталон — його сирий JSON: читання сейва, що губить річ, не сховається за тим самим читанням
     const file = readFileSync(new URL(`./save-v${version}.json`, import.meta.url), 'utf8');
-    const m = new CoreMirror(0, 'норма', deserializeParty(file));
-    for (let i = 0; i < 300 && m.targets().length === 0; i++) m.tick();
-    const save = serializeParty(m.party, '');
-    await openGame(page, save);
-    await openLoadout(page, m.targets()[0]!.id);
-    const party = deserializeParty(file);
+    const raw = (JSON.parse(file) as Raw).state;
+    await openGame(page, file);
+    // місія — тіками в самій грі: спорядження вони не чіпають
+    await page.evaluate(() => {
+      for (let i = 0; i < 300 && document.querySelector('#ops button.mission') === null; i++) document.getElementById('btn-tick')!.click();
+      document.querySelector<HTMLButtonElement>('#ops button.mission')!.click();
+    });
+    await expect(page.locator('#loadout-dialog .lo-card.on')).toBeVisible();
     const ids = await page.locator('.lo-card').evaluateAll((c) => c.map((x) => (x as HTMLElement).dataset.unit!));
     for (const id of ids) {
-      const eq = equipmentOf(party.workshop, id);
-      const card = page.locator(`.lo-card[data-unit="${id}"]`);
-      const zone = card.locator('.lo-zone');
-      await expect(zone.and(page.locator(`[data-zone="weapon"]`)).locator(`[data-weapon="${eq?.weapon ?? 'rifle'}"]`)).toHaveCount(1);
-      const held = (kind: string) => card.locator(`.lo-zone.held[data-zone="${kind}"]`);
-      await expect(held('eye'), id).toHaveCount(eq?.optics === true ? 1 : 0);
-      await expect(held('armor'), id).toHaveCount(eq?.armor === true || eq?.light === true ? 1 : 0);
-      await expect(held('mod'), id).toHaveCount(eq?.mod !== undefined ? 1 : 0);
-      await expect(held('loot'), id).toHaveCount(eq?.loot !== undefined ? 1 : 0);
-      const pressed = await card
-        .locator('.lo-items button[aria-pressed="true"]')
+      const eq = raw.workshop.equipped[id] as SoldierEquipment | undefined;
+      expect(await zonesShown(page, id), id).toEqual(zonesExpected(eq));
+      const pressed = await page
+        .locator(`.lo-card[data-unit="${id}"] .lo-items button[aria-pressed="true"]`)
         .evaluateAll((b) => b.map((x) => x.id.split('-').slice(4).join('-')));
       const expected = [...BELT, ['elixir', 'elixir'] as const].filter(([, slot]) => eq?.[slot] === true).map(([item]) => item);
       expect(pressed.sort(), id).toEqual([...expected].sort());
     }
-    expect(gearOf((await autoSave(page)) ?? '{"state":{}}'), 'нічого не міняється від самого вікна').toEqual(
-      gearOf(serializeParty(deserializeParty(file), ''))
-    );
+    const saved = gearOf((await autoSave(page))!);
+    const before = gearOf(file);
+    // читання доповнює склад нульовими ключами нових предметів — їх і тільки їх у файлі немає
+    const store = Object.fromEntries(Object.keys(saved.store).map((k) => [k, raw.workshop.store[k] ?? 0]));
+    expect(saved).toEqual({ ...before, store });
+    expect(Object.keys(saved.store)).toEqual(expect.arrayContaining(Object.keys(raw.workshop.store)));
     expect(errors, errors.join(' | ')).toEqual([]);
   });
 }
