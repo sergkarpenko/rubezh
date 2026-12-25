@@ -80,7 +80,7 @@ describe('portraitCell', () => {
   });
 });
 
-// п78.2 (Т.746, ADR-0358 п. 18–22, EARS 12): файл — з того самого сирця, що у звіті, звіряє «вага assets» в e2e/item-pics.scenario.ts
+// п78.2 (Т.746, ADR-0358 п. 18–22, EARS 12): що файл — той, який записав конвертер, звіряє «вага assets» в e2e/item-pics.scenario.ts
 describe('великі портрети: assets/portraits/', () => {
   const { faces } = JSON.parse(bigReportRaw) as {
     faces: { file: string; sheet: 'base' | 'ops'; cell: [number, number]; own: number; other: number }[];

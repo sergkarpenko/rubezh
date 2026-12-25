@@ -13,9 +13,9 @@
 Потрібні scipy і cwebp (пакет webp, перевірено 1.3.2): Pillow параметра sharp_yuv не має.
 Кадр — рівно кадр малого бюста: межі, маківка, центр і сторона — зі звітів конвертерів Т.222 і Т.739, а не зі знімка заново
 (власний кадр знімка чату зсувається на 1 px). «Те саме обличчя» — PSNR файла, зменшеного до 96 px на тлі аватара, проти
-своєї клітинки (own) і найбільший проти решти 31 (other).
+своєї клітинки (own) і найбільший проти решти 31 (other). Клаптик сусіднього бюста на межі поділу, відірваний від фігури, прибрано (op-m08).
 Помилка (код 1): сирець Т.222 не той (PSNR клітинки з нього нижчий за SOURCE_MIN), порожня смуга під зрізом, зелений відблиск
-у розмірі малого бюста понад GREEN_MAX, own нижчий за OWN_MIN, other вищий за OTHER_MAX, вага набору понад LIMIT, зайвий файл
+готового файла в його розмірі понад GREEN_MAX, own нижчий за OWN_MIN, other вищий за OTHER_MAX, вага набору понад LIMIT, зайвий файл
 у теці; тоді ні файли, ні звіт не змінюються.
 """
 
@@ -29,12 +29,13 @@ import tempfile
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import label
 
 if len(sys.argv) != 3:
     raise SystemExit('потрібні дві теки: python3 scripts/assets/convert_portraits_t746.py <сирці Т.222> <сирці Т.739>')
 RAW_T222, RAW_T739 = Path(sys.argv[1]), Path(sys.argv[2])
 sys.argv = sys.argv[:1]  # імпортовані конвертери читають свій аргумент під час імпорту
-from convert_portraits_t222 import CELL, GREEN_MAX, PER_SHEET, TOP_PAD, flatten  # noqa: E402
+from convert_portraits_t222 import CELL, PER_SHEET, TOP_PAD, flatten  # noqa: E402
 from convert_units_t133 import matte, resize  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +49,8 @@ LIMIT = 480_000  # п. 20: уся тека
 SOURCE_MIN = 38.0  # п. 22: клітинка зі знімка Т.222 проти чинної
 OWN_MIN = 30.0  # п. 22
 OTHER_MAX = 22.0  # п. 22
+# G − max(R, B) на пікселях з альфою понад 64; у малих бюстах відблиск зрізає resize, а великий файл resize не проходить
+GREEN_MAX = 24
 
 
 def faces():
@@ -62,6 +65,16 @@ def faces():
         col, row = r['cell']
         out.append((f"op-{'mf'[row]}{PER_SHEET + col + 1:02d}", 'ops', (col, row), RAW_T739 / f"{r['sheet']}.png", r))
     return sorted(out, key=lambda f: f[0])
+
+
+def alone(sub):
+    """Смуга бюста без клаптиків сусіда: частин, що торкаються межі поділу й відірвані від фігури."""
+    parts, _ = label(sub[..., 3] >= 1, np.ones((3, 3)))
+    figure = np.bincount(parts[parts > 0]).argmax()
+    edge = np.setdiff1d(parts[:, [0, -1]], [0, figure])
+    out = sub.copy()
+    out[np.isin(parts, edge)] = 0
+    return out
 
 
 def crop(sub, r):
@@ -101,17 +114,17 @@ def main():
     for name, sheet, cell, raw, r in todo:
         if raw not in sheets:
             sheets[raw] = matte(raw)
-        img = crop(sheets[raw][:, r['split'][0] : r['split'][1]], r)
-        source = shrink(img)
-        if sheet == 'base' and (got := psnr(flatten(source), small[name])) < SOURCE_MIN:
+        img = crop(alone(sheets[raw][:, r['split'][0] : r['split'][1]]), r)
+        if sheet == 'base' and (got := psnr(flatten(shrink(img)), small[name])) < SOURCE_MIN:
             raise SystemExit(f'{name}: {raw.name} — не той сирець, PSNR клітинки {got} < {SOURCE_MIN}')
         if not (img[-1, :, 3] > 128).any():
             raise SystemExit(f'{name}: порожня смуга під зрізом')
-        green = int((source[..., 1].astype(int) - np.maximum(source[..., 0], source[..., 2]).astype(int))[source[..., 3] > 0].max())
+        data = files[name] = encode(img)
+        big = np.asarray(Image.open(BytesIO(data)).convert('RGBA'))
+        green = int((big[..., 1].astype(int) - np.maximum(big[..., 0], big[..., 2]))[big[..., 3] > 64].max())
         if green > GREEN_MAX:
             raise SystemExit(f'{name}: зелений відблиск {green} > {GREEN_MAX}')
-        data = files[name] = encode(img)
-        back = flatten(shrink(np.asarray(Image.open(BytesIO(data)).convert('RGBA'))))
+        back = flatten(shrink(big))
         own = psnr(back, small[name])
         other = max(psnr(back, c) for n, c in small.items() if n != name)
         if own < OWN_MIN or other > OTHER_MAX:

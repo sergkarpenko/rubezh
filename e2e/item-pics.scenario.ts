@@ -490,7 +490,7 @@ test('п44.5: вага assets — аркуші предметів і вся те
   expect(Object.keys(big.small).sort()).toEqual(['portraits-ops.webp', 'portraits.png']);
   for (const [f, sha] of Object.entries(big.small)) expect(hash(f), `${f} — малі бюсти, з якими звірено великі`).toBe(sha);
   const weight = portraits.reduce((sum, f) => sum + size('portraits/' + f), 0);
-  expect(weight, 'ADR-0358 п. 20: великі портрети ≤ 480 000 байтів (на п78.2 — 460 192)').toBeLessThanOrEqual(480_000);
+  expect(weight, 'ADR-0358 п. 20: великі портрети ≤ 480 000 байтів (на п78.2 — 460 052)').toBeLessThanOrEqual(480_000);
   expect(total, 'уся тека assets ≤ 5 МБ (на п44.5 — 4,4 МБ)').toBeLessThanOrEqual(5 * 1024 * 1024);
   // аркуш — справжній PNG (сигнатура), а не заглушка
   expect(
