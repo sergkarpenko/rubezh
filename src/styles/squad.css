@@ -28,9 +28,18 @@
 .fighter-card .fc-pic.sys-afterburner {
   background-position-y: -48px;
 }
+/* довга назва з «резервом» («Nr. 2 · Industriegebiet») не йде у два рядки, а заходить ліворуч над картинку: відступ стискається */
 .fighter-card .fc-title {
+  display: flex;
+  align-items: center;
+  column-gap: 5px;
+  margin: 0 0 4px -58px;
   font-weight: 600;
-  margin-bottom: 4px;
+  white-space: nowrap;
+}
+.fighter-card .fc-title::before {
+  content: '';
+  flex: 0 1 53px;
 }
 .fighter-card .fc-hp {
   display: flex;
@@ -69,6 +78,7 @@
 }
 .fighter-card .fc-call {
   font-weight: 600;
+  line-height: 16px; /* зірки після довгого позивного йдуть другим рядком — у висоту бюста */
   color: rgb(var(--am-85));
 }
 .fighter-card .fc-stars {
@@ -367,7 +377,6 @@
   border-radius: 4px;
   border: 1px solid currentColor;
   opacity: 0.75;
-  vertical-align: 1px;
 }
 /* #1057: «Перебазувати» — значок двох ангарів з дугою замість символу «⇄»; висота ряду — як у «✦ Перехопити» */
 .fighter-card .fc-actions > button.assign svg.btn-icon {

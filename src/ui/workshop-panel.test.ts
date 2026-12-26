@@ -144,6 +144,23 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(b('btn-order-armor').disabled).toBe(false);
   });
 
+  // ADR-0362 EARS 9
+  it('«кому бракує»: число — на плитці, бюсти саме цих бійців — у рядку назви; нікому — ні числа, ні бюстів', () => {
+    const all = party.roster.soldiers;
+    party.workshop.store.medkit = 1;
+    openForge();
+    expect(q('#rc-itm-medkit > .rc-need').textContent).toBe(String(all.length - 1));
+    const busts = (): string[] =>
+      [...document.querySelectorAll('.rc-detail .rc-name > .rc-who > i')].map((i) => i.querySelector('clipPath')!.id);
+    expect(busts()).toEqual(all.slice(1).map((s) => 'need' + s.id + s.id)); // гель зі складу — першому
+    party.workshop.store.medkit = all.length;
+    b('rc-fgrp-1').click();
+    b('rc-fgrp-0').click();
+    expect(document.querySelector('#rc-itm-medkit > .rc-need')).toBeNull();
+    expect(document.querySelector('.rc-who')).toBeNull();
+    expect(q('#rc-itm-medkit').getAttribute('aria-label')).not.toContain('Потрібне');
+  });
+
   it('замовлення — оплата одразу; черга: активне з тиками і «далі»; тики доводять до складу — «є 1»', () => {
     party.research.completed.push('medkit', 'armor');
     openForge();

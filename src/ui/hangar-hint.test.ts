@@ -1,8 +1,8 @@
 // п67.3 (ADR-0329, друга картка п. 2; аудит PR #1118): марна щогла і підказка ангара для машини зі щоглою
 import { describe, expect, it } from 'vitest';
-import { addFighter, pilotSkills } from '../core/intercept';
+import { PILOT_RANK_THRESHOLDS, addFighter, pilotSkills } from '../core/intercept';
 import { createParty } from '../core/save';
-import { hangarGain, hangarPending, mastUseless, moduleSlotFree } from './hangar-hint';
+import { hangarGain, hangarPending, mastUseless, moduleSlotFree, pendingRank } from './hangar-hint';
 
 describe('п67.3: щогла в ангарі', () => {
   it('«Шпилі» й «Південний» за радара 4 — щогла нічого не додає; бічні ангари — додає', () => {
@@ -36,6 +36,8 @@ describe('число дій на «Ангарі»', () => {
     a!.gunModule = true;
     b!.system = 'mast';
     expect(hangarPending(p)).toBe(2);
+    a!.pilot.downed = PILOT_RANK_THRESHOLDS[1]!;
+    expect([pendingRank(a!), hangarPending(p)]).toEqual([1, 3]); // перша ★ — вибір уже чекає
     a!.pilot.downed = 99;
     expect(hangarPending(p)).toBe(3); // три звання без вибору — один пілот
     a!.pilot.skills = pilotSkills(a!.pilot);

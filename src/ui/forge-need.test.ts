@@ -79,6 +79,10 @@ describe('кому бракує речі «Кузні»', () => {
     expect(lack('sniper')).toEqual([1, 3]);
     party.workshop.modded = { sniper: { scope: 1 } };
     expect(lack('sniper')).toEqual([3]);
+    // таблиця кнопки, не типова зброя: штурмовику — «Гейзер», медикові — «Грім», щойно їх досліджено
+    role(1, 'medic');
+    party.research.completed.push('jet', 'launcher');
+    expect([lack('jet'), lack('launcher'), lack('shotgun')]).toEqual([[2], [1], []]);
   });
 
   it('глушник — один на загін; машинам бійці не потрібні', () => {

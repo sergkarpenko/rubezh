@@ -250,6 +250,10 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
       'Вільний слот: «Гарматний модуль перехоплювача» — у «Кузні»',
     ]);
     expect(first.title).toBe('Вільний слот: «Гарматний модуль перехоплювача» — у «Кузні»');
+    expect([...document.querySelectorAll<HTMLElement>('#fighter-card-1 .fc-empty')].slice(1).map((x) => x.title)).toEqual([
+      'Вільний слот: «Бронеплити» — у «Кузні»',
+      'Вільний слот: «Сенсорна щогла» — у «Кузні»',
+    ]);
 
     party.workshop.store['armor-plates'] = 1;
     party.intercept.fighters[1]!.system = 'mast';

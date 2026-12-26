@@ -735,6 +735,25 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 .rc-who > i:last-child {
   flex-shrink: 0;
 }
+/* із мишею перенос додав би картці прокрутки (німецький «Гранатомет» із запасом): бюсти — стосом, без значка; у найвужчій
+   картці колонок — без плашки «ціна · є N», яку повторюють плитка й кнопка */
+@media (pointer: fine) and (min-width: 960px) {
+  .rc-who {
+    container-type: inline-size;
+    flex-basis: 28px;
+    min-width: 28px;
+  }
+  @container (max-width: 51px) {
+    .rc-who > svg {
+      display: none;
+    }
+  }
+}
+@media (pointer: fine) and (min-width: 1200px) and (max-width: 1259px) {
+  .rc-name:has(> .rc-who) > .sci-badge.ok:lang(de) {
+    display: none;
+  }
+}
 @media (max-width: 359px) {
   .rc-detail:has(> .rc-big > :not([data-loot])) {
     position: relative;
@@ -748,7 +767,7 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
   }
 }
 /* найменший альбом: плашка «ціна · є N» повторює кнопку й рядок складу — місце бюстам */
-@media (max-width: 599px) and (max-height: 400px) {
+@media (max-width: 639px) and (max-height: 400px) {
   .rc-name:has(> .rc-who) {
     display: block; /* бюсти — за останнім словом назви, і коли вона у два рядки */
   }
@@ -787,11 +806,11 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 #base-view .rc-tile.pic.wide {
   grid-column: span 2;
 }
-/* під замком тьмяніє картинка, а не ціна */
+/* під замком тьмяніє картинка, а не ціна й не число бійців */
 #base-view .rc-forge .rc-tile.lock {
   opacity: 1;
 }
-#base-view .rc-forge .rc-tile.lock > :not(.rc-s) {
+#base-view .rc-forge .rc-tile.lock > :not(.rc-s, .rc-need) {
   opacity: 0.45;
   filter: grayscale(0.6);
 }
