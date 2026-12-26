@@ -152,11 +152,11 @@ interface Outcome {
   lost: string[];
 }
 
-// Той самий бій, що «Авто» на сторінці: DemoSteps без «Позиції» до результату
+// Той самий бій, що «Авто» на сторінці: DemoSteps до результату; «Позиція» увімкнена лише в штурмі бази (`homeZone`), як у src/ui/auto-battle.ts
 function fight(party: Party, mission: Mission, squad: readonly string[]): Outcome {
   const careers = new Map(Object.entries(party.roster.careers)); // кар'єру загиблого ядро з ростера прибирає
   const before = new Map([...careers].map(([id, c]) => [id, c.killsCounted]));
-  const steps = new DemoSteps(240, false);
+  const steps = new DemoSteps(240, mission.state.homeZone !== undefined ? 'cover' : false);
   for (;;) {
     const r = steps.step(mission.state);
     const o = missionOutcome(mission.state);
@@ -762,6 +762,47 @@ test.describe(`п78.6: перемога кампанії — ${size(WINDOWS[0])}
     const role = page.locator('#role-dialog');
     for (let i = 0; i < 12 && (await role.isVisible()); i++) await role.locator('.role-pick').first().tap();
     await expect(page.locator('#campaign-victory'), 'після вікон — екран перемоги').toBeVisible();
+    expect(errors, errors.join(' | ')).toEqual([]);
+  });
+});
+
+// #1281, EARS 8: найдовший заголовок — програний штурм бази німецькою — разом із блоком найкращого (загиблого)
+function assaultBattle(): Battle {
+  const p = scenarioParty('assault');
+  seeAll(p);
+  // двоє боєготових з 5 HP, решта — у лікарні: загін гине весь, але найкращий забирає кількох ворогів
+  p.roster.hospital = Object.fromEntries(p.roster.soldiers.slice(2).map((s) => [s.id, 40]));
+  for (const s of p.roster.soldiers) s.hp = Math.min(s.hp, 5);
+  const text = save(p);
+  const m = new CoreMirror(0, 'норма', deserializeParty(text));
+  const mission = m.launchAssault();
+  const squad = mission.state.units.filter((u) => u.side === 'player' && u.id.startsWith('s')).map((u) => u.id);
+  const names = Object.fromEntries(
+    m.party.roster.soldiers.map((s) => [s.id, { name: s.name, callsign: m.party.roster.careers[s.id]!.callsign }])
+  );
+  const result = fight(m.party, mission, squad);
+  expect(result.outcome, 'штурм програно').toBe('поразка');
+  expect(bestOf(result), 'найкращий є').not.toBeNull();
+  return { save: text, probe: '', result, names };
+}
+
+test.describe(`п78.6: програний штурм — ${size(WINDOWS[0])}`, () => {
+  test.use(use(WINDOWS[0]));
+  test('найдовший заголовок німецькою: «Повернутись» видна без прокрутки в шести вікнах', async ({ page }) => {
+    const errors = watchErrors(page);
+    const b = assaultBattle();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await openGame(page, 'de', b.save);
+    await page.locator('#btn-tick').evaluate((e) => (e as HTMLButtonElement).click()); // штурм починається з рухом часу
+    await expect(page.locator('#battle')).toBeVisible();
+    await page.locator('#btn-auto-battle').tap();
+    await finishAuto(page);
+    await expect(page.locator('#bresult .banner')).toContainText('STURM NICHT ABGEWEHRT');
+    for (const w of WINDOWS) {
+      await resize(page, w);
+      await expectBest(page, 'de', b, `штурм, ${size(w)}`);
+    }
     expect(errors, errors.join(' | ')).toEqual([]);
   });
 });

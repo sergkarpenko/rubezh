@@ -129,3 +129,22 @@ for (const win of WINDOWS) {
     });
   });
 }
+
+// #1232: висоту вкладок «Як грати» гейт «п'ять вікон» acceptance.scenario міряє лише українською, а німецькі тексти довші.
+// Гейт той самий — вікно − 32 px на 1366 × 768 і 1024 × 768 (scripts/measure-help.ts)
+for (const lang of ['de', 'en'] as const)
+  test(`«Як грати» (${lang}): кожна вкладка — у висоту вікна 1366 × 768 і 1024 × 768`, async ({ page }) => {
+    await page.goto(`./?lang=${lang}`);
+    const box = page.locator('#help-screen .help-box');
+    await expect(box).toBeVisible();
+    const tabs = page.locator('#help-screen .help-tabs [id^="btn-help-tab-"]');
+    await expect(tabs).toHaveCount(7);
+    for (const width of [1366, 1024]) {
+      await page.setViewportSize({ width, height: 768 });
+      for (let i = 0; i < 7; i++) {
+        await tabs.nth(i).click();
+        const h = await box.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+        expect(h, `${width} × 768, ${await tabs.nth(i).getAttribute('id')}`).toBeLessThanOrEqual(768 - 32);
+      }
+    }
+  });

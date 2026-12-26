@@ -132,6 +132,32 @@ for (const [width, height, inset] of [
   });
 }
 
+test('#1209: «Усе поле» на планшеті стоячи — рядок спокою не лежить на мапі, підказка дії — видна', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+  });
+  await page.goto('./');
+  if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').tap();
+  await page.locator('#btn-start-scenarios').tap();
+  await page.locator('.scenario-item[data-scenario="kinds"]').tap();
+  await page.locator('#ops button.mission').first().dispatchEvent('click');
+  await page.locator('#btn-deploy').tap();
+  await page.locator('#btn-bfull').tap();
+  const info = page.locator('#binfo');
+  await expect(info).toHaveClass(/bi-idle/);
+  await expect(info, 'поле навколо загону — рядок спокою є').toBeVisible();
+  await page.locator('#bfit').tap();
+  await expect(page.locator('#bfit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(info).not.toHaveText('');
+  await expect(info, '«Усе поле» — мапу рядок спокою не накриває').toBeHidden();
+  await page.locator('#btn-snap').tap();
+  await expect(info, 'підказка зведеного пострілу лишається').toBeVisible();
+  await context.close();
+});
+
 test('Т.703: «Авто» — поле їде до дії; посунув пальцем — до кінця ходу стоїть', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -157,6 +183,24 @@ test('Т.703: «Авто» — поле їде до дії; посунув па�
   );
   expect(tiles.at(-1)?.id).toBe('btn-bfull');
   expect(tiles.filter((x) => !x.ok)).toEqual([]);
+  // #1209: на восьми рядах значок — між ціною «N AP» і літерою клавіші, а не на них
+  await expect(page.locator('#btoolbar')).toHaveClass(/tb-15/);
+  const covered = await page.locator('#btoolbar > button:visible').evaluateAll((all) =>
+    all.flatMap((b) => {
+      const icon = b.querySelector('svg.tb-icon');
+      if (!icon) return [];
+      const css = getComputedStyle(icon);
+      const r = icon.getBoundingClientRect();
+      const [w, h] = [r.width - 2 * parseFloat(css.paddingLeft), r.height - parseFloat(css.paddingTop)];
+      const side = Math.min(w, h); // малюнок значка — квадрат посередині рамки svg
+      const left = r.left + r.width / 2 - side / 2;
+      return [...b.querySelectorAll('.tb-ap')]
+        .map((a) => a.getBoundingClientRect())
+        .filter((a) => a.right > left + 0.5 && a.bottom > r.top)
+        .map((a) => `${b.id}: ціна до ${a.right}, значок від ${left}`);
+    })
+  );
+  expect(covered).toEqual([]);
   await page.locator('#btn-bfull').tap();
   await expect(page.locator('body')).toHaveClass(/battle-full/);
   // вид і номер ходу щокадру: номер — з плашки стрічки

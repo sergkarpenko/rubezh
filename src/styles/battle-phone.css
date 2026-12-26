@@ -86,6 +86,9 @@
   #layout.in-battle #btoolbar.tb-15 button svg.tb-icon {
     height: 18px;
     padding: 1px 4px 0;
+    position: relative; /* #1209: між ціною «N AP» і літерою клавіші, а не на ціні */
+    left: 6px;
+    top: 1px;
   }
   /* Т.130 (аудит PR #443): альбомний телефон — теж лише значок вибулого, як до 599 px */
   #bsquad .sq-st-txt {
@@ -445,6 +448,7 @@ button.research.step-target {
   #layout.in-battle #btoolbar.tb-many button svg.tb-icon {
     height: 22px;
     padding: 0 4px;
+    position: static;
   }
   #layout.in-battle #bctx {
     gap: 3px;

@@ -610,6 +610,7 @@ interface FrameAnims {
   pendingDeath: Map<string, Vec2>;
   shownHp: Map<string, number>;
   appearing: Set<string>;
+  shotCell: (id: string) => Vec2 | undefined; // #1227: звідки юніт саме стріляє (чи тримає постріл)
   flashOf: (u: Unit) => { flash?: number; shift?: { dx: number; dy: number } };
 }
 
@@ -630,6 +631,23 @@ const atCell = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 const shotAtUnit = (a: Anim | null, u: Unit): Extract<Anim, { kind: 'tracer' }> | null =>
   a !== null && a.kind === 'tracer' && a.targetId === u.id && !atCell(a.from, a.to) ? a : null;
 
+// ADR-0346 п. 5: клітинка дії, до якої їде поле на весь екран; хід веде свій кадр, решта кадрів поля не рухає
+function actionCell(a: Anim): Vec2 | undefined {
+  if (a.kind === 'tracer' || a.kind === 'shell') return a.to; // #1209: снаряд — одразу туди, де буде вибух
+  if (a.kind === 'throw') return a.from; // Т.715: спершу кидач, далі — вибух
+  if (a.kind === 'boom' || a.kind === 'appear') return a.at;
+  if (a.kind === 'jet') return a.cells.at(-1);
+  if (a.kind === 'voice') return a.fog === true ? a.targets[0] : a.at; // бос у тумані — лише вражені: де він, вид не каже (ADR-0006)
+  return undefined;
+}
+
+// Клітинка, у якій видно юніта, що за чергою стоїть в own: ворога — лише поза туманом; #1227: стрільця, чия клітинка
+// після всього ходу вже в тумані, на час пострілу видно там, звідки стріляв. null — не малювати
+function seenCell(u: Unit, own: Vec2, vis: ReadonlySet<string>, fa: FrameAnims): Vec2 | null {
+  if (u.side !== 'alien' || vis.has(own.x + ',' + own.y)) return own;
+  return fa.shotCell(u.id) ?? null;
+}
+
 export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // П14.3 (фідбек П14.2): напрямок погляду юнітів — суто відображення,
   // детерміновано (без RNG, ADR-0003): напрямок останнього руху/цілі
@@ -646,7 +664,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   const crouching = new Map<string, Vec2>(); // Т.714 (ADR-0350): хто з бійців сидить в укритті на цей кадр і в якій клітинці
   // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
   // Т.715: так само тримає кадр «кинув» (toss) той, хто кинув гранату чи шашку
-  const fireHold = new Map<string, { aim: AimStep; until: number; toss?: true }>();
+  // at — клітинка пострілу: ворога, якого після всього ходу вже не видно, показуємо на ній (#1227)
+  const fireHold = new Map<string, { aim: AimStep; until: number; toss?: true; at?: Vec2 }>();
   let fireHoldTimer: ReturnType<typeof setTimeout> | null = null;
   // Т.432: вікно результату вже зібране, але черга анімацій останньої дії ще грає — показ після неї (RESULT_HOLD_MS)
   let resultPending = false;
@@ -1063,17 +1082,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function followAction(st: GameState, a: Anim | null, movingId: string | null): void {
     if (ui.limits === undefined || a === null || ui.heldTurn === st.turn) return;
     if (!deps.autoBusy() && plate?.acting !== true) return;
-    const center = (c: Vec2): { cx: number; cy: number } => ({ cx: (c.x + 0.5) * BCELL, cy: (c.y + 0.5) * BCELL });
+    const c = actionCell(a);
     const at =
-      a.kind === 'tracer'
-        ? center(a.to)
-        : a.kind === 'boom'
-          ? center(a.at)
-          : a.kind === 'throw'
-            ? center(a.from) // Т.715: спершу кидач, далі — вибух
-            : a.kind === 'move' && a.unitId === movingId
-              ? moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL)
-              : null;
+      a.kind === 'move' && a.unitId === movingId
+        ? moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL)
+        : c === undefined
+          ? null
+          : { cx: (c.x + 0.5) * BCELL, cy: (c.y + 0.5) * BCELL };
     const cv = el<HTMLCanvasElement>('battle');
     if (at !== null) ui.view = followPoint(ui.view, at.cx, at.cy, FOLLOW_MARGIN_CELLS * BCELL, cv.width, cv.height, ui.limits);
   }
@@ -1175,6 +1190,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       units: ambUnits,
       ...(sky !== undefined ? { sky } : {}),
       ...(feature !== undefined ? { feature } : {}),
+      day: field.day,
     });
 
     drawChance(ctx, world, st, sel, vis, targets, field.area);
@@ -1261,6 +1277,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const activeAnim = deps.anim.active();
     let movingId: string | null = null;
     if (activeAnim !== null && activeAnim.kind === 'move') {
+      fireHold.delete(activeAnim.unitId); // Т.432: пішов — тримання пострілу скінчилось (#1227: і в тумані — фігура не вертається)
       const p = moveAnimPos(activeAnim, movePathT(activeAnim, animT(activeAnim, deps.anim.now)), BCELL);
       const cellK = Math.floor(p.cx / BCELL) + ',' + Math.floor(p.cy / BCELL);
       const mover = st.units.find((x) => x.id === activeAnim.unitId);
@@ -1276,9 +1293,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // логіка вибору). Туман: невидимий стрілець у статичному проході й так
     // пропускається — поза на нього нічого не розкриває (ADR-0006).
     let firingId: string | null = null;
+    // Фікс фідбеку валідації П14.8 («старий баг» блимання): смерть застосована
+    // миттєво, кадр згасання ще в черзі — загиблий лишається на полі до свого
+    // кадру (поза «зник → з'явився → зник»); туман — як для живих (ADR-0006).
+    const pendingDeath = pendingDeathStarts(deps.anim.queued());
     // п17.3: трасер з туману (`fog`) стрільця на полі не має — і пози «вогонь» теж
     if (activeAnim !== null && activeAnim.kind === 'tracer' && activeAnim.fog !== true) {
-      const shooter = st.units.find((u) => u.alive && u.id === activeAnim.shooterId); // #1220: за id, а не за клітинкою
+      // #1220: за id, а не за клітинкою; #1226: і той, хто загине далі в цій самій пачці, — до свого кадру смерті він на полі
+      const shooter = st.units.find((u) => u.id === activeAnim.shooterId && (u.alive || pendingDeath.has(u.id)));
       if (shooter !== undefined) firingId = shooter.id;
     }
     // Т.432 (фідбек власника 10.12.2026): після трасера кадр «вогонь» ще FIRE_HOLD_MS — стрілець «досиджує» постріл,
@@ -1287,6 +1309,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (firingId !== null && activeAnim !== null && activeAnim.kind === 'tracer')
       fireHold.set(firingId, {
         aim: aimStep(activeAnim.from, activeAnim.to),
+        at: activeAnim.from,
         until: (activeAnim.start ?? frameNow) + activeAnim.dur + FIRE_HOLD_MS,
       });
     // Т.715 (ADR-0351): кидок — кадр замаху, далі «кинув» з тим самим триманням; дивиться туди, куди летить граната
@@ -1303,6 +1326,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const h = fireHold.get(id);
       return h !== undefined && frameNow < h.until;
     };
+    // #1227: ціль його бачила, тож і гравцеві на час пострілу видно фігуру, а не промінь нізвідки; трасер з туману сюди не йде
+    const shotCell = (id: string): Vec2 | undefined => (id === firingId || heldFire(id) ? fireHold.get(id)?.at : undefined);
     const tossOf = (id: string): Toss | undefined => {
       if (thrown !== null && id === thrown.unitId) return throwFlight(animT(thrown, deps.anim.now)) === undefined ? 'windup' : 'release';
       return heldFire(id) && fireHold.get(id)?.toss === true ? 'release' : undefined;
@@ -1333,10 +1358,6 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Ворог упритул бійця бачить, але гравцеві того не показуємо: ворог може бути невидимим
     const uncloaking = pendingCloak(deps.anim.queued());
     const cloaked = (u: Unit): boolean => u.cloak === true && (u.revealed !== true || uncloaking.has(u.id));
-    // Фікс фідбеку валідації П14.8 («старий баг» блимання): смерть застосована
-    // миттєво, кадр згасання ще в черзі — загиблий лишається на полі до свого
-    // кадру (поза «зник → з'явився → зник»); туман — як для живих (ADR-0006).
-    const pendingDeath = pendingDeathStarts(deps.anim.queued());
     // Т.218: HP, яке черга ще не відіграла (влучання летить) — смуга й число до свого кадру
     const shownHp = pendingHp(deps.anim.queued());
     // п43.4 (ADR-0282): покликаний ворог до кадру своєї появи (і під час нього) — не в статичному проході
@@ -1373,6 +1394,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       pendingDeath,
       shownHp,
       appearing,
+      shotCell,
       flashOf,
     };
   }
@@ -1593,14 +1615,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     for (const u of st.units) {
       if (!u.alive) {
         // Т.749: загине пізніше в тій самій пачці, а цей постріл пережив — теж повертається
-        if (shotAtUnit(activeAnim, u) !== null) faceUnit(st, u, fa, foesOf, shownAt);
+        // #1226: і той, хто сам стріляє, а загине далі
+        if (shotAtUnit(activeAnim, u) !== null || u.id === firingId) faceUnit(st, u, fa, foesOf, shownAt);
         drawFallen(ctx, u, vis, fa);
         continue;
       }
       faceUnit(st, u, fa, foesOf, shownAt);
       crouchUnit(coverSt, u, shownAt(u), activeAnim, () => foesOf(u).map((f) => ({ ...f, pos: shownAt(f) })));
       if (u.id === movingId) {
-        fireHold.delete(u.id); // Т.432: пішов — тримання пострілу скінчилось
         continue; // П6.8: його малює анімаційний шар у проміжній позиції
       }
       if (appearing.has(u.id)) continue; // п43.4: поява ще в черзі — фігуру малює кадр появи
@@ -1608,9 +1630,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // ділянка активного ходу) — стоїть на початку свого шляху, не у цілі;
       // початок у тумані — не малюється зовсім (до ходу з туману).
       const pend = pendingMove.get(u.id);
-      const at = pend ?? u.pos;
-      const visible = vis.has(at.x + ',' + at.y);
-      if (u.side === 'alien' && (!visible || hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид
+      const at = seenCell(u, pend ?? u.pos, vis, fa);
+      if (at === null || (u.side === 'alien' && hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид
       if (pend !== undefined && veiledStart.has(u.id) && !veiledSeen(pend, st.units)) continue; // п31.6 (284 (а))
       // у ході — лише шаром анімації (п31.6 — привид); Т.716: ворог, що саме йде клітинками в тумані, на полі не стоїть —
       // інакше гончак на кілька кадрів повертався на початок шляху й вистрибував далі
@@ -1656,7 +1677,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   function drawFallen(ctx: CanvasRenderingContext2D, u: Unit, vis: ReadonlySet<string>, fa: FrameAnims): void {
-    const { movingId, pendingMove, pendingDeath, shownHp, shownWard, appearing, flashOf } = fa;
+    const { movingId, firingId, pendingMove, pendingDeath, shownHp, shownWard, appearing, flashOf } = fa;
     // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
     // силует стоїть до свого кадру згасання (анімаційний шар далі
     // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
@@ -1666,9 +1687,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (fa.activeAnim?.kind === 'move' && fa.activeAnim.unitId === u.id) return; // Т.716: іде в тумані — не на початку шляху
     const death = pendingDeath.get(u.id);
     if (death === undefined) return;
-    const at = pendingMove.get(u.id) ?? death;
-    if (u.side === 'alien' && !vis.has(at.x + ',' + at.y)) return; // туман не розкривається
+    const at = seenCell(u, pendingMove.get(u.id) ?? death, vis, fa);
+    if (at === null) return; // туман не розкривається
     const toss = fa.tossOf(u.id);
+    const held = fa.heldFire(u.id);
     drawUnitSprite(ctx, {
       side: u.side,
       cx: at.x * BCELL + BCELL / 2,
@@ -1677,13 +1699,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       hp: shownHp.get(u.id) ?? 0, // Т.218: до кадру влучання — HP до нього
       maxHp: u.maxHp, // П14.4: смуга за HP; Т.218 — до кадру влучання HP до нього, далі порожня
       cloak: fa.cloaked(u), // п75.4: загиблий у «Плащі тіні» — до кадру смерті ще в ньому
-      ...(u.side === 'player' ? { ward: shownWard.get(u.id) } : {}), // п73.3: «Оберіг» бійця — до кадру смертельного влучання
+      ward: shownWard.get(u.id), // п73.3: «Оберіг» — до кадру смертельного влучання; #1196: і ворога
       selected: false,
       overwatch: false,
       kind: u.kind, // п17.5: ряд атласа за типом
       turret: u.turret === true, // п18.5: турель — силует кодом
       figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
-      aim: toss !== undefined ? fireHold.get(u.id)?.aim : aims.get(u.id), // Т.704: до кадру смерті стоїть, як стояв
+      pose: u.id === firingId || (held && toss === undefined) ? 'fire' : undefined, // #1226: свій постріл — як живий
+      recoil: u.id === firingId ? fa.recoil : 0,
+      aim: held ? fireHold.get(u.id)?.aim : aims.get(u.id), // Т.704: до кадру смерті стоїть, як стояв
       toss, // Т.715: кинув собі під ноги — кидок видно й у того, хто від нього загинув
       crouch: atCell(crouching.get(u.id) ?? { x: -1, y: -1 }, at), // Т.714: загинув там, де сидів, — сидить; вибіг і загинув — стоїть
       flip: (facing.get(u.id) ?? (u.side === 'player' ? 1 : -1)) !== (u.side === 'player' ? 1 : -1),
@@ -1766,9 +1790,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           }
         : undefined;
     if (activeAnim !== null && (activeAnim.kind !== 'move' || movingId !== null)) {
-      // п73.3 (ADR-0340 п. 12): бульбашка «Оберегу» бійця і в русі (число — за чергою анімацій, як у статиці)
+      // п73.3 (ADR-0340 п. 12): бульбашка «Оберегу» і в русі — і ворога (#1196); число — за чергою анімацій, як у статиці
       let a = activeAnim;
-      if (a.kind === 'move' && a.side === 'player') {
+      if (a.kind === 'move') {
         const ward = fa.shownWard.get(a.unitId) ?? st.units.find((u) => u.id === movingId)?.ward;
         if (ward !== undefined) a = { ...a, ward };
         const mover = st.units.find((u) => u.id === movingId);

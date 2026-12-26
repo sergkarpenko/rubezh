@@ -36,7 +36,7 @@ export const INPUT_EN: Dict<typeof INPUT_UK> = {
   'in.heal.doneGel': '{name} heals {target}: +{n} HP. AP {ap}/{maxAp}.',
   'in.throw.far': 'Impact point beyond throwing range ({n} cells).',
   'in.throw.line': 'No throwing line to the impact point (terrain).',
-  'in.gren.confirm': 'Blast area — impact point + cross (only armor helps). Click this cell again to throw ({ap} AP).',
+  'in.gren.confirm': 'Blast area — impact point + cross (armor and cover don’t help). Click this cell again to throw ({ap} AP).',
   'in.gren.done.m': '{name} threw a grenade (−{n} to each hit). AP {ap}/{maxAp}.',
   'in.gren.done.f': '{name} threw a grenade (−{n} to each hit). AP {ap}/{maxAp}.',
   'in.shell.far': 'Impact point beyond shell range ({n} cells).',

@@ -388,7 +388,7 @@ describe('render.kinds: render.kinds', () => {
       const w = ctxRec();
       drawWard(w.ctx, { ...view, kind: 'demon', ward: 3 });
       expect(w.calls.find((c) => c.m === 'arc')?.args.slice(0, 3)).toEqual([100, 96, WARD_R]);
-      expect(w.calls.find((c) => c.m === 'fillText')?.args[0]).toBe('◈3');
+      expect(w.calls.some((c) => c.m === 'fillText')).toBe(false); // #1196: число — плашкою під HP, не на краю бульбашки
     });
 
     // п73.3 (ADR-0340 п. 12): своєму — акцент теми, ворогові — колір Заклинача; і бульбашка, і кадр появи
@@ -418,6 +418,19 @@ describe('render.kinds: render.kinds', () => {
       };
       expect(text(4)).toContain('◈4');
       expect(text().some((x) => String(x).startsWith('◈'))).toBe(false);
+      // #1196: плашка числа — у межах клітинки (48 px) під плашкою HP; у пострілі, коли HP не пишеться, — на її місці
+      const plates = (over: object): unknown[][] => {
+        const r = ctxRec();
+        drawUnitSprite(r.ctx, { ...own, ...over });
+        return r.calls.filter((c) => c.m === 'fillRect' && c.args[3] === 11).map((c) => c.args);
+      };
+      for (const over of [{}, { flip: true }, { side: 'alien', kind: 'demon' }, { overwatch: true }, { ward: 12 }]) {
+        const [hp, ward] = plates(over) as [number[], number[]];
+        expect(ward[1]! - hp[1]!, 'без накладання').toBeGreaterThanOrEqual(11);
+        expect([ward[0]! >= 76, ward[0]! + ward[2]! <= 124, ward[1]! >= 76, ward[1]! + 11 <= 124]).toEqual([true, true, true, true]);
+      }
+      expect(plates({ pose: 'fire' })).toHaveLength(1);
+      expect(text(4).filter((x) => x === '7')).toHaveLength(1);
     });
   });
 });
