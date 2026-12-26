@@ -1,6 +1,6 @@
 // e2e/phone-gates.scenario.ts — хвости гейтів малих вікон (ADR-0278):
 // #761 (беклог 355 (а)): шапка портрета до 479 px (П2 ADR-0267, п34.5) — і без рядка поради, і на вікнах 458–479 px
-// завширшки: «Меню» і «?» під кнопками часу в межах шапки, ціль дотику 44 px, чип доби схований, шапка не вища за 180 px.
+// завширшки: «Меню» і «?» під кнопками часу в межах шапки, ціль дотику 44 px, чип доби схований, шапка — два ряди, не вища за ADR-0364 п. 19 (141 і 113 px).
 // #769 (беклог 239 (в)): смуга вкладок «Як грати» на тій самій висоті на кожній вкладці (п24.7, ADR-0206) — і на вікнах
 // телефона й iPad (досі — лише 1366 × 768 у acceptance). Гру не змінює.
 // п45.4 (Т.445, ADR-0285, 244 (в)): картина бази на низькому телефоні в альбомі — на всю ширину сцени, без смуги праворуч.
@@ -38,16 +38,26 @@ async function header(page: Page, advice: boolean) {
       tickBottom: Math.max(r('btn-tick').bottom, r('btn-event').bottom, r('btn-day').bottom),
       menu: box('btn-menu'),
       help: box('btn-help'),
+      tick: box('btn-tick'),
+      // ADR-0364 п. 13: чипи ліворуч від кнопок часу; слово сховане від ока (1 px), у DOM лишається; значок видно
+      chips: [...document.querySelectorAll<HTMLElement>('#topbar .chip')]
+        .filter((c) => c.getClientRects().length > 0)
+        .map((c) => {
+          const b = c.getBoundingClientRect();
+          return { text: c.textContent!.trim(), left: b.left, right: b.right, bottom: b.bottom };
+        }),
+      words: [...document.querySelectorAll<HTMLElement>('#topbar .chip-word')].map((w) => w.getBoundingClientRect().width),
+      icons: [...document.querySelectorAll<HTMLElement>('#topbar .chip-ic')].map((i) => i.getBoundingClientRect().width),
     };
     step.classList.toggle('hidden', was);
     return out;
   }, advice);
 }
 
-for (const [w, h] of [
-  [320, 568],
-  [458, 800],
-  [479, 800],
+for (const [w, h, max] of [
+  [320, 568, 141],
+  [458, 800, 113],
+  [479, 800, 113],
 ] as const) {
   test.describe(`#761: шапка портрета — ${w} × ${h}`, () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
@@ -65,7 +75,21 @@ for (const [w, h] of [
         const label = `${w} × ${h}, ${advice ? 'з порадою' : 'без поради'}`;
         const m = await header(page, advice);
         expect(m.slot === 'none', `${label}: рядок поради ${advice ? 'видно' : 'схований'}`).toBe(!advice);
-        expect(m.head, `${label}: шапка не вища за 180 px`).toBeLessThanOrEqual(180);
+        expect(m.head, `${label}: шапка не вища за ${max} px`).toBeLessThanOrEqual(max);
+        expect(m.chips.length, `${label}: доба, загроза, баланс, боєготові`).toBe(4);
+        for (const c of m.chips) {
+          expect(c.left, `${label}: чип «${c.text}» у вікні`).toBeGreaterThanOrEqual(0);
+          expect(c.right, `${label}: чип «${c.text}» — ліворуч від кнопок часу`).toBeLessThanOrEqual(m.tick.left);
+          expect(c.bottom, `${label}: чип «${c.text}» — у першому ряду`).toBeLessThanOrEqual(m.menu.top + 0.5);
+        }
+        expect(m.chips.map((c) => c.text.replace(/[\d\s].*/s, '')).slice(1), `${label}: слова чипів — у DOM`).toEqual([
+          'Загроза',
+          'Баланс:',
+          'Боєготові:',
+        ]);
+        expect(Math.max(...m.words), `${label}: слів чипів не видно`).toBeLessThanOrEqual(1);
+        expect(Math.min(...m.icons), `${label}: значок на місці кожного слова`).toBeGreaterThanOrEqual(6);
+        expect(Math.min(m.tick.w, m.tick.h), `${label}: кнопка часу — ціль дотику 44 px`).toBeGreaterThanOrEqual(44);
         expect(m.progress, `${label}: чип доби схований`).toBe('none');
         for (const [name, b] of [
           ['«Меню»', m.menu],
@@ -78,6 +102,38 @@ for (const [w, h] of [
           expect(Math.min(b.w, b.h), `${label}: ${name} — ціль дотику 44 px`).toBeGreaterThanOrEqual(44);
         }
         expect(m.menu.top, `${label}: «Меню» і «?» в одному рядку`).toBeCloseTo(m.help.top, 0);
+      }
+      expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+    });
+  });
+}
+
+// ADR-0364 п. 13: iPad у портреті — чипи словами й усі кнопки першим рядом, порада — другим; вузьке вікно Split View (504 px),
+// де чипи стали б стовпчиком, — як до п80.4, не вище за 170 px (німецькою на `main` — 169,7)
+for (const [w, h, max, rows] of [
+  [834, 1194, 122, 2],
+  [600, 900, 122, 2],
+  [504, 1000, 170, 3],
+] as const) {
+  test.describe(`п80.4: шапка iPad у портреті — ${w} × ${h}`, () => {
+    test.use({ hasTouch: true, viewport: { width: w, height: h } });
+    test(`п80.4: рядів — ${rows}, чипи словами, ≤ ${max} px — ${w} × ${h}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+      for (const lang of ['uk', 'en', 'de']) {
+        await page.goto('./?lang=' + lang);
+        if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').tap();
+        await page.locator('#btn-start-new').tap();
+        await page.locator('#btn-new-game-start').tap();
+        await expect(page.locator('#geo-tabs')).toBeVisible();
+        const m = await header(page, true);
+        const label = `${w} × ${h}, ${lang}`;
+        expect(m.head, `${label}: висота шапки`).toBeLessThanOrEqual(max);
+        const beside = m.chips.every((c) => c.right <= m.tick.left);
+        expect(beside, `${label}: чипи поруч із кнопками`).toBe(rows === 2);
+        expect(m.menu.top, `${label}: «Меню» — у ряду кнопок часу`).toBeCloseTo(m.tick.top, 0);
+        expect(Math.min(...m.words), `${label}: слова чипів видно`).toBeGreaterThan(20);
+        expect(Math.max(...m.icons), `${label}: значків немає`).toBe(0);
       }
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
     });

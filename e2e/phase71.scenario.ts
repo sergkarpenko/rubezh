@@ -39,6 +39,8 @@ const WORDS = {
 
 // Низьке вікно: картинка ланцюжка 22 px замість 34, плитки ролей у ряд з меншими значками
 const low = (w: Win): boolean => w.height <= 480;
+// ADR-0364 п. 14: згорнута «Мета» телефона (портрет до 479 px, альбом до 700) — лише не пройдені кроки; усе пройдено — як була
+const goalShort = (w: Win): boolean => w.width <= 479 || (w.width <= 700 && w.width > w.height);
 // Сцени на екранах кінця немає: альбом телефона (до 500 px) і вузький телефон до 620 px заввишки (ADR-0335, Т.675)
 const sceneHidden = (w: Win): boolean => w.height <= 500 || (w.width <= 479 && w.height <= 620);
 
@@ -181,6 +183,7 @@ async function checkGoalPanel(
           title: s.getAttribute('title') ?? '',
           name: s.querySelector('.chain-name')?.textContent ?? null,
           pic: [r.width, r.height],
+          arrow: (s.querySelector('.chain-arr')?.getClientRects().length ?? 0) > 0,
           natural: img === null ? null : img.naturalWidth,
           sheet: img !== null || getComputedStyle(pic.querySelector('.itm-icon')!).backgroundImage !== 'none',
           drawn: [pic, img ?? pic.querySelector('.itm-icon')!].every((e) => getComputedStyle(e).visibility === 'visible'),
@@ -193,10 +196,13 @@ async function checkGoalPanel(
     expect(m.srText.trim(), `${state}: слово «Ланцюжок» — лише зчитувачу`).toBe(WORDS[lang].chain);
     expect(m.srWidth, `${state}: слово «Ланцюжок» не видно`).toBeLessThanOrEqual(1);
     const px = low(win) ? 22 : 34;
+    const short = !open && goalShort(win) && m.steps.some((s) => !s.cls.includes(' done'));
+    if (short) expect(m.steps.find((s) => !s.cls.includes(' done'))!.arrow, `${state}: перед першим кроком стрілки немає`).toBe(false);
     for (const s of m.steps) {
       expect(s.label, `${state}: крок без слова має назву в aria-label`).toContain(s.title);
       expect(s.title, `${state}: назва кроку`).not.toBe('');
-      expect(s.pic, `${state}: картинка кроку «${s.title}»`).toEqual([px, px]);
+      const gone = short && s.cls.includes(' done');
+      expect(s.pic, `${state}: картинка кроку «${s.title}»${gone ? ' — пройдений, сховано' : ''}`).toEqual(gone ? [0, 0] : [px, px]);
       expect(s.sheet && s.drawn, `${state}: картинка «${s.title}» є і видна`).toBe(true);
       if (s.natural !== null) expect(s.natural, `${state}: картинка «${s.title}» декодується`).toBeGreaterThan(0);
       const word = s.cls.includes(' now') || s.cls.includes(' seal');

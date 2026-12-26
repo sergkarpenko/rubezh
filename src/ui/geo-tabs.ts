@@ -123,6 +123,9 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     buttons.set(tab.id, b);
   }
 
+  // ADR-0364 п. 13: у портреті телефона чип «Боєготові» — значком вкладки «Загін» замість слова (touch.css)
+  document.querySelector('#ready-chip .chip-ic')?.replaceChildren(createIcon('squad', 'chip-svg'));
+
   let current = readStored(store) ?? DEFAULT_GEO_TAB;
   let tabbed = false;
   let inBattle = false;

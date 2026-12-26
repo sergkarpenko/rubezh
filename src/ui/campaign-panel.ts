@@ -479,8 +479,9 @@ export function renderThreatChip(party: Party): void {
   const chip = el('threat');
   const ticks = ASSAULT_THRESHOLDS.map((x) => '<s style="left:' + (x / THREAT_MAX) * 100 + '%"></s>').join('');
   chip.innerHTML =
+    '<i class="chip-ic" aria-hidden="true"></i><span class="chip-word">' +
     t('chip.threat') +
-    ' <b id="threat-num">' +
+    '</span> <b id="threat-num">' +
     v +
     '</b><span class="tbar" aria-hidden="true"><i style="width:' +
     Math.min(100, (v / THREAT_MAX) * 100) +

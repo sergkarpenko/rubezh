@@ -32,13 +32,19 @@
       <div class="chips">
         <span class="chip clock" id="clock">—</span>
         <!-- п18.5 (ADR-0157): чип загрози замість «кампанія: …»; вміст — src/ui/panels.ts renderCampaign -->
-        <span class="chip" id="threat" title="Загроза Розриву">Загроза <b id="threat-num">0</b></span>
+        <!-- ADR-0364 п. 13: у портреті телефона слово чипа — значком .chip-ic, саме слово лишається зчитувачеві (touch.css) -->
+        <span class="chip" id="threat" title="Загроза Розриву"
+          ><i class="chip-ic" aria-hidden="true"></i><span class="chip-word">Загроза</span> <b id="threat-num">0</b></span
+        >
         <span class="chip" id="campaign-progress" title="День кампанії">Д0</span>
         <!-- п33.2 (ADR-0265 п. 7): щабель «Нової гри+» — лише в НГ+ (src/ui/panels.ts renderCampaign) -->
         <span class="chip hidden" id="ng-plus" title="Нова гра+">НГ+1</span>
         <!-- п42.2 (ADR-0281, Ф-А): «+N/д» — дотація разом; премії за місію — у підказці чипа (src/ui/panels.ts renderFinances) -->
-        <span class="chip" id="money-chip">Баланс: <b id="money">—</b> <span class="meta" id="money-rate"></span></span>
-        <span class="chip">Боєготові: <b id="ready">—</b></span>
+        <!-- prettier-ignore -->
+        <span class="chip" id="money-chip"><i class="chip-ic" aria-hidden="true" title="Баланс:"></i><span class="chip-word">Баланс:</span> <b id="money">—</b> <span class="meta" id="money-rate"></span></span>
+        <span class="chip" id="ready-chip"
+          ><i class="chip-ic" aria-hidden="true" title="Боєготові:"></i><span class="chip-word">Боєготові:</span> <b id="ready">—</b></span
+        >
       </div>
       <div class="actions">
         <button id="btn-tick" class="glyph" data-glyph="clock" aria-label="+1 тік (30 хв)" title="Час іде на 30 хв (T)"></button>
