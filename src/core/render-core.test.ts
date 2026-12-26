@@ -28,10 +28,13 @@ import {
   AnimEngine,
   ANIM_MAX_FRAME_STEP_MS,
   BOOM_MS,
+  type WebAnim,
   THROW_MS,
+  makeThrowAnim,
   shownSmoke,
   waitingBarrels,
   throwFlight,
+  throwSway,
   BOOM_PARTICLES,
   BOOM_SHAKE_PX,
   DNUM_MS,
@@ -507,12 +510,43 @@ describe('render-core: render-core', () => {
       expect(animsFromEvents([{ ...smoke, unitId: 'a1' }], [s1, a1]).map((x) => x.kind)).toEqual(['smoke']);
     });
 
-    it('Т.715: замах 0,2 с — граната в руці, далі 0,3 с польоту; частка однакова і в спокійній копії', () => {
-      expect(THROW_MS).toBe(500);
-      expect(throwFlight(0.39)).toBeUndefined();
-      expect(throwFlight(0.4)).toBeCloseTo(0);
-      expect(throwFlight(0.7)).toBeCloseTo(0.5);
-      expect(throwFlight(1)).toBe(1);
+    it('ADR-0363: замах 0,35 с — граната в руці, далі 0,3 с польоту; частка однакова і в спокійній копії', () => {
+      expect(THROW_MS).toBe(650);
+      expect(throwFlight(349 / 650)).toBeUndefined();
+      expect(throwFlight(350 / 650)).toBeCloseTo(0);
+      expect(throwFlight(500 / 650)).toBeCloseTo(0.5);
+      expect(throwFlight(1)).toBeCloseTo(1);
+    });
+
+    it('ADR-0363: рух фігури в кидку — назад до кінця замаху, вперед на викиді, на місці з кінцем польоту', () => {
+      const a = makeThrowAnim('s1', { x: 2, y: 2 }, { x: 5, y: 2 });
+      const at = (ms: number): number => throwSway(a, ms / THROW_MS);
+      expect(at(0)).toBeCloseTo(0);
+      expect(at(175)).toBeCloseTo(-Math.SQRT1_2);
+      expect(at(349.9)).toBeCloseTo(-1);
+      expect(at(350.1)).toBeCloseTo(-1, 1); // без стрибка між кадрами замаху й викиду
+      expect(at(395)).toBeCloseTo(0);
+      expect(at(440)).toBeCloseTo(1);
+      expect(at(545)).toBeCloseTo(0.5);
+      expect(at(650)).toBeCloseTo(0);
+      for (const still of [calmAnim(a), quietFx(a)] as (typeof a)[]) for (const t of [0.2, 0.5, 0.7]) expect(throwSway(still, t)).toBe(0);
+      expect(quietFx(a).dur).toBe(THROW_MS); // тумблер «Анімація» часу не міняє
+    });
+
+    it('ADR-0363: «Тенета» бійця — кидок перед сіткою, без нитки; Ткач — нитка й без кидка', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const a1 = unit('a1', 'alien', 6, 2);
+      const cells = [{ x: 5, y: 2 }];
+      const web: GameEvent = { type: 'web', unitId: 's1', center: { x: 5, y: 2 }, cells, own: true };
+      const own = animsFromEvents([web], [s1]);
+      expect(own.map((x) => x.kind)).toEqual(['throw', 'web']);
+      expect(own[0]).toMatchObject({ unitId: 's1', from: s1.pos, to: { x: 5, y: 2 } });
+      expect(own[0]!.sfx).toBeUndefined(); // звук — на сітку
+      expect(own[1]).toMatchObject({ own: true, sfx: [web] });
+      expect((own[1] as WebAnim).from).toBeUndefined();
+      const weaver = animsFromEvents([{ type: 'web', unitId: 'a1', center: { x: 5, y: 2 }, cells }], [s1, a1]);
+      expect(weaver.map((x) => x.kind)).toEqual(['web']);
+      expect((weaver[0] as WebAnim).from).toEqual(a1.pos);
     });
 
     it('Т.715: хмара шашки з стану чекає, доки граната летить; на своєму кадрі й без черги — видно', () => {

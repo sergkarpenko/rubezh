@@ -105,8 +105,10 @@ describe('п75.4: кадри виробів (аудит PR #1237)', () => {
       [true, OWN_WEB_COLOR, WEB_COLOR],
       [undefined, WEB_COLOR, OWN_WEB_COLOR],
     ] as const) {
-      const anims = animsFromEvents(evs(own), units);
-      expect(anims.map((a) => a.kind === 'web' && a.phase)).toEqual(['cast', 'caught', 'end']);
+      const all = animsFromEvents(evs(own), units);
+      expect(all.findIndex((a) => a.kind === 'web')).toBe(own === true ? 1 : 0); // ADR-0363: перед сіткою бійця — кидок
+      const anims = all.filter((a) => a.kind === 'web');
+      expect(anims.map((a) => a.phase)).toEqual(['cast', 'caught', 'end']);
       for (const a of anims) {
         expect(strokes(a)).toContain(color);
         expect(strokes(a)).not.toContain(other);

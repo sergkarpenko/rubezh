@@ -324,8 +324,9 @@ export const DNUM_MS = 350; // плаваюче число пошкодженн�
 // п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 — кодом
 export const SHELL_MS = 380; // снаряд «Грому»: дуга від стрільця до епіцентру (далі — вибух гранати)
 // Т.715 (ADR-0351; рішення власника «Замах, політ, вибух»): кидок гранати чи шашки — замах, політ дугою, далі вибух чи хмара
-const THROW_WINDUP_MS = 200;
+const THROW_WINDUP_MS = 350; // ADR-0363 (рішення власника «Б»): було 200
 const THROW_FLY_MS = 300;
+const THROW_SNAP = 0.3; // частка польоту, за яку фігура проходить від замаху до викиду
 export const THROW_MS = THROW_WINDUP_MS + THROW_FLY_MS;
 export const JET_MS = 560; // струмінь пари «Гейзера»: клуби біжать клітинками струменя і розсіюються
 export const SMOKE_MS = 620; // шашка: хмара наростає на своїх клітинках (далі — статична хмара зі стану)
@@ -465,7 +466,7 @@ export function appearSparkOffset(at: Vec2, i: number, t: number): { dx: number;
 export function quietFx(a: Anim): Anim {
   if (a.kind === 'appear') return calmAnim(a);
   if (a.kind === 'tracer') return { ...a, still: true };
-  if (a.kind === 'move' || a.kind === 'death') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
+  if (a.kind === 'move' || a.kind === 'death' || a.kind === 'throw') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   if (a.kind === 'gtrail' && a.fly !== undefined) return { ...a, still: true }; // п59.4: без польоту — значок у кінці
   if (a.kind === 'web') return calmAnim(a); // п70.3: тенета — без нитки й росту
@@ -611,6 +612,7 @@ export interface ThrowAnim extends CalmFlag {
   unitId: string;
   from: Vec2;
   to: Vec2;
+  still?: true; // ADR-0363: «Анімація» вимкнена — фігура не хитається
   dur: number;
   start: number | null;
 }
@@ -661,6 +663,14 @@ export function makeThrowAnim(unitId: string, from: Vec2, to: Vec2): ThrowAnim {
 export function throwFlight(t: number): number | undefined {
   const windup = THROW_WINDUP_MS / THROW_MS;
   return t < windup ? undefined : (t - windup) / (1 - windup);
+}
+// ADR-0363: рух фігури в кидку, частка від −1 (замах до кінця, відхилився назад) до 1 (викид руки); на кінець польоту — 0.
+// «Менше руху» і вимкнена «Анімація» — фігура на місці
+export function throwSway(a: Pick<ThrowAnim, 'calm' | 'still'>, t: number): number {
+  if (a.calm === true || a.still === true) return 0;
+  const fly = throwFlight(t);
+  if (fly === undefined) return -Math.sin((t / (THROW_WINDUP_MS / THROW_MS)) * (Math.PI / 2));
+  return fly < THROW_SNAP ? (2 * fly) / THROW_SNAP - 1 : Math.max(0, 1 - (fly - THROW_SNAP) / (1 - THROW_SNAP));
 }
 export function makeJetAnim(from: Vec2, cells: readonly Vec2[]): JetAnim {
   return { kind: 'jet', from: { ...from }, cells: cells.map((c) => ({ ...c })), dur: JET_MS, start: null };
@@ -1765,7 +1775,10 @@ export function animsFromEvents(
       // п70.3 (Т.668): тенета видно обом сторонам, як хмару шашки; нитка — лише від видимого Ткача (туман його не видає)
       const u = byId.get(e.unitId);
       const at = u === undefined ? undefined : posAt(u, i);
-      anims.push(makeWebAnim('cast', e.cells, { by: e.unitId, own: e.own, ...(u && at && seenUnit(u, at) ? { from: at } : {}) }));
+      // ADR-0363: «Тенета» бійця летять кидком, як граната, — без нитки Ткача
+      const from = u !== undefined && at !== undefined && e.own !== true && seenUnit(u, at) ? at : undefined;
+      if (e.own === true) tossed(e.unitId, i, e.center);
+      anims.push(makeWebAnim('cast', e.cells, { by: e.unitId, own: e.own, from }));
       i++;
       continue;
     }

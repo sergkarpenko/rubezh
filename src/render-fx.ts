@@ -207,7 +207,9 @@ function drawWebFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'w
     net(ctx, a.cells, cell, t);
     return;
   }
-  const grow = Math.max(0, (t - WEB_THREAD_SHARE) / (1 - WEB_THREAD_SHARE));
+  // ADR-0363: «Тенета» бійця прилетіли кидком — без нитки, сітка росте одразу
+  const thread = a.own === true && a.from === undefined ? 0 : WEB_THREAD_SHARE;
+  const grow = Math.max(0, (t - thread) / (1 - thread));
   if (grow > 0) net(ctx, a.cells, cell, grow, 0.4 + 0.6 * grow);
   if (a.from === undefined || a.cells.length === 0) return;
   const mid = (k: 'x' | 'y'): number => (a.cells.reduce((s, c) => s + c[k], 0) / a.cells.length + 0.5) * cell;

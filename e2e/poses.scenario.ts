@@ -21,6 +21,7 @@ import {
   type Unit,
   type Vec2,
 } from '../src/core/combat';
+import { throwWeb } from '../src/core/loot';
 import { findPath, pathApCost } from '../src/core/map';
 import { deserializeParty } from '../src/core/save';
 import { scenarioParty, scenarioSave, type ScenarioId } from '../src/core/scenarios';
@@ -603,13 +604,16 @@ test('Т.712: фінал — Аватар стоїть і стріляє спи�
 });
 
 // Т.715 (ADR-0351): гранати й шашка — у спорядженні сейва; кидки з місця висадки, ворогів поруч немає
-test('Т.715: кидок гранати й «Димової шашки» — замах і «кинув» боком, спиною й обличчям', async ({ page }) => {
+test('Т.715, ADR-0363: кидок гранати, «Димової шашки» й «Тенет» — граната в руці ще в прицілюванні, замах і «кинув» боком, спиною й обличчям', async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const save = JSON.parse(scenarioSave('edge')) as { state: { workshop: { equipped: Record<string, object> } } };
   const eq = save.state.workshop.equipped;
   for (const id of ['s13', 's14', 's15']) eq[id] = { armor: false, optics: false, medkit: false, ...eq[id], grenade: true };
   eq.s12 = { ...eq.s12, smoke: true };
+  eq.s13 = { ...eq.s13, loot: 'web' };
   const saved = JSON.stringify(save);
   await openScenario(page, 'edge');
   await page.locator('#btn-menu').click();
@@ -631,6 +635,7 @@ test('Т.715: кидок гранати й «Димової шашки» — з�
     ['s14', { x: 16, y: 19 }, 'front', 'grenade'],
     ['s13', { x: 14, y: 19 }, 'side', 'grenade'], // рівно діагональ — ще боком
     ['s12', { x: 13, y: 19 }, 'side', 'smoke'],
+    ['s13', { x: 13, y: 19 }, 'side', 'web'], // ADR-0363: «Тенета» — тим самим кидком
   ] as const) {
     const u = mirror.state.units.find((x) => x.id === id)!;
     // вибір власника «Близько до вертикалі»: спина чи обличчя — не далі 34° від вертикалі
@@ -638,11 +643,13 @@ test('Т.715: кидок гранати й «Димової шашки» — з�
     expect(near ? (to.y < u.pos.y ? 'back' : 'front') : 'side', `${id}: клітинка для кута`).toBe(view);
     await page.keyboard.press('Escape');
     await page.locator(`#bsquad .sq-card[data-unit="${id}"]`).click();
-    await page.keyboard.press(item === 'grenade' ? 'KeyG' : 'KeyD');
+    await clear(page);
+    await page.keyboard.press({ grenade: 'KeyG', smoke: 'KeyD', web: 'KeyT' }[item]);
+    // ADR-0363: зведено — граната вже в піднятій руці; клітинки ще немає, тож кут — за ворогом чи збоку
+    await expect.poll(async () => (await read(page)).low.some((f) => f.startsWith('1:')), { message: `${id}: граната в руці` }).toBe(true);
     await clear(page);
     await tapTwice(page, mirror, to);
-    if (item === 'grenade') throwGrenade(mirror.state, id, to);
-    else throwSmoke(mirror.state, id, to);
+    ({ grenade: throwGrenade, smoke: throwSmoke, web: throwWeb })[item](mirror.state, id, to);
     await still(page);
     const col = { side: 0, back: 1, front: 2 }[view];
     const thrown = [...new Set((await read(page)).low.filter((f) => !f.startsWith('0:')))];
