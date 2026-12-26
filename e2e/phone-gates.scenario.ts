@@ -56,6 +56,7 @@ async function header(page: Page, advice: boolean) {
 
 for (const [w, h, max] of [
   [320, 568, 141],
+  [344, 800, 117], // поза таблицею п. 19: межа — як на 320 px із сімома бійцями, порада німецькою — три рядки
   [458, 800, 113],
   [479, 800, 113],
 ] as const) {
@@ -88,6 +89,7 @@ for (const [w, h, max] of [
           'Боєготові:',
         ]);
         expect(Math.max(...m.words), `${label}: слів чипів не видно`).toBeLessThanOrEqual(1);
+        expect(Math.min(...m.words), `${label}: слова чипів чує зчитувач (не display: none)`).toBeGreaterThan(0);
         expect(Math.min(...m.icons), `${label}: значок на місці кожного слова`).toBeGreaterThanOrEqual(6);
         expect(Math.min(m.tick.w, m.tick.h), `${label}: кнопка часу — ціль дотику 44 px`).toBeGreaterThanOrEqual(44);
         expect(m.progress, `${label}: чип доби схований`).toBe('none');
@@ -102,6 +104,31 @@ for (const [w, h, max] of [
           expect(Math.min(b.w, b.h), `${label}: ${name} — ціль дотику 44 px`).toBeGreaterThanOrEqual(44);
         }
         expect(m.menu.top, `${label}: «Меню» і «?» в одному рядку`).toBeCloseTo(m.help.top, 0);
+      }
+      // ADR-0364 п. 14: ланцюжок згорнутої «Мети» — одним рядом (ширше за 457 px він переносився, стоячи поруч із заголовком)
+      const tops = await page
+        .locator('#goal-panel .chain-pic')
+        .evaluateAll((p) => p.filter((e) => e.getClientRects().length > 0).map((e) => Math.round(e.getBoundingClientRect().top)));
+      if (w > 320) expect(new Set(tops).size, `${w} × ${h}: «Мета» — один ряд картинок`).toBe(1);
+      // числа 42-ї доби з 12 бійцями (стани таблиці п. 19) — та сама межа трьома мовами
+      for (const lang of ['uk', 'en', 'de']) {
+        await page.goto('./?lang=' + lang);
+        await page.locator('#btn-start-new').tap();
+        await page.locator('#btn-new-game-start').tap();
+        await expect(page.locator('#next-step')).toBeVisible();
+        await page.evaluate(() => {
+          const put = (id: string, f: (s: string) => string): void => {
+            const e = document.getElementById(id)!;
+            e.textContent = f(e.textContent!);
+          };
+          put('clock', (s) => s.replace(/\d+ /, '42 '));
+          put('threat-num', () => '27');
+          put('money', () => '9999');
+          put('money-rate', (s) => s.replace(/\d+/, '93'));
+          put('ready', () => '8/12');
+        });
+        const m = await header(page, true);
+        expect(m.head, `${w} × ${h}, ${lang}, 12 бійців: шапка не вища за ${max} px`).toBeLessThanOrEqual(max);
       }
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
     });

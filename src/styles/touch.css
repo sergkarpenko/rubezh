@@ -298,8 +298,8 @@ body.geo-tabbed #next-step {
     margin-left: auto;
   }
 }
-/* 320 px: чипи — до трьох рядків, смужка загрози поступається місцем числу */
-@media (max-width: 340px) {
+/* до 359 px (344 — зовнішній екран складаного телефона) щільніші чипи лишаються двома рядками */
+@media (max-width: 359px) {
   body.geo-tabbed #topbar .chips {
     column-gap: 3px;
   }
@@ -307,6 +307,9 @@ body.geo-tabbed #next-step {
     padding: 0 4px;
     font-size: 11px;
   }
+}
+/* 320 px: чипи — до трьох рядків, смужка загрози поступається місцем числу */
+@media (max-width: 340px) {
   body.geo-tabbed #threat .tbar {
     display: none;
   }
