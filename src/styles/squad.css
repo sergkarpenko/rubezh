@@ -1712,13 +1712,24 @@ button.r-pick {
   border-radius: 10px;
   background: rgb(var(--lift) / 0.04);
 }
-/* високе вікно з колонками — просторіша сітка: колонка з шістьма бійцями не порожня більш як наполовину (ADR-0228 п. 9) */
+/* високе вікно з колонками — більші бюсти, по три в ряд: і на 1920 × 1080 у новій партії колонка «Ростер» заповнена від
+   половини (ADR-0228 п. 9) */
 @media (min-width: 1200px) and (min-height: 1000px) {
   body:not(.geo-tabbed) #roster-grid {
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+    margin-block: 8px 10px;
   }
   body:not(.geo-tabbed) button.r-pick {
-    padding-block: 10px 9px;
+    gap: 4px;
+    padding-block: 9px 8px;
+    font-size: 12px;
+  }
+  body:not(.geo-tabbed) .r-pick > .pt {
+    zoom: 1.6;
+  }
+  body:not(.geo-tabbed) .r-pick > :is(.gear-strip, .r-hp) {
+    width: 64px;
   }
 }
 /* шапка картки: ціль 44 × 44 поза сіткою, і ім'я в два рядки вміщується — шапка тієї самої висоти; місце — без transform:

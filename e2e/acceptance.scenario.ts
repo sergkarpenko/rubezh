@@ -3838,6 +3838,47 @@ test('п28.2: «Операції» під мапою — усі старти, п
   expect(errors).toEqual([]);
 });
 
+// ADR-0228 п. 9 після сітки бюстів (ADR-0364 п. 6): права колонка не порожня більш як наполовину і в новій партії — з
+// картками рекрутів, найнижчими, з кожним обраним; трьома мовами. Гейт вище міряє сценарій з вісьмома бійцями
+test('Т.764: нова партія — права колонка заповнена від половини, без прокрутки (uk / en / de)', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  for (const lang of ['uk', 'en', 'de']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./?lang=' + lang);
+    const helpClose = page.locator('#btn-help-close');
+    if (await helpClose.isVisible()) await helpClose.click();
+    await page.locator('#btn-start-new').click();
+    await page.locator('#btn-new-game-start').click();
+    const picks = page.locator('#roster-grid > button');
+    await expect(picks).toHaveCount(6);
+    for (const [w, h] of [
+      [1440, 900],
+      [1920, 1080],
+      [1194, 834],
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      for (let i = 0; i < 6; i++) {
+        await picks.nth(i).click();
+        const m = await page.evaluate(() => {
+          const status = document.getElementById('status')!;
+          const r = status.getBoundingClientRect();
+          const kids = [...status.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+          return {
+            fill: (Math.max(...kids.map((c) => c.getBoundingClientRect().bottom)) - r.top) / r.height,
+            over: status.scrollHeight - status.clientHeight,
+          };
+        });
+        const label = `${w} × ${h} ${lang}, боєць ${i + 1}`;
+        expect(m.fill, `${label}: права колонка порожня більш як наполовину`).toBeGreaterThanOrEqual(0.5);
+        expect(m.over, `${label}: прокрутка колонки`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});
+
 // Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): iPad Pro 11″ в альбомі — дотик без смуги вкладок. Журнал —
 // значок із лічильником нових записів у заголовку «Геосцени» (смуги під мапою немає), тап відкриває журнал під мапою
 // (мапу не накриває), «✕» ховає; «Місто · База» — у заголовку після значка, на мапі й на базі в тому самому місці;
