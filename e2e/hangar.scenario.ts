@@ -343,6 +343,34 @@ for (const win of [
   });
 }
 
+// ADR-0364 п. 10: чи стають картки в один ряд, вирішує ширина «Ангара» (дві — від 488 px, три — від 736); де ні — плитка на
+// кожну машину й одна картка. Той самий стан у різних вікнах: поворот і Split View лише перераховують стилі
+for (const [count, wins] of [
+  [2, { '320x568': false, '440x956': false, '568x320': false, '667x375': true, '744x1133': true }],
+  [3, { '667x375': false, '744x1133': false, '768x1024': false, '810x1080': true, '844x390': false, '956x440': true }],
+] as const) {
+  test.describe(() => {
+    test.use({ viewport: { width: 834, height: 1194 }, hasTouch: true });
+    test(`п80.3: картки в ряд чи плитки — машин ${count}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await hangarParty(page, count);
+      await page.locator('#geo-tab-base').tap();
+      for (const [win, row] of Object.entries(wins)) {
+        const [width, height] = win.split('x').map(Number);
+        await page.setViewportSize({ width, height });
+        await expect(page.locator('body'), win + ': вкладки').toHaveClass(/geo-tabbed/);
+        await expect(page.locator('#fighter .fighter-card:visible'), win + ': картки').toHaveCount(row ? count : 1);
+        await expect(page.locator('.f-pick:visible'), win + ': плитки').toHaveCount(row ? 0 : count);
+        const tops = await page
+          .locator('#fighter .fighter-card:visible')
+          .evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
+        expect(new Set(tops).size, win + ': картки — в один ряд').toBe(1);
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
 // п67.5 (Т.650, ADR-0329): гейти значків слота «система» в картці «Ангара» пальцем — 4 вікна × uk / en / de. На складі щогла
 // й форсаж по одному; №1 («Шпилі», у радарі) — слот вільний, обидва значки «+» і рядок «щогла нічого не додає»; №2 (пошкоджена)
 // — з форсажем: значок увімкнений, щогла вимкнена з причиною «Зніміть «Форсаж»…» у підказці. Значки — 44 px, у межах картки,

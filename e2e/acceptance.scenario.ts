@@ -3187,6 +3187,7 @@ for (const win of TOUCH_WINDOWS) {
       await page.locator(tabbedWin ? '#geo-tab-base' : '#geo-view-base').tap();
       await expect(page.locator('#base-view')).toBeVisible();
       await check('картина бази', '#base-view');
+      await check('«Ангар»', '#hangar-panel'); // ADR-0364 п. 9: на вкладках він тут, а не на «Мапі»
       await page.locator('#bv-place-6').tap();
       await expect(page.locator('#bv-card')).toContainText('Вільне місце');
       await check('картка вільного місця', '#base-view');

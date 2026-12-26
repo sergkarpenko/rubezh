@@ -332,6 +332,11 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     document.body.append(bar);
     t.place();
     expect(document.getElementById('tut-card')!.style.getPropertyValue('--tut-bar')).toBe('64px');
+    // Т.765: сторінка дістає місце на висоту картки (+ 8), і коли картка вгорі; без картки — нуль, під вікном — лишається
+    const room = (): string => document.body.style.getPropertyValue('--tut-room');
+    Object.defineProperty(document.getElementById('tut-card')!, 'offsetHeight', { value: 150, configurable: true });
+    t.place();
+    expect(room()).toBe('158px');
     // аудит PR #569: підсвітка вища за вікно — однакове перекриття знизу й згори: картка лишається внизу
     document.getElementById('battle')!.getBoundingClientRect = rect(-200, 1400);
     t.place();
@@ -344,6 +349,13 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     document.getElementById('battle')!.getBoundingClientRect = rect(108, 724);
     t.place();
     expect(document.getElementById('tut-card')!.classList.contains('top')).toBe(true);
+    expect(room()).toBe('158px');
+    overlay = true;
+    t.observe(null);
+    expect(card()).toBeNull();
+    expect(room()).toBe('158px');
+    t.skip();
+    expect(room()).toBe('');
   });
 
   it('CSS: картка вище шапки (10) і смуги вкладок (9), нижче вікон (110); підсвітка без анімації', () => {

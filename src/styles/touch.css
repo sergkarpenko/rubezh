@@ -32,7 +32,7 @@ body.geo-tabbed main#layout {
   align-items: stretch;
   gap: 8px;
   min-height: 0;
-  padding: 8px 8px calc(72px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 8px calc(72px + env(safe-area-inset-bottom, 0px) + var(--tut-room, 0px)); /* --tut-room — src/ui/tutorial.ts */
 }
 body.geo-tabbed #focus,
 body.geo-tabbed #side,
@@ -328,7 +328,7 @@ body.geo-tabbed #geo-tabs {
     gap: 6px;
   }
   body.geo-tabbed main#layout {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--tut-room, 0px));
   }
 }
 /* п34.4 (Т.353, ADR-0267 П1; рішення власника «Б»): альбом телефона — шапка й смуга забирали 201 px із 320
@@ -354,7 +354,7 @@ body.geo-tabbed #geo-tabs {
     gap: 2px;
   }
   body.geo-tabbed main#layout {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--tut-room, 0px));
     padding-right: 92px;
   }
   body.geo-tabbed header#topbar {
