@@ -152,6 +152,9 @@ export const ICONS = {
   // #1174: «Грати знов» на екранах кінця — стрілка по колу
   again: line('M19.5 12a7.5 7.5 0 1 1-2.2-5.3', W) + line('M18 2.5v4.7h-4.7', C),
   close: line('M6.5 6.5l11 11M17.5 6.5l-11 11', F),
+  // ADR-0362: «Спорядити» — зі складу вгору, «Повернути» — назад
+  gearEquip: `<path d="M12 3l7 8h-4.5v6h-5v-6H5z" fill="${F}"/>` + line('M6 20.5h12', F, 2.5),
+  gearUndo: line('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', F, 2.5),
 } as const;
 
 export type IconName = keyof typeof ICONS;

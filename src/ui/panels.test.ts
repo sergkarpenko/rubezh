@@ -15,17 +15,7 @@ import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core/workshop'
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
 import { initGeoMap, initPixelSprites } from '../render';
 import { fighterLook, makeGeoFxAnim, makeGeoTrailAnim } from '../core/render-core';
-import {
-  ROSTER_AVATAR,
-  ROSTER_WEAPON_W,
-  createPanels,
-  gateCell,
-  gunModuleReady,
-  hpColor,
-  inAirCombat,
-  readyToIssue,
-  type PanelsDeps,
-} from './panels';
+import { ROSTER_AVATAR, ROSTER_WEAPON_W, createPanels, gateCell, gunModuleReady, hpColor, inAirCombat, type PanelsDeps } from './panels';
 import { portraitCell, portraitKey } from './portrait';
 import { regionRect } from './regions-panel';
 import { DAY_FROM, TWILIGHT } from './daylight';
@@ -1114,31 +1104,73 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
   });
 });
 
-describe('T.39: readyToIssue — лічильник на вкладці «Загін»', () => {
-  it('порожній склад — 0; далі min(склад, оперативників без предмета); модуль не враховується', () => {
-    const { party } = makeFixture();
-    expect(readyToIssue(party)).toBe(0);
-    const soldiers = party.roster.soldiers.length;
-    party.workshop.store.armor = soldiers + 5; // більше, ніж оперативників
-    party.workshop.store.medkit = 1;
-    expect(readyToIssue(party)).toBe(soldiers + 1);
-    // один оперативник уже в броні — він не видається вдруге
-    party.workshop.equipped[party.roster.soldiers[0].id] = { armor: true, optics: false, medkit: false, grenade: false };
-    expect(readyToIssue(party)).toBe(soldiers);
-    // гарматний модуль на складі не видається оперативникам
-    party.workshop.store['gun-module'] = 3;
-    expect(readyToIssue(party)).toBe(soldiers); // без зміни від модуля
-    // п29.10 (ADR-0244): броня одна на бійця — легку не рахуємо тому, хто вже у важкій
-    party.workshop.store['light-armor'] = 1;
-    party.workshop.store.armor = 0;
-    party.workshop.store.medkit = 0;
-    for (const s of party.roster.soldiers) party.workshop.equipped[s.id] = { armor: true, optics: false, medkit: false, grenade: false };
-    expect(readyToIssue(party)).toBe(0);
-    delete party.workshop.equipped[party.roster.soldiers[0].id];
-    expect(readyToIssue(party)).toBe(1);
-    // аудит PR #619: легка й важка разом — не більше, ніж бійців без броні
-    party.workshop.store.armor = 1;
-    expect(readyToIssue(party)).toBe(1);
+// ADR-0362 (EARS 3–5, 13): смужка під бюстом, бурштинові плитки й «Спорядити» всіх боєготових
+describe('renderRoster: «Спорядити» і смужка', () => {
+  const all = (): HTMLButtonElement => document.getElementById('btn-gear-all') as HTMLButtonElement;
+
+  it('план: число на кнопці, смужка поруч із бюстом, бурштинові — саме плитки плану', () => {
+    const f = makeFixture();
+    Object.assign(f.party.workshop.store, { 'light-armor': 1, armor: 1, medkit: 1, grenade: 1 });
+    const [a, b] = f.party.roster.soldiers;
+    f.party.roster.hospital[a!.id] = 50; // поранений: кнопка йому не дає
+    f.panels.renderRoster();
+    expect(all().textContent).toBe('3');
+    expect(document.getElementById('roster')!.firstElementChild).toBe(all());
+    expect([...document.querySelectorAll('#roster .gear-avail')].map((e) => e.id)).toEqual(
+      ['light', 'medkit', 'grenade'].map((slot) => 'btn-equip-' + b!.id + '-' + slot)
+    );
+    const strips = [...document.querySelectorAll('#roster .soldier > .s-face + .gear-strip')];
+    expect(strips).toHaveLength(f.party.roster.soldiers.length);
+    expect(strips.map((s) => s.querySelectorAll('.up').length).slice(0, 3)).toEqual([0, 2, 0]);
+  });
+
+  it('тап видає й лишає фокус; «Повернути» — назад; ручна видача знову дає «Спорядити»', () => {
+    const f = makeFixture();
+    vi.mocked(f.deps.renderAll).mockImplementation(() => f.panels.renderRoster());
+    const [a] = f.party.roster.soldiers;
+    Object.assign(f.party.workshop.store, { medkit: 1 });
+    f.panels.renderRoster();
+    all().click();
+    expect(f.party.workshop.equipped[a!.id]?.medkit).toBe(true);
+    expect([all().title, document.activeElement]).toEqual(['Повернути на склад щойно видане: 1', all()]);
+    all().click();
+    expect([f.party.workshop.equipped, all().textContent]).toEqual([{}, '1']);
+    all().click();
+    (document.getElementById('btn-equip-' + a!.id + '-medkit') as HTMLButtonElement).click();
+    expect(all().title).toBe('Видати боєготовим зі складу в порожні слоти: 1');
+  });
+
+  it('подвійний тап: другий клік того самого місця видане не знімає', () => {
+    const f = makeFixture();
+    vi.mocked(f.deps.renderAll).mockImplementation(() => f.panels.renderRoster());
+    f.party.workshop.store.medkit = 1;
+    f.panels.renderRoster();
+    for (let i = 0; i < 2; i++)
+      all().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    expect([f.party.workshop.store.medkit, all().title]).toEqual([0, 'Повернути на склад щойно видане: 1']);
+    document.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 90, clientY: 90 })); // зняти вартового
+  });
+
+  it('на складі зілля, якого рядки не показують, — число на кнопці нове', () => {
+    const f = makeFixture();
+    f.party.workshop.store.medkit = 9;
+    f.panels.renderRoster();
+    const n = Number(all().textContent);
+    f.party.workshop.store.stim = 1; // пояс першого й так бурштиновий: з усього ростера змінилось лише число
+    f.panels.renderRoster();
+    expect(Number(all().textContent)).toBe(n + 1);
+  });
+
+  it('порожній склад, бій, кінець партії — вимкнена', () => {
+    const empty = makeFixture();
+    empty.panels.renderRoster();
+    expect([all().disabled, all().title]).toEqual([true, 'Спорядити: на складі нічого для порожніх слотів']);
+    for (const over of [{ inBattle: () => true }, { isGameOver: () => true }]) {
+      const f = makeFixture(over);
+      f.party.workshop.store.medkit = 1;
+      f.panels.renderRoster();
+      expect([all().disabled, all().textContent]).toEqual([true, '1']);
+    }
   });
 });
 
@@ -1551,12 +1583,11 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     f.panels.renderRoster();
     const b = document.getElementById('btn-equip-' + s.id + '-charge') as HTMLButtonElement;
     expect(b.textContent).toBe('×1'); // п45.2 (ADR-0285 М1): картинка і «×N» на складі
-    expect(b.className).toBe('itm-tile');
+    expect(b.className).toBe('itm-tile gear-avail'); // ADR-0362: «Спорядити» видасть його цьому бійцеві
     expect(b.getAttribute('aria-pressed')).toBe('false');
     expect(b.getAttribute('aria-label')).toBe('Пробивний заряд — видати, на складі 1');
     expect(b.querySelector('.itm-icon')!.getAttribute('aria-hidden')).toBe('true');
     expect(b.title).toBe('Спорядити «Пробивний заряд» зі складу — Атака по броньованій цілі — без броні (один раз)');
-    expect(readyToIssue(f.party)).toBeGreaterThan(0);
     b.click();
     expect(f.party.workshop.equipped[s.id]?.charge).toBe(true);
     expect(f.party.workshop.store['breach-charge']).toBe(0);

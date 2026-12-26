@@ -2606,10 +2606,9 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
       btn('btn-load-1').click();
       btn('next-step').click();
     };
-    const first = (JSON.parse(base) as { state: S }).state.roster.soldiers[0].id;
     const cases: [string, (s: S) => void, string][] = [
       ['order', (s) => s.research.completed.push('optics'), 'btn-order-optics'],
-      ['issue', (s) => (s.workshop.store.grenade = 1), 'btn-equip-' + first + '-grenade'],
+      ['issue', (s) => (s.workshop.store.grenade = 1), 'btn-gear-all'], // ADR-0362: «Спорядити» ростера
       ['install', (s) => (s.workshop.store['gun-module'] = 1), 'btn-gun-install'],
       ['repair', (s) => (s.intercept.fighters[0].hp = 1), 'btn-repair'],
       [
@@ -4646,6 +4645,22 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('squad');
     $('geo-tab-map').click();
+  });
+  it('число «Загону» — те саме, що на «Спорядити» ростера (ADR-0362 EARS 5); видав — числа немає, «Повернути» — знову є', () => {
+    btn('btn-save-1').click();
+    const base = localStorage.getItem('rubezh.save.1')!;
+    const save = JSON.parse(base) as { state: { workshop: { store: Record<string, number> } } };
+    Object.assign(save.state.workshop.store, { medkit: 2, armor: 3 }); // важкої броні кнопка не дає — число її не рахує
+    localStorage.setItem('rubezh.save.1', JSON.stringify(save));
+    btn('btn-load-1').click();
+    const badge = (): string | undefined => $('geo-tab-squad').querySelector('.tab-badge')?.textContent ?? undefined;
+    expect([badge(), btn('btn-gear-all').textContent]).toEqual(['2', '2']);
+    btn('btn-gear-all').click();
+    expect([badge(), btn('btn-gear-all').getAttribute('aria-label')]).toEqual([undefined, 'Повернути на склад щойно видане: 2']);
+    btn('btn-gear-all').click();
+    expect([badge(), btn('btn-gear-all').textContent]).toEqual(['2', '2']);
+    localStorage.setItem('rubezh.save.1', base);
+    btn('btn-load-1').click();
   });
   it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі»; бій — без смуги', () => {
     const step = btn('next-step');

@@ -123,7 +123,7 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     // п45.2 (Т.443, ADR-0285 М1): лише картинка і «×N» на складі; назва, дія і склад — у aria-label і підказці
     const gel = btn('btn-lo-i-' + s.id + '-medkit');
     expect(gel.textContent).toBe('×1');
-    expect(gel.className).toBe('itm-tile');
+    expect(gel.className).toBe('itm-tile gear-avail'); // ADR-0362: «Спорядити» видасть його цьому бійцеві
     expect(gel.getAttribute('aria-pressed')).toBe('false');
     expect(gel.getAttribute('aria-label')).toBe('Регенеративний гель — видати, на складі 1');
     const pic = gel.querySelector('.itm-icon')!;
@@ -325,7 +325,9 @@ describe('контролер вікна', () => {
     ]);
     btn('btn-lo-i-' + a.id + '-optics').click();
     expect(party.workshop.equipped[a.id]?.optics).toBe(false);
-    const order = [...document.querySelectorAll('.lo-card.on button:not(.lo-face)')].map((b) => (b as HTMLElement).dataset.zone ?? 'пояс');
+    const order = [...document.querySelectorAll('.lo-card.on button:not(.lo-face, .gear-btn)')].map(
+      (b) => (b as HTMLElement).dataset.zone ?? 'пояс'
+    );
     expect(order).toEqual(['eye', 'armor', 'loot', 'weapon', 'mod', 'пояс']);
   });
 
@@ -826,5 +828,95 @@ describe('смуга брифінгу (п35.3)', () => {
     lo.close();
     lo.open(vi.fn());
     expect(deps.box.querySelector('.lo-brief')).toBeNull();
+  });
+});
+
+// ADR-0362 (EARS 2–5, 13–14, 16–17): смужка на плитках загону, бурштинові зони й плитки, «Спорядити» загону й бійця
+describe('«Спорядити» у вікні висадки', () => {
+  const squad = (): string => btn('btn-gear-squad').textContent;
+  const avail = (): string[] =>
+    [...document.querySelectorAll<HTMLElement>('.lo-card.on .gear-avail')].map((e) => e.dataset.zone ?? e.id.replace(/.*-/, ''));
+  const strips = (): (string | undefined)[] =>
+    [...document.querySelectorAll<HTMLElement>('.lo-pick')].map((p) =>
+      p.querySelector('.gear-strip') === null
+        ? undefined
+        : [...p.querySelectorAll('.gear-strip > i')].map((i) => i.className || '-').join(' ')
+    );
+
+  it('смужка — лише на обраних; зони й плитки світяться; кнопка — третьою в ряду дій, кнопка бійця — у шапці', () => {
+    Object.assign(party.workshop.store, { optics: 1, 'light-armor': 1, cloak: 1, medkit: 1, armor: 2 });
+    createLoadout(deps).open(vi.fn());
+    const [a, b] = chosenSquad(party.roster, 3);
+    expect(strips().slice(0, 2)).toEqual(['up up - - up up', '- - - - - -']);
+    expect(strips().filter((x) => x === undefined)).toHaveLength(party.roster.soldiers.length - 3);
+    expect(avail()).toEqual(['eye', 'armor', 'loot', 'medkit']);
+    expect([...document.querySelectorAll('.lo-actions > button')].map((x) => x.id)).toEqual([
+      'btn-deploy',
+      'btn-deploy-cancel',
+      'btn-gear-squad',
+    ]);
+    expect(squad()).toBe('Спорядити4');
+    expect(btn('btn-gear-' + a!.id).closest('.lo-head')).not.toBeNull();
+    expect(btn('btn-gear-' + b!.id)).toBeNull(); // важку броню кнопка не дає — бійцеві видавати нічого
+  });
+
+  it('загін: видає, стає «Повернути» і повертає; фокус лишається, вікно й склад оновлено', () => {
+    Object.assign(party.workshop.store, { medkit: 2, scope: 1 });
+    createLoadout(deps).open(vi.fn());
+    const [a, b] = chosenSquad(party.roster, 3);
+    btn('btn-gear-squad').focus();
+    btn('btn-gear-squad').click();
+    expect([a, b].map((s) => party.workshop.equipped[s!.id]?.medkit)).toEqual([true, true]);
+    expect([squad(), avail(), document.activeElement?.id]).toEqual(['Повернути', [], 'btn-gear-squad']);
+    expect(strips()[0]).toBe('- - - - - on');
+    expect(deps.renderAll).toHaveBeenCalledTimes(1);
+    btn('btn-gear-squad').click();
+    expect([party.workshop.equipped, party.workshop.store.medkit, squad()]).toEqual([{}, 2, 'Спорядити2']);
+    btn('btn-gear-squad').click();
+    btn('btn-lo-i-' + a!.id + '-medkit').click(); // зняв руками — «Повернути» немає, знову «Спорядити»
+    expect(squad()).toBe('Спорядити1');
+    const note = (): string => document.querySelector('.lo-card.on .lo-note')!.textContent;
+    expect(note()).toBe('Регенеративний гель');
+    btn('btn-gear-squad').click(); // рядок картки — знову про зброю, не про торкнуту раніше річ
+    expect(note()).not.toBe('Регенеративний гель');
+  });
+
+  it('боєць: лише його частка плану загону, решта — кнопці загону', () => {
+    Object.assign(party.workshop.store, { medkit: 2, grenade: 1 });
+    createLoadout(deps).open(vi.fn());
+    const [a, b] = chosenSquad(party.roster, 3);
+    btn('btn-lo-next').click();
+    btn('btn-gear-' + b!.id).click();
+    expect(party.workshop.equipped).toEqual({ [b!.id]: expect.objectContaining({ medkit: true, grenade: false }) });
+    expect(btn('btn-gear-' + b!.id).title).toBe('Повернути на склад щойно видане: 1');
+    expect(squad()).toBe('Спорядити2');
+    btn('btn-gear-' + b!.id).click();
+    expect([party.workshop.equipped, party.workshop.store.medkit]).toEqual([{}, 2]);
+    expect(btn('btn-gear-' + a!.id)).not.toBeNull();
+  });
+
+  it('зміна загону міняє план; без загону кнопка вимкнена', () => {
+    party.workshop.store.medkit = 9;
+    createLoadout(deps).open(vi.fn());
+    const ids = chosenSquad(party.roster, 3).map((s) => s.id);
+    expect(squad()).toBe('Спорядити3');
+    btn(pickId(ids[0]!)).click();
+    expect(squad()).toBe('Спорядити2');
+    for (const id of ids.slice(1)) {
+      if (btn(pickId(id)).getAttribute('aria-current') !== 'true') btn(pickId(id)).click();
+      btn(pickId(id)).click();
+    }
+    expect([btn('btn-gear-squad').disabled, squad()]).toEqual([true, 'Спорядити']);
+  });
+
+  it('подвійний тап: другий клік того самого місця видане не знімає', () => {
+    party.workshop.store.medkit = 1;
+    createLoadout(deps).open(vi.fn());
+    const tap = (): boolean =>
+      btn('btn-gear-squad').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    tap();
+    tap();
+    expect([squad(), party.workshop.store.medkit]).toEqual(['Повернути', 0]);
+    document.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 90, clientY: 90 })); // зняти вартового
   });
 });

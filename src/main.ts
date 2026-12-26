@@ -52,7 +52,8 @@ import { canEnterSiege, enterSiege, siegeActive } from './core/siege';
 import { isBoss } from './core/enemies';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
-import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
+import { readyToIssue } from './ui/equip-hints';
+import { createPanels, gateCell, inAirCombat } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
 import { geoHotkey, isLogHotkey, isSpaceForEvent, runTime, type RunMode, type StopFacts } from './ui/time-control';
