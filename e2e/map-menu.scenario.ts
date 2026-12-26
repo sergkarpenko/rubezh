@@ -67,9 +67,11 @@ async function tapCell(page: Page, cell: { x: number; y: number }, touch: boolea
     return { x: r.x + ((cell.x + 0.5) * GCELL * r.width) / 768, y: r.y + ((cell.y + 0.5) * GCELL * r.height) / 432 };
   };
   let p = await point();
-  // альбом 568 × 320: низ мапи може бути нижче вікна — прокрутити точку до середини вікна
+  // альбом 568 × 320: низ мапи може бути нижче вікна; після «Ангар» верх мапи — під липкою шапкою (Т.758: картки
+  // «Ангара» вищі, сторінка прокручується далі) — прокрутити точку до середини вікна
   const h = page.viewportSize()!.height;
-  if (p.y < 8 || p.y > h - 8) {
+  const covered = await page.evaluate((q) => document.elementFromPoint(q.x, q.y)?.closest('#topbar') != null, p);
+  if (covered || p.y < 8 || p.y > h - 8) {
     await page.evaluate((dy) => scrollBy(0, dy), p.y - h / 2);
     p = await point();
   }

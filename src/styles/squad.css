@@ -28,9 +28,18 @@
 .fighter-card .fc-pic.sys-afterburner {
   background-position-y: -48px;
 }
+/* довга назва з «резервом» («Nr. 2 · Industriegebiet») не йде у два рядки, а заходить ліворуч над картинку: відступ стискається */
 .fighter-card .fc-title {
+  display: flex;
+  align-items: center;
+  column-gap: 5px;
+  margin: 0 0 4px -58px;
   font-weight: 600;
-  margin-bottom: 4px;
+  white-space: nowrap;
+}
+.fighter-card .fc-title::before {
+  content: '';
+  flex: 0 1 53px;
 }
 .fighter-card .fc-hp {
   display: flex;
@@ -69,6 +78,7 @@
 }
 .fighter-card .fc-call {
   font-weight: 600;
+  line-height: 16px; /* зірки після довгого позивного йдуть другим рядком — у висоту бюста */
   color: rgb(var(--am-85));
 }
 .fighter-card .fc-stars {
@@ -195,18 +205,15 @@
   display: flex;
   flex-wrap: wrap; /* п67.3: чотири значки (з модулями слота «система») і стан не вміщались у 320 px — сторінка ширшала */
   align-items: center;
-  gap: 6px;
-  margin: 3px 0;
+  gap: 4px;
+  margin-top: 3px;
+}
+.fighter-card > :is(.fc-mods, .btn-why) {
+  grid-column: 1 / -1;
 }
 .fighter-card .fc-mods > .fc-state {
   flex: 1 1 0; /* п67.3: з переносом ряду стан стискається, а не йде на новий рядок */
-  min-width: 0;
-  margin-left: 2px;
-}
-/* п67.5: з трьома й більше значками (гармата, плити, модуль «система») стан стиснувся б до ≈ 26 px, і слово
-   («пошкоджений») вилазило за картку — сторінка ширшала на iPad і телефоні; тоді стан не вужчий за слово і йде новим рядком */
-.fighter-card .fc-mods:has(> .fc-mod:nth-of-type(3)) > .fc-state {
-  min-width: min-content;
+  min-width: min-content; /* п67.5: але не вужче за слово («пошкоджений» вилазило за картку) — тоді новим рядком */
 }
 .fighter-card button.fc-mod {
   position: relative;
@@ -231,6 +238,47 @@
   bottom: -2px;
   font-size: 12px;
   color: rgb(var(--accent));
+}
+/* ADR-0362 п. 10: слот порожній і на складі — тьмяний, не кнопка; модуль на складі є — бурштиновий пунктир (.gear-avail) */
+.fc-empty {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 1px dashed rgb(var(--nk-38a));
+  border-radius: 6px;
+}
+/* і в машини не в ангарі: її слот теж у числі на заголовку, а причину, чому зараз не поставити, каже рядок нижче */
+.fighter-card button.fc-mod.gear-avail:disabled {
+  opacity: 1;
+}
+.fc-empty > :first-child {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.fc-empty > b {
+  position: absolute;
+  right: 1px;
+  bottom: -2px;
+  color: rgb(var(--nk-62));
+  font-size: 12px;
+}
+/* число дій, що чекають, на заголовку «Ангара» */
+#hangar-pending {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: rgb(var(--am-82));
+  color: rgb(var(--nk-17));
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-align: center;
 }
 @media (pointer: coarse) {
   .fighter-card button.fc-mod {
@@ -329,7 +377,6 @@
   border-radius: 4px;
   border: 1px solid currentColor;
   opacity: 0.75;
-  vertical-align: 1px;
 }
 /* #1057: «Перебазувати» — значок двох ангарів з дугою замість символу «⇄»; висота ряду — як у «✦ Перехопити» */
 .fighter-card .fc-actions > button.assign svg.btn-icon {
@@ -776,6 +823,31 @@
 .lo-brief .lo-cap span {
   font-size: 12px;
   color: #cfe;
+}
+/* ADR-0362 п. 7: небезпека місії — три ромби праворуч унизу смуги */
+.lo-cap > .lo-danger {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  display: flex;
+  gap: 3px;
+}
+.lo-danger > svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: rgb(var(--ink-100) / 0.35);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lo-danger > .on {
+  fill: rgb(var(--am-82) / 0.25);
+  stroke: rgb(var(--am-82));
+}
+.lo-danger[data-level='3'] > .on {
+  fill: rgb(var(--bad-79) / 0.3);
+  stroke: rgb(var(--bad-79));
 }
 @media (max-height: 500px) {
   #loadout-dialog .lo-brief.has-scene {
@@ -1506,6 +1578,7 @@ button.itm-tile {
 }
 /* плитка чи зона, яку заповнить «Спорядити»: пунктир, бо суцільна рамка того самого тону — «видано» */
 button.gear-avail,
+.fighter-card button.fc-mod.gear-avail,
 button.gear-avail:hover:not(:disabled) {
   border: 2px dashed rgb(var(--am-82));
   box-shadow: 0 0 8px rgb(var(--am-82) / 0.45);

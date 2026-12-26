@@ -732,6 +732,7 @@ function cityHtml(): string {
     sceneHtml('inc-anchor', incidentTitle('якір')) +
     t('help.anchor', { hp: ANCHOR_HP, armor: ANCHOR_ARMOR, every: ANCHOR_EVERY, max: ANCHOR_MAX }) +
     '</li>' +
+    li(t('help.gear')) + // ADR-0362 п. 11: у «Основах» рядок не вміщується в гейт висоти
     '</ul></div>' +
     '<div><h3>' +
     t('help.h.districts') +

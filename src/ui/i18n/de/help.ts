@@ -131,6 +131,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Zivilistenrettung</b>: {n} unbewaffnete Zivilisten in der fernen Ecke — führe sie wie Kämpfer zu einem blauen Landefeld und evakuiere (V); rette mindestens {need}.',
   'help.anchor':
     '<b>Anker des Risses</b>: unbeweglich, schießt nicht, HP {hp}, Panzerung {armor}; ruft alle {every} Dämonenzüge einen Dämon (bis {max} pro Kampf). Anker zerstört — Sieg, auch mit Dämonen übrig.',
+  'help.gear':
+    '„Ausrüsten“ gibt Ausrüstung aus dem Lager in leere Plätze aus. Rauten am Missionsnamen zeigen die Gefahr: Sie ist höher, wenn jemand im Trupp keine Panzerung trägt.',
   'help.h.districts': 'Bezirke',
   'help.trust':
     '<b>Vertrauen</b>: −{left} / −{leftHidden} für eine kampflos abgeflogene Sonde (entdeckt / nicht), +{won} pro Sieg, ±{story} per Handlungskarte; Zuschuss folgt dem Vertrauen, bei 0 scheidet der Bezirk aus.',

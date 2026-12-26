@@ -856,6 +856,14 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
     });
   });
 
+  it('ADR-0362 п. 11: рядок про «Спорядити» й ромби — останній в «Інцидентах» «Міста»', () => {
+    freshHelp();
+    const list = $('help-city').querySelector('.help-scene[data-scene="inc-anchor"]')!.closest('ul')!;
+    expect(list.lastElementChild!.textContent).toBe(
+      'Кнопка «Спорядити» видає спорядження зі складу в порожні слоти. Ромби біля назви місії — небезпека: вона вища, коли хтось у загоні без броні.'
+    );
+  });
+
   it('CSS: сцена обтікається текстом, плитки й мініатюри — в один рядок без маркера', () => {
     expect(CSS).toMatch(/\.help-cols li\.help-pics \{[^}]*list-style: none;[^}]*display: flex/);
     expect(CSS).toMatch(/\.help-scene \{[^}]*float: left/);

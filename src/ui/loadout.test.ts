@@ -2,14 +2,16 @@
 // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): вікно «Спорядження перед вильотом» — вміст і контролер.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
-import { itemName } from '../core/workshop';
+import { itemName, type SoldierEquipment } from '../core/workshop';
 import { chosenSquad, missionSquad } from '../core/squad';
 import { RIFLE } from '../core/combat';
 import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
 import { INCIDENT_TYPES } from '../core/incidents';
 import { REGION_NAMES, regionOf } from '../core/regions';
 import { missionBonus } from '../core/economy';
+import { missionDanger } from './danger';
 import { itemEffect } from './effects';
+import type { MissionSceneId } from './mission-scene';
 import {
   INCIDENT_SCENE,
   MISSION_SCENE_IDS,
@@ -828,6 +830,59 @@ describe('смуга брифінгу (п35.3)', () => {
     lo.close();
     lo.open(vi.fn());
     expect(deps.box.querySelector('.lo-brief')).toBeNull();
+  });
+});
+
+// ADR-0362 EARS 6–7: три ромби у смузі брифінгу
+describe('шкала небезпеки', () => {
+  const level = (): string | undefined => deps.box.querySelector<HTMLElement>('.lo-cap > .lo-danger')?.dataset.level;
+  const bare = { armor: false, light: false } as unknown as SoldierEquipment;
+
+  it('рівень — за сценою (таблиця п. 7), +1 — хоч один без броні, не більше 3; у таблиці всі сцени', () => {
+    const squad = missionSquad(party.roster);
+    const at = (s: string): string =>
+      MISSION_SCENE_IDS.filter((id) => missionDanger(party, id, squad) === Number(s))
+        .sort()
+        .join(' ');
+    const bareLevels = MISSION_SCENE_IDS.map((id) => missionDanger(party, id, squad)!);
+    for (const s of squad) party.workshop.equipped[s.id] = { ...bare, armor: s !== squad[0], light: s === squad[0] };
+    expect(at('1')).toBe('inc-anchor last-stand probe-harvester probe-scout rite');
+    expect(at('2')).toBe('gate inc-courier inc-defense inc-escort inc-nest inc-relay inc-rescue inc-sabotage inc-shard seal storm');
+    expect(at('3')).toBe('finale heart ritual sortie');
+    expect(bareLevels).toEqual(MISSION_SCENE_IDS.map((id) => Math.min(3, missionDanger(party, id, squad)! + 1)));
+    party.workshop.equipped[squad[2]!.id] = bare; // досить одного
+    expect(missionDanger(party, 'gate', squad)).toBe(3);
+    expect(missionDanger(party, 'gate', squad.slice(0, 2))).toBe(2);
+    expect(missionDanger(party, 'gate', [])).toBe(2);
+    expect(missionDanger(party, 'нова' as MissionSceneId, squad)).toBeUndefined();
+  });
+
+  it('видача, зняття й склад загону міняють рівень одразу, а сцена не малюється заново', () => {
+    party.workshop.store['light-armor'] = 9;
+    createLoadout(deps).open(vi.fn(), { kind: 'gate' });
+    const scene = deps.box.querySelector('.lo-brief .lo-scene');
+    const mark = deps.box.querySelector<HTMLElement>('.lo-danger')!;
+    expect([level(), mark.getAttribute('aria-label'), mark.title]).toEqual(['3', 'Небезпека: висока', 'Небезпека: висока']);
+    expect(deps.box.querySelectorAll('.lo-danger > svg.on')).toHaveLength(3);
+    btn('btn-gear-squad').click();
+    expect([level(), deps.box.querySelectorAll('.lo-danger').length]).toEqual(['2', 1]);
+    expect(deps.box.querySelector('.lo-danger')!.getAttribute('aria-label')).toBe('Небезпека: середня');
+    expect(deps.box.querySelectorAll('.lo-danger > svg.on')).toHaveLength(2);
+    btn('btn-gear-squad').click(); // «Повернути»
+    expect(level()).toBe('3');
+    btn('btn-gear-squad').click();
+    const spare = party.roster.soldiers.find((s) => party.workshop.equipped[s.id] === undefined)!;
+    btn(pickId(chosenSquad(party.roster, 3)[0]!.id)).click(); // місце в повному загоні — новому, без броні
+    btn(pickId(spare.id)).click();
+    expect(level()).toBe('3');
+    btn('btn-gear-' + spare.id).click();
+    expect(level()).toBe('2');
+    expect(deps.box.querySelector('.lo-brief .lo-scene')).toBe(scene);
+  });
+
+  it('вікно без місії — без ромбів', () => {
+    createLoadout(deps).open(vi.fn());
+    expect(deps.box.querySelector('.lo-danger')).toBeNull();
   });
 });
 

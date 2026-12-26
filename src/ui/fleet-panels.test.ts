@@ -232,6 +232,49 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(party.workshop.store['gun-module']).toBe(0);
   });
 
+  // ADR-0362 EARS 8, 15
+  it('три слоти модулів за будь-якого складу: порожній — підказкою, не кнопкою; є на складі — кнопка з контуром; число — на заголовку', () => {
+    const party = createParty(42);
+    addFighter(party.intercept, party.geo, 'south');
+    document.getElementById('fighter')!.insertAdjacentHTML('beforebegin', '<h2>Ангар</h2>');
+    const f = makeFixture(party);
+    const slots = (i: number): string[] =>
+      [...document.querySelectorAll('#fighter .fighter-card')[i]!.querySelectorAll('.fc-mods > .fc-mod')].map((x) => x.id || x.className);
+    const head = (): string => document.querySelector('h2')!.textContent;
+    f.panels.renderFighter();
+    const empty = 'fc-mod fc-empty';
+    expect([slots(0), slots(1), head()]).toEqual([[empty, empty, empty], [empty, empty, empty], 'Ангар']);
+    const first = document.querySelector<HTMLElement>('.fc-empty')!;
+    expect([first.tagName, first.getAttribute('aria-label')]).toEqual([
+      'SPAN',
+      'Вільний слот: «Гарматний модуль перехоплювача» — у «Кузні»',
+    ]);
+    expect(first.title).toBe('Вільний слот: «Гарматний модуль перехоплювача» — у «Кузні»');
+    expect([...document.querySelectorAll<HTMLElement>('#fighter-card-1 .fc-empty')].slice(1).map((x) => x.title)).toEqual([
+      'Вільний слот: «Бронеплити» — у «Кузні»',
+      'Вільний слот: «Сенсорна щогла» — у «Кузні»',
+    ]);
+
+    party.workshop.store['armor-plates'] = 1;
+    party.intercept.fighters[1]!.system = 'mast';
+    party.intercept.fighters[1]!.pilot.downed = 99;
+    f.panels.renderFighter();
+    f.panels.renderFighter(); // повторний показ числа не подвоює
+    expect(slots(0)).toEqual([empty, 'btn-plates-install', empty]);
+    expect(slots(1)).toEqual([empty, 'btn-plates-install-2', 'btn-mast-remove-2']);
+    expect([...document.querySelectorAll('.gear-avail')].map((x) => x.id)).toEqual(['btn-plates-install', 'btn-plates-install-2']);
+    expect(head()).toBe('Ангар3'); // два слоти й пілот
+    expect(document.getElementById('hangar-pending')!.getAttribute('aria-label')).toBe('Чекають дії: 3');
+    // «Форсаж» на складі до зайнятої «системи» — кнопка без контуру: слот не вільний
+    party.workshop.store.afterburner = 1;
+    f.panels.renderFighter();
+    expect(slots(1)).toHaveLength(4);
+    expect(btn('btn-afterburner-install-2').classList.contains('gear-avail')).toBe(false);
+    btn('btn-plates-install').click();
+    f.panels.renderFighter();
+    expect(head()).toBe('Ангар2'); // «система» першого й пілот другого
+  });
+
   it('п67.4 (ADR-0329): картинка машини в картці — зі щоглою чи форсажем з fighter-systems, без модуля — fighter-cards', () => {
     const party = createParty(42);
     addFighter(party.intercept, party.geo, 'south');
