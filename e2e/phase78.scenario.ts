@@ -318,6 +318,7 @@ for (const win of WINDOWS) {
           const id = 's' + (i + 1);
           const what = `${label}, ${id}`;
           const face = page.locator('#btn-profile-' + id);
+          await page.locator('#btn-pick-' + id).tap(); // ADR-0364: бюст сітки обирає, бюст картки відкриває профіль
           await expect(face, what).toHaveAttribute('aria-haspopup', 'dialog');
           const before = await rows.nth(i).innerText();
           await face.tap();
@@ -848,7 +849,7 @@ for (const [name, sheets] of [
       const role = page.locator('#role-dialog');
       for (let i = 0; i < 6 && (await role.isVisible()); i++) await role.locator('.role-pick').first().tap();
       await openRoster(page);
-      await page.locator('#roster .s-face').first().tap();
+      await page.locator('#roster .s-face').filter({ visible: true }).tap();
       await expectFallback('#profile-dialog', 'профіль');
       await page.locator('#btn-profile-close').tap();
       await page.locator('#btn-hire').tap();

@@ -44,7 +44,7 @@ export { fighterReady, nearestReady } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
 import { radarRange } from '../core/research';
 import { allowancePct, ngTier } from '../core/campaign';
-import type { Vec2 } from '../core/combat';
+import type { Unit, Vec2 } from '../core/combat';
 // П11.6 (ADR-0058): екіпірування в картці солдата ростеру — броня/оптика
 // (постійні), гель/граната (витратні); дії — лише на геосцені.
 import {
@@ -66,6 +66,7 @@ import {
 } from '../core/workshop';
 import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
+import type { EquipStep } from '../core/equip-plan';
 import { gunModuleEffect, itemEffect } from './effects';
 import { fighterBaseHp, moduleIconHtml, pilotHtml, pilotRankText, skillEffectText, skillIconHtml, skillText } from './pilot';
 import { createIcon } from './icons';
@@ -88,10 +89,10 @@ import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { attr } from './item-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
 import { guardDoubleTap } from './double-tap';
-import { GEAR_ALL_ID, gearButtonHtml, gearStripHtml, rosterPlan, shareOf, tapGear } from './equip-hints';
+import { GEAR_ALL_ID, gearButtonHtml, gearStripHtml, gearStripText, rosterPlan, shareOf, tapGear } from './equip-hints';
 import { rankOf } from '../core/career';
 import { callsignText, clockText, itemText, rankText, soldierNameText } from './core-names';
-import { careerPathHtml, chevronHtml, faceButtonHtml, roleLabel } from './roles';
+import { ROLE_INFO, careerPathHtml, chevronHtml, faceButtonHtml, roleLabel, whoText } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
@@ -922,6 +923,41 @@ export function createPanels(deps: PanelsDeps): Panels {
     return n;
   };
   let rosterKey: string | null = null;
+  // ADR-0364 п. 8: чия картка під сіткою. Вибір — для цієї партії й цього бійця; інакше — перший боєготовий, якому
+  // «Спорядити» має що видати, далі перший у ростері. Вибраний входом лишається й після видачі: картка не стрибає
+  let picked: { party: Party; id: string } | null = null;
+  function pickedId(party: Party, plan: readonly EquipStep[]): string {
+    const { soldiers } = party.roster;
+    const kept = picked?.party === party ? soldiers.find((s) => s.id === picked?.id) : undefined;
+    const s = kept ?? readySoldiers(party.roster).find((x) => shareOf(plan, x.id).length > 0) ?? soldiers[0];
+    picked = { party, id: s.id };
+    return s.id;
+  }
+
+  // ADR-0364 п. 8: бюст сітки — кнопка вибору; усе, що на ньому намальовано, читачеві екрана каже підпис кнопки
+  function pickTileHtml(party: Party, s: Unit, on: boolean, busy: boolean, plan: readonly EquipStep[]): string {
+    const career = careerOf(party.roster, s.id);
+    const role = career?.role ?? null;
+    const heal = hospitalTicks(party.roster, s.id);
+    const label = [
+      whoText(s.name, career),
+      role !== null ? ROLE_INFO[role].name : career ? roleLabel(career) : '',
+      `HP ${s.hp}/${s.maxHp}`,
+      heal === undefined ? '' : t('roster.hospital', { ticks: ticksText(heal) }),
+      gearStripText(party, s.id, plan),
+    ].filter((x) => x !== '');
+    return (
+      `<button type="button" id="btn-pick-${s.id}" class="r-pick${heal === undefined ? '' : ' hurt'}" aria-pressed="${on}" ` +
+      `aria-label="${attr(label.join(' · '))}"${busy ? ' disabled' : ''}>` +
+      portraitHtml(s.id, ROSTER_AVATAR, 'rp' + s.id + '-') +
+      `<span class="r-hp"><i style="width:${Math.round((100 * s.hp) / s.maxHp)}%;background:${hpColor(s.hp, s.maxHp)}"></i></span>` +
+      gearStripHtml(party, s.id, plan) +
+      `<span class="r-call">${attr(career ? callsignText(career.callsign) : soldierNameText(s.name))}</span>` +
+      (role === null ? '' : `<span class="r-role">${ROLE_INFO[role].glyph}</span>`) +
+      (heal === undefined ? '' : '<span class="r-heal">⧗</span>') +
+      '</button>'
+    );
+  }
   interface EquipTileView {
     itemId: (typeof EQUIP_ITEMS)[number][0];
     on: boolean;
@@ -958,6 +994,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     const dec = squadDecisionLine(party.campaign);
     const plan = rosterPlan(party);
     const gear = gearButtonHtml(party, GEAR_ALL_ID, plan, busy); // ADR-0362: «Спорядити» всіх боєготових
+    const shown = pickedId(party, plan);
+    const grid = soldiers.map((s) => pickTileHtml(party, s, s.id === shown, busy, plan)).join('');
     const rows = soldiers.map((s) => {
       const heal = hospitalTicks(party.roster, s.id);
       // п21.4 (ADR-0178): клас рядка з бюстом — відступ під бюст 40 px без `:has()` (аудит PR #541)
@@ -1044,6 +1082,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       headText,
       dec,
       gear,
+      grid,
       rows.map((r) => [objId(r.s), r.className, r.html, r.tiles]),
     ]);
     if (key === rosterKey && box.firstChild !== null) return;
@@ -1068,14 +1107,29 @@ export function createPanels(deps: PanelsDeps): Panels {
       line.title = dec.title;
       box.appendChild(line);
     }
+    // ADR-0364 п. 6–7: сітка бюстів і картка обраного; рядки решти лишаються в DOM, сховані
+    const picks = document.createElement('div');
+    picks.id = 'roster-grid';
+    picks.innerHTML = grid;
+    box.appendChild(picks);
+    const card = document.createElement('div');
+    card.id = 'roster-card';
+    box.appendChild(card);
     for (const { s, className, html, tiles } of rows) {
+      el('btn-pick-' + s.id).onclick = () => {
+        picked = { party, id: s.id };
+        renderRoster();
+        el('btn-pick-' + s.id).focus({ preventScroll: true });
+      };
       const row = document.createElement('div');
       row.className = className;
+      row.hidden = s.id !== shown;
       row.innerHTML = html;
       row.querySelector<HTMLButtonElement>('.s-face')!.onclick = () => deps.openProfile(s.id, 'btn-profile-' + s.id);
-      box.appendChild(row);
+      card.appendChild(row);
       const eqRow = document.createElement('div');
       eqRow.className = 'meta eq-row';
+      eqRow.hidden = row.hidden;
       eqRow.style.marginBottom = '4px';
       for (const tile of tiles) {
         const b = document.createElement('button');
@@ -1097,7 +1151,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         };
         eqRow.appendChild(b);
       }
-      box.appendChild(eqRow);
+      card.appendChild(eqRow);
     }
   }
 

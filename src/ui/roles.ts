@@ -99,10 +99,13 @@ export function chevronHtml(rank: number): string {
   return '<span class="chev" role="img" aria-label="' + rankText(rank) + '" title="' + rankText(rank) + '">' + bars + '</span>';
 }
 
+// Ім'я й позивний одним рядком — підпис бюстів для читача екрана
+export const whoText = (name: string, career: SoldierCareer | undefined): string =>
+  soldierNameText(name) + (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '');
+
 // ADR-0358 п. 11: бюст бійця (ростер, вікно спорядження) — кнопка його профілю
 export function faceButtonHtml(id: string, cls: string, name: string, career: SoldierCareer | undefined, face: string): string {
-  const who = soldierNameText(name) + (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '');
-  return `<button type="button" class="${cls}" id="${id}" aria-label="${attr(who)}" aria-haspopup="dialog">${face}</button>`;
+  return `<button type="button" class="${cls}" id="${id}" aria-label="${attr(whoText(name, career))}" aria-haspopup="dialog">${face}</button>`;
 }
 
 // Рядок досвіду в ростері: «досвід 6 · до «Ветеран» 3»; найвище звання — без «до …».

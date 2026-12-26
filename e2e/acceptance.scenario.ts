@@ -606,7 +606,13 @@ test('сценарій приймання ADR-0030: партія → місія 
     // бюст ліворуч від трьох рядків (рядок без смуги шляху п22.3 не вищий за 102 px, як на main 9c5fa10), кільце шолома видно довкола
     const pts = page.locator('#roster .soldier > .s-face > .pt');
     await expect(pts).toHaveCount(FIGHTER_COLORS.length);
-    const look = await pts.first().evaluate(async (pt) => {
+    // ADR-0364 п. 6: шолом кольору бійця й бюст — і в сітці, видимі в кожного
+    const picks = page.locator('#roster-grid .r-pick > .pt').filter({ visible: true });
+    await expect(picks).toHaveCount(FIGHTER_COLORS.length);
+    expect(await picks.locator('svg.avatar').evaluateAll((a) => a.map((s) => s.getAttribute('data-color')))).toEqual([...FIGHTER_COLORS]);
+    const card = pts.filter({ visible: true });
+    await expect(card, 'картка — одного обраного').toHaveCount(1);
+    const look = await card.evaluate(async (pt) => {
       const i = pt.querySelector('i')!;
       const url = /url\("?([^")]+)"?\)/.exec(getComputedStyle(i).backgroundImage)![1]!;
       const img = new Image();
@@ -2284,6 +2290,7 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   await page.locator('#btn-branch-rescuer').click();
   await expect(dialog).toBeHidden();
   const first = page.locator('#roster .soldier').first();
+  await page.locator('#roster-grid > button').first().click(); // ADR-0364: картка — обраного бійця
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
   // ADR-0358: біографія — у профілі бійця, тапом по портрету
@@ -2301,6 +2308,8 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
     '○ Сержант: Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1',
     '2/5',
   ]);
+  await page.locator('#roster-grid > button').nth(1).click();
+  await expect(page.locator('#roster .soldier').nth(1).locator('.s-path')).toBeVisible();
   await expect(page.locator('#roster .soldier').nth(1).locator('.s-path > div')).toHaveText([
     '✓ Боєць · ✚ медик',
     '● Сержант · Рятівник',

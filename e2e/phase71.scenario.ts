@@ -343,15 +343,32 @@ async function checkRoster(page: Page, win: Win, label: string): Promise<void> {
   expect(n, `${label}: оперативники в ростері`).toBeGreaterThan(1);
   const ids = await rows.locator('.s-face').evaluateAll((b) => b.map((x) => x.id));
   expect(ids.length, `${label}: портрет кожного — кнопка профілю`).toBe(n);
+  const profile = page.locator('#profile-dialog');
+  // ADR-0364 EARS 2, 3, 17: бюст сітки кожного обирає бійця — видно лише його картку, профіль не відкривається
+  await expect(page.locator('#roster-grid > button')).toHaveCount(n);
+  for (const id of ids) {
+    const pick = page.locator('#' + id.replace('btn-profile-', 'btn-pick-'));
+    const side = await pick.boundingBox();
+    expect(Math.min(side!.width, side!.height), `${label}: бюст сітки — ціль 44 px`).toBeGreaterThanOrEqual(44);
+    await tap('#' + id.replace('btn-profile-', 'btn-pick-'));
+    await expect(pick, `${label}: обрано`).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#roster-grid > [aria-pressed="true"]')).toHaveCount(1);
+    await expect(profile, `${label}: вибір профілю не відкриває`).toBeHidden();
+    const shown = await rows
+      .locator('.s-face')
+      .filter({ visible: true })
+      .evaluateAll((b) => b.map((x) => x.id));
+    expect(shown, `${label}: видно картку саме обраного`).toEqual([id]);
+    const box = await page.locator('#' + id).boundingBox();
+    expect(Math.min(box!.width, box!.height), `${label}: портрет — ціль 44 px`).toBeGreaterThanOrEqual(44);
+  }
+  await tap('#' + ids[0]!.replace('btn-profile-', 'btn-pick-'));
   const face = page.locator('#' + ids[0]!);
-  const box = await face.boundingBox();
-  expect(Math.min(box!.width, box!.height), `${label}: портрет — ціль 44 px`).toBeGreaterThanOrEqual(44);
   await expect(face).toHaveAttribute('aria-haspopup', 'dialog');
   const who = (await face.getAttribute('aria-label'))!;
   const before = await rows.nth(0).innerText();
-  // ADR-0358 EARS 1, 3: тап по бюсту — вікно профілю з біографією, рядок ростера не міняється
+  // ADR-0358 EARS 1, 3: тап по бюсту картки — вікно профілю з біографією, рядок ростера не міняється
   await tap('#' + ids[0]!);
-  const profile = page.locator('#profile-dialog');
   await expect(page.locator('#profile-title'), `${label}: профіль саме цього бійця`).toHaveText(who);
   const bio = (await profile.locator('.pf-bio').innerText()).trim();
   expect(bio, `${label}: біографія не порожня`).not.toBe('');

@@ -898,7 +898,10 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     expect(svgs.map((s) => s.getAttribute('data-color'))).toEqual(f.party.roster.soldiers.map((s) => fighterLook(s.id).color));
     const clips = [...document.querySelectorAll('#roster clipPath')].map((c) => c.id);
     expect(new Set(clips).size).toBe(clips.length);
-    expect(svgs[0]!.querySelector('g')!.getAttribute('clip-path')).toBe('url(#' + clips[0] + ')');
+    // ADR-0364: у сітці — ті самі шоломи з іншими id; кожен шолом — зі своїм кліпом
+    const helmets = [...document.querySelectorAll('#roster svg.avatar')];
+    expect(helmets).toHaveLength(2 * svgs.length);
+    expect(helmets.map((s) => s.querySelector('g')!.getAttribute('clip-path'))).toEqual(clips.map((id) => 'url(#' + id + ')'));
   });
 
   it('п21.4 (ADR-0178): у кожному рядку — мальований бюст поверх шолома, клітинка атласа — за id', () => {
@@ -1101,6 +1104,104 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     (document.getElementById('btn-equip-' + s.id + '-medkit') as HTMLButtonElement).click(); // «зняти» ще раз
     expect(f.deps.journal).toHaveBeenCalledWith(expect.stringContaining('Предмета немає'), 'lose', 'base');
     expect(f.party.workshop.store['medkit']).toBe(0); // помилка ядра — склад не змінився
+  });
+});
+
+// ADR-0364 (п. 6–8; EARS 2, 3, 17): сітка бюстів і картка одного обраного
+describe('renderRoster: сітка бюстів і картка обраного', () => {
+  const pick = (id: string): HTMLButtonElement => document.getElementById('btn-pick-' + id) as HTMLButtonElement;
+  const pressed = (): string[] => [...document.querySelectorAll('#roster-grid > [aria-pressed="true"]')].map((b) => b.id);
+  // видимі рядки й плитки: рівно одного бійця
+  const shown = (): string[] =>
+    [...document.querySelectorAll<HTMLElement>('#roster-card > *')].filter((e) => !e.hidden).map((e) => e.querySelector('button')!.id);
+  const cardOf = (id: string): string[] => ['btn-profile-' + id, 'btn-equip-' + id + '-armor'];
+  const ids = (p: Party): string[] => p.roster.soldiers.map((s) => s.id);
+
+  it('бюст на кожного в порядку ростера; тап обирає — картка, позначка, фокус; профіль не відкривається', () => {
+    const f = makeFixture();
+    f.panels.renderRoster();
+    const all = ids(f.party);
+    expect([...document.querySelectorAll('#roster-grid > button')].map((b) => b.id)).toEqual(all.map((id) => 'btn-pick-' + id));
+    expect([pressed(), shown()]).toEqual([['btn-pick-' + all[0]], cardOf(all[0]!)]); // видавати нічого — перший у списку
+    for (const id of all) {
+      pick(id).click();
+      expect([pressed(), shown()]).toEqual([['btn-pick-' + id], cardOf(id)]);
+      expect(document.activeElement).toBe(pick(id));
+    }
+    expect(f.deps.openProfile).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('#roster .soldier')).toHaveLength(all.length); // рядки решти — в DOM, сховані
+  });
+
+  it('на вході — перший боєготовий, якому «Спорядити» має що видати; вибір тримається після видачі й оновлень', () => {
+    const f = makeFixture();
+    const [a, b, c] = ids(f.party);
+    f.party.roster.hospital[a!] = 50;
+    f.party.workshop.equipped[b!] = { armor: false, optics: false, medkit: true, grenade: false };
+    f.party.workshop.store.medkit = 1; // a — у лікарні, b уже має: видасть c
+    f.panels.renderRoster();
+    expect(pressed()).toEqual(['btn-pick-' + c]);
+    (document.getElementById('btn-equip-' + c + '-medkit') as HTMLButtonElement).click();
+    f.panels.renderRoster(); // складу вже немає — картка не стрибає
+    expect(shown()).toEqual(cardOf(c!));
+    pick(a!).click();
+    f.party.workshop.store.grenade = 1;
+    f.party.roster.soldiers[1]!.hp--;
+    f.panels.renderRoster();
+    expect(shown()).toEqual(cardOf(a!)); // вибір гравця сильніший за правило входу
+  });
+
+  it('обраний вибув, нова партія чи сейв з тими самими id — знову правило входу', () => {
+    const f = makeFixture();
+    const all = ids(f.party);
+    f.panels.renderRoster();
+    pick(all[3]!).click();
+    f.party.roster.soldiers.splice(3, 1);
+    f.panels.renderRoster();
+    expect(pressed()).toEqual(['btn-pick-' + all[0]]);
+    pick(all[2]!).click();
+    const next = createParty(7);
+    next.workshop.store.medkit = 1;
+    next.roster.hospital[all[0]!] = 9;
+    f.deps.getParty = () => next;
+    f.panels.renderRoster();
+    expect(pressed()).toEqual(['btn-pick-' + all[1]]);
+  });
+
+  it('бюст: обличчя, HP, смужка слотів, позивний, роль, лікарня; усе це — і в підписі', () => {
+    const f = makeFixture();
+    const [a, b] = f.party.roster.soldiers;
+    Object.assign(f.party.roster.careers[a!.id]!, { xp: 2, role: 'medic' });
+    f.party.workshop.store.medkit = 1;
+    b!.hp = 1;
+    f.party.roster.hospital[b!.id] = 50;
+    f.panels.renderRoster();
+    const [ta, tb] = [pick(a!.id), pick(b!.id)];
+    const [ca, cb] = [a, b].map((s) => f.party.roster.careers[s!.id]!.callsign);
+    expect(ta.textContent).toBe(ca + '✚');
+    expect(tb.textContent).toBe(cb + '⧗'); // «Рекрут» — без ролі
+    expect([ta, tb].map((t) => t.querySelector<HTMLElement>('.pt')!.dataset.portrait)).toEqual(
+      [a, b].map((s) => portraitKey(portraitCell(s!.id)!))
+    );
+    expect([ta, tb].map((t) => t.querySelector<HTMLElement>('.r-hp > i')!.style.width)).toEqual(['100%', Math.round(100 / b!.maxHp) + '%']);
+    expect([ta, tb].map((t) => t.classList.contains('hurt'))).toEqual([false, true]);
+    const strip = (id: string): string => document.querySelector('.soldier:has(#btn-profile-' + id + ') > .gear-strip')!.outerHTML;
+    for (const s of [a, b]) expect(pick(s!.id).querySelector('.gear-strip')!.outerHTML).toBe(strip(s!.id));
+    expect(ta.getAttribute('aria-label')).toBe(
+      `${a!.name} «${ca}» · Медик · HP ${a!.hp}/${a!.maxHp} · Спорядження: видано 0 з 6, можна видати ще: 1`
+    );
+    expect(tb.getAttribute('aria-label')).toBe(
+      `${b!.name} «${cb}» · HP 1/${b!.maxHp} · лікарня: 50 тіків · Спорядження: видано 0 з 6, можна видати ще: 0`
+    );
+  });
+
+  it('бій і кінець партії — сітка вимкнена, картка обраного лишається', () => {
+    for (const over of [{ inBattle: () => true }, { isGameOver: () => true }, {}]) {
+      const f = makeFixture(over);
+      f.panels.renderRoster();
+      const off = [...document.querySelectorAll<HTMLButtonElement>('#roster-grid > button')].map((b) => b.disabled);
+      expect(new Set(off)).toEqual(new Set([Object.keys(over).length > 0]));
+      expect(shown()).toEqual(cardOf(ids(f.party)[0]!));
+    }
   });
 });
 

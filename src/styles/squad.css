@@ -1629,8 +1629,85 @@ button.gear-btn:disabled {
   margin: 0 0 2px 8px;
   padding: 4px 8px;
 }
-#roster > .soldier {
+/* ADR-0364 п. 6–8: сітка бюстів і картка обраного. Рядки решти бійців — у DOM, сховані: `display: flex` рядка й плиток
+   інакше перебиває атрибут */
+#roster [hidden] {
+  display: none;
+}
+#roster-grid {
   clear: both;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+button.r-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 2px 4px;
+  font-size: 11px;
+  line-height: 1.1;
+}
+.r-pick[aria-pressed='true'] {
+  border-color: rgb(var(--accent));
+  box-shadow:
+    0 0 0 1px rgb(var(--accent)) inset,
+    0 0 10px rgb(var(--accent) / 0.35);
+}
+/* у лікарні — пригашені бюст і позивний; смужки, рамка вибору й позначка лишаються яскравими */
+.r-pick.hurt > .pt,
+.r-pick.hurt > .r-call {
+  opacity: 0.5;
+}
+.r-pick > .gear-strip,
+.r-hp {
+  width: 40px;
+}
+.r-hp {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--lift) / 0.12);
+  overflow: hidden;
+}
+.r-hp > i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+.r-call {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-role,
+.r-heal {
+  position: absolute;
+  top: 2px;
+  font-size: 11px;
+  line-height: 12px;
+}
+.r-role {
+  left: 4px;
+  color: rgb(var(--cy-86));
+}
+.r-heal {
+  right: 3px;
+  color: rgb(var(--am-82));
+}
+/* рамка — в полях панелі: вміст картки такої ж ширини, як рядок без неї, і сім плиток лишаються одним рядом */
+#roster-card {
+  margin-inline: -8px;
+  padding: 6px 7px 2px;
+  border: 1px solid rgb(var(--accent));
+  border-radius: 10px;
+  background: rgb(var(--lift) / 0.04);
 }
 /* шапка картки: ціль 44 × 44 поза сіткою, і ім'я в два рядки вміщується — шапка тієї самої висоти; місце — без transform:
    його має натиснута кнопка */

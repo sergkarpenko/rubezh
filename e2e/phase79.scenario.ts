@@ -270,6 +270,7 @@ async function expectStrips(
 }
 
 const rosterStrip = (id: string): string => `#roster .soldier:has(#btn-profile-${id}) .gear-strip`;
+const gridStrip = (id: string): string => `#btn-pick-${id} .gear-strip`; // ADR-0364 п. 8: та сама смужка — під бюстом сітки
 
 // Бурштинові плитки ростера бійця: id плитки без префікса
 const rosterAmber = (page: Page, id: string): Promise<string[]> =>
@@ -312,6 +313,7 @@ for (const win of [
         const t = TEXT[lang];
         await openGame(page, save, lang);
         await squadTab(page);
+        await expectStrips(page, lang, ROSTER_STRIPS, ISSUED, gridStrip);
         await expectStrips(page, lang, ROSTER_STRIPS, ISSUED, rosterStrip);
         for (const id of SIX) expect(await rosterAmber(page, id), `${lang} ${id}: плитки ростера`).toEqual(ROSTER_AMBER[id]);
         await expectButton(page, '#btn-gear-all', t.all(ROSTER_GEAR), '', String(ROSTER_GEAR));
@@ -319,6 +321,7 @@ for (const win of [
 
         // профіль — бурштин за планом кнопки «Загону»
         for (const id of ['s2', 's4'] as const) {
+          await page.locator(`#btn-pick-${id}`).click();
           await page.locator(`#btn-profile-${id}`).click();
           await expectStrips(page, lang, { [id]: ROSTER_STRIPS[id] }, ISSUED, () => '.pf-info > .gear-strip');
           await page.locator('#btn-profile-close').click();
@@ -349,9 +352,9 @@ test('п79.5: три стани риски й бурштинова плитка 
         const s = getComputedStyle(e);
         return { bg: s.backgroundColor, border: s.borderTopStyle + ' ' + s.borderTopWidth, color: s.borderTopColor };
       });
-  const on = await look('#roster .gear-strip > .on');
-  const up = await look('#roster .gear-strip > .up');
-  const dark = await look('#roster .gear-strip > i:not([class])');
+  const on = await look('#roster-grid .gear-strip > .on');
+  const up = await look('#roster-grid .gear-strip > .up');
+  const dark = await look('#roster-grid .gear-strip > i:not([class])');
   const none = 'rgba(0, 0, 0, 0)';
   expect(on.bg).not.toBe(none);
   expect(dark.bg).not.toBe(none);
@@ -359,7 +362,7 @@ test('п79.5: три стани риски й бурштинова плитка 
   expect(up.bg, '«видасть» — порожня всередині').toBe(none);
   expect(up.border).toBe('solid 1px');
   expect(up.color).not.toBe(on.bg);
-  const tile = await look('#roster .eq-row button.gear-avail');
+  const tile = await look('#roster .eq-row:not([hidden]) button.gear-avail');
   expect(tile.border, 'плитка — пунктир').toBe('dashed 2px');
   expect(tile.color, 'плитка й риска — той самий бурштин').toBe(up.color);
 });
@@ -441,6 +444,8 @@ test('п79.5: «Повернути» зникає після зміни спор
   const all = page.locator('#btn-gear-all');
   await all.click();
   await expectButton(page, '#btn-gear-all', t.undoTitle(ROSTER_GEAR), '', null);
+  await page.locator('#btn-pick-s2').click(); // ADR-0364: плитки — у картці обраного; вибір «Повернути» не чіпає
+  await expectButton(page, '#btn-gear-all', t.undoTitle(ROSTER_GEAR), '', null);
   await page.locator('#btn-equip-s2-medkit').click(); // знято руками — стан розійшовся
   await expect(all).not.toHaveAttribute('aria-label', t.undoTitle(ROSTER_GEAR));
   await page.locator('#btn-equip-s2-medkit').click(); // видане тим самим назад «Повернути» не вертає
@@ -452,7 +457,7 @@ test('п79.5: «Повернути» зникає після зміни спор
   await expectButton(page, '#btn-gear-all', t.undoTitle(ROSTER_GEAR), '', null);
   await click(page, '#btn-hire');
   await click(page, '#btn-recruit');
-  await expect(page.locator('#roster > .soldier')).toHaveCount(7);
+  await expect(page.locator('#roster .soldier')).toHaveCount(7);
   await expect(all).not.toHaveAttribute('aria-label', t.undoTitle(ROSTER_GEAR));
 
   await loadSave(page, save);
@@ -1033,7 +1038,9 @@ const hidden = (page: Page, css: string) =>
       page: document.documentElement.scrollHeight,
       // настільне вікно прокручує не сторінку, а колонку ростера
       column: document.getElementById('status')?.scrollHeight ?? 0,
-      rows: [...document.querySelectorAll('#roster > .soldier')].map((r) => r.getBoundingClientRect().height),
+      rows: [...document.querySelectorAll('#roster .soldier')]
+        .filter((r) => r.checkVisibility())
+        .map((r) => r.getBoundingClientRect().height),
       pick: document.querySelector('.lo-pickrow')?.getBoundingClientRect().height ?? 0,
       head: document.querySelector('.lo-card.on .lo-head')?.getBoundingClientRect().height ?? 0,
     });
@@ -1045,6 +1052,99 @@ const hidden = (page: Page, css: string) =>
     style.remove();
     return { full, without };
   }, css);
+
+// ADR-0364 п. 7, 20: висота рядка бійця разом із плитками на main до сітки, s1–s6 цього сейва — картка обраного не вища
+const ROW_MAIN: Readonly<Record<string, Readonly<Record<Lang, readonly number[]>>>> = {
+  '1366 × 768': {
+    uk: [125, 190.8, 174.6, 125, 125, 145.4],
+    en: [125, 170.5, 154.3, 125, 125, 145.4],
+    de: [125, 207, 174.6, 125, 125, 145.4],
+  },
+  '834 × 1194': {
+    uk: [131, 144.2, 144.2, 131, 131, 131.1],
+    en: [131, 144.2, 144.2, 131, 131, 131.1],
+    de: [131, 144.2, 144.2, 131, 131, 131.1],
+  },
+  '440 × 956': {
+    uk: [131, 160.3, 160.3, 131, 131, 131.1],
+    en: [131, 160.3, 160.3, 131, 131, 131.1],
+    de: [131, 176.5, 160.3, 131, 131, 131.1],
+  },
+  '375 × 667': {
+    uk: [131, 176.5, 180.6, 131, 131, 131.1],
+    en: [131, 176.5, 160.3, 131, 131, 131.1],
+    de: [131, 196.8, 160.3, 131, 131, 151.4],
+  },
+  '320 × 568': { uk: [177, 259, 242.8, 177, 177, 197.4], en: [177, 259, 242.8, 177, 177, 197.4], de: [177, 259, 242.8, 177, 177, 197.4] },
+  '568 × 320': {
+    uk: [131, 160.3, 160.3, 131, 131, 131.1],
+    en: [131, 160.3, 160.3, 131, 131, 131.1],
+    de: [131, 160.3, 160.3, 131, 131, 131.1],
+  },
+  '956 × 440': {
+    uk: [131, 144.2, 144.2, 131, 131, 131.1],
+    en: [131, 144.2, 144.2, 131, 131, 131.1],
+    de: [131, 144.2, 144.2, 131, 131, 131.1],
+  },
+};
+
+// Рядок і плитки обраного, по черзі для кожного бійця
+async function cardHeights(page: Page): Promise<number[]> {
+  const out: number[] = [];
+  for (const id of SIX) {
+    await click(page, '#btn-pick-' + id);
+    out.push(
+      await page.evaluate((id) => {
+        const row = document.getElementById('btn-profile-' + id)!.closest('.soldier')!;
+        return row.getBoundingClientRect().height + row.nextElementSibling!.getBoundingClientRect().height;
+      }, id)
+    );
+  }
+  return out;
+}
+
+// ADR-0364 п. 8, 19: бюсти сітки — цілі 44 px зі смужкою шести рисок 5 px, не вужчою за 40 px; прокрутка «Загону» — не
+// більша за таблицю (рядок із сімома бійцями, тут їх шість). До п80.4 шапка вища за таблицю — її надлишок віднімаємо
+const SQUAD_MAX: Readonly<Record<string, readonly [over: number, header: number]>> = {
+  '1366 × 768': [0, 0],
+  '834 × 1194': [0, 122],
+  '440 × 956': [0, 113],
+  '375 × 667': [110, 113],
+  '320 × 568': [226, 117],
+  '568 × 320': [186, 82],
+  '956 × 440': [66, 82],
+};
+async function expectGrid(page: Page, label: string): Promise<void> {
+  const m = await page.evaluate(() => {
+    const status = document.getElementById('status')!;
+    const column = getComputedStyle(status).overflowY === 'auto' ? status.scrollHeight - status.clientHeight : 0;
+    return {
+      tabbed: document.body.classList.contains('geo-tabbed'),
+      header: document.getElementById('topbar')!.getBoundingClientRect().height,
+      page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      column,
+      tiles: [...document.querySelectorAll('#roster-grid > button')].map((b) => {
+        const r = b.getBoundingClientRect();
+        const strip = b.querySelector('.gear-strip')!;
+        const s = strip.getBoundingClientRect();
+        const inside = [...b.children].every((c) => {
+          const k = c.getBoundingClientRect();
+          return k.left >= r.left - 0.5 && k.right <= r.right + 0.5 && k.top >= r.top - 0.5 && k.bottom <= r.bottom + 0.5;
+        });
+        return { side: Math.min(r.width, r.height), strip: s.width, pip: s.height, pips: strip.children.length, inside };
+      }),
+    };
+  });
+  expect(m.tiles, `${label}: бюст на бійця`).toHaveLength(SIX.length);
+  for (const t of m.tiles) {
+    expect(t.side, `${label}: бюст сітки ≥ 44`).toBeGreaterThanOrEqual(44);
+    expect(t.strip, `${label}: смужка сітки ≥ 40`).toBeGreaterThanOrEqual(40);
+    expect([t.pip, t.pips, t.inside], `${label}: риска 5 px, шість рисок, вміст у межах бюста`).toEqual([5, 6, true]);
+  }
+  const [over, header] = SQUAD_MAX[label.slice(0, label.lastIndexOf(' '))]!;
+  if (m.tabbed) expect(m.page - Math.max(0, m.header - header), `${label}: прокрутка «Загону»`).toBeLessThanOrEqual(over);
+  else expect([m.page, m.column], `${label}: прокрутка сторінки й колонки «Ростер»`).toEqual([0, 0]);
+}
 
 for (const win of [
   { width: 1366, height: 768, touch: false },
@@ -1070,8 +1170,8 @@ for (const win of [
           const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
           const hire = r('#btn-hire');
           const gear = r('#btn-gear-all');
-          const strip = r('#roster .soldier .gear-strip');
-          const bust = r('#roster .soldier .s-face');
+          const strip = r('#roster .soldier:not([hidden]) .gear-strip');
+          const bust = r('#roster .soldier:not([hidden]) .s-face');
           return {
             below: gear.top - hire.bottom,
             right: r('#roster').right - gear.right,
@@ -1088,8 +1188,13 @@ for (const win of [
         expect(roster.strip[1], `${label}: висота риски`).toBe(5);
         expect(roster.strip[2], `${label}: смужка на 3 px під бюстом`).toBeCloseTo(3, 0);
         expect(roster.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
-        const strips = await hidden(page, '.gear-strip');
+        const strips = await hidden(page, '.soldier > .gear-strip');
+        expect(strips.full.rows, `${label}: видно картку одного обраного`).toHaveLength(1);
         expect(strips.full.rows, `${label}: смужка висоти рядка не додає`).toEqual(strips.without.rows);
+        await expectGrid(page, label);
+        const cards = await cardHeights(page);
+        for (const [i, h] of cards.entries())
+          expect(h, `${label}: картка s${i + 1} не вища за рядок на main`).toBeLessThanOrEqual(ROW_MAIN[key]![lang][i]! + 1);
         const button = await hidden(page, '#btn-gear-all');
         expect(button.full.page - button.without.page, `${label}: сторінка від кнопки`).toBeLessThanOrEqual(25);
         expect(button.full.column - button.without.column, `${label}: колонка від кнопки`).toBeLessThanOrEqual(25);

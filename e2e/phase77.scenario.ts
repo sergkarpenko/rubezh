@@ -231,7 +231,12 @@ for (const win of [
       await openGame(page, save);
 
       if (await page.locator('#geo-tab-squad').isVisible()) await press('#geo-tab-squad');
-      await expectPlace(page.locator('#roster .soldier > .s-face > .pt'), 'ростер', 40, 36, ALL);
+      await expectPlace(page.locator('#roster-grid .r-pick > .pt'), 'ростер: сітка', 40, 36, ALL);
+      const card = page.locator('#roster .soldier > .s-face > .pt').filter({ visible: true });
+      for (const [i, key] of ALL.entries()) {
+        await press('#btn-pick-s' + (9 + i));
+        await expectPlace(card, 'ростер: картка обраного', 40, 36, [key]);
+      }
       await page.evaluate((id) => (document.querySelector(`#op-probe-${id} button.mission`) as HTMLButtonElement).click(), probe);
       await expectPlace(page.locator('#loadout-dialog .lo-card.on .lo-face > .pt'), 'спорядження: картка', 36, 32, [SQUAD[0]!]);
       // сховані картки (видно одну) — теж зі своїм обличчям
@@ -313,7 +318,9 @@ function rosterOf(text: string, n: number): string {
   return serializeParty(p, '');
 }
 
-const rosterFaces = (page: Page): Promise<Bust[]> => measure(page.locator('#roster .soldier > .s-face > .pt'));
+// Бюсти сітки «Загону» (ADR-0364): кожного бійця видно, картка — лише обраного
+const GRID = '#roster-grid .r-pick > .pt';
+const rosterFaces = (page: Page): Promise<Bust[]> => measure(page.locator(GRID));
 
 // Сейв, записаний грою v1.12.0, і те, що гра запише з нього тепер
 const SAVE_V1_12 = readFileSync(new URL('./save-v1.12.0.json', import.meta.url), 'utf8');
@@ -331,7 +338,7 @@ async function resave(page: Page): Promise<{ version: number; state: { roster: u
 test('п77.4: сейв v1.12.0 — без нової міграції, обличчя за правилом, чинний аркуш не змінено', async ({ page }) => {
   const errors = watchErrors(page);
   await openGame(page, SAVE_V1_12);
-  await expect(page.locator('#roster .soldier > .s-face > .pt')).toHaveCount(6);
+  await expect(page.locator(GRID)).toHaveCount(6);
   expect((await rosterFaces(page)).map((b) => b.cell)).toEqual(BASE.slice(0, 6));
   const saved = await resave(page);
   expect(saved.version, 'ADR-0357: SAVE_VERSION — 9').toBe(9);
@@ -339,7 +346,7 @@ test('п77.4: сейв v1.12.0 — без нової міграції, обли�
 
   // той самий старий сейв з 40 найнятими: друге коло — з s33
   await openGame(page, rosterOf(SAVE_V1_12, 40));
-  await expect(page.locator('#roster .soldier > .s-face > .pt')).toHaveCount(40);
+  await expect(page.locator(GRID)).toHaveCount(40);
   const busts = await rosterFaces(page);
   expect(
     busts.map((b) => b.cell),
@@ -394,7 +401,7 @@ test('п77.4: аркуш нових облич не завантажився —
 
   // ростер: s1–s8 — з чинного аркуша, s9–s16 — шолом
   await openGame(page, rosterOf(SAVE_V1_12, 16));
-  const pts = page.locator('#roster .soldier > .s-face > .pt');
+  const pts = page.locator(GRID);
   await expect(pts).toHaveCount(16);
   for (const n of [1, 2, 7, 8, 9, 10, 15, 16]) {
     const l = await layers(pts.nth(n - 1));

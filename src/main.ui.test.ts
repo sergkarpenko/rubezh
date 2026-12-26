@@ -600,7 +600,7 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
       (document.activeElement ?? document).dispatchEvent(ev);
       return ev;
     };
-    const face = document.querySelector<HTMLButtonElement>('#roster .s-face')!;
+    const face = document.querySelector<HTMLButtonElement>('#roster .soldier:not([hidden]) .s-face')!; // ADR-0364: картка обраного
     face.click();
     expect(shown('profile-dialog')).toBe(true);
     expect($('profile-title').textContent).toBe(face.getAttribute('aria-label'));
