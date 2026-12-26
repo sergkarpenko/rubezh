@@ -35,6 +35,7 @@ import {
   RING_RX,
   animsFromEvents,
   fighterLook,
+  makeAppearAnim,
   makeDeathAnim,
   makeJetAnim,
   makeMoveAnim,
@@ -45,7 +46,10 @@ import {
   type Anim,
   THROW_MS,
   makeTracerAnim,
+  makeVoiceAnim,
+  makeWardAnim,
   makeWebAnim,
+  type TracerAnim,
   shakeCoverScale,
   shakeOffset,
 } from '../core/render-core';
@@ -1175,7 +1179,10 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       const minute = (hour: number): void => void Object.assign(m.briefing, { minute: hour * 60, region: 'north' });
       const at = (id: string, x: number, side: 'player' | 'alien', hp = 10): Unit =>
         makeUnit({ id, side, pos: { x, y: 2 }, hp, maxHp: 10 });
-      m.state = createGame({ map: { width: 20, height: 20, blocked: new Set<string>(), barrels: new Set(['2,4']) }, units: [at('s1', 2, 'player'), at('s2', 1, 'player', 4), at('a1', 5, 'alien')] }); // prettier-ignore
+      m.state = createGame({
+        map: { width: 20, height: 20, blocked: new Set<string>(), barrels: new Set(['2,4']) },
+        units: [at('s1', 2, 'player'), at('s2', 1, 'player', 4), at('a1', 5, 'alien')],
+      });
       f.ui.selectedId = 's1';
       const shown = (over: Partial<BattleUIState>): string[] => {
         Object.assign(f.ui, { hoverPath: null, fireMode: null, itemMode: null, tapCell: null }, over);
@@ -1262,6 +1269,20 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     f.deps.anim.active = () => death;
     f.deps.anim.queued = () => [death];
     expect(labels()).toEqual([]);
+    // #1196: ворог — так само: у русі й до кадру смертельного влучання
+    const foe = g.units[4]!;
+    foe.ward = 4;
+    const step = makeMoveAnim(foe, [{ x: 6, y: 2 }, foe.pos], false);
+    f.deps.anim.active = () => step;
+    f.deps.anim.queued = () => [step];
+    expect(labels()[0]).toMatch(/^fillText\(◈4,/);
+    delete foe.ward;
+    foe.alive = false;
+    const kill = makeTracerAnim('player', { x: 2, y: 2 }, foe.pos, true, 's1');
+    kill.wardFx = [{ unitId: 'a1', before: 2, after: 0 }];
+    f.deps.anim.active = () => kill;
+    f.deps.anim.queued = () => [kill, makeDeathAnim(foe)];
+    expect(labels()[0]).toMatch(/^fillText\(◈2,/);
   });
 
   it('#638: боєць, що загинув від реакційного вогню посеред ходу, у кадрі руху — один силует (анімаційний шар)', () => {
@@ -2388,6 +2409,146 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(asked).not.toContainEqual({ x: 5, y: 5 });
   });
 
+  // #1226: стан — уже після всієї пачки, де стрілець потім загинув; до свого кадру смерті він стріляє, як живий
+  describe('#1226: стріляв і загинув у тій самій пачці', () => {
+    const atlas = { width: 480, height: 480, toString: () => 'ATLAS' } as unknown as CanvasImageSource;
+    beforeEach(() => initUnitAtlas((_u, onLoad) => onLoad(atlas)));
+    afterEach(() => initUnitAtlas(() => undefined));
+    // [колонка кадру, x, y] намальованих фігур ряду row
+    const drawn = (ops: string[], row: number): number[][] =>
+      ops
+        .filter((o) => o.startsWith('drawImage(ATLAS,'))
+        .map((o) =>
+          o
+            .slice(o.indexOf(',') + 1)
+            .split(',')
+            .map(Number)
+        ) // prettier-ignore
+        .filter((n) => n[1] === row * 96)
+        .map((n) => [n[0]! / 96, n[4]!, n[5]!]);
+    const field = (
+      units: Unit[],
+      events: GameEvent[],
+      skip?: Anim['kind']
+    ): { f: Fixture; queue: Anim[]; at: (i: number, t?: number, start?: number) => string[] } => {
+      const f = makeFixture();
+      f.battle.launch(firstTarget(f));
+      const g = createGame({ map: { width: 20, height: 20, blocked: new Set<string>() }, units });
+      f.ui.mission!.state = g;
+      f.ui.selectedId = null;
+      const queue = animsFromEvents(events, g.units).filter((a) => a.kind !== skip);
+      const at = (i: number, t = 0, start = 0): string[] => {
+        const a = queue[i]!;
+        a.start = start;
+        (f.deps.anim as { now: number }).now = start + t;
+        f.deps.anim.active = () => a;
+        f.deps.anim.queued = () => queue.slice(i);
+        return withRecCtx(() => f.battle.renderBattle());
+      };
+      return { f, queue, at };
+    };
+    const hero = (over: Partial<Unit> = {}): Unit =>
+      makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 3, y: 5 }, hp: 10, maxHp: 10, ...over });
+
+    it('демон вистрілив, пішов і загинув від дозору: у кадрі пострілу — поза «вогонь» і дуло в клітинці пострілу, у ході — ні', () => {
+      const golem = makeEnemy('golem', 'a1', 0, { x: 6, y: 4 });
+      Object.assign(golem, { alive: false, hp: 0 });
+      const { queue, at } = field(
+        [hero(), golem],
+        [
+          { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: false, damage: 0 },
+          { type: 'move', unitId: 'a1', from: { x: 5, y: 5 }, to: { x: 6, y: 4 } },
+          { type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 9 },
+          { type: 'death', unitId: 'a1', killerId: 's1' },
+        ]
+      );
+      expect(queue.map((a) => a.kind)).toEqual(['tracer', 'dnum', 'move', 'tracer', 'dnum', 'death']);
+      const ops = at(0);
+      expect(drawn(ops, 3), 'одна фігура, кадр «вогонь» (стовпець 3), у (5,5)').toEqual([[3, 5 * 48 + 24 - 34, expect.any(Number)]]);
+      expect(ops, 'промінь — від дула голема').toContain('moveTo(237,254)');
+      expect(ops, 'не з центру клітинки').not.toContain('moveTo(264,264)');
+      expect(drawn(at(1), 3)[0]![0], '«промах» над ціллю — стрілець ще тримає постріл').toBe(3);
+      at(2);
+      expect(drawn(at(3), 3)[0]![0], 'після ходу постріл уже не тримає').not.toBe(3);
+    });
+
+    it('боєць відстрілявся й загинув від пострілу у відповідь — теж «вогонь», з віддачею', () => {
+      const s1 = hero({ alive: false, hp: 0 });
+      const { at } = field(
+        [s1, makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 6, y: 5 }, hp: 10, maxHp: 10 })],
+        [
+          { type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: false, damage: 0 },
+          { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 10 },
+          { type: 'death', unitId: 's1', killerId: 'a1' },
+        ]
+      );
+      const still = drawn(at(0), 0)[0]!;
+      expect(still[0]).toBe(3);
+      expect(drawn(at(0, 30), 0)[0]![1], 'віддача зсуває фігуру назад').toBeLessThan(still[1]!);
+      expect(drawn(at(2), 0)[0]![0], 'у нього влучають — свій постріл більше не тримає').not.toBe(3);
+    });
+
+    // #1227 (вибір власника 26.12.2026): ціль стрільця бачила, та після всього ходу його клітинка — у тумані
+    describe('#1227: клітинка стрільця після ходу — в тумані', () => {
+      const far = (): Unit => hero({ id: 's2', pos: { x: 19, y: 19 } });
+      const golem = (over: Partial<Unit> = {}): Unit => Object.assign(makeEnemy('golem', 'a1', 0, { x: 5, y: 5 }), over);
+      const inShot = [[3, 5 * 48 + 24 - 34, expect.any(Number)]];
+      const shot: GameEvent = { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 10 };
+      const death: GameEvent = { type: 'death', unitId: 's1', killerId: 'a1' };
+
+      it('видно на час пострілу й тримання (0,4 с), далі — ні; трасер з туману (`fog`) фігури не дає', () => {
+        const { f, queue, at } = field([hero({ alive: false, hp: 0 }), far(), golem()], [shot, death]);
+        const ops = at(0);
+        expect(f.battle.visibleCells().has('5,5')).toBe(false);
+        expect(drawn(ops, 3), 'фігура в клітинці пострілу').toEqual(inShot);
+        const { dur } = queue[0]!;
+        expect(drawn(at(1, 0, dur + FIRE_HOLD_MS - 1), 3), 'трасер відіграв — ще тримається').toEqual(inShot);
+        expect(drawn(at(1, 0, dur + FIRE_HOLD_MS), 3), 'постріл відіграв — знову туман').toEqual([]);
+        (queue[0] as TracerAnim).fog = true;
+        expect(drawn(at(0, 0, 90_000), 3), 'трасер з туману стрільця не видає (ADR-0006)').toEqual([]);
+      });
+
+      it('пішов у туман — тримання скінчилось: на місці пострілу фігура не лишається й не вертається', () => {
+        const { queue, at } = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ pos: { x: 4, y: 4 } })],
+          [shot, { type: 'move', unitId: 'a1', from: { x: 5, y: 5 }, to: { x: 4, y: 4 } }, death]
+        );
+        const move = queue.findIndex((a) => a.kind === 'move');
+        expect(drawn(at(0), 3)).toEqual(inShot);
+        expect(drawn(at(move, 0, 200), 3), 'хід у тумані').toEqual([]);
+        expect(drawn(at(move + 1, 0, 260), 3), 'після ходу, 0,4 с ще не минуло').toEqual([]);
+      });
+
+      it('стрілець загинув у тумані: видно в кадрі свого пострілу, далі до смерті — ні', () => {
+        const { queue, at } = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ alive: false, hp: 0 })],
+          [shot, death, { type: 'death', unitId: 'a1', killerId: 's2' }]
+        );
+        expect(drawn(at(0), 3)).toEqual(inShot);
+        expect(queue.at(-1)!.kind).toBe('death');
+        expect(drawn(at(queue.length - 2, 0, 60_000), 3), 'силует до кадру смерті тумана не розкриває').toEqual([]);
+      });
+
+      it('постріл по генератору, який нічого не бачить, стрільця з туману не показує', () => {
+        const gen = hero({ id: 's1', objective: true });
+        const { at } = field([gen, far(), golem()], [{ ...shot, damage: 1 } as GameEvent]);
+        expect(drawn(at(0), 3)).toEqual([]);
+      });
+
+      it('стрибнув після пострілу: у кадрі пострілу дивиться на ціль; знаків наміру в тумані немає', () => {
+        const run = (over: Partial<Unit> = {}, after: GameEvent[] = []): string[] =>
+          field([hero({ alive: false, hp: 0 }), far(), golem(over)], [shot, ...after, death], 'appear').at(0); // стрибок у туман у грі кадру не має
+        const stay = run();
+        const to = { x: 1, y: 5 };
+        const jumped = run({ pos: to }, [{ type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to }]);
+        const lines = (ops: string[]): string[] => ops.filter((o) => o.startsWith('moveTo'));
+        expect(lines(jumped), 'промінь — від того самого дула').toEqual(lines(stay));
+        expect(drawn(jumped, 3)).toEqual(inShot);
+        expect(run({ overwatch: true }), 'дозор стрільця в тумані — не знак над ним').toEqual(stay);
+      });
+    });
+  });
+
   it('трасер з туману: юніт у клітинці from — не стрілець, старт від центру', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));
@@ -3201,6 +3362,27 @@ describe('Т.703: бій на весь екран', () => {
     f.deps.anim.active = () => makeThrowAnim('s1', { x: 2, y: 17 }, { x: 2, y: 2 });
     f.battle.renderBattle();
     expect(f.ui.view.oy).toBeGreaterThan(at.oy);
+  });
+
+  it('#1209: снаряд, струмінь, хвиля боса й поява демона теж ведуть вид; хвиля боса з туману — лише до вражених', () => {
+    const moved = (a: Anim): number => {
+      const { f } = full({ autoBusy: () => true });
+      const from = f.ui.view.oy;
+      f.deps.anim.active = () => a;
+      f.battle.renderBattle();
+      return f.ui.view.oy - from;
+    };
+    const [near, deep] = [
+      { x: 2, y: 2 },
+      { x: 2, y: 17 },
+    ];
+    const demon = makeUnit({ id: 'a9', side: 'alien', name: 'Тлін', pos: deep, hp: 10, maxHp: 10 });
+    expect(moved(makeShellAnim(near, deep))).toBeGreaterThan(0);
+    expect(moved(makeJetAnim(near, [near, deep]))).toBeGreaterThan(0);
+    expect(moved(makeAppearAnim(demon, deep, 10))).toBeGreaterThan(0);
+    expect(moved(makeVoiceAnim(deep, [near]))).toBeGreaterThan(0);
+    expect(moved({ ...makeVoiceAnim(deep, [near]), fog: true }), 'бос у тумані — вид його не видає').toBe(0);
+    expect(moved(makeWardAnim('alien', deep, 'a9', 4)), 'решта кадрів поля не рухає').toBe(0);
   });
 
   it('посунув гравець — до кінця ходу вид стоїть, з наступного — знову їде; «Усе поле» — стоїть', () => {

@@ -14,7 +14,7 @@
 // перехоплення) на них не впливає, поки сценарій цих дій не робить, і
 // сценарієм не звіряється.
 
-import { createGateMission, type CampaignBattleOptions } from '../src/core/assault';
+import { createAssault, createGateMission, type CampaignBattleOptions } from '../src/core/assault';
 import { createFinaleMission } from '../src/core/beyond';
 import { deployDoctrine } from '../src/core/doctrine';
 import { baseTick, healPct, rangeXp, sensorRadar } from '../src/core/base';
@@ -42,7 +42,16 @@ import { completeIncident, rewardTrophyMult } from '../src/core/incidents';
 import { completeMission, createMission, missionOutcome, textSeed, type Mission, type MissionOutcome } from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
 import { createParty, type Party } from '../src/core/save';
-import { applyMissionResult, chooseBranch, chooseRole, deployRoles, hospitalTick, chosenSquad, readySoldiers } from '../src/core/squad';
+import {
+  applyMissionResult,
+  chooseBranch,
+  chooseRole,
+  deployRoles,
+  hospitalTick,
+  chosenSquad,
+  missionSquad,
+  readySoldiers,
+} from '../src/core/squad';
 import { deployConsumables } from '../src/core/workshop';
 import { TURN_PLATE_DONE } from '../src/ui/battle-feedback';
 import { byGender } from '../src/ui/text';
@@ -247,9 +256,10 @@ export class CoreMirror {
   // --- бій: ті самі виклики ядра, що в src/ui/battle.ts та src/ui/input.ts ---
 
   // Загін і його спорядження — як start у src/ui/battle.ts
-  private deploy(): CampaignBattleOptions {
-    const squad = chosenSquad(this.party.roster, squadSize(this.party.research)); // п22.4, п58.2: як start у src/ui/battle.ts
-    if (this.party.roster.pick !== undefined) this.party.roster.pick = squad.map((s) => s.id); // п58.2: як start у battle.ts
+  private deploy(picked = true): CampaignBattleOptions {
+    const size = squadSize(this.party.research);
+    const squad = picked ? chosenSquad(this.party.roster, size) : missionSquad(this.party.roster, size); // п22.4, п58.2: як start у src/ui/battle.ts
+    if (picked && this.party.roster.pick !== undefined) this.party.roster.pick = squad.map((s) => s.id); // п58.2: як start у battle.ts
     const roles = deployRoles(this.party.roster, squad); // п16.4: як launch у src/ui/battle.ts
     const items = deployConsumables(this.party.workshop, squad);
     const doctrine = deployDoctrine(this.party.campaign, squad, roles, items); // п30.3 (ADR-0248): як start у src/ui/battle.ts
@@ -265,6 +275,12 @@ export class CoreMirror {
   // п78.6 (Т.751): Брама — як launchGate у src/ui/battle.ts
   launchGate(): Mission {
     this.mission = createGateMission(this.party, this.deploy());
+    return this.mission;
+  }
+
+  // #1281: штурм бази — як launchAssault у src/ui/battle.ts; «Спорядження» сторінка не питає, загін типовий (missionSquad)
+  launchAssault(): Mission {
+    this.mission = createAssault(this.party, this.deploy(false));
     return this.mission;
   }
 

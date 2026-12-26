@@ -38,7 +38,7 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.throw.far': 'Einschlagpunkt außerhalb der Wurfweite ({n} Felder).',
   'in.throw.line': 'Keine Wurflinie zum Einschlagpunkt (Gelände).',
   'in.gren.confirm':
-    'Explosionsfläche — Einschlagpunkt + Kreuz (nur Panzerung hilft). Tippe dieses Feld noch einmal zum Werfen an ({ap} AP).',
+    'Explosionsfläche — Einschlagpunkt + Kreuz (Panzerung und Deckung helfen nicht). Tippe dieses Feld noch einmal zum Werfen an ({ap} AP).',
   'in.gren.done.m': '{name} hat eine Granate geworfen (−{n} für jeden Getroffenen). AP {ap}/{maxAp}.',
   'in.gren.done.f': '{name} hat eine Granate geworfen (−{n} für jeden Getroffenen). AP {ap}/{maxAp}.',
   'in.shell.far': 'Einschlagpunkt außerhalb der Geschossreichweite ({n} Felder).',

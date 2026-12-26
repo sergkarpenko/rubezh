@@ -126,6 +126,6 @@ echo "[OK] Pre-commit hook завершено успішно!"
 echo ""
 echo "Перед пушем не забудьте:"
 echo "  - Перевірити прев'ю: https://sergkarpenko.github.io/rubezh/"
-echo "  - Додати тег ітерації (iter-X.Y) після валідації людиною"
+echo "  - Тег ітерації руками не додавати: його ставить workflow iter-tag після мержу (ADR-0093)"
 
 exit 0
