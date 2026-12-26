@@ -13,6 +13,7 @@ export interface ItemTile {
   on: boolean; // предмет при бійцеві
   stock: number; // на складі
   px: number; // сторона картинки, CSS px
+  avail?: boolean; // ADR-0362: «Спорядити» цього місця покладе річ сюди — бурштинова рамка
 }
 
 // Підпис для читача екрана: назва, стан і дія — «Граната — при бійцеві, зняти на склад» / «Граната — видати, на складі 2»
@@ -37,7 +38,9 @@ export function itemTileHtml(id: string, tile: ItemTile, title: string): string 
   return (
     '<button type="button" id="' +
     id +
-    '" class="itm-tile" aria-pressed="' +
+    '" class="itm-tile' +
+    (tile.avail === true ? ' gear-avail' : '') +
+    '" aria-pressed="' +
     tile.on +
     '" aria-label="' +
     attr(itemTileLabel(tile)) +

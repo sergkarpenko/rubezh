@@ -55,6 +55,20 @@ describe('profileHtml', () => {
     expect(all('.pf-gear > *').map((e) => e.dataset.weapon ?? e.dataset.item)).toEqual(['rifle']);
   });
 
+  // ADR-0362 (EARS 2–4): смужка — над значками спорядження, за планом кнопки «Загону»
+  it('смужка слотів: видане світиться, доступне зі складу — інакше, поранений — без доступного', () => {
+    const s = party.roster.soldiers[0]!;
+    const strip = (): string[] => all('.gear-strip > i').map((e) => (e.className === '' ? '-' : e.className));
+    party.workshop.equipped[s.id] = { armor: true, grenade: true, optics: false, medkit: false };
+    party.workshop.store.medkit = 1;
+    show(s.id);
+    expect($('.gear-strip').nextElementSibling).toBe($('.pf-gear'));
+    expect(strip()).toEqual(['on', '-', '-', '-', '-', 'up']);
+    party.roster.hospital[s.id] = 50;
+    show(s.id);
+    expect(strip()).toEqual(['on', '-', '-', '-', '-', 'on']);
+  });
+
   it('шлях звань: обране — малюнком і назвою, звання без вибору — порожня клітинка', () => {
     const s = party.roster.soldiers[0]!;
     party.roster.careers[s.id] = { ...newCareer(0), xp: 9, role: 'sniper', branches: { sergeant: 'hunter' } };

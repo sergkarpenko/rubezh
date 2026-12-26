@@ -24,10 +24,13 @@ import {
   equipmentOf,
 } from '../core/workshop';
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
+import type { EquipStep } from '../core/equip-plan';
 import type { Party } from '../core/save';
 import { missionBonus } from '../core/economy';
 import { regionOf, type RegionId } from '../core/regions';
 import { armorEffect, bareMaxAp, itemEffect, lightArmorEffect, weaponEffect, weaponModEffect } from './effects';
+import { guardDoubleTap } from './double-tap';
+import { GEAR_SQUAD_ID, gearButtonHtml, gearFighterId, gearStripHtml, shareOf, slotsToFill, squadPlan, tapGear } from './equip-hints';
 import { EQUIP_ITEMS } from './panels';
 import { incidentTitle } from './incidents-panel';
 import { regionName, ticksText } from './text';
@@ -258,6 +261,7 @@ interface Zone {
   icon: string;
   stock: number;
   open?: boolean; // плитки вибору цієї зони відкрито; в ока їх немає
+  avail: boolean; // ADR-0362: «Спорядити» цього вікна покладе сюди річ
 }
 
 function zoneHtml(z: Zone): string {
@@ -267,6 +271,7 @@ function zoneHtml(z: Zone): string {
     z.title,
     ' class="lo-zone ' +
       z.state +
+      (z.avail ? ' gear-avail' : '') +
       '" data-zone="' +
       z.kind +
       '" aria-label="' +
@@ -287,13 +292,24 @@ const stockSum = (party: Party, ids: readonly (SoldierItemId | WeaponModId | Loo
   ids.reduce((sum, id) => sum + party.workshop.store[id], 0);
 
 // Зони бійця (рішення 2 і 3): бліда картинка порожньої — око, легка броня, «Плащ тіні», приціл
-function zonesOf(party: Party, s: Unit, open: PickZone | undefined): Zone[] {
+function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readonly EquipStep[]): Zone[] {
+  const fill = slotsToFill(plan, s.id);
   const eq = equipmentOf(party.workshop, s.id);
   const icon = (id: SoldierItemId | WeaponModId | LootItemId): string => itemIconHtml(id, ZONE_PX, 'itm-icon', true);
   const zone = (kind: PickZone, held: { label: string; title: string } | undefined, stock: number, pic: string): Zone => {
     const state = held !== undefined ? 'held' : stock > 0 ? 'none' : 'empty';
     const label = held?.label ?? (kind === 'weapon' ? '' : t(`loadout.${kind}.${state === 'none' ? 'none' : 'empty'}`, { n: stock }));
-    return { kind, id: zoneId(kind, s.id), state, label, title: held?.title ?? label, icon: pic, stock, open: open === kind };
+    return {
+      kind,
+      id: zoneId(kind, s.id),
+      state,
+      label,
+      title: held?.title ?? label,
+      icon: pic,
+      stock,
+      open: open === kind,
+      avail: fill.has(kind),
+    };
   };
   const eye = eq?.optics === true;
   const eyes = party.workshop.store.optics;
@@ -311,6 +327,7 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined): Zone[] {
       title: eyeState === 'empty' ? t('loadout.eye.empty') : itemText('optics') + stockText(eye, eyes),
       icon: icon('optics'),
       stock: eyes,
+      avail: fill.has('eye'),
     },
     zone(
       'armor',
@@ -447,7 +464,7 @@ function issuedCount(party: Party, id: string): number {
 const faceId = (id: string): string => 'btn-lo-face-' + id;
 export const pickId = (id: string): string => 'btn-lo-pick-' + id;
 
-function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | undefined): string {
+function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | undefined, plan: readonly EquipStep[]): string {
   const max = squadSize(party.research);
   const on = new Set(squad.map((s) => s.id));
   const busts = party.roster.soldiers.map((s) => {
@@ -477,7 +494,8 @@ function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | und
       (heal === undefined ? '' : '<small>✚ ' + esc(ticksText(heal)) + '</small>') +
         // зброя обраного бійця — під іменем: хто з чим летить, видно, не гортаючи карток
         (chosen ? weaponIconHtml(equipmentOf(party.workshop, s.id)?.weapon ?? 'rifle', PICK_WEAPON_W, 'wpn-icon', true) : '') +
-        (issued > 0 ? '<span class="itm-n lo-issued" aria-hidden="true">✓' + issued + '</span>' : '')
+        (issued > 0 ? '<span class="itm-n lo-issued" aria-hidden="true">✓' + issued + '</span>' : '') +
+        (chosen ? gearStripHtml(party, s.id, plan) : '')
     );
   });
   return (
@@ -499,10 +517,18 @@ const arrowHtml = (id: string, sign: string, label: string, key: 'ArrowLeft' | '
   );
 
 // Картка бійця: бюст, ім'я і HP; фігура із зонами обабіч; пояс витратників; рядок назви
-function cardHtml(party: Party, s: Unit, on: boolean, touched: Touched | undefined, open: PickZone | undefined): string {
+function cardHtml(
+  party: Party,
+  s: Unit,
+  on: boolean,
+  touched: Touched | undefined,
+  open: PickZone | undefined,
+  plan: readonly EquipStep[]
+): string {
+  const share = shareOf(plan, s.id);
   const eq = equipmentOf(party.workshop, s.id);
   const career = careerOf(party.roster, s.id);
-  const zones = zonesOf(party, s, open);
+  const zones = zonesOf(party, s, open, plan);
   const side = (kinds: readonly Zone['kind'][]): string =>
     '<div class="lo-side">' +
     zones
@@ -516,7 +542,13 @@ function cardHtml(party: Party, s: Unit, on: boolean, touched: Touched | undefin
     const has = eq?.[slot] === true;
     const stock = party.workshop.store[item];
     if (!has && (stock <= 0 || clashes(eq, slot))) return [];
-    return [itemTileHtml(itemBtnId(s.id, item), { item, on: has, stock, px: LOADOUT_TILE_PX }, itemText(item) + stockText(has, stock))];
+    return [
+      itemTileHtml(
+        itemBtnId(s.id, item),
+        { item, on: has, stock, px: LOADOUT_TILE_PX, avail: share.some((x) => x.id === item) },
+        itemText(item) + stockText(has, stock)
+      ),
+    ];
   });
   return (
     '<div class="lo-card' +
@@ -542,7 +574,9 @@ function cardHtml(party: Party, s: Unit, on: boolean, touched: Touched | undefin
     s.hp +
     '/' +
     s.maxHp +
-    '</span></div><div class="lo-stage">' +
+    '</span>' +
+    gearButtonHtml(party, gearFighterId(s.id), share) +
+    '</div><div class="lo-stage">' +
     side(['eye', 'armor']) +
     '<img class="lo-figure" src="' +
     figureUrl +
@@ -580,23 +614,25 @@ export function loadoutHtml(
   { shown = squad[0]?.id, touched, open }: LoadoutView = {}
 ): string {
   const at = squad.find((s) => s.id === shown);
+  const plan = squadPlan(party, squad); // ADR-0362: один план на смужки, зони й обидві кнопки вікна
   return (
     '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">' +
     t('loadout.title') +
     '</h2>' +
     briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
-    pickRowHtml(party, squad, shown) + // п58.2 (ADR-0307 п. 1): хто летить
+    pickRowHtml(party, squad, shown, plan) + // п58.2 (ADR-0307 п. 1): хто летить
     // п24.2 (ADR-0201; 220 (г)): картка прокручується, «Висадити загін» і «Скасувати» закріплені внизу вікна
     '<div class="lo-carousel">' +
     arrowHtml('btn-lo-prev', '‹', t('loadout.prev'), 'ArrowLeft', squad.length) +
     '<div class="lo-cards">' +
-    squad.map((s) => cardHtml(party, s, s === at, touched, s === at ? open : undefined)).join('') +
+    squad.map((s) => cardHtml(party, s, s === at, touched, s === at ? open : undefined, plan)).join('') +
     '</div>' +
     (at !== undefined && open !== undefined ? sheetHtml(party, at, open, touched) : '') +
     arrowHtml('btn-lo-next', '›', t('loadout.next'), 'ArrowRight', squad.length) +
     '</div><div class="lo-actions">' +
     button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle'), squad.length === 0 ? ' disabled' : '') +
     button('btn-deploy-cancel', t('common.cancel'), t('loadout.cancelTitle')) +
+    gearButtonHtml(party, GEAR_SQUAD_ID, plan) +
     '</div></div>'
   );
 }
@@ -787,14 +823,24 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     (tiles?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? tiles?.querySelector('button'))?.focus();
   }
 
-  const onTap = (id: string, f: () => void): void => {
+  const onTap = (id: string, f: (ev: MouseEvent) => void): void => {
     const b = document.getElementById(id);
     if (b !== null) b.onclick = f;
   };
 
+  // «Спорядити» / «Повернути» загону чи бійця. Подвійний тап: на тому самому місці вже «Повернути» — другий клік зняв би видане
+  function wireGear(party: Party, id: string, plan: () => EquipStep[]): void {
+    onTap(id, (ev) => {
+      guardDoubleTap(ev);
+      touched = undefined;
+      act(() => tapGear(party, id, plan));
+    });
+  }
+
   // Кнопки картки перед гравцем: зони, плитки вибору й пояс
   function wireCard(party: Party, s: Unit): void {
     const eq = equipmentOf(party.workshop, s.id);
+    wireGear(party, gearFighterId(s.id), () => shareOf(squadPlan(party, squadNow()), s.id));
     onTap(faceId(s.id), () => deps.openProfile(s.id, faceId(s.id)));
     for (const zone of PICK_ZONES) onTap(zoneId(zone, s.id), () => toggleZone(zone));
     for (const p of weaponPicks(party, s))
@@ -833,6 +879,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     seen = shown;
     const at = squad.find((s) => s.id === shown);
     if (at !== undefined) wireCard(party, at);
+    wireGear(party, GEAR_SQUAD_ID, () => squadPlan(party, squadNow()));
     const max = squadSize(party.research);
     for (const s of party.roster.soldiers) {
       const b = document.getElementById(pickId(s.id)) as HTMLButtonElement;

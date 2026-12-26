@@ -251,3 +251,11 @@
     aspect-ratio: 16 / 9;
   }
 }
+/* ADR-0362 п. 8: смужка спорядження над рядом виданого */
+.pf-info > .gear-strip {
+  gap: 3px;
+}
+.pf-info > .gear-strip > i {
+  flex-basis: 14px;
+  height: 6px;
+}

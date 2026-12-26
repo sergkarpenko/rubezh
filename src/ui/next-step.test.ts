@@ -100,7 +100,7 @@ describe('Т.43: вісім рядків «Наступний крок» — д�
 
   it('6. на складі є спорядження', () => {
     const p = party42();
-    p.workshop.store.armor = 1;
+    p.workshop.store['light-armor'] = 1;
     expect(text(p)).toBe('Наступний крок: на складі є спорядження — видайте оперативникам');
   });
 
@@ -156,7 +156,7 @@ describe('Т.43: пріоритети і межі умов', () => {
   it('порядок: замовити → видати → ремонт', () => {
     const p = party42();
     p.intercept.fighters[0].hp = 1;
-    p.workshop.store.armor = 1;
+    p.workshop.store['light-armor'] = 1;
     expect(text(p)).toContain('видайте оперативникам');
     p.research.completed.push('medkit');
     p.econ.money = 10_000;
@@ -185,7 +185,7 @@ describe('Т.43: пріоритети і межі умов', () => {
     woundAll(p);
     p.econ.money = 10_000;
     p.intercept.fighters[0].hp = 1;
-    p.workshop.store.armor = 1;
+    p.workshop.store['light-armor'] = 1;
     p.research.completed.push('medkit');
     addProbe(p, 'збитий');
     expect(text(p)).toContain('немає боєготових');
@@ -194,9 +194,9 @@ describe('Т.43: пріоритети і межі умов', () => {
   it('предмет уже на складі — не «замовте», а «видайте»', () => {
     const p = party42();
     p.econ.money = 10_000;
-    p.research.completed.push('armor');
+    p.research.completed.push('medkit');
     expect(text(p)).toContain('замовте предмет');
-    p.workshop.store.armor = 1;
+    p.workshop.store.medkit = 1;
     expect(text(p)).toContain('видайте оперативникам');
   });
 
@@ -375,7 +375,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.workshop.equipped[a.id] = { armor: false, optics: false, medkit: false, grenade: true };
         return p;
       },
-      target: (p) => ({ id: 'btn-equip-' + p.roster.soldiers[1].id + '-grenade' }), // перший без гранати
+      target: () => ({ id: 'btn-gear-all' }), // ADR-0362: кнопка «Спорядити» ростера
     },
     install: {
       party: () => {

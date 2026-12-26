@@ -23,6 +23,8 @@ const GLYPHS: readonly string[] = [
   'upgrade',
   'demolish',
   'close',
+  'gearEquip',
+  'gearUndo',
 ];
 
 // Точки шляху SVG: кінець кожної команди (для кривих — ще й керівні точки). Команда з невідомою

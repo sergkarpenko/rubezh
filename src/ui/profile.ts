@@ -11,6 +11,7 @@ import { equipmentOf } from '../core/workshop';
 import { careerPicHtml } from './career-pic';
 import { bioText, callsignText, rankText, soldierNameText } from './core-names';
 import { t } from './i18n';
+import { gearStripHtml, rosterPlan } from './equip-hints';
 import { attr, itemIconHtml } from './item-icon';
 import { BREW_EQUIP } from './loadout';
 import { EQUIP_ITEMS } from './panels';
@@ -97,7 +98,8 @@ const bioHtml = (c: SoldierCareer): string => '<p class="pf-bio">' + attr(bioTex
 export function profileHtml(party: Party, s: Unit): string {
   const c = careerOf(party.roster, s.id);
   const close = attr(t('common.close'));
-  const info = statsHtml(party, s, c) + (c ? pathHtml(c) + bioHtml(c) : '') + gearHtml(party, s);
+  const info =
+    statsHtml(party, s, c) + (c ? pathHtml(c) + bioHtml(c) : '') + gearStripHtml(party, s.id, rosterPlan(party)) + gearHtml(party, s);
   return cardHtml(
     s.id,
     s.name,

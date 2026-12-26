@@ -86,6 +86,8 @@ import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
+import { guardDoubleTap } from './double-tap';
+import { GEAR_ALL_ID, gearButtonHtml, gearStripHtml, rosterPlan, shareOf, tapGear } from './equip-hints';
 import { rankOf } from '../core/career';
 import { callsignText, clockText, itemText, rankText, soldierNameText } from './core-names';
 import { careerPathHtml, chevronHtml, faceButtonHtml, roleLabel } from './roles';
@@ -147,27 +149,10 @@ export function gateCell(party: Pick<Party, 'geo'>): Vec2 {
 // Т.16 (рішення власника 2026-11-11): повітряний бій заморожує час геосцени, як
 // тактична місія — тік партії нічого не робить, кнопки часу неактивні; вихід —
 // раундом (збиття, пошкодження) або відступом.
-// T.39: лічильник на вкладці «Загін» — скільки предметів зі складу можна видати
-// прямо зараз: для кожного з броня/око/гель/граната — min(«на складі»,
-// «оперативників без цього предмета»); гарматний модуль оперативникам не
-// видається (встановлюється на перехоплювач). У бою/банкрутстві — 0 (main.ts).
 // п29.10 (ADR-0244): боєць у броні — легкій чи важкій (друга не видається, equipItem ядра)
-export function wearsArmor(party: Party, id: string): boolean {
+function wearsArmor(party: Party, id: string): boolean {
   const eq = equipmentOf(party.workshop, id);
   return eq?.armor === true || eq?.light === true;
-}
-
-export function readyToIssue(party: Party): number {
-  let n = 0;
-  for (const [itemId, slot] of EQUIP_ITEMS) {
-    if (slot === 'armor' || slot === 'light') continue;
-    const without = party.roster.soldiers.filter((soldier) => equipmentOf(party.workshop, soldier.id)?.[slot] !== true).length;
-    n += Math.min(party.workshop.store[itemId], without);
-  }
-  // п29.10 (аудит PR #619): броня одна на бійця — легка й важка разом, лише тим, хто без жодної
-  const bare = party.roster.soldiers.filter((s) => !wearsArmor(party, s.id)).length;
-  n += Math.min(party.workshop.store.armor + party.workshop.store['light-armor'], bare);
-  return n;
 }
 
 // Т.80 (кандидат 45): гарматний модуль можна встановити просто зараз — є на складі,
@@ -923,6 +908,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   interface EquipTileView {
     itemId: (typeof EQUIP_ITEMS)[number][0];
     on: boolean;
+    avail: boolean;
     id: string;
     inner: string;
     label: string;
@@ -953,6 +939,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     const headText = t('roster.head', { n: soldiers.length, ready: readyN });
     // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина зі щаблем і клятва загону
     const dec = squadDecisionLine(party.campaign);
+    const plan = rosterPlan(party);
+    const gear = gearButtonHtml(party, GEAR_ALL_ID, plan, busy); // ADR-0362: «Спорядити» всіх боєготових
     const rows = soldiers.map((s) => {
       const heal = hospitalTicks(party.roster, s.id);
       // п21.4 (ADR-0178): клас рядка з бюстом — відступ під бюст 40 px без `:has()` (аудит PR #541)
@@ -965,6 +953,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       const face = portraitHtml(s.id, ROSTER_AVATAR); // п21.4 (ADR-0178): мальований бюст у кільці кольору бійця; шолом — запасний
       const html =
         faceButtonHtml('btn-profile-' + s.id, 's-face', s.name, career, face) + // ADR-0358: тап — профіль бійця
+        gearStripHtml(party, s.id, plan) +
         '<span class="s-name">' +
         soldierNameText(s.name) +
         (career ? ' <span class="s-call">' + t('shell.quoted', { s: callsignText(career.callsign) }) + '</span>' : '') +
@@ -1000,6 +989,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       // «зараз → стане» цього оперативника, числа з констант (effects.ts).
       // П12.6: назви предметів — з каталогу (ідентифікатор — не відображення).
       const eq = equipmentOf(party.workshop, s.id);
+      const share = shareOf(plan, s.id);
       const tiles = EQUIP_ITEMS.map(([itemId, slot]): EquipTileView => {
         const on = eq?.[slot] === true;
         // п45.2 (Т.443, ADR-0285 М1): плитка-перемикач, як у вікні перед вильотом (item-toggle.ts) — картинка,
@@ -1010,6 +1000,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         return {
           itemId,
           on,
+          avail: share.some((x) => x.id === itemId),
           id: 'btn-equip-' + s.id + '-' + slot,
           inner: itemTileInner(tile),
           // аудит PR #831: вимкнена плитка — причина і в aria-label (він перекриває назву для читача екрана)
@@ -1035,11 +1026,18 @@ export function createPanels(deps: PanelsDeps): Panels {
       objId(party.workshop),
       headText,
       dec,
+      gear,
       rows.map((r) => [objId(r.s), r.className, r.html, r.tiles]),
     ]);
     if (key === rosterKey && box.firstChild !== null) return;
     rosterKey = key;
-    box.innerHTML = '';
+    box.innerHTML = gear;
+    el(GEAR_ALL_ID).onclick = (ev) => {
+      guardDoubleTap(ev); // на тому самому місці вже «Повернути»: другий клік подвійного тапу зняв би видане
+      tapGear(party, GEAR_ALL_ID, () => rosterPlan(party));
+      deps.renderAll();
+      el(GEAR_ALL_ID).focus({ preventScroll: true });
+    };
     const head = document.createElement('div');
     head.className = 'meta';
     head.style.marginBottom = '4px';
@@ -1065,7 +1063,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       for (const tile of tiles) {
         const b = document.createElement('button');
         b.id = tile.id;
-        b.className = 'itm-tile';
+        b.className = tile.avail ? 'itm-tile gear-avail' : 'itm-tile';
         b.setAttribute('aria-pressed', String(tile.on));
         b.innerHTML = tile.inner;
         b.setAttribute('aria-label', tile.label);
