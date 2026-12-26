@@ -543,6 +543,19 @@ body.panel-frame section.panel#goal-panel {
     zoom: 0.55; /* 22 px — як картинки ланцюжка в низькому вікні */
   }
 }
+/* #1246: на вузькому й низькому телефоні одинадцять трофеїв — у два ряди, а не в три: щільніші обличчя й числа */
+@media (max-width: 374px), (max-width: 600px) and (max-height: 480px) {
+  .goal-trophies .tr-faces {
+    gap: 2px 5px;
+    font-size: 12px;
+  }
+  .goal-trophies .tr-faces .lack-pic {
+    gap: 2px;
+  }
+  .goal-trophies .tr-faces .lack-face {
+    zoom: 0.45;
+  }
+}
 /* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче; п39.4 (аудит PR #750) — і в альбомі телефона
    до 700 px (667 × 375: до п39.4 «Бракує» виходило за вікно на 40 px) */
 @media (max-width: 700px) {

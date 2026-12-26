@@ -473,6 +473,34 @@ describe('ambient: ambient', () => {
     });
   });
 
+  // #1207 (вибір власника 26.12.2026): удень неонові канти стін «Шпилів» гаснуть із силою дня, як трубки підлоги й вивіски
+  it('#1207: риса «неон» — уночі повна, у сутінках слабша, удень не малюється; без day — як уночі', () => {
+    const scene = battleScene(
+      Array.from({ length: 9 }, (_, i) => cell(i, 0, true)),
+      []
+    );
+    const strokes = (day?: number): number[] => {
+      const { ctx, ops } = mockCtx();
+      paintBattleAmbient(ctx, { ...scene, feature: 'neon', ...(day === undefined ? {} : { day }) }, 700);
+      // рамки неону — єдині strokeRect: сила обвідки — з останнього кольору перед кожною
+      return ops.flatMap((o, i) => {
+        if (!o.startsWith('strokeRect(')) return [];
+        const color = ops
+          .slice(0, i)
+          .filter((x) => x.startsWith('set:strokeStyle='))
+          .at(-1)!;
+        return [Number(/,([\d.]+)\)$/.exec(color)![1])];
+      });
+    };
+    const night = strokes(0);
+    expect(night.length).toBeGreaterThan(0);
+    expect(strokes()).toEqual(night);
+    const dusk = strokes(0.5);
+    expect(dusk).toHaveLength(night.length);
+    dusk.forEach((k, i) => expect(k).toBeCloseTo(night[i]! / 2, 2));
+    expect(strokes(1)).toEqual([]);
+  });
+
   describe('П14.8: малювальник геосцени — radar-sweep (city-flicker вимкнено: кандидат А)', () => {
     it('розгортка: промінь + слід сектора від бази; кут — від t (детерміновано)', () => {
       const { ctx, ops } = mockCtx();

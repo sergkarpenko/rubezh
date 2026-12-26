@@ -174,6 +174,7 @@ export interface AmbientBattleScene {
   units: readonly AmbientUnitView[];
   sky?: Sky; // п28.6: погода місії; без поля — без погоди
   feature?: DistrictFeature; // п28.6: риса району поверх погоди
+  day?: number; // #1207: сила дня поля 0..1 — удень неон стін гасне, як трубки підлоги й вивіски (ADR-0344)
 }
 
 // --- п27.6 (ADR-0225): погода. Частинка №i — чиста функція від (i, t); без RNG (ADR-0003) ---
@@ -282,9 +283,11 @@ function paintSky(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: Sky, 
 function paintFeature(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: DistrictFeature, t: number): void {
   const em = weatherEmitters(s.cells, w);
   if (w === 'neon') {
+    const night = 1 - Math.min(1, Math.max(0, s.day ?? 0));
+    if (night <= 0) return;
     const colors = ['255,46,136', '0,229,255'];
     for (const c of em) {
-      const k = neonLevel(c, t);
+      const k = neonLevel(c, t) * night;
       const col = colors[cellHash(c.x, c.y) % 2];
       ctx.fillStyle = 'rgba(' + col + ',' + (0.22 * k).toFixed(3) + ')';
       ctx.fillRect(c.x * s.cell - 4, c.y * s.cell - 4, s.cell + 8, s.cell + 8); // відсвіт на підлозі довкола

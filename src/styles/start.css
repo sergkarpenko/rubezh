@@ -21,6 +21,25 @@
   overflow: auto;
   isolation: isolate;
 }
+/* Смуга внизу встановленої гри на iPadOS (знімок власника 26.12): з `black-translucent` WebKit дає сторінці висоту вікна
+   без рядка стану (32 px на iPad), а сторінку малює від самого верху — внизу лишається смуга кольору тла body
+   (bugs.webkit.org, 313800, 254868; обходу для розкладки немає). Тож під картиною титулу тло body — колір її низу, а не
+   колір теми, і низ картини переходить у нього. У браузері зона 0 — переходу немає. Відкрите вікно затемнює картину
+   кольором теми — тоді й смуга кольору теми, як на решті екранів */
+body:has(#start-screen:not(.hidden)):not(:has(:is(#help-screen, #new-game-dialog, #scenario-dialog, #settings-dialog):not(.hidden))) {
+  background: rgb(12 21 29);
+}
+#start-screen::after {
+  content: '';
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1; /* над картиною, під іскрами й кнопками */
+  height: min(3 * env(safe-area-inset-top, 0px), 96px);
+  background: linear-gradient(rgb(12 21 29 / 0), rgb(12 21 29));
+  pointer-events: none;
+}
 /* Т.126 (ADR-0116, рішення власника «Як на відео»): постійна анімація стартового екрана — іскри
    (16 с), лише CSS: transform і opacity (композитор, без перемальовки сторінки); на прихованому
    екрані (display: none) не йде. Вимикають тумблер «Анімація» (клас anim-off, src/main.ts) і

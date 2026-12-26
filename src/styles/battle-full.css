@@ -233,6 +233,8 @@ body.battle-full #layout.in-battle #binfo {
   line-height: 15px;
   pointer-events: none;
 }
+/* #1209: «Усе поле» показує всю мапу між панелями — рядок спокою не лягає на її нижні ряди (HP й AP — на картках) */
+body.battle-full #layout.in-battle #battle-stage:has(#bfit[aria-pressed='true']) ~ #binfo.bi-idle,
 body.battle-full #layout.in-battle #binfo:empty {
   display: none;
 }

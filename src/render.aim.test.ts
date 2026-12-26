@@ -344,7 +344,7 @@ describe('Т.704: довернуті пози', () => {
     initUnitAim(() => undefined); // аркуша ще немає — зброя стоячи не піднята
     expect(hp({ aim: 2 })).toEqual(right);
   });
-  it('«Оберіг» не лишає вирівнювання по центру: число HP — у своїй плашці', () => {
+  it('«Оберіг» вирівнювання не міняє: число HP — у своїй плашці, його число — після нього', () => {
     const drawn: string[] = [];
     const state: Record<string, unknown> = { textAlign: 'left', globalAlpha: 1 };
     const ctx = new Proxy(state, {
@@ -353,7 +353,7 @@ describe('Т.704: довернуті пози', () => {
       set: (t, p, v) => ((t[p as string] = v), true),
     }) as unknown as CanvasRenderingContext2D;
     drawUnitSprite(ctx, view({ pose: undefined, ward: 3 }));
-    expect(drawn).toEqual(['◈3 center', '10 left']);
+    expect(drawn).toEqual(['10 left', '◈3 left']);
     drawUnitSprite(ctx, view({ ward: 3 })); // у пострілі числа HP немає, а стан однаково чистий
     expect(state.textAlign).toBe('left');
   });

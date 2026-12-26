@@ -5,7 +5,7 @@
 // - EARS 8, 11, 19, 20: вироби видаються у вікні перед вильотом; «Тенета» (раз за бій, сітка на полі) й «Стрибок» — мишею,
 //   клавішею й пальцем; «Стрибок» — лише на видиму клітинку; «Вибухова суміш» видна в підтвердженні гранати й журналі.
 // - EARS 6, 9, 10: «Руна оберегу» на початку бою, «Плащ тіні» спадає й від гранати, «Отрута рою» +3 на пострілі.
-// - EARS 15: сім вікон п75.1 × uk, en, de — «Мета» щонайбільше два ряди значків (виняток — Issue #1246), «Здобич», список
+// - EARS 15: сім вікон п75.1 × uk, en, de — «Мета» щонайбільше два ряди значків, «Здобич», список
 //   виробів перед вильотом і картка «Тактика»; цілі дотику 44 px.
 // Решту правил (поразка, боси, «раз за бій» сумішей і «Стрибка», ворог проти плаща, шкода крізь «Оберіг») тримають
 // тести ядра й інтерфейсу — `src/core/loot.test.ts`, `src/ui/battle.test.ts`.
@@ -602,10 +602,7 @@ for (const win of WINDOWS) {
           doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         }));
         expect(goal.hidden, `${label}: усі значки намальовані`).toBe(0);
-        // Issue #1246: на 320 × 568 і на 568 × 320 німецькою всі 11 значків стають у три ряди; виправлять — лишити лише ≤ 2
-        const narrow = win.width === 320 || (win.width === 568 && lang === 'de');
-        if (narrow) expect(goal.rows, `${label}: трофеї — три ряди (Issue #1246)`).toBe(3);
-        else expect(goal.rows, `${label}: трофеї — ряди значків`).toBeLessThanOrEqual(2);
+        expect(goal.rows, `${label}: трофеї — ряди значків`).toBeLessThanOrEqual(2);
         expect(goal.right, `${label}: значки у вікні`).toBeLessThanOrEqual(goal.vw);
         expect(Math.max(goal.over, goal.doc), `${label}: «Мета» без прокрутки вбік`).toBeLessThanOrEqual(0);
         for (const sel of ['#goal-panel', '#campaign-goal'])

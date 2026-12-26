@@ -166,6 +166,7 @@ const draw = (): void => {
         units: [],
         ...(sky !== undefined ? { sky } : {}),
         ...(feature !== undefined ? { feature } : {}),
+        day,
       },
       num('t', 1000)
     );

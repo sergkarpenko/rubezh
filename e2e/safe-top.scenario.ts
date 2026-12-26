@@ -66,6 +66,51 @@ for (const [name, width, height, inset, touch] of [
   });
 }
 
+// Смуга під сторінкою встановленої гри (знімок власника 26.12): WebKit фарбує її тлом body — сторінка там не малює.
+// Chromium смуги не має, тож гейт звіряє колір: на титулі тло body — як нижній рядок картини, у кожній темі; під вікном
+// і в партії — колір теми. Без зони рядка стану (браузер) переходу на картині немає
+test('смуга внизу встановленої гри: на титулі — колір низу картини, а не теми', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1210, height: 802 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto('./');
+  const help = page.locator('#btn-help-close');
+  if (await help.isVisible()) await help.tap();
+  const body = (): Promise<string> => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const fade = (): Promise<{ height: number; bottom: string }> =>
+    page.evaluate(() => {
+      const s = getComputedStyle(document.getElementById('start-screen')!, '::after');
+      return { height: parseFloat(s.height), bottom: s.backgroundImage };
+    });
+  expect((await fade()).height, 'у браузері переходу немає').toBe(0);
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 32, topMax: 32 } });
+  await expect.poll(async () => (await fade()).height).toBe(96);
+  for (const theme of ['neon', 'noon', 'lagoon']) {
+    await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+    const color = await body();
+    expect(color, theme).toBe('rgb(12, 21, 29)');
+    expect((await fade()).bottom, 'картина закінчується тим самим кольором').toContain(`${color})`);
+    for (const [button, dialog] of [
+      ['#btn-start-settings', '#settings-dialog'],
+      ['#btn-start-help', '#help-screen'],
+      ['#btn-start-new', '#new-game-dialog'],
+      ['#btn-start-scenarios', '#scenario-dialog'],
+    ] as const) {
+      await page.locator(button).tap();
+      await expect(page.locator(dialog)).toBeVisible();
+      expect(await body(), `${theme}, ${dialog}: під вікном — колір теми`).not.toBe(color);
+      await page.keyboard.press('Escape');
+      await expect(page.locator(dialog)).toBeHidden();
+      expect(await body(), `${theme}, ${dialog} закрито`).toBe(color);
+    }
+  }
+  await page.locator('#btn-start-scenarios').tap();
+  await page.locator('.scenario-item[data-scenario="kinds"]').tap();
+  await expect(page.locator('#start-screen')).toBeHidden();
+  expect(await body(), 'у партії — колір теми').not.toBe('rgb(12, 21, 29)');
+  await ctx.close();
+});
+
 // #1056 (рішення власника «А», 18.12): у бою на iPad і комп'ютері в шапці лише назва, «Журнал», «Меню» і «?» — кнопок
 // часу й чипів немає. #1089 (рішення власника «В», 19.12): на телефоні в портреті шапки в бою немає — «Журнал», «Меню»
 // і «?» у стрічці бою; у низькому альбомі шапка лишається (прокручується за край), але в ній лише назва, «Меню» і «?»

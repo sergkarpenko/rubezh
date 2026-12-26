@@ -177,14 +177,14 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.sounds':
     '<b>Töne</b> — jede Waffe, jeder Feindtyp und jede Rollenaktion hat einen eigenen, ebenso Protokolle, Räume, Zwischenfälle und Handlungskarten; im Kampf auf einer Bezirkskarte — leise Bezirksgeräusche. Alles hängt am Schalter „Ton“.',
   'help.weather':
-    '<b>Wetter</b> im Kampf — nach Einsatz: klar, Nebel, Regen oder Wolkenbruch (im Elendsviertel öfter Regen, in den Türmen klarer); Neon der Türme, Funken und Dampf des Industriegebiets — obenauf; Stürme, Tor und Herz — ohne Wetter. „Animation“ aus oder System-„Bewegung reduzieren“ — kein Wetter.',
+    '<b>Kampfwetter</b> — nach Einsatz: klar, Nebel, Regen, Wolkenbruch (Elendsviertel nasser, Türme klarer); obenauf Neon der Türme, Funken und Dampf des Industriegebiets. Ohne Wetter: Stürme, Tor, Herz, „Animation“ aus, System-„Bewegung reduzieren“.',
   'help.h.third': 'Drittes Ziel',
   'help.sorties':
     '<b>Vorstöße ins Jenseits</b> — drei nacheinander, aus Operationen: Karte {size} × {size} mit Kristallen und Abgrund, {enemies} Feinde (+1 mit dem {extra} Kämpfer), ohne Evakuierung. Limit {limit} Züge — +{per} Bedrohung für jeden Zug darüber, höchstens +{cap} pro Kampf; Niederlage — +{lost}, neuer Versuch {retry}.',
   'help.sourceThree': 'drei',
   'help.sourceHard': ', „Schwer“ — {n}',
   'help.source':
-    '<b>Quelle der Stimme</b> — nach {sorties} Vorstößen: der Avatar (HP {hp}, Panzerung {armor}, Strahl) und {escort} Feinde („Leicht“ — {easy}{hard}; +1 mit dem {extra} Kämpfer), gleiches Limit. „Welle der Stimme“ — jeden {every} Feindzug −{damage} HP für alle in seiner Sicht (Deckung hilft nicht), ab halben HP jeden Zug. Sieg — dritte Punktezeile, Ende der Kampagne; Niederlage — +{threat} Bedrohung, neuer Versuch {retry}.',
+    '<b>Quelle der Stimme</b> — nach {sorties} Vorstößen: Avatar (HP {hp}, Panzerung {armor}, Strahl) und {escort} Feinde („Leicht“ — {easy}{hard}; +1 beim {extra} Kämpfer), gleiches Limit. „Welle der Stimme“ — jeden {every} Feindzug −{damage} HP für alle in seiner Sicht, trotz Deckung, ab halben HP jeden Zug. Sieg — dritte Punktezeile, Kampagnenende; Niederlage — +{threat} Bedrohung, neuer Versuch {retry}.',
   // Entscheidungen
   'help.h.forks': 'Weggabelungen',
   'help.fork':

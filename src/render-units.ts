@@ -588,20 +588,30 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   ctx.fillRect(x, y, u.hp > 0 ? Math.max(2, HP_BAR_W * f) : 0, HP_BAR_H);
   // число HP: плашка у верхньому правому куті клітинки (у межах BCELL 48); у позі «вогонь»
   // не малюється — вона накрила б ствол і спалах дула солдата (аудит PR #445)
-  if (u.pose === 'fire') return;
-  const text = String(u.hp);
-  const w = text.length * 6 + 3;
   // Т.704: зброю піднято праворуч — плашка ліворуч, під знаком дозору чи наміру; два наміри — там місця немає
   const marks = Math.max(u.intent?.length ?? 0, u.overwatch ? 1 : 0);
-  const left = badgeLeft(u) && marks < 2;
-  const px = left ? u.cx - 23 : u.cx + 24 - w - 1;
-  const py = u.cy - 23 + (left ? marks * INTENT_STEP : 0);
-  ctx.fillStyle = HP_PLATE_BG;
-  ctx.fillRect(px, py, w, 11);
-  ctx.fillStyle = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
-  ctx.font = '10px monospace';
-  ctx.textBaseline = 'top';
-  ctx.fillText(text, px + 1, py + 2);
+  // #1196: у пострілі лишається тільки число «Оберегу» — з боку спини, щоб не накрити ствол і спалах
+  const back = u.pose === 'fire' && facingSign(u.side, u.flip === true) === 1;
+  const left = back || (u.pose !== 'fire' && badgeLeft(u) && marks < 2);
+  // #1196: під числом HP — число «Оберегу» на такій самій плашці: у межах клітинки його не обрізає край поля
+  // й не перетинає бульбашка сусіда
+  const hpNum = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
+  const plates = [
+    ...(u.pose === 'fire' ? [] : [{ text: String(u.hp), color: hpNum, row: 0, w: 0 }]),
+    // рядок той самий і в пострілі (під двома намірами — вищий, щоб лишитись у клітинці); «◈» запасного шрифту буває ширшим за цифру — 2 px запасу
+    ...(u.ward !== undefined && u.ward > 0 ? [{ text: '◈' + u.ward, color: wardColor(u.side), row: back && marks > 1 ? 0 : 1, w: 2 }] : []),
+  ];
+  for (const { text, color, row, w: extra } of plates) {
+    const w = text.length * 6 + 3 + extra;
+    const px = left ? u.cx - 23 : u.cx + 24 - w - 1;
+    const py = u.cy - 23 + (left ? marks * INTENT_STEP : 0) + row * 12;
+    ctx.fillStyle = HP_PLATE_BG;
+    ctx.fillRect(px, py, w, 11);
+    ctx.fillStyle = color;
+    ctx.font = '10px monospace';
+    ctx.textBaseline = 'top';
+    ctx.fillText(text, px + 1, py + 2);
+  }
 }
 
 // Т.129 (ADR-0118): колір кільця за стороною — свій боєць за id, ворог — пурпур.
@@ -1169,7 +1179,7 @@ export function alphaOf(ctx: CanvasRenderingContext2D): number {
 // п73.3 (ADR-0340 п. 12): колір «Оберегу» за стороною цілі — своїм акцент теми (як трасер), ворогові — колір Заклинача.
 const wardColor = (side: UnitSpriteView['side']): string => (side === 'player' ? pal.tracer : ENEMY_LOOK.caster.ring);
 
-// п29.3 (ADR-0237 п. 5): «Оберіг» — бульбашка навколо фігури і число поглинання в куті.
+// п29.3 (ADR-0237 п. 5): «Оберіг» — бульбашка навколо фігури; число поглинання — під числом HP (`drawHpBadge`, #1196).
 export const WARD_R = 30;
 export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   if (u.ward === undefined || u.ward <= 0) return;
@@ -1185,12 +1195,6 @@ export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.globalAlpha = a0;
-  ctx.fillStyle = color;
-  ctx.font = 'bold 11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('◈' + u.ward, u.cx + WARD_R - 6, u.cy - WARD_R + 4);
-  ctx.textAlign = 'left'; // Т.704: число HP і числа шкоди після «Оберегу» вирівнювання не ставлять
 }
 
 // п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» ставиться — бульбашка виростає з третини до WARD_R і спалахує
