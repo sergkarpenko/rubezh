@@ -675,7 +675,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   const shotFrom = new Map<string, { at: Vec2; until: number }>();
   const crouching = new Map<string, Vec2>(); // Т.714 (ADR-0350): хто з бійців сидить в укритті на цей кадр і в якій клітинці
   // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
-  // Т.715: так само тримає кадр «кинув» (toss) той, хто кинув гранату чи шашку
+  // Т.715: так само тримає кадр «кинув» (toss) той, хто кинув гранату, шашку чи «Тенета»
   // at — клітинка пострілу: ворога, якого після всього ходу вже не видно, показуємо на ній (#1227)
   const fireHold = new Map<string, { aim: AimStep; until: number; toss?: true; at?: Vec2 }>();
   let fireHoldTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1698,7 +1698,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(carrierId === u.id ? { shard: true } : {}), // п63.3 (Т.616): кристал над носієм
         pose: u.id === firingId || (heldFire(u.id) && toss === undefined) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
         aim: heldFire(u.id) ? fireHold.get(u.id)?.aim : aims.get(u.id), // п21.6, Т.704: кут до цілі — у пострілі й стоячи
-        toss, // Т.715 (ADR-0351): кидає гранату чи шашку
+        toss, // Т.715 (ADR-0351): кидає гранату, шашку чи «Тенета»; ADR-0363: і тримає їх зведеними
         crouch: crouching.has(u.id), // Т.714: у пострілі — чинний кадр стоячи (поза «вогонь» важить більше)
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу
         breath: u.id === firingId || heldFire(u.id) ? 0 : (deps.ambient.breath?.(at) ?? 0), // Т.132: дихання у спокої
