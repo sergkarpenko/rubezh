@@ -331,9 +331,11 @@ describe('режим бота «із замінами» (replace)', () => {
   });
 
   it('«Вибухова суміш» без гранати й «Грому» — на склад і тому, кому вона щось дасть, хоч він і раніше в черзі', () => {
-    const p = crew([null, null]);
+    const p = crew([null, null, null, null]);
     wear(p, 0, 'grenade');
     wear(p, 1, 'fuse');
+    wear(p, 2, 'cloak'); // виріб, що діє, не знімається
+    wear(p, 3, 'grenade', 'fuse');
     expect(swap(p)).toEqual(['1: fuse', '2: −fuse']);
     expect(button(p)).toEqual([]);
   });
