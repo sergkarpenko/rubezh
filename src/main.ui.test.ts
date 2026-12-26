@@ -2300,7 +2300,7 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     // п19.4 (ADR-0159 п. 15): середня колонка — три панелі; п28.2: «Інциденти» — рядки «Операцій»; п39.2 (ADR-0276 п. 1) —
     // лише «Ангар», «Мета кампанії» — смугою над мапою (#focus), «Райони» — картка тапом по мапі (п42.2–п42.3: «Фінанси» й «Райони» прибрано)
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
-    expect((mid.match(/<section class="panel"[^>]*data-gt="map">/g) ?? []).length).toBe(1); // п24.4: вкладка «Мапа» смуги
+    expect((mid.match(/<section class="panel"[^>]*data-gt="base">/g) ?? []).length).toBe(1); // ADR-0364 п. 9: вкладка «Вузол» смуги (п24.4 — «Мапа»)
     expect(mid).toContain('<div id="fighter"></div>');
     expect(htmlRaw).not.toContain('id="regions"'); // п42.3 (ADR-0281, Р-А): панель «Райони» прибрано
     expect($('region-card').parentElement!.id).toBe('geo-stage');
@@ -4644,6 +4644,35 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     $('geo-tab-squad').click();
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('squad');
+    $('geo-tab-map').click();
+  });
+  it('ADR-0364 п. 11–12: «Наступний крок» до «Ремонту» №2 — «Вузол» і картка №2; «Док» вибору не міняє; число дій — і на вкладці', () => {
+    btn('btn-save-1').click();
+    const base = localStorage.getItem('rubezh.save.1')!;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const save = JSON.parse(base) as { state: Record<string, any> };
+    const f = save.state.intercept.fighters[0];
+    save.state.intercept.fighters = [f, { ...f, id: 2, region: 'east', hp: 1 }];
+    save.state.econ.money = 10_000;
+    const load = (): void => {
+      localStorage.setItem('rubezh.save.1', JSON.stringify(save));
+      btn('btn-load-1').click();
+    };
+    const off = (): boolean[] => [...document.querySelectorAll('.fighter-card')].map((c) => c.classList.contains('fc-off'));
+    const badge = (): Element | null => $('geo-tab-base').querySelector('.tab-badge');
+    load();
+    expect([document.body.dataset.geoTab, off(), badge()]).toEqual(['map', [false, true], null]);
+    btn('next-step').click();
+    expect([document.body.dataset.geoTab, off(), document.activeElement?.id]).toEqual(['base', [true, false], 'btn-repair-2']);
+    btn('bv-dock').click();
+    expect([document.body.dataset.geoTab, off()]).toEqual(['base', [true, false]]);
+    save.state.workshop.store['gun-module'] = 1;
+    load();
+    expect(off(), 'завантажений сейв — обрана перша').toEqual([false, true]);
+    expect([badge()!.textContent, $('hangar-pending').textContent]).toEqual(['2', '2']);
+    expect([badge()!.getAttribute('aria-label'), btn('geo-tab-base').title]).toEqual(Array(2).fill('Чекають дії: 2'));
+    localStorage.setItem('rubezh.save.1', base);
+    btn('btn-load-1').click();
     $('geo-tab-map').click();
   });
   it('число «Загону» — те саме, що на «Спорядити» ростера (ADR-0362 EARS 5); видав — числа немає, «Повернути» — знову є', () => {

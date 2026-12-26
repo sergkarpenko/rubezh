@@ -60,15 +60,15 @@ beforeEach(() => {
 });
 
 describe('п24.4: розмітка — панелі геосцени розподілені по вкладках смуги', () => {
-  it('кожна панель #layout (крім бою) — рівно в одній вкладці; «Мапа» — мапа, «Операції» і середня колонка', () => {
+  it('кожна панель #layout (крім бою) — рівно в одній вкладці; «Мапа» — мапа й «Операції», «Вузол» — «База» й «Ангар»', () => {
     const all = Array.from(document.querySelectorAll<HTMLElement>('#layout section.panel'));
     const untagged = all.filter((p) => p.dataset.gt === undefined).map((p) => p.id);
     expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
     // п28.2 (ADR-0228 п. 7): «Інциденти» і «Сенсорна сітка» стали панеллю «Операції» під мапою
-    // п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, середня колонка — «Ангар», «Райони» — у «Загоні» (п42.3: картка тапом по мапі)
-    expect(panelsOf('map')).toEqual(['Мета кампанії', 'Геосцена', 'Операції', 'Ангар']);
+    // п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, «Ангар» — у «Вузлі» (ADR-0364 п. 9), «Райони» — у «Загоні» (п42.3: картка тапом по мапі)
+    expect(panelsOf('map')).toEqual(['Мета кампанії', 'Геосцена', 'Операції']);
     expect(panelsOf('squad')).toEqual(['Ростер загону']); // п42.2 (ADR-0281): «Фінанси» прибрано; п42.3 — «Райони» на мапі
-    expect(panelsOf('base')).toEqual(['База']); // п25.3: картина бази; п25.4 — «Дослідження» і «Кузня» стали картками на ній
+    expect(panelsOf('base')).toEqual(['Ангар', 'База']); // порядок розмітки, на екрані «Ангар» — під «Базою» (order: 4); п25.3: картина бази; п25.4 — «Дослідження» і «Кузня» стали картками на ній
     expect(panelsOf('log')).toEqual(['Журнал']);
     // кнопки дії «Наступного кроку» — у своїх вкладках
     expect($('ops').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');
@@ -94,7 +94,7 @@ describe('п24.4: правила CSS смуги вкладок (src/styles/)', (
       expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #status .panel[data-gt='${t.id}'].hidden`);
     }
   });
-  it('порядок «Мапи» (п39.2): «Мета» → мапа → «Операції» → «Ангар»; в альбомі до 500 px — «Мета» під мапою', () => {
+  it('порядок «Мапи» (п39.2): «Мета» → мапа → «Операції»; в альбомі до 500 px — «Мета» під мапою; «Ангар» — після «Бази» на «Вузлі»', () => {
     const order = (sel: string): number => {
       const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const m = new RegExp('body\\.geo-tabbed ' + esc + ' \\{\\s*order: (\\d+);').exec(CSS);
@@ -102,6 +102,7 @@ describe('п24.4: правила CSS смуги вкладок (src/styles/)', (
     };
     const seq = ['#goal-panel', '#geo-panel', '#ops-panel', 'section.panel:has(> #fighter)'].map(order);
     expect(seq).toEqual([0, 1, 2, 4]);
+    expect(order('#base-panel')).toBeNaN(); // без свого order — 0, перед «Ангаром»
     expect(CSS).toMatch(/@media \(max-height: 500px\) \{\s*body\.geo-tabbed #goal-panel \{\s*order: 2;/);
   });
   it('усе під класом body.geo-tabbed: без класу смуги й слоту не видно (з мишею — як на `main`)', () => {
@@ -280,6 +281,7 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     const b = $('geo-tab-map');
     expect(b.querySelector('.tab-badge')!.textContent).toBe('3');
     expect(b.title).toBe('Доступні дії: 3');
+    expect(b.querySelector('.tab-badge')!.getAttribute('aria-label')).toBe('Доступні дії: 3');
     tabs.setAttention('map', 140);
     expect(b.querySelector('.tab-badge')!.textContent).toBe('99+');
   });

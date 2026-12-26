@@ -59,7 +59,8 @@ import { BCELL, GCELL } from './ui/grid';
 import { geoHotkey, isLogHotkey, isSpaceForEvent, runTime, type RunMode, type StopFacts } from './ui/time-control';
 import { createStopBanner } from './ui/stop-banner';
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
-import { nextStep, renderNextStep, showStepTarget } from './ui/next-step';
+import { hangarPending } from './ui/hangar-hint';
+import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
 import { initGoalStrip } from './ui/goal-strip';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
@@ -713,7 +714,7 @@ const panels = createPanels({
   openForge: () => {
     if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
     app.baseView?.openRoom('forge', 'interceptor'); // п65.3 (ADR-0325): вкладка «Перехоплювач»
-    showStepTarget({ selector: '#btn-order-interceptor' }, (target) => app.geoTabs?.reveal(target));
+    goTo({ selector: '#btn-order-interceptor' });
   },
 });
 
@@ -924,6 +925,8 @@ function renderAll(): void {
   // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
   app.geoTabs?.setAttention('map', panels.nodeActions());
   app.geoTabs?.setAttention('squad', ui.mission !== null || app.gameOver ? 0 : readyToIssue(app.party));
+  // ADR-0364 п. 12: «Ангар» — на «Вузлі», тож і число його дій — те саме, що на заголовку панелі
+  app.geoTabs?.setAttention('base', hangarPending(app.party), t('hangar.pending', { n: '' }));
   app.fullBattle?.sync(ui.mission !== null); // ADR-0346: до журналу — на весь екран його колонки немає
   app.battleLog?.sync(ui.mission !== null); // п58.3: фільтр «Бій»; Т.575 — стан кнопки «Журнал» стрічки бою
   app.logBadge?.sync(ui.mission !== null); // Т.268, Т.575: число нових на значку журналу — після записів цього renderAll
@@ -1076,16 +1079,23 @@ function exitToStart(): void {
 }
 
 // п59.4 (ADR-0314 п. 7, 16): переходи з геосцени — картина бази («База» на десктопі, вкладка «Вузол» на дотику) і
-// «Ангар» з картками машин ангара району (мапа, перша машина цього ангара — спалахом, як «Наступний крок»)
+// «Ангар» з карткою машини ангара району (перша машина цього ангара — спалахом, як «Наступний крок»; на вкладках — «Вузол»)
 function openBase(): void {
   if (app.geoTabs?.on() === true) app.geoTabs.set('base');
   else app.baseView?.setMode('base');
+}
+// Перехід до вузла геосцени: машина в «Ангарі» — спершу обрана (ADR-0364 п. 11), вкладка — та, де вузол лежить
+function goTo(target: StepTarget): void {
+  showStepTarget(target, (node) => {
+    panels.pickFighterOf(node);
+    app.geoTabs?.reveal(node);
+  });
 }
 function openHangar(region: RegionId): void {
   if (app.geoTabs?.on() !== true) app.baseView?.setMode('city');
   const f = app.party?.intercept.fighters.find((x) => x.region === region);
   const target = f === undefined ? { selector: 'section.panel:has(> #fighter)' } : { id: 'fighter-card-' + f.id };
-  showStepTarget(target, (node) => app.geoTabs?.reveal(node));
+  goTo(target);
 }
 
 // пR.2 (ADR-0037): у node-середовищі (vitest) DOM відсутній — ініціалізацію
@@ -1331,10 +1341,10 @@ if (typeof document !== 'undefined') {
     journal,
     renderAll,
     showFighters: () => {
-      // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (вкладку «Мапа» відкриває reveal);
+      // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (на вкладках «Ангар» — тут же, під картиною);
       // підсвічується панель «Перехоплювачі» (з п39.2 — «Ангар», ADR-0276 п. 2), а не її перша кнопка
       if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('city');
-      showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (target) => app.geoTabs?.reveal(target));
+      goTo({ selector: 'section.panel:has(> #fighter)' });
     },
   });
   // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
@@ -1349,7 +1359,7 @@ if (typeof document !== 'undefined') {
     }
     // аудит PR #602: журнал, відкритий значком, лежить на місці «Операцій» — кнопку дії під ним не видно; закрити
     if (app.stepTarget !== null && app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false);
-    if (app.stepTarget !== null) showStepTarget(app.stepTarget, (target) => app.geoTabs?.reveal(target));
+    if (app.stepTarget !== null) goTo(app.stepTarget);
   };
   // П14.6 (ADR-0072): іконки фільтрів журналу (до п28.2 — і вкладок «Загін»/«Вузол» статус-колонки) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.

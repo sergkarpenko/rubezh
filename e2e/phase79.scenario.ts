@@ -30,6 +30,7 @@ import { WORLD_H, WORLD_W } from '../src/core/geo';
 import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
 import { isForgeWeapon } from '../src/core/weapons';
 import { equipItem, equipWeapon, type ItemId } from '../src/core/workshop';
+import { showHangar } from './hangar-tab';
 import { CoreMirror } from './mirror';
 import { watchErrors, type Lang } from './lang-gates';
 
@@ -728,9 +729,8 @@ function hangar(kind: 'empty' | 'stock', extra: (raw: Raw) => void = () => {}): 
   }).save;
 }
 
-async function mapTab(page: Page): Promise<void> {
-  const tab = page.locator('#geo-tab-map');
-  if (await tab.isVisible()) await tab.click();
+async function hangarTab(page: Page): Promise<void> {
+  await showHangar(page);
   await expect(page.locator('#fighter .fighter-card')).toHaveCount(3);
 }
 
@@ -739,7 +739,7 @@ for (const lang of LANGS) {
     const errors = watchErrors(page);
     const t = TEXT[lang];
     await openGame(page, hangar('empty'), lang);
-    await mapTab(page);
+    await hangarTab(page);
     for (const n of [1, 2, 3]) {
       const slots = page.locator(`#fighter-card-${n} .fc-mods > .fc-mod`);
       await expect(slots).toHaveCount(3);
@@ -750,7 +750,7 @@ for (const lang of LANGS) {
 
     // склад: гарматний і плити — по три вільні слоти кожного, щогли немає: 6 дій
     await loadSave(page, hangar('stock'));
-    await mapTab(page);
+    await hangarTab(page);
     for (const n of [1, 3]) {
       await expect(page.locator(`#fighter-card-${n} .fc-mods > button.fc-mod.gear-avail`)).toHaveCount(2);
       await expect(page.locator(`#fighter-card-${n} .fc-mods > span.fc-empty`)).toHaveCount(1);
@@ -760,6 +760,11 @@ for (const lang of LANGS) {
       await expect(pending).toHaveText(String(n));
       await expect(pending).toHaveAttribute('aria-label', t.pending(n));
       await expect(pending).toHaveAttribute('title', t.pending(n));
+      // ADR-0364 п. 12: те саме число з тією самою назвою — на вкладці «Вузол»
+      if (!(await page.locator('#geo-tab-base').isVisible())) return;
+      const badge = page.locator('#geo-tab-base .tab-badge');
+      await expect(badge).toHaveText(String(n));
+      await expect(badge).toHaveAttribute('aria-label', t.pending(n));
     };
     await check(6);
     // встановив гарматний на №1 — на складі нуль: лишаються плити на трьох
@@ -773,7 +778,7 @@ for (const lang of LANGS) {
       page,
       hangar('stock', (raw) => (raw.state.intercept.fighters[0].pilot = { ...raw.state.intercept.fighters[0].pilot, downed: 3 }))
     );
-    await mapTab(page);
+    await hangarTab(page);
     await check(7);
     expect(errors, errors.join(' | ')).toEqual([]);
   });
@@ -800,31 +805,34 @@ for (const win of [
       for (const lang of LANGS) {
         for (const kind of ['empty', 'stock'] as const) {
           await openGame(page, hangar(kind), lang);
-          await mapTab(page);
+          await hangarTab(page);
           const label = `${key} ${lang} ${kind}`;
           const m = await page.evaluate(() => {
-            const cards = [...document.querySelectorAll('.fighter-card')];
+            // ADR-0364 п. 10: де плитки, видно одну картку — тож кожна машина по черзі (без плиток тап нічого не міняє)
+            const cards = [...document.querySelectorAll('.fighter-card')].map((c, i) => {
+              document.getElementById('btn-fighter-pick-' + (i + 1))!.click();
+              const r = c.getBoundingClientRect();
+              const small = [...c.querySelectorAll('button.fc-mod')].filter((b) => b.getBoundingClientRect().height < 43.9).length;
+              const out = [...c.querySelectorAll('.fc-mods, .fc-mod, .fc-state')].map((e) => {
+                const b = e.getBoundingClientRect();
+                return Math.max(r.left - b.left, b.right - r.right);
+              });
+              return { h: r.height, out: Math.max(...out), small };
+            });
             return {
-              heights: cards.map((c) => c.getBoundingClientRect().height),
-              out: Math.max(
-                ...cards.flatMap((c) => {
-                  const r = c.getBoundingClientRect();
-                  return [...c.querySelectorAll('.fc-mods, .fc-mod, .fc-state')].map((e) => {
-                    const b = e.getBoundingClientRect();
-                    return Math.max(r.left - b.left, b.right - r.right);
-                  });
-                })
-              ),
+              heights: cards.map((c) => c.h),
+              out: Math.max(...cards.map((c) => c.out)),
               side: document.documentElement.scrollWidth - document.documentElement.clientWidth,
               column: (() => {
                 const mid = document.getElementById('mid')!;
                 return mid.scrollHeight - mid.clientHeight;
               })(),
               page: document.documentElement.scrollHeight - innerHeight,
-              small: [...document.querySelectorAll('button.fc-mod')].filter((b) => b.getBoundingClientRect().height < 43.9).length,
+              small: cards.reduce((n, c) => n + c.small, 0),
             };
           });
           const limit = kind === 'empty' ? (win.touch ? 202 : 187) : win.touch ? 212 : 187;
+          expect(Math.min(...m.heights), `${label}: картку кожної машини видно`).toBeGreaterThan(100);
           expect(Math.max(...m.heights), `${label}: висота картки`).toBeLessThanOrEqual(limit);
           expect(m.out, `${label}: слоти в картці`).toBeLessThanOrEqual(0.5);
           expect(m.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);

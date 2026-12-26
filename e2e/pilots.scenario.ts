@@ -9,6 +9,7 @@
 //   «Зняти плити» — HP 4/4, склад 1; на пошкодженій — кнопка вимкнена з причиною.
 // п68.3–п68.4 (Т.656–Т.657, ADR-0331): вибір навички, чипи й наставництво; гейти кнопок вибору пальцем — 4 вікна × uk / en / de.
 import { expect, test, type Page } from '@playwright/test';
+import { showFighter, showHangar } from './hangar-tab';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -188,6 +189,7 @@ test.describe('п68.3: кнопки вибору на дотику', () => {
       raw.state.intercept.fighters[0].pilot.downed = 15;
       raw.state.intercept.fighters[0].pilot.skills = ['accuracy', 'toughness'];
     });
+    await showHangar(page);
     await expect(page.locator('#skill-pick-1')).toContainText('Schnellreparatur');
     await check(page, ['#btn-skill-1-strike', '#btn-skill-1-quickRepair']);
     expect(errors).toEqual([]);
@@ -257,13 +259,14 @@ for (const win of [
           },
           lang
         );
-        const mapTab = page.locator('#geo-tab-map');
-        if (await mapTab.isVisible()) await mapTab.tap();
+        await showHangar(page);
         const pick = page.locator('#skill-pick-1');
         await expect(pick.locator('.fc-pick-head')).toHaveText(PICK_HEAD[lang](tx.pilot));
         await expect(pick.locator('.fc-pick-head')).toBeVisible();
         await expect(page.locator('#fighter-card-2 .fc-mentor')).toHaveText(tx.mentor);
+        await showFighter(page, 2);
         await expect(page.locator('#fighter-card-2 .fc-mentor')).toBeVisible();
+        await showFighter(page, 1);
         await expect(page.locator('#skill-pick-2')).toHaveCount(0); // досвід 2 — ще Курсант
         await expectTouchButtons(page, label + ' ★', ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']);
         await page.locator('#btn-skill-1-evasion').tap();

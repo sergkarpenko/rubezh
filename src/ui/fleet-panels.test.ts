@@ -275,6 +275,47 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(head()).toBe('Ангар2'); // «система» першого й пілот другого
   });
 
+  it('ADR-0364 п. 10: плитка на кожну машину; тап обирає без перемальовування; вибір тримається до іншої партії', () => {
+    const party = createParty(42);
+    const f = makeFixture(party);
+    const tiles = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('#fighter-picks > button')];
+    const shown = (): string[] => [...document.querySelectorAll('.fighter-card:not(.fc-off)')].map((c) => c.id);
+    const pressed = (): (string | null)[] => tiles().map((b) => b.getAttribute('aria-pressed'));
+    f.panels.renderFighter();
+    expect([tiles(), shown()]).toEqual([[], ['fighter-card-1']]); // одна машина — без плиток
+    addFighter(party.intercept, party.geo, 'south');
+    addFighter(party.intercept, party.geo, 'east');
+    party.intercept.fighters[0]!.gunModule = true;
+    party.intercept.fighters[1]!.hp = 2;
+    party.workshop.store['gun-module'] = 1;
+    f.panels.renderFighter();
+    f.panels.renderFighter(); // повторний показ плиток не подвоює
+    expect(document.getElementById('fighter')!.previousElementSibling!.id).toBe('fighter-picks');
+    expect(tiles().map((b) => b.getAttribute('aria-label'))).toEqual([
+      '№1 · Шпилі · HP 4/4',
+      '№2 · Нетрі · HP 2/4 · Чекають дії: 1',
+      '№3 · Промзона · HP 4/4 · Чекають дії: 1',
+    ]);
+    expect(tiles().map((b) => b.querySelector('.fp-dot') !== null)).toEqual([false, true, true]);
+    expect(tiles()[1]!.querySelector('.fc-pic')!.className).toBe('fc-pic hurt');
+    expect([shown(), pressed()]).toEqual([['fighter-card-1'], ['true', 'false', 'false']]);
+    const tile = tiles()[2]!;
+    tile.focus();
+    tile.click();
+    expect([shown(), pressed(), document.activeElement]).toEqual([['fighter-card-3'], ['false', 'false', 'true'], tile]);
+    f.panels.renderFighter();
+    expect([shown(), pressed()]).toEqual([['fighter-card-3'], ['false', 'false', 'true']]);
+    f.panels.pickFighterOf(btn('btn-repair-2')); // перехід до кнопки машини — її картка
+    expect(shown()).toEqual(['fighter-card-2']);
+    f.panels.pickFighterOf(document.getElementById('fighter')!); // до панелі — вибір той самий
+    expect(shown()).toEqual(['fighter-card-2']);
+    const other = createParty(43);
+    addFighter(other.intercept, other.geo, 'south');
+    f.deps.getParty = () => other;
+    f.panels.renderFighter();
+    expect(shown()).toEqual(['fighter-card-1']);
+  });
+
   it('п67.4 (ADR-0329): картинка машини в картці — зі щоглою чи форсажем з fighter-systems, без модуля — fighter-cards', () => {
     const party = createParty(42);
     addFighter(party.intercept, party.geo, 'south');
