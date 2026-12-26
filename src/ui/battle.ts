@@ -121,6 +121,7 @@ import {
   hasLineOfSight,
   hiddenFrom,
   hiddenIds,
+  sightless,
   weaponHasMode,
   stimRule,
   roleWardTargetRule,
@@ -640,6 +641,10 @@ function actionCell(a: Anim): Vec2 | undefined {
   if (a.kind === 'voice') return a.fog === true ? a.targets[0] : a.at; // бос у тумані — лише вражені: де він, вид не каже (ADR-0006)
   return undefined;
 }
+
+// Знаки над юнітом; #1227: стрілець, якого в тумані видно лише на час пострілу, намірів не видає
+const marksOf = (u: Unit, seen: boolean): { overwatch: boolean; intent?: ('watch' | 'retreat')[] } =>
+  seen || u.side === 'player' ? { overwatch: u.overwatch, ...intentOf(u) } : { overwatch: false };
 
 // Клітинка, у якій видно юніта, що за чергою стоїть в own: ворога — лише поза туманом; #1227: стрільця, чия клітинка
 // після всього ходу вже в тумані, на час пострілу видно там, звідки стріляв. null — не малювати
@@ -1306,12 +1311,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.432 (фідбек власника 10.12.2026): після трасера кадр «вогонь» ще FIRE_HOLD_MS — стрілець «досиджує» постріл,
     // поки грають смерть цілі, число чи «промах»; хід цього юніта чи його новий постріл тримання знімають
     const frameNow = clock();
-    if (firingId !== null && activeAnim !== null && activeAnim.kind === 'tracer')
+    if (firingId !== null && activeAnim !== null && activeAnim.kind === 'tracer') {
+      // #1227: генератор чи «Якір» нічого не бачать — стрільця з туману постріл по них не показує (ADR-0359)
+      const { targetId } = activeAnim;
+      const blind = st.units.some((u) => u.id === targetId && sightless(u));
       fireHold.set(firingId, {
         aim: aimStep(activeAnim.from, activeAnim.to),
-        at: activeAnim.from,
+        ...(blind ? {} : { at: activeAnim.from }),
         until: (activeAnim.start ?? frameNow) + activeAnim.dur + FIRE_HOLD_MS,
       });
+    }
     // Т.715 (ADR-0351): кидок — кадр замаху, далі «кинув» з тим самим триманням; дивиться туди, куди летить граната
     const thrown = activeAnim !== null && activeAnim.kind === 'throw' ? activeAnim : null;
     if (thrown !== null) {
@@ -1648,8 +1657,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         hp,
         maxHp: u.maxHp, // П14.4: смуга HP + число
         selected: u.id === ui.selectedId,
-        overwatch: u.overwatch,
-        ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
+        ...marksOf(u, vis.has(at.x + ',' + at.y)), // п26.5 (ADR-0217): дозор, око / стрілка над видимим ворогом
         ward: shownWard.has(u.id) ? shownWard.get(u.id) : u.ward, // п29.3: «Оберіг»; п31.6: за чергою анімацій
         cloak: fa.cloaked(u), // п75.4
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
@@ -1734,7 +1742,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       aims.delete(u.id);
       return;
     }
-    const from = shownAt(u);
+    // свій постріл — з клітинки трасера: стрибок у туман після нього кадру не має, і shownAt дала б уже кінцеву (#1227)
+    const from = activeAnim?.kind === 'tracer' && u.id === firingId ? activeAnim.from : shownAt(u);
     if (shot !== null) {
       watched.delete(u.id);
       shotFrom.delete(u.id);

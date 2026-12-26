@@ -90,6 +90,10 @@
     left: 6px;
     top: 1px;
   }
+  /* на весь екран плитки інші — значок посередині */
+  body.battle-full #layout.in-battle #btoolbar.tb-15 button svg.tb-icon {
+    position: static;
+  }
   /* Т.130 (аудит PR #443): альбомний телефон — теж лише значок вибулого, як до 599 px */
   #bsquad .sq-st-txt {
     display: none;

@@ -418,7 +418,7 @@ describe('render.kinds: render.kinds', () => {
       };
       expect(text(4)).toContain('◈4');
       expect(text().some((x) => String(x).startsWith('◈'))).toBe(false);
-      // #1196: плашка числа — у межах клітинки (48 px) під плашкою HP; у пострілі, коли HP не пишеться, — на її місці
+      // #1196: плашка числа — у межах клітинки (48 px) під плашкою HP; у пострілі HP не пишеться, а ця дула не накриває
       const plates = (over: object): unknown[][] => {
         const r = ctxRec();
         drawUnitSprite(r.ctx, { ...own, ...over });
@@ -429,7 +429,16 @@ describe('render.kinds: render.kinds', () => {
         expect(ward[1]! - hp[1]!, 'без накладання').toBeGreaterThanOrEqual(11);
         expect([ward[0]! >= 76, ward[0]! + ward[2]! <= 124, ward[1]! >= 76, ward[1]! + 11 <= 124]).toEqual([true, true, true, true]);
       }
-      expect(plates({ pose: 'fire' })).toHaveLength(1);
+      for (const side of ['player', 'alien'] as const)
+        for (const flip of [false, true])
+          for (const aim of [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const) {
+            const shot = plates({ pose: 'fire', side, flip, aim }) as number[][];
+            expect(shot).toHaveLength(1);
+            const [x, y, pw] = shot[0] as [number, number, number];
+            const m = muzzlePoint(side, flip, 100, 100, 0, undefined, aim);
+            const covers = m.x >= x && m.x <= x + pw && m.y >= y && m.y <= y + 11;
+            expect(covers, `${side} flip=${flip} aim=${aim}: дуло (${m.x},${m.y}), плашка (${x},${y})`).toBe(false);
+          }
       expect(text(4).filter((x) => x === '7')).toHaveLength(1);
     });
   });

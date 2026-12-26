@@ -184,7 +184,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.sourceThree': 'drei',
   'help.sourceHard': ', „Schwer“ — {n}',
   'help.source':
-    '<b>Quelle der Stimme</b> — nach {sorties} Vorstößen: Avatar (HP {hp}, Panzerung {armor}, Strahl) und {escort} Feinde („Leicht“ — {easy}{hard}; +1 mit dem {extra} Kämpfer), gleiches Limit. „Welle der Stimme“ — jeden {every} Feindzug −{damage} HP für alle in Sicht (trotz Deckung), ab halben HP jeden Zug. Sieg — dritte Punktezeile, Kampagnenende; Niederlage — +{threat} Bedrohung, neuer Versuch {retry}.',
+    '<b>Quelle der Stimme</b> — nach {sorties} Vorstößen: Avatar (HP {hp}, Panzerung {armor}, Strahl) und {escort} Feinde („Leicht“ — {easy}{hard}; +1 mit dem {extra} Kämpfer), gleiches Limit. „Welle der Stimme“ — jeden {every} Feindzug −{damage} HP für alle in seiner Sicht (trotz Deckung), ab halben HP jeden Zug. Sieg — dritte Punktezeile, Kampagnenende; sonst +{threat} Bedrohung, neuer Versuch {retry}.',
   // Entscheidungen
   'help.h.forks': 'Weggabelungen',
   'help.fork':

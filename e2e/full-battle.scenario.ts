@@ -203,6 +203,19 @@ test('Т.703: «Авто» — поле їде до дії; посунув па�
   expect(covered).toEqual([]);
   await page.locator('#btn-bfull').tap();
   await expect(page.locator('body')).toHaveClass(/battle-full/);
+  // на весь екран і з 15-ю плиткою («Заряд», клас tb-15) значок лишається посередині плитки
+  const shifted = await page.locator('#btoolbar').evaluate((bar) => {
+    const had = bar.classList.contains('tb-15');
+    bar.classList.add('tb-15');
+    const middle = (e: Element): number => e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2;
+    const off = [...bar.querySelectorAll('button')]
+      .filter((b) => b.offsetParent !== null && b.querySelector('svg.tb-icon'))
+      .map((b) => Math.abs(middle(b.querySelector('svg.tb-icon')!) - middle(b)));
+    if (!had) bar.classList.remove('tb-15');
+    return { tiles: off.length, max: Math.max(...off) };
+  });
+  expect(shifted.tiles).toBeGreaterThan(5);
+  expect(shifted.max).toBeLessThanOrEqual(1);
   // вид і номер ходу щокадру: номер — з плашки стрічки
   await page.evaluate(() => {
     const seen: [string, string][] = [];

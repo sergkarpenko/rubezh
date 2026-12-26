@@ -592,23 +592,25 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   // й не перетинає бульбашка сусіда
   const hpNum = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
   const plates = [
-    ...(u.pose === 'fire' ? [] : [[String(u.hp), hpNum] as const]),
-    ...(u.ward !== undefined && u.ward > 0 ? [['◈' + u.ward, wardColor(u.side)] as const] : []),
+    ...(u.pose === 'fire' ? [] : [{ text: String(u.hp), color: hpNum, row: 0, w: 0 }]),
+    // рядок той самий і в пострілі; «◈» запасного шрифту буває ширшим за цифру — 2 px запасу
+    ...(u.ward !== undefined && u.ward > 0 ? [{ text: '◈' + u.ward, color: wardColor(u.side), row: 1, w: 2 }] : []),
   ];
   // Т.704: зброю піднято праворуч — плашка ліворуч, під знаком дозору чи наміру; два наміри — там місця немає
   const marks = Math.max(u.intent?.length ?? 0, u.overwatch ? 1 : 0);
-  const left = badgeLeft(u) && marks < 2;
-  plates.forEach(([text, color], i) => {
-    const w = text.length * 6 + 3;
+  // #1196: у пострілі лишається тільки число «Оберегу» — з боку спини, щоб не накрити ствол і спалах
+  const left = (u.pose === 'fire' ? facingSign(u.side, u.flip === true) === 1 : badgeLeft(u)) && marks < 2;
+  for (const { text, color, row, w: extra } of plates) {
+    const w = text.length * 6 + 3 + extra;
     const px = left ? u.cx - 23 : u.cx + 24 - w - 1;
-    const py = u.cy - 23 + (left ? marks * INTENT_STEP : 0) + i * 12;
+    const py = u.cy - 23 + (left ? marks * INTENT_STEP : 0) + row * 12;
     ctx.fillStyle = HP_PLATE_BG;
     ctx.fillRect(px, py, w, 11);
     ctx.fillStyle = color;
     ctx.font = '10px monospace';
     ctx.textBaseline = 'top';
     ctx.fillText(text, px + 1, py + 2);
-  });
+  }
 }
 
 // Т.129 (ADR-0118): колір кільця за стороною — свій боєць за id, ворог — пурпур.
