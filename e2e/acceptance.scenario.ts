@@ -606,7 +606,13 @@ test('сценарій приймання ADR-0030: партія → місія 
     // бюст ліворуч від трьох рядків (рядок без смуги шляху п22.3 не вищий за 102 px, як на main 9c5fa10), кільце шолома видно довкола
     const pts = page.locator('#roster .soldier > .s-face > .pt');
     await expect(pts).toHaveCount(FIGHTER_COLORS.length);
-    const look = await pts.first().evaluate(async (pt) => {
+    // ADR-0364 п. 6: шолом кольору бійця й бюст — і в сітці, видимі в кожного
+    const picks = page.locator('#roster-grid .r-pick > .pt').filter({ visible: true });
+    await expect(picks).toHaveCount(FIGHTER_COLORS.length);
+    expect(await picks.locator('svg.avatar').evaluateAll((a) => a.map((s) => s.getAttribute('data-color')))).toEqual([...FIGHTER_COLORS]);
+    const card = pts.filter({ visible: true });
+    await expect(card, 'картка — одного обраного').toHaveCount(1);
+    const look = await card.evaluate(async (pt) => {
       const i = pt.querySelector('i')!;
       const url = /url\("?([^")]+)"?\)/.exec(getComputedStyle(i).backgroundImage)![1]!;
       const img = new Image();
@@ -2284,6 +2290,7 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   await page.locator('#btn-branch-rescuer').click();
   await expect(dialog).toBeHidden();
   const first = page.locator('#roster .soldier').first();
+  await page.locator('#roster-grid > button').first().click(); // ADR-0364: картка — обраного бійця
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
   // ADR-0358: біографія — у профілі бійця, тапом по портрету
@@ -2301,6 +2308,8 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
     '○ Сержант: Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1',
     '2/5',
   ]);
+  await page.locator('#roster-grid > button').nth(1).click();
+  await expect(page.locator('#roster .soldier').nth(1).locator('.s-path')).toBeVisible();
   await expect(page.locator('#roster .soldier').nth(1).locator('.s-path > div')).toHaveText([
     '✓ Боєць · ✚ медик',
     '● Сержант · Рятівник',
@@ -3827,6 +3836,47 @@ test('п28.2: «Операції» під мапою — усі старти, п
   await expect(page.locator('#ops .op-air button')).toHaveCount(0);
   await expect(page.locator('#ops .op-air')).toContainText('погоня: перехоплювач 2');
   expect(errors).toEqual([]);
+});
+
+// ADR-0228 п. 9 після сітки бюстів (ADR-0364 п. 6): права колонка не порожня більш як наполовину і в новій партії — з
+// картками рекрутів, найнижчими, з кожним обраним; трьома мовами. Гейт вище міряє сценарій з вісьмома бійцями
+test('Т.764: нова партія — права колонка заповнена від половини, без прокрутки (uk / en / de)', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  for (const lang of ['uk', 'en', 'de']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./?lang=' + lang);
+    const helpClose = page.locator('#btn-help-close');
+    if (await helpClose.isVisible()) await helpClose.click();
+    await page.locator('#btn-start-new').click();
+    await page.locator('#btn-new-game-start').click();
+    const picks = page.locator('#roster-grid > button');
+    await expect(picks).toHaveCount(6);
+    for (const [w, h] of [
+      [1440, 900],
+      [1920, 1080],
+      [1194, 834],
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      for (let i = 0; i < 6; i++) {
+        await picks.nth(i).click();
+        const m = await page.evaluate(() => {
+          const status = document.getElementById('status')!;
+          const r = status.getBoundingClientRect();
+          const kids = [...status.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+          return {
+            fill: (Math.max(...kids.map((c) => c.getBoundingClientRect().bottom)) - r.top) / r.height,
+            over: status.scrollHeight - status.clientHeight,
+          };
+        });
+        const label = `${w} × ${h} ${lang}, боєць ${i + 1}`;
+        expect(m.fill, `${label}: права колонка порожня більш як наполовину`).toBeGreaterThanOrEqual(0.5);
+        expect(m.over, `${label}: прокрутка колонки`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
 });
 
 // Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): iPad Pro 11″ в альбомі — дотик без смуги вкладок. Журнал —

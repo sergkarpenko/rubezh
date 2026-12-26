@@ -58,7 +58,10 @@ test('п45.2: плитка ростера видає й знімає предм�
     for (const id of Object.keys(raw.state.workshop.store)) raw.state.workshop.store[id] = 3;
     raw.state.workshop.store['jammer'] = 0; // одного предмета на складі немає
   });
-  const row = page.locator('#roster .eq-row').first();
+  const row = page.locator('#roster .eq-row').filter({ visible: true }); // ADR-0364: плитки — у картці обраного
+  await expect(row).toHaveCount(1);
+  const picks = page.locator('#roster-grid > button');
+  await expect(picks.first(), 'на вході обрано першого боєготового, якому є що видати').toHaveAttribute('aria-pressed', 'true');
   // вимкнена плитка — причина і в підписі для читача екрана, і в підказці
   const empty = row.locator('button.itm-tile[id$="-jammer"][disabled][aria-label*="немає на складі"]');
   await expect(empty).toHaveCount(1);
@@ -78,12 +81,11 @@ test('п45.2: плитка ростера видає й знімає предм�
   await expect(one).toHaveAttribute('aria-label', /при бійцеві, зняти на склад$/);
   await expect(one).toHaveAttribute('title', /^Зняти/);
   // склад зменшився: та сама плитка в другого бійця показує «×2»
-  const other = page
-    .locator('#roster .eq-row')
-    .nth(1)
-    .locator('button.itm-tile')
-    .nth(await row.locator('button.itm-tile').evaluateAll((l, x) => l.findIndex((b) => b.id === x), id));
-  await expect(other).toHaveText('×2');
+  const nth = await row.locator('button.itm-tile').evaluateAll((l, x) => l.findIndex((b) => b.id === x), id);
+  await picks.nth(1).click();
+  await expect(one).toBeHidden();
+  await expect(row.locator('button.itm-tile').nth(nth)).toHaveText('×2');
+  await picks.first().click();
   await one.click();
   await expect(one).toHaveText('×3');
   await expect(one).toHaveAttribute('aria-pressed', 'false');

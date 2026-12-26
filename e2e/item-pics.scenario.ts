@@ -189,34 +189,44 @@ for (const win of SIZES) {
       // ростер: у телефоні — вкладка «Загін»
       const squadTab = page.locator('#geo-tab-squad');
       if (await squadTab.isVisible()) await squadTab.click();
-      const roster = await page.evaluate(() => {
-        const row = document.querySelector('#roster .soldier');
-        const pics = [...document.querySelectorAll<HTMLElement>('#roster .eq-row .itm-icon')];
-        return {
-          row: row !== null,
-          pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
-          docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» першого бійця — розміри й ряди
-          tiles: [...(document.querySelector('#roster .eq-row')?.querySelectorAll('button.itm-tile') ?? [])].map((b) => {
-            const r = b.getBoundingClientRect();
-            return { width: r.width, height: r.height, top: r.top };
-          }),
-        };
-      });
-      expect(roster.row, `${label}: ростер`).toBe(true);
-      expect(roster.tiles.length, `${label}: сім плиток у ростері`).toBe(7);
-      for (const t of roster.tiles) {
-        expect(t.width, `${label}: плитка ростера не ширша за 56 px`).toBeLessThanOrEqual(56);
-        expect(Math.abs(t.width - t.height), `${label}: плитка ростера квадратна`).toBeLessThanOrEqual(1);
-        if (win.touch) expect(Math.min(t.width, t.height), `${label}: ціль дотику плитки ростера`).toBeGreaterThanOrEqual(44);
+      // ADR-0364: плитки — у картці обраного, тож кожного бійця обираємо по черзі
+      const picks = page.locator('#roster-grid > button');
+      const fighters = await picks.count();
+      expect(fighters, `${label}: ростер`).toBeGreaterThan(1);
+      for (let i = 0; i < fighters; i++) {
+        const what = `${label}, боєць ${i + 1}`;
+        await picks.nth(i).click();
+        const roster = await page.evaluate(() => {
+          const rows = [...document.querySelectorAll('#roster .eq-row')].filter((r) => r.checkVisibility());
+          const pics = rows.flatMap((r) => [...r.querySelectorAll<HTMLElement>('.itm-icon')]);
+          return {
+            rows: rows.length,
+            pics: pics.length,
+            empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+            docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» — розміри й ряди
+            tiles: rows
+              .flatMap((r) => [...r.querySelectorAll('button.itm-tile')])
+              .map((b) => {
+                const r = b.getBoundingClientRect();
+                return { width: r.width, height: r.height, top: r.top };
+              }),
+          };
+        });
+        expect(roster.rows, `${what}: плитки лише обраного`).toBe(1);
+        expect(roster.tiles.length, `${what}: сім плиток у ростері`).toBe(7);
+        for (const t of roster.tiles) {
+          expect(t.width, `${what}: плитка ростера не ширша за 56 px`).toBeLessThanOrEqual(56);
+          expect(Math.abs(t.width - t.height), `${what}: плитка ростера квадратна`).toBeLessThanOrEqual(1);
+          if (win.touch) expect(Math.min(t.width, t.height), `${what}: ціль дотику плитки ростера`).toBeGreaterThanOrEqual(44);
+        }
+        // один ряд — скрізь, крім 320 px завширшки (сім плиток по 44 px не вміщаються)
+        if (win.width !== 320)
+          expect(new Set(roster.tiles.map((t) => Math.round(t.top))).size, `${what}: плитки ростера в один ряд`).toBe(1);
+        expect(roster.pics, `${what}: картинки в ростері`).toBe(7);
+        expect(roster.empty, `${what}: порожні картинки в ростері`).toBe(0);
+        expect(roster.docX, `${what}: прокрутка вбік у ростері`).toBeLessThanOrEqual(0);
       }
-      // один ряд — скрізь, крім 320 px завширшки (сім плиток по 44 px не вміщаються)
-      if (win.width !== 320)
-        expect(new Set(roster.tiles.map((t) => Math.round(t.top))).size, `${label}: плитки ростера в один ряд`).toBe(1);
-      expect(roster.pics, `${label}: картинки в ростері`).toBeGreaterThan(0);
-      expect(roster.empty, `${label}: порожні картинки в ростері`).toBe(0);
-      expect(roster.docX, `${label}: прокрутка вбік у ростері`).toBeLessThanOrEqual(0);
       // вікно спорядження
       // «Операції» — на телефоні у вкладці «Мапа»; клік зі сторінки (панель може бути за краєм вікна, як у geo-live)
       const mapTab = page.locator('#geo-tab-map');
@@ -404,7 +414,7 @@ test('п77.3: нові обличчя в ростері — аркуш 1152 × 1
     for (const s of roster.soldiers) careers[s.id] ??= careers[first.id];
     roster.hired = 32;
   });
-  const pts = page.locator('#roster .soldier > .s-face > .pt');
+  const pts = page.locator('#roster-grid .r-pick > .pt'); // ADR-0364: видно бюсти сітки, картка — одного обраного
   await expect(pts).toHaveCount(32);
   const faces = await pts.evaluateAll(async (els) => {
     const sheets = new Map<string, HTMLImageElement>();

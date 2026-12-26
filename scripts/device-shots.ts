@@ -330,7 +330,9 @@ for (const win of windows) {
     await clickIfVisible(p, '#btn-help-close');
     await p.locator('#btn-start-continue').click();
     await clickIfVisible(p, '#geo-tab-squad');
-    await p.locator('#roster .s-face').first().click();
+    // ADR-0364: бюст сітки обирає бійця, профіль — з бюста картки обраного
+    await p.locator('#roster-grid > button').first().click();
+    await p.locator('#roster .soldier:not([hidden]) .s-face').click();
     await snap('profile');
     await p.locator('#btn-profile-close').click();
     await p.locator('#btn-hire').click();

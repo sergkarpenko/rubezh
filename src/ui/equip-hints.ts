@@ -53,11 +53,17 @@ function issued(eq: SoldierEquipment | undefined, slot: GearSlot): boolean {
   return eq[slot] !== undefined;
 }
 
+/** Стан смужки словами — її підпис і частина підпису бюста сітки «Загону». */
+export function gearStripText(party: Party, soldierId: string, plan: readonly EquipStep[]): string {
+  const eq = equipmentOf(party.workshop, soldierId);
+  return t('gear.strip', { on: SLOTS.filter((s) => issued(eq, s)).length, up: slotsToFill(plan, soldierId).size });
+}
+
 /** Смужка (ADR-0362 п. 8): блакитна — видано, бурштинова — кнопка цього місця покладе річ, темна — решта. */
 export function gearStripHtml(party: Party, soldierId: string, plan: readonly EquipStep[]): string {
   const eq = equipmentOf(party.workshop, soldierId);
   const fill = slotsToFill(plan, soldierId);
-  const label = attr(t('gear.strip', { on: SLOTS.filter((s) => issued(eq, s)).length, up: fill.size }));
+  const label = attr(gearStripText(party, soldierId, plan));
   const pips = SLOTS.map((s) => `<i data-slot="${s}"${fill.has(s) ? ' class="up"' : issued(eq, s) ? ' class="on"' : ''}></i>`);
   return `<span class="gear-strip" role="img" aria-label="${label}">${pips.join('')}</span>`;
 }
