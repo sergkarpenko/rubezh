@@ -1487,7 +1487,7 @@ export function animsFromEvents(
     const u = byId.get(unitId);
     return u === undefined ? { x: 0, y: 0 } : posAt(u, at);
   };
-  // Т.715 (ADR-0351): кадр кидка перед вибухом гранати чи хмарою шашки — лише в бійця загону
+  // Т.715 (ADR-0351): кадр кидка перед вибухом гранати, хмарою шашки чи (ADR-0363) сіткою «Тенет» — лише в бійця загону
   const tossed = (unitId: string, at: number, to: Vec2): void => {
     const u = byId.get(unitId);
     if (u?.side === 'player') anims.push(makeThrowAnim(u.id, posAt(u, at), to));

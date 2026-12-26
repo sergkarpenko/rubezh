@@ -1186,6 +1186,9 @@ describe('render.frames: render.p29-10', () => {
       expect(lines(own, 0.2)).toBeGreaterThan(1);
       expect(lines(weaver, 0.2)).toBe(1); // сама нитка
       expect(lines(weaver, 0.7)).toBeGreaterThan(1);
+      const fogged = makeWebAnim('cast', cells, { by: 'a1' }); // Ткач у тумані: нитки не видно, а сітка чекає, як і чекала
+      expect(lines(fogged, 0.2)).toBe(0);
+      expect(lines(fogged, 0.7)).toBeGreaterThan(1);
     });
 
     it('струмінь — клуби на клітинках до голови і ціанова вісь; «менше руху» — усі клітинки одразу', () => {

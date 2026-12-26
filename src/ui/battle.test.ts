@@ -2292,29 +2292,55 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         quiet(f, shot.dur + FIRE_HOLD_MS + 1);
         expect(kadr(f)).toEqual(['1:0']);
       });
-      it('ADR-0363: фігура в кидку рухається до цілі, нахил — лише боком; «менше руху» — на місці', () => {
-        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
-        const moves = (to: { x: number; y: number }, now: number, calm = false): { shift: string[]; turns: number } => {
-          toss(f, to, now);
-          if (calm) (f.deps.anim.active() as { calm?: boolean }).calm = true;
-          const ops = draw(f);
+      it('ADR-0363: фігура в кидку відхиляється від цілі, далі подається за гранатою; нахил — лише боком', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        // рух у кадрі: зсув «translate» до 5 px і кути «rotate», яких немає на початку замаху
+        const nums = (o: string): number[] => (o.match(/-?\d+(\.\d+)?(e-\d+)?/g) ?? []).map(Number);
+        const sway = (
+          to: { x: number; y: number },
+          now: number,
+          mark: { calm?: true; still?: true } = {}
+        ): { shift: number[][]; turn: number[] } => {
+          const ops = (ms: number): string[] => {
+            toss(f, to, ms, makeDeathAnim(g.units[0]!));
+            Object.assign(f.deps.anim.active()!, mark);
+            return draw(f);
+          };
+          const rest = ops(0);
+          const moved = ops(now).filter((o) => !rest.includes(o));
           return {
-            shift: ops.filter((o) => /^translate\(-?[0-5](\.\d+)?,-?[0-5](\.\d+)?\)$/.test(o)),
-            turns: ops.filter((o) => o.startsWith('rotate(')).length,
+            shift: moved
+              .filter((o) => o.startsWith('translate('))
+              .map(nums)
+              .filter(([x, y]) => Math.abs(x!) <= 5 && Math.abs(y!) <= 5),
+            turn: moved.filter((o) => o.startsWith('rotate(')).flatMap(nums),
           };
         };
-        const still = moves(at(9, 8), 0);
-        const back = moves(at(9, 8), 349);
-        const out = moves(at(9, 8), 440);
-        expect(back.turns).toBe(still.turns + 1);
-        expect(out.turns).toBe(still.turns + 1);
-        const dx = (m: { shift: string[] }): number => Number(/\((-?[\d.]+)/.exec(m.shift.find((o) => !still.shift.includes(o))!)![1]);
-        expect(dx(back)).toBeCloseTo(-5, 1);
-        expect(dx(out)).toBeCloseTo(5, 1);
-        const up = moves(at(5, 3), 440);
-        expect(up.turns).toBe(still.turns);
-        expect(up.shift.some((o) => /^translate\(0,-(5|4\.9\d*)\)$/.test(o))).toBe(true); // угору — лише зсув
-        expect(moves(at(9, 8), 349, true)).toEqual(still);
+        const check = (to: { x: number; y: number }, now: number, [x, y]: readonly [number, number], turn: number | null): void => {
+          const s = sway(to, now);
+          const tag = `${to.x},${to.y} на ${now} мс`;
+          expect(s.shift, tag).toHaveLength(1);
+          expect(s.shift[0]![0], tag).toBeCloseTo(x, 1);
+          expect(s.shift[0]![1], tag).toBeCloseTo(y, 1);
+          expect(s.turn, tag).toHaveLength(turn === null ? 0 : 1);
+          if (turn !== null) expect(s.turn[0], tag).toBeCloseTo(turn, 2);
+        };
+        const all = (): void => {
+          check(at(9, 8), 349, [-5, 0], -0.2); // назад від погляду
+          check(at(9, 8), 440, [5, 0], 0.2); // уперед
+          check(at(2, 8), 349, [5, 0], -0.2); // ліворуч: кут той самий — перевертає дзеркало
+          check(at(2, 8), 440, [-5, 0], 0.2);
+          check(at(5, 3), 440, [0, -5], null); // угору — лише зсув
+          for (const now of [349, 440]) {
+            const none = { shift: [], turn: [] };
+            expect(sway(at(5, 8), now), 'собі під ноги').toEqual(none);
+            expect(sway(at(9, 8), now, { calm: true }), '«менше руху»').toEqual(none);
+            expect(sway(at(9, 8), now, { still: true }), '«Анімація» вимкнена').toEqual(none);
+          }
+        };
+        all();
+        Object.assign(g.units[0]!, { alive: false, hp: 0 }); // загинув від своєї гранати — кидок той самий
+        all();
       });
       it('хмари шашки немає, доки граната летить', () => {
         const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);

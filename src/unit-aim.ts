@@ -105,7 +105,7 @@ export type Toss = 'windup' | 'release';
 export function tossSide(step: AimStep | undefined): 'side' | 'back' | 'front' {
   return step === undefined || Math.abs(step) < 3 ? 'side' : step > 0 ? 'back' : 'front';
 }
-/** Т.715: кадр кидка гранати чи шашки. Немає — аркуш ще вантажиться. */
+/** Т.715, ADR-0363: кадр кидка гранати, шашки чи «Тенет»; «замах» — і доки їх зведено. Немає — аркуш ще вантажиться. */
 export function throwPose(toss: Toss, step: AimStep | undefined): { img: CanvasImageSource; sx: number; sy: number } | undefined {
   if (operativeImg === null) return undefined;
   const col = { side: 0, back: 1, front: 2 }[tossSide(step)];

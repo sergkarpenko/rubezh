@@ -1352,9 +1352,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // ADR-0363: рух фігури в кидку — відхилилась від цілі на замаху, подалась за гранатою на викиді; нахил — лише боком
     const swayOf = (id: string): { lean?: number; shift?: { dx: number; dy: number } } => {
       const k = thrown?.unitId === id ? throwSway(thrown, animT(thrown, deps.anim.now)) : 0;
-      if (thrown === null || k === 0) return {};
+      if (thrown === null || k === 0 || atCell(thrown.from, thrown.to)) return {}; // кинув собі під ноги — на місці
       const { from, to } = thrown;
-      const len = Math.max(1, Math.hypot(to.x - from.x, to.y - from.y)); // кинув собі під ноги — на місці
+      const len = Math.hypot(to.x - from.x, to.y - from.y);
       return {
         shift: { dx: (THROW_SWAY_PX * k * (to.x - from.x)) / len, dy: (THROW_SWAY_PX * k * (to.y - from.y)) / len },
         ...(tossSide(aimStep(from, to)) === 'side' ? { lean: THROW_LEAN * k } : {}),
@@ -1619,7 +1619,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   // Т.714 (ADR-0350): чи сидить боєць навприсядки в цьому кадрі. Стоїть вибраний зі зведеним пострілом — також «Громом» і
-  // «Гейзером» — чи кидком гранати або шашки (Т.715, ADR-0351), і той, чий снаряд чи струмінь саме летить; решту часу в укритті сидить. foes — вороги там, де їх видно
+  // «Гейзером» — чи кидком гранати, шашки або «Тенет» (Т.715, ADR-0351, ADR-0363), і той, чий снаряд чи струмінь саме летить; решту часу в укритті сидить. foes — вороги там, де їх видно
   function crouchUnit(st: GameState, u: Unit, at: Vec2, a: FrameAnims['activeAnim'], foes: () => Unit[]): void {
     const aiming = u.id === ui.selectedId && (ui.fireMode !== null || (ui.itemMode !== null && RAISED_ITEMS.has(ui.itemMode)));
     const launching = (a?.kind === 'shell' || a?.kind === 'jet') && atCell(a.from, at);

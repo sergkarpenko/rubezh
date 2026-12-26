@@ -106,7 +106,7 @@ describe('п75.4: кадри виробів (аудит PR #1237)', () => {
       [undefined, WEB_COLOR, OWN_WEB_COLOR],
     ] as const) {
       const all = animsFromEvents(evs(own), units);
-      expect(all.findIndex((a) => a.kind === 'web')).toBe(own === true ? 1 : 0); // ADR-0363: перед сіткою бійця — кидок
+      expect(all.map((a) => a.kind)).toEqual([...(own === true ? ['throw'] : []), 'web', 'web', 'web']); // ADR-0363: перед сіткою бійця — кидок
       const anims = all.filter((a) => a.kind === 'web');
       expect(anims.map((a) => a.phase)).toEqual(['cast', 'caught', 'end']);
       for (const a of anims) {
@@ -114,6 +114,15 @@ describe('п75.4: кадри виробів (аудит PR #1237)', () => {
         expect(strokes(a)).not.toContain(other);
       }
     }
+  });
+
+  it('ADR-0363: сітки бійця зі стану немає, доки граната летить; після свого кадру — видно', () => {
+    const webs = [{ by: 's1', side: 'player' as const, cells }];
+    const queue = animsFromEvents([{ type: 'web', unitId: 's1', center: cells[0], cells, own: true }], units);
+    expect(queue.map((a) => a.kind)).toEqual(['throw', 'web']);
+    expect(shownWebs(webs, queue, true)).toEqual([]);
+    expect(shownWebs(webs, queue.slice(1), true)).toEqual([]);
+    expect(shownWebs(webs, [], true)).toEqual([cells]);
   });
 
   it('сітка на полі: бійця — лише своїм виглядом, Ткача — лише чинним; і та, чий кадр кінця ще в черзі', () => {

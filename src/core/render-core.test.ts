@@ -515,7 +515,7 @@ describe('render-core: render-core', () => {
       expect(throwFlight(349 / 650)).toBeUndefined();
       expect(throwFlight(350 / 650)).toBeCloseTo(0);
       expect(throwFlight(500 / 650)).toBeCloseTo(0.5);
-      expect(throwFlight(1)).toBeCloseTo(1);
+      expect(throwFlight(1)).toBe(1);
     });
 
     it('ADR-0363: рух фігури в кидку — назад до кінця замаху, вперед на викиді, на місці з кінцем польоту', () => {
