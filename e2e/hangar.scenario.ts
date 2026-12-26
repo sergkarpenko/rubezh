@@ -349,7 +349,7 @@ for (const [count, wins] of [
   [2, { '320x568': false, '440x956': false, '568x320': false, '667x375': true, '744x1133': true }],
   [3, { '667x375': false, '744x1133': false, '768x1024': false, '810x1080': true, '844x390': false, '956x440': true }],
 ] as const) {
-  test.describe(() => {
+  test.describe(`п80.3: пороги ряду, машин ${count}`, () => {
     test.use({ viewport: { width: 834, height: 1194 }, hasTouch: true });
     test(`п80.3: картки в ряд чи плитки — машин ${count}`, async ({ page }) => {
       const errors = watchErrors(page);

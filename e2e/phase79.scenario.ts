@@ -736,11 +736,9 @@ async function hangarTab(page: Page): Promise<void> {
 
 for (const lang of LANGS)
   for (const touch of [false, true]) {
-    test.describe(() => {
+    test.describe(`п79.5: «Ангар», слоти — ${lang}, ${touch ? 'вкладки' : 'колонки'}`, () => {
       test.use(touch ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {});
-      test(`п79.5: «Ангар» — три слоти за будь-якого складу й число дій на заголовку (${lang}, ${touch ? 'вкладки' : 'колонки'})`, async ({
-        page,
-      }) => {
+      test(`п79.5: «Ангар» — три слоти за будь-якого складу й число дій на заголовку (${lang})`, async ({ page }) => {
         const errors = watchErrors(page);
         const t = TEXT[lang];
         await openGame(page, hangar('empty'), lang);

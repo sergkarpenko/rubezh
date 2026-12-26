@@ -358,6 +358,22 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(room()).toBe('');
   });
 
+  it('картку геосцени закрито під вікном (висадка), карток бою немає — місця під нею теж (аудит PR #1306)', () => {
+    const room = (): string => document.body.style.getPropertyValue('--tut-room');
+    const t = make();
+    t.observe(facts({ probeDetected: true }));
+    expect(card()).toBe('tut-geo');
+    expect(room()).not.toBe('');
+    overlay = true;
+    t.observe(null);
+    expect(room(), 'вікно поверх — місце лишається').not.toBe('');
+    for (const k of TUT_KEYS) hints[k] ??= true;
+    overlay = false;
+    t.observe(battle());
+    expect(t.current()).toBeNull();
+    expect(room()).toBe('');
+  });
+
   it('CSS: картка вище шапки (10) і смуги вкладок (9), нижче вікон (110); підсвітка без анімації', () => {
     const rule = CSS.match(/#tut-card \{[^}]*\}/)![0];
     const z = Number(rule.match(/z-index: (\d+)/)![1]);

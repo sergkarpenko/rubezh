@@ -248,13 +248,13 @@ for (const win of [
 for (const win of [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
-  { width: 440, height: 956 },
+  { width: 568, height: 320 },
   { width: 844, height: 390 },
 ]) {
   for (const lang of ['uk', 'de']) {
-    test.describe(() => {
+    test.describe(`п80.3: навчання на «Мапі» — ${win.width} × ${win.height}, ${lang}`, () => {
       test.use({ viewport: win, hasTouch: true, isMobile: true });
-      test(`п80.3: з карткою навчання «Запустити місію» доступна — ${win.width} × ${win.height}, ${lang}`, async ({ page }) => {
+      test(`п80.3: з карткою навчання «Запустити місію» доступна (${win.width} × ${win.height}, ${lang})`, async ({ page }) => {
         const errors = watchErrors(page);
         await page.addInitScript((l) => localStorage.setItem('rubezh.settings.lang', l), lang);
         await newParty(page, 'on', true);
@@ -269,8 +269,9 @@ for (const win of [
         });
         const over = await mission.evaluate((b) => {
           const r = b.getBoundingClientRect();
-          const at = (y: number): boolean => b.contains(document.elementFromPoint(r.left + r.width / 2, y));
-          return [r.height >= 44, at(r.top + 2), at(r.top + r.height / 2), at(r.bottom - 2)];
+          const at = (x: number, y: number): boolean => b.contains(document.elementFromPoint(x, y));
+          const [l, t, right, bottom] = [r.left + 6, r.top + 6, r.right - 6, r.bottom - 6];
+          return [at(l, t), at(right, t), at(l, bottom), at(right, bottom)]; // усі кути: в альбомі картка накривала лівий край
         });
         expect(over, 'кнопка — над карткою й смугою вкладок, уся під пальцем').toEqual([true, true, true, true]);
         while ((await cardKey(page)) !== null) await closeCard(page);

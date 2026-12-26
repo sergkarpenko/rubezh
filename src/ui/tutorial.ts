@@ -417,7 +417,10 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
         if (!TUT_CARDS[cur].battle) deps.reveal?.(cur);
       }
     }
-    if (cur === null && box?.classList.contains('hidden') !== false) return; // нічого не показано й не було — DOM не чіпаємо
+    if (cur === null && box?.classList.contains('hidden') !== false) {
+      if (box !== null) document.body.style.removeProperty('--tut-room'); // картку закрито під вікном (висадка)
+      return; // нічого не показано й не було — картки не чіпаємо
+    }
     render();
   }
 
