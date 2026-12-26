@@ -26,11 +26,7 @@
    (bugs.webkit.org, 313800, 254868; обходу для розкладки немає). Тож під картиною титулу тло body — колір її низу, а не
    колір теми, і низ картини переходить у нього. У браузері зона 0 — переходу немає. Відкрите вікно затемнює картину
    кольором теми — тоді й смуга кольору теми, як на решті екранів */
-body:has(#start-screen:not(.hidden)):not(
-    :has(
-      :is(#help-screen, #new-game-dialog, #scenario-dialog, #settings-dialog, #save-dialog, #profile-dialog, #campaign-victory):not(.hidden)
-    )
-  ) {
+body:has(#start-screen:not(.hidden)):not(:has(:is(#help-screen, #new-game-dialog, #scenario-dialog, #settings-dialog):not(.hidden))) {
   background: rgb(12 21 29);
 }
 #start-screen::after {

@@ -90,12 +90,24 @@ test('смуга внизу встановленої гри: на титулі �
     const color = await body();
     expect(color, theme).toBe('rgb(12, 21, 29)');
     expect((await fade()).bottom, 'картина закінчується тим самим кольором').toContain(`${color})`);
-    await page.locator('#btn-start-settings').tap();
-    await expect(page.locator('#settings-dialog')).toBeVisible();
-    expect(await body(), `${theme}: під вікном — колір теми`).not.toBe(color);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#settings-dialog')).toBeHidden();
+    for (const [button, dialog] of [
+      ['#btn-start-settings', '#settings-dialog'],
+      ['#btn-start-help', '#help-screen'],
+      ['#btn-start-new', '#new-game-dialog'],
+      ['#btn-start-scenarios', '#scenario-dialog'],
+    ] as const) {
+      await page.locator(button).tap();
+      await expect(page.locator(dialog)).toBeVisible();
+      expect(await body(), `${theme}, ${dialog}: під вікном — колір теми`).not.toBe(color);
+      await page.keyboard.press('Escape');
+      await expect(page.locator(dialog)).toBeHidden();
+      expect(await body(), `${theme}, ${dialog} закрито`).toBe(color);
+    }
   }
+  await page.locator('#btn-start-scenarios').tap();
+  await page.locator('.scenario-item[data-scenario="kinds"]').tap();
+  await expect(page.locator('#start-screen')).toBeHidden();
+  expect(await body(), 'у партії — колір теми').not.toBe('rgb(12, 21, 29)');
   await ctx.close();
 });
 

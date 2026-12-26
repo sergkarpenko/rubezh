@@ -437,6 +437,9 @@ describe('render.kinds: render.kinds', () => {
             const [x, y, pw] = shot[0] as [number, number, number];
             const m = muzzlePoint(side, flip, 100, 100, 0, undefined, aim);
             const covers = m.x >= x && m.x <= x + pw && m.y >= y && m.y <= y + 11;
+            expect(x < 100, 'плашка — з боку спини').toBe((side === 'player') !== flip);
+            const [two] = plates({ pose: 'fire', side, flip, aim, intent: ['retreat', 'watch'] }) as number[][];
+            expect([two![0], two![1]! >= 76 && two![1]! + 11 <= 124], 'і з двома намірами').toEqual([x, true]);
             expect(covers, `${side} flip=${flip} aim=${aim}: дуло (${m.x},${m.y}), плашка (${x},${y})`).toBe(false);
           }
       expect(text(4).filter((x) => x === '7')).toHaveLength(1);

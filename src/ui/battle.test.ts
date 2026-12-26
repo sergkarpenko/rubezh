@@ -2428,14 +2428,15 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         .map((n) => [n[0]! / 96, n[4]!, n[5]!]);
     const field = (
       units: Unit[],
-      events: GameEvent[]
+      events: GameEvent[],
+      skip?: Anim['kind']
     ): { f: Fixture; queue: Anim[]; at: (i: number, t?: number, start?: number) => string[] } => {
       const f = makeFixture();
       f.battle.launch(firstTarget(f));
       const g = createGame({ map: { width: 20, height: 20, blocked: new Set<string>() }, units });
       f.ui.mission!.state = g;
       f.ui.selectedId = null;
-      const queue = animsFromEvents(events, g.units);
+      const queue = animsFromEvents(events, g.units).filter((a) => a.kind !== skip);
       const at = (i: number, t = 0, start = 0): string[] => {
         const a = queue[i]!;
         a.start = start;
@@ -2536,7 +2537,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
 
       it('стрибнув після пострілу: у кадрі пострілу дивиться на ціль; знаків наміру в тумані немає', () => {
         const run = (over: Partial<Unit> = {}, after: GameEvent[] = []): string[] =>
-          field([hero({ alive: false, hp: 0 }), far(), golem(over)], [shot, ...after, death]).at(0);
+          field([hero({ alive: false, hp: 0 }), far(), golem(over)], [shot, ...after, death], 'appear').at(0); // стрибок у туман у грі кадру не має
         const stay = run();
         const to = { x: 1, y: 5 };
         const jumped = run({ pos: to }, [{ type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to }]);

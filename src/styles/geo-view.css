@@ -172,8 +172,6 @@ body.log-modal #log-backdrop {
 }
 body.log-modal {
   overflow: hidden;
-  /* смуга внизу встановленої гри на iPadOS (start.css) — затемнена, як і мапа під журналом */
-  background: color-mix(in srgb, rgb(var(--nk-16)) 35%, #000);
 }
 html body.log-modal #journal.expanded {
   position: fixed;

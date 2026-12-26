@@ -1312,12 +1312,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // поки грають смерть цілі, число чи «промах»; хід цього юніта чи його новий постріл тримання знімають
     const frameNow = clock();
     if (firingId !== null && activeAnim !== null && activeAnim.kind === 'tracer') {
-      // #1227: генератор чи «Якір» нічого не бачать — стрільця з туману постріл по них не показує (ADR-0359)
+      // #1227: генератор нічого не бачить — стрільця з туману постріл по ньому не показує (ADR-0359)
       const { targetId } = activeAnim;
-      const blind = st.units.some((u) => u.id === targetId && sightless(u));
+      const { from } = activeAnim;
+      const blind = !vis.has(from.x + ',' + from.y) && st.units.some((u) => u.id === targetId && sightless(u));
       fireHold.set(firingId, {
-        aim: aimStep(activeAnim.from, activeAnim.to),
-        ...(blind ? {} : { at: activeAnim.from }),
+        aim: aimStep(from, activeAnim.to),
+        ...(blind ? {} : { at: from }),
         until: (activeAnim.start ?? frameNow) + activeAnim.dur + FIRE_HOLD_MS,
       });
     }
@@ -1639,7 +1640,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // ділянка активного ходу) — стоїть на початку свого шляху, не у цілі;
       // початок у тумані — не малюється зовсім (до ходу з туману).
       const pend = pendingMove.get(u.id);
-      const at = seenCell(u, pend ?? u.pos, vis, fa);
+      const own = pend ?? u.pos;
+      const at = seenCell(u, own, vis, fa);
       if (at === null || (u.side === 'alien' && hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид
       if (pend !== undefined && veiledStart.has(u.id) && !veiledSeen(pend, st.units)) continue; // п31.6 (284 (а))
       // у ході — лише шаром анімації (п31.6 — привид); Т.716: ворог, що саме йде клітинками в тумані, на полі не стоїть —
@@ -1657,7 +1659,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         hp,
         maxHp: u.maxHp, // П14.4: смуга HP + число
         selected: u.id === ui.selectedId,
-        ...marksOf(u, vis.has(at.x + ',' + at.y)), // п26.5 (ADR-0217): дозор, око / стрілка над видимим ворогом
+        ...marksOf(u, vis.has(own.x + ',' + own.y)), // п26.5 (ADR-0217): дозор, око / стрілка над видимим ворогом
         ward: shownWard.has(u.id) ? shownWard.get(u.id) : u.ward, // п29.3: «Оберіг»; п31.6: за чергою анімацій
         cloak: fa.cloaked(u), // п75.4
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
