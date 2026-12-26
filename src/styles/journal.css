@@ -50,6 +50,35 @@
 #log li.win {
   color: rgb(var(--ok-83));
 }
+/* ADR-0364 п. 16: рядок, що веде в «Кузню» чи до зонда, — кнопка заввишки з той самий текст; ціль 44 px — полем ::after
+   поверх рядка: 9 px над полем запису й 3 під ним (рамка й відступ запису), тож прокрутки журналу воно не додає */
+#log button.j-go {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  transform: none; /* натиснута кнопка зі зсувом стала б опорою для ::after — поле дотику стиснулось би під пальцем */
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+#log .j-go::after {
+  content: '';
+  position: absolute;
+  inset: -9px 0 -3px;
+}
+/* над першим записом групи — її роздільник (32 px): поле не заходить на нього вище за ті самі 9 px */
+#log > li[data-head] .j-go::after {
+  top: 23px;
+}
 /* п52.2 (ADR-0293): записи — значок категорії в колі, роздільник групи «Д1 · 11:00» (data-sep голови групи),
    бій — плитка (назва, плитки ходів / демонів / влучань / премії, бюсти), постріли згорнуто в <details> */
 /* п65.2 (Т.632, ADR-0325, журнал А): значок 28 px (було 20), поле запису 6 px (було 4) і 3 px між записами, відступ

@@ -46,7 +46,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.forge':
     '<b>The Forge</b>: a protocol unlocks an item or a weapon — order it made (“Breaching Charge” also takes a hound trophy); up to {max} interceptors are built there too.',
   'help.issue':
-    '<b>Issuing</b>: weapons and items — in the window before the sortie, the gun module — on the interceptor card; gel, grenades and charges are used up in battle.',
+    '<b>Issuing</b>: weapons and items — before the sortie or with Equip in the Roster, the gun module — on the interceptor card; gel, grenades and charges are used up in battle.',
   // Battle
   'help.h.controls': 'Controls',
   'help.mouse':
@@ -270,7 +270,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>{name}</b> (the Lab’s Arsenal tab): the “Shell” tile or H — a shell over a cross-shaped area, {ammo} per battle, at a visible cell up to {range} cells away, {ap} AP; hits your own too.',
   'help.jet':
     '<b>{name}</b>: the “Jet” tile or H — steam {range} cells in one of eight directions, {damage} to everyone on the line, {ap} AP; no other fire mode.',
-  'help.mods': '<b>Mods</b> from the Forge — scope, magazine, barrel: one per Forge weapon, fitted in the window before the sortie.',
+  'help.mods': '<b>Mods</b> from the Forge — scope, magazine, barrel: one per Forge weapon, fitted before the sortie or with Equip.',
   'help.armor':
     '<b>Armor</b> — one per fighter: light +{hp} HP and +{ap} AP, heavy −{heavy} per hit and −{penalty} AP. Squad card portraits show a shield with the armor value.',
   'help.tactics':

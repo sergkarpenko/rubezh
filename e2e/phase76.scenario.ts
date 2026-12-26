@@ -2,7 +2,8 @@
 // - EARS 3, 5, 7: кожну річ (шість зброй, три модулі, дві броні, око, сім витратників, еліксир, шість виробів) видають і
 //   знімають мишею, дотиком і з клавіатури; після кожного кроку склад, спорядження й боєць у сейві «Авто» — ті самі, що
 //   дають функції ядра в Node.
-// - EARS 1, 6: порожній склад — фігура без речей, зони вимкнені з підписом «…: на складі нічого» (uk / en / de).
+// - EARS 1, 6: порожній склад — фігура без речей, підпис зон «…: на складі нічого» (uk / en / de); тап по такій зоні закриває вікно
+//   без висадки й відкриває «Кузню» (ADR-0364 п. 15, EARS 12), у погоні й повітряному бою зона вимкнена.
 // - EARS 2, 4, 8: плитки закривають тап поза ними, повторний тап зони, гортання й Esc; порядок фокуса зон; ← →.
 // - EARS 9, 10, 11: вікна й стани п76.1 × uk / en / de — прокрутка картки не більша за таблицю «Межі прокрутки»
 //   ADR-0356 (з відкритими плитками — теж), цілі ≥ 44 px, гортання не міняє висоти вікна, бюсти в низькому вікні — один ряд.
@@ -377,11 +378,31 @@ const EMPTY_LABELS: Record<Lang, Record<'eye' | 'armor' | 'mod' | 'loot', string
 test.describe('п76.5: порожній склад', () => {
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
 
-  test('фігура без речей: зони ока, броні й здобичі вимкнені з підписом, зброя — «Гарт», без помилок (uk / en / de)', async ({ page }) => {
+  test('фігура без речей: зони ока, броні й здобичі з підписом ведуть у «Кузню», зброя — «Гарт», без помилок (uk / en / de)', async ({
+    page,
+  }) => {
     const errors = watchErrors(page);
     const start = makeSave();
-    // «Шквал» без модуля на складі — зона модуля є, але вимкнена
-    const forge = makeSave((raw) => (raw.state.workshop.store.shotgun = 1));
+    // «Шквал» без модуля на складі — зона модуля є й веде до першого модуля, бо «Модулі зброї» досліджено
+    const forge = makeSave((raw) => {
+      raw.state.workshop.store.shotgun = 1;
+      raw.state.research.completed = ['shotgun', 'weapon-mods'];
+    });
+    // погоня за другим зондом у повітрі, поки перший стоїть на землі
+    const chase = makeSave((raw) => {
+      const g = raw.state.geo;
+      g.ufos.push({ ...g.ufos[0], id: 'ufo2', pos: { x: 2, y: 2 }, target: { x: 14, y: 6 }, status: 'летить', landedTicksLeft: 0 });
+      g.nextId = 3;
+      Object.assign(raw.state.intercept.fighters[0], { status: 'погоня', targetId: 'ufo2' });
+    });
+    // ADR-0364 п. 15: вікно закрито без висадки, «Кузня» — на item (undefined — на речі, що була), операція чекає
+    const toForge = async (zone: string, item: string | undefined, label: string): Promise<void> => {
+      await page.locator(zone).tap();
+      await expect(page.locator('#loadout-dialog'), label).toBeHidden();
+      await expect(page.locator('#battle-panel'), `${label}: без висадки`).toBeHidden();
+      await expect(page.locator('#bv-card .rc-tile.sel'), label).toBeVisible();
+      if (item !== undefined) await expect(page.locator('#bv-card .rc-tile.sel'), label).toHaveId('rc-itm-' + item);
+    };
     for (const lang of LANGS) {
       await openGame(page, start.save, lang);
       await openLoadout(page, start.probe);
@@ -392,15 +413,17 @@ test.describe('п76.5: порожній склад', () => {
       const zones = [`#btn-lo-i-${unit}-optics`, `#btn-lo-armor-${unit}`, `#btn-lo-loot-${unit}`];
       for (const [i, kind] of (['eye', 'armor', 'loot'] as const).entries()) {
         const z = page.locator(zones[i]!);
-        await expect(z, `${lang} ${kind}`).toBeDisabled();
+        await expect(z, `${lang} ${kind}`).toBeEnabled();
         await expect(z, `${lang} ${kind}`).toHaveAttribute('aria-label', EMPTY_LABELS[lang][kind]);
         await expect(z.locator('.itm-n'), `${lang} ${kind}: без числа`).toHaveCount(0);
       }
       await expect(card.locator('.lo-items button'), `${lang}: пояс без плиток`).toHaveCount(0);
       await expect(card.locator('.lo-items .lo-slot'), `${lang}: дві порожні рамки`).toHaveCount(2);
-      // вимкнена зона плиток не відкриває
-      for (const sel of zones) await page.locator(sel).tap({ force: true });
-      await expect(page.locator('.lo-sheet')).toHaveCount(0);
+      for (const [i, item] of ['optics', undefined, 'venom'].entries()) {
+        await toForge(zones[i]!, item, `${lang} ${zones[i]!}`);
+        await openLoadout(page, start.probe);
+        await expect(page.locator('.lo-sheet')).toHaveCount(0);
+      }
       await openZone(page, unit, 'w', true);
       await expect(page.locator('.lo-sheet button'), `${lang}: лише «Гарт»`).toHaveCount(1);
       await closeZone(page, true);
@@ -411,8 +434,14 @@ test.describe('п76.5: порожній склад', () => {
       await page.locator(`#btn-lo-w-${unit}-shotgun`).tap();
       await closeZone(page, true);
       const mod = page.locator(`#btn-lo-mod-${unit}`);
-      await expect(mod, `${lang}: зона модуля`).toBeDisabled();
+      await expect(mod, `${lang}: зона модуля`).toBeEnabled();
       await expect(mod, `${lang}: підпис модуля`).toHaveAttribute('aria-label', EMPTY_LABELS[lang].mod);
+      await toForge(`#btn-lo-mod-${unit}`, 'scope', `${lang} модуль`);
+
+      // погоня: картину бази в колонках сховано — зони без запасу вимкнені
+      await loadSave(page, chase.save);
+      await openLoadout(page, chase.probe);
+      for (const sel of zones) await expect(page.locator(sel), `${lang} погоня ${sel}`).toBeDisabled();
     }
     expect(errors, errors.join(' | ')).toEqual([]);
   });

@@ -26,7 +26,9 @@ import {
   callOf,
   researchEventText,
   workshopEventText,
+  type Journal,
   type JournalDeps,
+  type JournalTarget,
 } from './journal';
 import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, ngThreatShown } from '../core/campaign';
 import { campaignBanner, evacConfirmText, createBattleUI, incidentBanner, type BattleDeps, type BattleUIState } from './battle';
@@ -1900,5 +1902,91 @@ describe('п69.3: geoEventText — ланка', () => {
     const f = party.intercept.fighters[1];
     expect(callOf(party)(2)).toBe(callsignText(f.pilot.callsign));
     expect(callOf(party)(9)).toBe('9');
+  });
+});
+
+// ADR-0364 п. 16, EARS 13: рядок про готову річ чи про зонд — кнопка, доки ціль є; решта — текст
+describe('цілі рядків журналу (ADR-0364 п. 16)', () => {
+  const at = { x: 1, y: 1, minute: 60 };
+  const probe = { probeId: 'probe7', probeType: 'scout', ...at };
+  let live: Set<string>;
+  const key = (t: JournalTarget): string => (t.kind === 'probe' ? t.id : t.item);
+  const go = vi.fn();
+  function setup(geo: object[], shop: object[] = []): { j: Journal; geo: object[] } {
+    document.body.innerHTML = '<div id="log-tabs"></div><ul id="log"></ul>';
+    const j = createJournal({
+      geoLog: () => geo as GeoEvent[],
+      econLog: () => [],
+      battleLog: () => null,
+      researchLog: () => [],
+      workshopLog: () => shop as WorkshopEvent[],
+      unitName: (id) => id,
+      onGeoEvent: vi.fn(),
+      party: () => createParty(42),
+      target: { live: (t) => live.has(key(t)), go },
+    });
+    j.drainGeo();
+    j.drainWorkshop();
+    j.syncTargets();
+    return { j, geo };
+  }
+  const rows = (): HTMLLIElement[] => [...document.querySelectorAll<HTMLLIElement>('#log li')];
+  const buttons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('#log button')];
+
+  beforeEach(() => {
+    live = new Set(['probe7', 'medkit', 'interceptor', 'stim']);
+    go.mockClear();
+  });
+
+  it('виявлено, приземлився, збитий, готовий виріб і перехоплювач — кнопки з тим самим текстом; решта рядків — текст', () => {
+    const geo = [
+      { type: 'probe_detected', ...probe },
+      { type: 'probe_landed', ...probe },
+      { type: 'probe_shot_down', ...probe, fighter: 1 },
+      { type: 'probe_left', ...probe },
+    ];
+    const shop = [
+      { type: 'produced', id: 'medkit', minute: 60 },
+      { type: 'interceptor_produced', fighter: 2, region: 'north', minute: 60 },
+      { type: 'brewed', id: 'stim', minute: 60 },
+    ];
+    live.clear();
+    const { j } = setup(geo, shop);
+    const plain = rows().map((li) => li.textContent);
+    expect([plain.length, buttons().length]).toEqual([7, 0]);
+    live = new Set(['probe7', 'medkit', 'interceptor', 'stim']);
+    j.syncTargets();
+    expect(rows().map((li) => li.textContent)).toEqual(plain);
+    expect(buttons().map((b) => b.textContent)).toEqual(plain.filter((x) => !/зник|звар/i.test(x)));
+    expect(buttons()).toHaveLength(5);
+    for (const b of buttons()) b.click();
+    expect(go.mock.calls.map(([t]) => key(t as JournalTarget)).sort()).toEqual(['interceptor', 'medkit', 'probe7', 'probe7', 'probe7']);
+  });
+
+  it('ціль зникла — рядок знов текст, тап по старій кнопці нікуди не веде; повернулась — знов кнопка', () => {
+    const { j } = setup([{ type: 'probe_detected', ...probe }]);
+    const text = rows()[0].textContent;
+    const [old] = buttons();
+    live.clear();
+    old.click();
+    j.syncTargets();
+    expect([go.mock.calls.length, buttons().length, rows()[0].textContent]).toEqual([0, 0, text]);
+    live.add('probe7');
+    j.syncTargets();
+    expect(buttons()).toHaveLength(1);
+  });
+
+  it('нова партія: записи попередньої лишаються текстом, хоч зонд із тим самим id є', () => {
+    const { j, geo } = setup([{ type: 'probe_detected', ...probe }]);
+    expect(buttons()).toHaveLength(1);
+    const party = createParty(42);
+    party.geo.log.push(...(geo as GeoEvent[]));
+    j.adopt(party);
+    j.syncTargets();
+    expect(buttons()).toEqual([]);
+    geo.push({ type: 'probe_landed', ...probe });
+    j.drainGeo();
+    j.syncTargets();
+    expect(buttons()).toHaveLength(1);
   });
 });

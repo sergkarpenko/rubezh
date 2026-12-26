@@ -11,7 +11,7 @@
 
 import { baseTick, creditGenerators, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
-import { advanceTime, geoDay } from './core/geo';
+import { advanceTime, detectedProbes, geoDay } from './core/geo';
 import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
 import { chooseBranch, chooseRole, hireSoldier, hospitalTick, isBankrupt, readySoldiers, careerOf } from './core/squad';
 import { completeAssault } from './core/assault';
@@ -22,7 +22,7 @@ import { totalTrust, type RegionId } from './core/regions';
 // П11.2 (ADR-0058): тік науки — після дотації того ж дня; без вчених — no-op.
 import { radarRange, researchTick } from './core/research';
 // П11.3 (ADR-0058): тік цеху — разом із тіком геосцени; без замовлень — no-op.
-import { workshopTick } from './core/workshop';
+import { workshopTick, type ItemId } from './core/workshop';
 import { hangarSensors, interceptTick, repairTick } from './core/intercept';
 // П13.3 (ADR-0067): драйвер авто-бою — модуль src/ui/auto-battle.ts
 // (переробка демо-драйвера пR.2: «Авто»/«Стоп», політика ядра party-bot).
@@ -53,7 +53,7 @@ import { isBoss } from './core/enemies';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
 import { readyToIssue } from './ui/equip-hints';
-import { createPanels, gateCell, inAirCombat } from './ui/panels';
+import { activeFighter, createPanels, gateCell, inAirCombat } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
 import { geoHotkey, isLogHotkey, isSpaceForEvent, runTime, type RunMode, type StopFacts } from './ui/time-control';
@@ -301,6 +301,19 @@ const journalUI = createJournal({
   },
   onAdd: () => app.logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на значку журналу в шапці (Т.575) — одразу
   minute: () => app.party?.geo.minute ?? null, // п52.2 (аудит): стартовий екран без партії — запис без групи
+  // ADR-0364 п. 16: у бою й після кінця партії рядки — текст; «Кузню» ще й у погоні та повітряному бою сховано
+  target: {
+    live: (x) => {
+      const p = app.party;
+      if (p === null || ui.mission !== null || app.gameOver) return false;
+      return x.kind === 'probe' ? detectedProbes(p.geo).some((u) => u.id === x.id) : activeFighter(p) === null;
+    },
+    go: (x) => {
+      app.logBadge?.setOpen(false);
+      if (x.kind === 'probe') openProbe(x.id);
+      else openForge(x.item);
+    },
+  },
   // п52.2 (ADR-0293): бюсти рядка пострілу — оперативник ростеру (portraitHtml), ворог — обличчя атласу; решта — рядок текстом
   unitFace: (id) => {
     const u = ui.mission?.state.units.find((x) => x.id === id);
@@ -643,6 +656,7 @@ const loadout = createLoadout({
   closed: () => {
     if (app.loadoutOpener !== null) document.getElementById(app.loadoutOpener)?.focus();
   },
+  openForge: (item) => openForge(item),
 });
 function openLoadout(go: () => void, target: BriefTarget): void {
   if (ui.mission !== null) return;
@@ -711,11 +725,7 @@ const panels = createPanels({
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
   // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази («База» на десктопі, вкладка «Вузол» на
   // дотику) і підсвітка кнопок замовлення перехоплювача
-  openForge: () => {
-    if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
-    app.baseView?.openRoom('forge', 'interceptor'); // п65.3 (ADR-0325): вкладка «Перехоплювач»
-    goTo({ selector: '#btn-order-interceptor' });
-  },
+  openForge: () => openForge('interceptor'), // п65.3 (ADR-0325): вкладка «Перехоплювач»
 });
 
 // #816: звуки бою — у мить старту свого кадру (постріл — з трасером, смерть — із згасанням, вибух — з вибухом)
@@ -929,6 +939,7 @@ function renderAll(): void {
   app.geoTabs?.setAttention('base', hangarPending(app.party), t('hangar.pending', { n: '' }));
   app.fullBattle?.sync(ui.mission !== null); // ADR-0346: до журналу — на весь екран його колонки немає
   app.battleLog?.sync(ui.mission !== null); // п58.3: фільтр «Бій»; Т.575 — стан кнопки «Журнал» стрічки бою
+  journalUI.syncTargets(); // ADR-0364 п. 16
   app.logBadge?.sync(ui.mission !== null); // Т.268, Т.575: число нових на значку журналу — після записів цього renderAll
   if (ui.mission !== null || app.gameOver) app.stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
   if (ui.mission) {
@@ -1090,6 +1101,17 @@ function goTo(target: StepTarget): void {
     panels.pickFighterOf(node);
     app.geoTabs?.reveal(node);
   });
+}
+// Картка «Кузні» на картині бази з обраним виробом; без item — та, що була
+function openForge(item?: ItemId | 'interceptor'): void {
+  if (app.geoTabs?.on() !== true) app.baseView?.setMode('base');
+  app.baseView?.openRoom('forge', item);
+  goTo({ selector: item === 'interceptor' ? '#btn-order-interceptor' : '#bv-card .rc-tile.sel' });
+}
+// ADR-0364 п. 16: рядок зонда в «Операціях»; фокус — на першу кнопку рядка, бо сам рядок його не бере
+function openProbe(id: string): void {
+  goTo({ id: 'op-probe-' + id });
+  document.querySelector<HTMLElement>('#op-probe-' + id + ' button:not(:disabled)')?.focus({ preventScroll: true });
 }
 function openHangar(region: RegionId): void {
   if (app.geoTabs?.on() !== true) app.baseView?.setMode('city');

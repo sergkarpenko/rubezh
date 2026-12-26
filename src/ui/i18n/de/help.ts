@@ -47,7 +47,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.forge':
     '<b>Die Schmiede</b>: Ein Protokoll schaltet Gegenstand oder Waffe frei — gib sie in Auftrag („Sprengladung“ braucht dazu eine Hetzhund-Trophäe); auch bis zu {max} Abfangjäger entstehen hier.',
   'help.issue':
-    '<b>Ausgabe</b>: Waffen und Gegenstände — im Fenster vor dem Einsatz, das Geschützmodul — auf der Karte des Abfangjägers; Gel, Granaten und Ladungen werden im Kampf verbraucht.',
+    '<b>Ausgabe</b>: Waffen und Gegenstände — vor dem Einsatz oder mit „Ausrüsten“ in der Truppliste, das Geschützmodul — auf der Karte des Abfangjägers; Gel, Granaten und Ladungen werden im Kampf verbraucht.',
   // Kampf
   'help.h.controls': 'Steuerung',
   'help.mouse':
@@ -272,7 +272,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.jet':
     '<b>{name}</b>: Kachel „Strahl“ oder H — Dampf {range} Felder in eine von acht Richtungen, {damage} für alle auf der Linie, {ap} AP; sonst kein Feuermodus.',
   'help.mods':
-    '<b>Module</b> aus der Schmiede — Zielfernrohr, Magazin, Lauf: eins pro Schmiede-Waffe, angebracht im Fenster vor dem Einsatz.',
+    '<b>Module</b> aus der Schmiede — Zielfernrohr, Magazin, Lauf: eins pro Schmiede-Waffe, angebracht vor dem Einsatz oder mit „Ausrüsten“.',
   'help.armor':
     '<b>Panzerung</b> — eine pro Kämpfer: leicht +{hp} HP und +{ap} AP, schwer −{heavy} pro Treffer und −{penalty} AP. Porträt auf der Truppkarte: Schild mit dem Wert.',
   'help.tactics':

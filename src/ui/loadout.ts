@@ -21,7 +21,9 @@ import {
   type LootItemId,
   type SoldierEquipment,
   type SoldierItemId,
+  type ItemId,
   equipmentOf,
+  itemUnlocked,
 } from '../core/workshop';
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { EquipStep } from '../core/equip-plan';
@@ -31,7 +33,7 @@ import { regionOf, type RegionId } from '../core/regions';
 import { armorEffect, bareMaxAp, itemEffect, lightArmorEffect, weaponEffect, weaponModEffect } from './effects';
 import { guardDoubleTap } from './double-tap';
 import { GEAR_SQUAD_ID, gearButtonHtml, gearFighterId, gearStripHtml, shareOf, slotsToFill, squadPlan, tapGear } from './equip-hints';
-import { EQUIP_ITEMS } from './panels';
+import { EQUIP_ITEMS, activeFighter } from './panels';
 import { incidentTitle } from './incidents-panel';
 import { regionName, ticksText } from './text';
 import { t } from './i18n';
@@ -253,7 +255,8 @@ const ZONE_ANCHOR: Readonly<Record<'eye' | PickZone, readonly [number, number]>>
 // Що торкнулись останнім на картці — його назва в рядку; немає — назва зброї в руках (на дотику підказок немає)
 export type Touched = SoldierItemId | WeaponModId | LootItemId;
 
-// Зона фігури: held — річ при бійцеві, none — порожня, та є що видати (stock штук), empty — нема чого видати (вимкнена)
+// Зона фігури: held — річ при бійцеві, none — порожня, та є що видати (stock штук), empty — нема чого видати: тап веде в
+// «Кузню» (ADR-0364 п. 15), а в погоні й повітряному бою, коли картину бази сховано, зона вимкнена
 interface Zone {
   kind: 'eye' | PickZone;
   id: string;
@@ -264,6 +267,7 @@ interface Zone {
   stock: number;
   open?: boolean; // плитки вибору цієї зони відкрито; в ока їх немає
   avail: boolean; // ADR-0362: «Спорядити» цього вікна покладе сюди річ
+  off: boolean;
 }
 
 function zoneHtml(z: Zone): string {
@@ -279,8 +283,12 @@ function zoneHtml(z: Zone): string {
       '" aria-label="' +
       esc(z.label) +
       '"' +
-      (z.open === undefined ? ' aria-pressed="' + (z.state === 'held') + '"' : ' aria-expanded="' + z.open + '"') +
-      (z.state === 'empty' ? ' disabled' : ''),
+      (z.state === 'empty' && !z.off
+        ? '' // кнопка переходу: не перемикач і плиток не відкриває
+        : z.open === undefined
+          ? ' aria-pressed="' + (z.state === 'held') + '"'
+          : ' aria-expanded="' + z.open + '"') +
+      (z.off ? ' disabled' : ''),
     z.icon,
     z.state === 'none' ? '<span class="itm-n" aria-hidden="true">×' + z.stock + '</span>' : ''
   );
@@ -297,6 +305,7 @@ const stockSum = (party: Party, ids: readonly (SoldierItemId | WeaponModId | Loo
 function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readonly EquipStep[]): Zone[] {
   const fill = slotsToFill(plan, s.id);
   const eq = equipmentOf(party.workshop, s.id);
+  const air = activeFighter(party) !== null;
   const icon = (id: SoldierItemId | WeaponModId | LootItemId): string => itemIconHtml(id, ZONE_PX, 'itm-icon', true);
   const zone = (kind: PickZone, held: { label: string; title: string } | undefined, stock: number, pic: string): Zone => {
     const state = held !== undefined ? 'held' : stock > 0 ? 'none' : 'empty';
@@ -311,6 +320,7 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
       stock,
       open: open === kind,
       avail: fill.has(kind),
+      off: state === 'empty' && air,
     };
   };
   const eye = eq?.optics === true;
@@ -330,6 +340,7 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
       icon: icon('optics'),
       stock: eyes,
       avail: fill.has('eye'),
+      off: eyeState === 'empty' && air,
     },
     zone(
       'armor',
@@ -367,6 +378,20 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
           ),
         ]),
   ];
+}
+
+// ADR-0364 п. 15: що показує «Кузня» з порожньої зони — око саме, в інших перша річ зони, виробництво якої відкрито;
+// undefined — такої немає
+export function forgeItemFor(party: Party, s: Unit, zone: 'eye' | PickZone): ItemId | undefined {
+  if (zone === 'eye') return 'optics';
+  const w = equipmentOf(party.workshop, s.id)?.weapon;
+  const ids: Record<PickZone, readonly ItemId[]> = {
+    armor: ['light-armor', 'armor'],
+    loot: LOOT_IDS,
+    weapon: [], // «Гарт» при бійцеві завжди — ця зона порожньою не буває
+    mod: w === undefined ? [] : WEAPON_MOD_IDS.filter((m) => moduleFits(w, m)),
+  };
+  return ids[zone].find((id) => itemUnlocked(party.research, id));
 }
 
 const stockText = (on: boolean, n: number): string => (on ? t('loadout.unequip') : t('loadout.issue', { n }));
@@ -671,6 +696,7 @@ export interface LoadoutDeps {
   renderAll(): void; // панелі (склад, ростер) після видачі
   openProfile(id: string, opener: string): void; // ADR-0358: бюст у шапці картки — профіль бійця
   closed(): void; // вікно закрито без бою — фокус назад
+  openForge(item?: ItemId): void; // ADR-0364 п. 15: порожня зона — «Кузня» на цій речі; вікно вже закрито без бою
 }
 
 export interface Loadout {
@@ -848,6 +874,11 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     });
   }
 
+  function toForge(item: ItemId | undefined): void {
+    close();
+    deps.openForge(item);
+  }
+
   // Кнопки картки перед гравцем: зони, плитки вибору й пояс
   function wireCard(party: Party, s: Unit): void {
     const eq = equipmentOf(party.workshop, s.id);
@@ -878,6 +909,8 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       );
     for (const [item, slot] of [['optics', 'optics'] as const, ...BELT_ITEMS])
       onTap(itemBtnId(s.id, item), () => actOn(item, () => (eq?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item)));
+    // після решти: порожня зона не відкриває плиток і нічого не видає
+    for (const z of zonesOf(party, s, undefined, [])) if (z.state === 'empty') onTap(z.id, () => toForge(forgeItemFor(party, s, z.kind)));
   }
 
   function render(): void {
