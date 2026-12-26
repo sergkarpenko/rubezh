@@ -225,7 +225,7 @@ export interface UnitSpriteView extends UnitSprite {
   pose?: 'fire' | 'death';
   aim?: AimStep; // п21.6, Т.704 (ADR-0347): кут до цілі — у пострілі й стоячи (вигляд без таких поз — бічний кадр)
   crouch?: boolean; // Т.714 (ADR-0350): оперативник в укритті — навприсядки; лише стоячи, у пострілі й ході — чинні кадри
-  toss?: Toss; // Т.715 (ADR-0351): оперативник кидає гранату чи шашку — замах, «кинув»; важить більше за crouch
+  toss?: Toss; // Т.715 (ADR-0351): оперативник кидає гранату, шашку чи «Тенета» — замах (ADR-0363: і доки їх зведено), «кинув»; важить більше за crouch
   step?: 1 | 2;
   flip?: boolean;
   maxHp: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -251,6 +251,7 @@ export interface UnitSpriteView extends UnitSprite {
   // на місці; без атласа (фолбек матрицями, турель, фігури місій) зсуву немає
   shift?: { dx: number; dy: number };
   lift?: number; // п58.4: погойдування в ході — фігура над підлогою на lift px (≥ 0), тінь на місці й трохи меншає
+  lean?: number; // ADR-0363: нахил у кидку навколо ніг, рад: + — вперед за поглядом, − — назад
   tilt?: number; // п58.4: падіння загиблого — нахил фігури назад від погляду навколо ніг, рад (≥ 0)
 }
 
@@ -410,11 +411,12 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
     ctx.scale(-1, 1);
     ctx.translate(-u.cx, -u.cy);
   }
-  if (u.tilt !== undefined && u.tilt > 0) {
+  const tilt = u.tilt !== undefined && u.tilt > 0 ? u.tilt : -(u.lean ?? 0);
+  if (tilt !== 0) {
     // п58.4: падіння — поворот навколо ніг назад від рідного погляду кадру (до дзеркала, як віддача)
     const feet = o.y + (UNIT_DRAW * ATLAS_FEET_ROW) / 96;
     ctx.translate(u.cx, feet);
-    ctx.rotate((u.side === 'player' ? -1 : 1) * u.tilt);
+    ctx.rotate((u.side === 'player' ? -1 : 1) * tilt);
     ctx.translate(-u.cx, -feet);
   }
   if (breath > 0) {

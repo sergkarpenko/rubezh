@@ -2106,7 +2106,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       it('«Грім» і «Гейзер»: зведено чи снаряд летить — стоїть; інший витратник позу не міняє', () => {
         const { f } = scene(demon('a1', 10, 8));
         f.ui.selectedId = 's1';
-        for (const mode of ['shell', 'jet', 'web'] as const) {
+        for (const mode of ['shell', 'jet'] as const) {
           f.ui.itemMode = mode;
           expect(pose(f), mode).toEqual(['ATLAS:0']);
         }
@@ -2182,9 +2182,9 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
           [at(5, 3), 1],
           [at(7, 12), 2],
         ] as const) {
-          toss(f, to, 100);
+          toss(f, to, 340);
           expect(kadr(f), `замах у ${to.x},${to.y}`).toEqual([`1:${col}`]);
-          toss(f, to, 300);
+          toss(f, to, 360);
           expect(kadr(f), `політ у ${to.x},${to.y}`).toEqual([`2:${col}`]);
           quiet(f, THROW_MS + 390);
           expect(kadr(f), `тримає ${to.x},${to.y}`).toEqual([`2:${col}`]);
@@ -2204,7 +2204,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
         f.ui.selectedId = 's1';
         f.ui.tapCell = at(5, 9);
-        toss(f, at(6, 5), 300);
+        toss(f, at(6, 5), 400);
         expect(kadr(f)).toEqual(['2:1']); // кут — кидка, а не клітинки тапу
       });
       it('бочка, яку вже підірвано в стані, стоїть на полі, доки її вибух чекає в черзі', () => {
@@ -2236,7 +2236,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         Object.assign(me, { alive: false, hp: 0 });
         toss(f, at(5, 7), 100, makeDeathAnim(me));
         expect(kadr(f)).toEqual(['1:1']);
-        toss(f, at(5, 7), 300, makeDeathAnim(me));
+        toss(f, at(5, 7), 400, makeDeathAnim(me));
         expect(kadr(f)).toEqual(['2:1']);
       });
       it('в укритті сидить; щоб прицілитись гранатою чи шашкою, встає', () => {
@@ -2245,15 +2245,102 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         g.cover = true;
         f.ui.selectedId = 's1';
         expect(kadr(f)).toEqual(['0:0']);
-        for (const mode of ['grenade', 'smoke'] as const) {
+        for (const mode of ['grenade', 'smoke', 'web'] as const) {
           f.ui.itemMode = mode;
-          expect(kadr(f), mode).toEqual([]);
+          expect(kadr(f), mode).toEqual(['1:0']); // ADR-0363: граната вже в піднятій руці
         }
         f.ui.itemMode = 'medkit';
         expect(kadr(f)).toEqual(['0:0']);
         f.ui.itemMode = null;
         toss(f, at(9, 8), 100);
         expect(kadr(f)).toEqual(['1:0']); // кидає — теж не сидить
+      });
+      it('ADR-0363: зведено гранату — вибраний тримає її в руці й дивиться на клітинку; знято — стоїть, як стояв', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(5, 12), id: 's2' }]);
+        f.ui.selectedId = 's1';
+        const before = draw(f);
+        f.ui.itemMode = 'grenade';
+        expect(kadr(f)).toEqual(['1:0']); // лише вибраний
+        for (const [cell, col] of [
+          [at(9, 8), 0],
+          [at(8, 5), 0],
+          [at(6, 4), 1],
+          [at(5, 12), 2],
+        ] as const) {
+          f.ui.tapCell = cell;
+          expect(kadr(f), `клітинка ${cell.x},${cell.y}`).toEqual([`1:${col}`]);
+        }
+        for (const mode of ['medkit', 'shell', 'jet', 'blink'] as const) {
+          f.ui.itemMode = mode;
+          expect(kadr(f), mode).toEqual([]);
+        }
+        f.ui.itemMode = f.ui.tapCell = null;
+        expect(draw(f)).toEqual(before);
+      });
+      it('ADR-0363: щойно вистрілив і звів гранату — спершу догоряє постріл, далі граната в руці', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        const shot = makeTracerAnim('player', at(5, 8), at(10, 8), true, 's1');
+        shot.start = 0;
+        (f.deps.anim as { now: number }).now = 10;
+        f.deps.anim.active = () => shot;
+        f.deps.anim.queued = () => [shot];
+        f.ui.selectedId = 's1';
+        draw(f);
+        f.ui.itemMode = 'grenade';
+        quiet(f, shot.dur + FIRE_HOLD_MS - 1);
+        expect(kadr(f)).toEqual([]);
+        quiet(f, shot.dur + FIRE_HOLD_MS + 1);
+        expect(kadr(f)).toEqual(['1:0']);
+      });
+      it('ADR-0363: фігура в кидку відхиляється від цілі, далі подається за гранатою; нахил — лише боком', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        // рух у кадрі: зсув «translate» до 5 px і кути «rotate», яких немає на початку замаху
+        const nums = (o: string): number[] => (o.match(/-?\d+(\.\d+)?(e-\d+)?/g) ?? []).map(Number);
+        const sway = (
+          to: { x: number; y: number },
+          now: number,
+          mark: { calm?: true; still?: true } = {}
+        ): { shift: number[][]; turn: number[] } => {
+          const ops = (ms: number): string[] => {
+            toss(f, to, ms, makeDeathAnim(g.units[0]!));
+            Object.assign(f.deps.anim.active()!, mark);
+            return draw(f);
+          };
+          const rest = ops(0);
+          const moved = ops(now).filter((o) => !rest.includes(o));
+          return {
+            shift: moved
+              .filter((o) => o.startsWith('translate('))
+              .map(nums)
+              .filter(([x, y]) => Math.abs(x!) <= 5 && Math.abs(y!) <= 5),
+            turn: moved.filter((o) => o.startsWith('rotate(')).flatMap(nums),
+          };
+        };
+        const check = (to: { x: number; y: number }, now: number, [x, y]: readonly [number, number], turn: number | null): void => {
+          const s = sway(to, now);
+          const tag = `${to.x},${to.y} на ${now} мс`;
+          expect(s.shift, tag).toHaveLength(1);
+          expect(s.shift[0]![0], tag).toBeCloseTo(x, 1);
+          expect(s.shift[0]![1], tag).toBeCloseTo(y, 1);
+          expect(s.turn, tag).toHaveLength(turn === null ? 0 : 1);
+          if (turn !== null) expect(s.turn[0], tag).toBeCloseTo(turn, 2);
+        };
+        const all = (): void => {
+          check(at(9, 8), 349, [-5, 0], -0.2); // назад від погляду
+          check(at(9, 8), 440, [5, 0], 0.2); // уперед
+          check(at(2, 8), 349, [5, 0], -0.2); // ліворуч: кут той самий — перевертає дзеркало
+          check(at(2, 8), 440, [-5, 0], 0.2);
+          check(at(5, 3), 440, [0, -5], null); // угору — лише зсув
+          for (const now of [349, 440]) {
+            const none = { shift: [], turn: [] };
+            expect(sway(at(5, 8), now), 'собі під ноги').toEqual(none);
+            expect(sway(at(9, 8), now, { calm: true }), '«менше руху»').toEqual(none);
+            expect(sway(at(9, 8), now, { still: true }), '«Анімація» вимкнена').toEqual(none);
+          }
+        };
+        all();
+        Object.assign(g.units[0]!, { alive: false, hp: 0 }); // загинув від своєї гранати — кидок той самий
+        all();
       });
       it('хмари шашки немає, доки граната летить', () => {
         const { f, g } = field([soldier(5, 8), demon('a1', 10, 8)]);

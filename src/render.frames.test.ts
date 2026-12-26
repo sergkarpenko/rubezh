@@ -93,6 +93,8 @@ import {
   makeAppearAnim,
   makeMissAnim,
   pendingAppear,
+  makeWebAnim,
+  THROW_MS,
   quietFx,
   flinchOffset,
   movePathT,
@@ -1164,13 +1166,29 @@ describe('render.frames: render.p29-10', () => {
       const a = makeThrowAnim('s1', { x: 2, y: 2 }, { x: 8, y: 2 });
       const ball = (t: number): unknown[] | undefined => draw(a, t).calls.find((x) => x.m === 'arc')?.args;
       expect(draw(a, 0.3).calls).toEqual([]);
-      expect(ball(0.4)!.slice(0, 2)).toEqual([2 * 48 + 24, 2 * 48 + 24 - 22]);
-      expect(ball(0.7)![0]).toBeCloseTo(5 * 48 + 24);
-      expect(ball(0.7)![1] as number).toBeLessThan(2 * 48 + 24 - 22);
+      const fly = (k: number): number => (THROW_MS - 300 * (1 - k)) / THROW_MS; // політ — останні 0,3 с кадру (ADR-0363)
+      expect(ball(fly(0) - 0.01)).toBeUndefined();
+      expect(ball(fly(0) + 1e-9)![0]).toBeCloseTo(2 * 48 + 24);
+      expect(ball(fly(0) + 1e-9)![1]).toBeCloseTo(2 * 48 + 24 - 22);
+      expect(ball(fly(0.5))![0]).toBeCloseTo(5 * 48 + 24);
+      expect(ball(fly(0.5))![1] as number).toBeLessThan(2 * 48 + 24 - 22);
       expect(ball(1)!.slice(0, 2)).toEqual([8 * 48 + 24, 2 * 48 + 24]);
       const c = draw(calmAnim(a), 0.1);
       expect(c.calls.some((x) => x.m === 'setLineDash')).toBe(true);
       expect(c.calls.some((x) => x.m === 'arc')).toBe(false);
+    });
+
+    it('ADR-0363: «Тенета» бійця прилетіли кидком — без нитки, сітка росте з першого кадру; у Ткача спершу нитка', () => {
+      const cells = [{ x: 5, y: 2 }];
+      const lines = (a: Anim, t: number): number => draw(a, t).calls.filter((x) => x.m === 'lineTo').length;
+      const own = makeWebAnim('cast', cells, { by: 's1', own: true });
+      const weaver = makeWebAnim('cast', cells, { by: 'a1', from: { x: 2, y: 2 } });
+      expect(lines(own, 0.2)).toBeGreaterThan(1);
+      expect(lines(weaver, 0.2)).toBe(1); // сама нитка
+      expect(lines(weaver, 0.7)).toBeGreaterThan(1);
+      const fogged = makeWebAnim('cast', cells, { by: 'a1' }); // Ткач у тумані: нитки не видно, а сітка чекає, як і чекала
+      expect(lines(fogged, 0.2)).toBe(0);
+      expect(lines(fogged, 0.7)).toBeGreaterThan(1);
     });
 
     it('струмінь — клуби на клітинках до голови і ціанова вісь; «менше руху» — усі клітинки одразу', () => {
