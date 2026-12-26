@@ -706,6 +706,7 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 .rc-name:has(> .rc-who) {
   display: flex;
   flex-wrap: wrap;
+  container: rc-name / inline-size;
   align-items: center;
 }
 .rc-name:has(> .rc-who) > .sci-badge {
@@ -735,8 +736,7 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 .rc-who > i:last-child {
   flex-shrink: 0;
 }
-/* із мишею перенос додав би картці прокрутки (німецький «Гранатомет» із запасом): бюсти — стосом, без значка; у найвужчій
-   картці колонок — без плашки «ціна · є N», яку повторюють плитка й кнопка */
+/* із мишею перенос додав би картці прокрутки (німецький «Гранатомет» із запасом): бюсти — стосом, без значка */
 @media (pointer: fine) and (min-width: 960px) {
   .rc-who {
     container-type: inline-size;
@@ -749,9 +749,26 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
     }
   }
 }
-@media (pointer: fine) and (min-width: 1200px) and (max-width: 1259px) {
-  .rc-name:has(> .rc-who) > .sci-badge.ok:lang(de) {
-    display: none;
+/* вузький рядок назви (1194 × 834, 600 × 900): бюсти — стосом без значка, плашки «ціна · є N», яку повторюють плитка й
+   кнопка, немає, а «не досліджено» — вужча: назва з бюстами в одному рядку (ADR-0364 п. 16, #1290) */
+@media (min-width: 480px) {
+  @container rc-name (max-width: 338px) {
+    .rc-name > .sci-badge:not(.lock) {
+      display: none;
+    }
+    .rc-name:has(> .rc-who) > .sci-badge.lock {
+      margin-left: 2px;
+      padding: 0 4px;
+    }
+    .rc-who {
+      flex-basis: 22px;
+      min-width: 22px;
+      margin-right: -6px; /* проміжок до кнопки «Замовити» — 12 px */
+      margin-left: 3px;
+    }
+    .rc-who > svg {
+      display: none;
+    }
   }
 }
 @media (max-width: 359px) {
@@ -769,6 +786,7 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 /* найменший альбом: плашка «ціна · є N» повторює кнопку й рядок складу — місце бюстам */
 @media (max-width: 639px) and (max-height: 400px) {
   .rc-name:has(> .rc-who) {
+    container-type: normal;
     display: block; /* бюсти — за останнім словом назви, і коли вона у два рядки */
   }
   .rc-name:has(> .rc-who) > .sci-badge.ok {

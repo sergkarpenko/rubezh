@@ -2337,6 +2337,79 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(document.getElementById('btn-order-interceptor')).not.toBeNull();
   });
 
+  // ADR-0364 п. 15–16, EARS 12–13
+  it('порожня зона вікна висадки й рядок про готову річ — «Кузня» на цій речі; рядок про зонд — його рядок в «Операціях»', () => {
+    startParty();
+    btn('btn-save-1').click(); // слот зайнятий — «Завантажити» діє
+    const party = createParty(42);
+    party.workshop.queue.push({ id: 'grenade', ticksLeft: 1 });
+    party.research.completed.push('grenade');
+    localStorage.setItem('rubezh.save.1', serializeParty(party, ''));
+    btn('btn-load-1').click();
+    const row = (re: RegExp): HTMLButtonElement =>
+      [...document.querySelectorAll<HTMLButtonElement>('#log button.j-go')].find((b) => re.test(b.textContent))!;
+    btn('btn-tick').click();
+    btn('btn-log').click();
+    row(/граната/i).click();
+    expect($('journal').classList.contains('expanded')).toBe(false);
+    expect($('geo-view-base').getAttribute('aria-pressed')).toBe('true');
+    expect($('rc-itm-grenade').getAttribute('aria-pressed')).toBe('true');
+    btn('geo-view-city').click();
+    for (let i = 0; i < 60 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
+    btn('btn-log').click();
+    row(/приземлився/).click();
+    expect($('journal').classList.contains('expanded')).toBe(false);
+    const op = document.querySelector('#ops [id^="op-probe-"]')!;
+    expect(document.activeElement).toBe(op); // рядок, а не «Запустити місію»: утримана Enter її не натисне
+    // висадка: око порожнє — вікно закрито без бою, «Кузня» — на оці, хоч його ще не досліджено
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    document.querySelector<HTMLButtonElement>('.lo-card.on [id$="-optics"]')!.click();
+    expect($('loadout-dialog').classList.contains('hidden')).toBe(true);
+    expect($('geo-view-base').getAttribute('aria-pressed')).toBe('true');
+    expect($('rc-itm-optics').getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('button.mission')).not.toBeNull(); // операція чекає
+    // бій: рядки — текст
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    deploy();
+    expect(document.querySelectorAll('#log button.j-go')).toHaveLength(0);
+  });
+
+  it('цілі журналу: перехоплювач — плитка у фокусі (не «Замовити»); погоня — лише зонд; кінець партії — жодної', () => {
+    startParty();
+    btn('btn-save-1').click();
+    const load = (edit: (p: ReturnType<typeof createParty>) => void): void => {
+      const party = createParty(42);
+      party.workshop.queue.push({ id: 'interceptor', ticksLeft: 1, region: 'east' });
+      edit(party);
+      localStorage.setItem('rubezh.save.1', serializeParty(party, ''));
+      btn('btn-load-1').click();
+      btn('btn-tick').click();
+    };
+    const goals = (): string[] => [...document.querySelectorAll('#log button.j-go')].map((b) => b.textContent);
+    const forgeRow = expect.stringContaining('перехоплювач 2 виготовлено');
+    load(() => {});
+    expect(goals()).toEqual([forgeRow]);
+    document.querySelector<HTMLButtonElement>('#log button.j-go')!.click();
+    expect(document.activeElement?.id).toBe('rc-itm-interceptor');
+    btn('geo-view-city').click();
+    btn('btn-hangar-forge').click(); // слот «Ангара» — як був: одразу кнопка замовлення
+    expect(document.activeElement?.id).toBe('btn-order-interceptor');
+
+    for (let i = 0; i < 60 && document.querySelector('button.intercept:not(:disabled)') === null; i++) btn('btn-tick').click();
+    expect(goals()).toEqual([expect.stringContaining('Виявлено зонд'), forgeRow]);
+    document.querySelector<HTMLButtonElement>('button.intercept:not(:disabled)')!.click();
+    expect(goals()).toEqual([expect.stringContaining('Виявлено зонд')]);
+
+    startParty(); // під час погоні завантаження вимкнено
+    load((p) => {
+      p.geo.minute = 23 * 60 + 30; // цей самий тік — межа доби: виріб готовий і загроза 100
+      Object.assign(p.campaign, { threat: 98, assaults: 3 });
+    });
+    expect(btn('btn-tick').disabled).toBe(true);
+    expect($('log').textContent).toContain('перехоплювач 2 виготовлено');
+    expect(goals()).toEqual([]);
+  });
+
   it('флоу: «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
     localStorage.setItem('rubezh.settings.status-tab', 'base');
     startParty();

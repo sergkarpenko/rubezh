@@ -15,11 +15,12 @@ import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, ngThreatS
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { fighterMaxHp, pilotLevel, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { guardDoubleTap } from './double-tap';
 import { pilotRankText } from './pilot';
 import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
 import type { ResearchEvent } from '../core/research';
-import { equipKeyItem, type WorkshopEvent } from '../core/workshop';
+import { equipKeyItem, type ItemId, type WorkshopEvent } from '../core/workshop';
 import type { WeaponModId } from '../core/weapons';
 import { moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, WEB_AP, type GameEvent, type ShotMode, type Unit } from '../core/combat';
@@ -59,6 +60,9 @@ const gender = (name: string): 'm' | 'f' | 'n' => (isNeuterName(name) ? 'n' : is
 export type LogCat = 'geo' | 'econ' | 'battle' | 'base';
 export type LogFilter = 'all' | LogCat;
 
+// ADR-0364 п. 16: куди веде рядок журналу — «Кузня» на готовому виробі чи рядок зонда в «Операціях»
+export type JournalTarget = { kind: 'forge'; item: ItemId | 'interceptor' } | { kind: 'probe'; id: string };
+
 // Залежності від шару застосунку (main.ts): джерела подій і назви юнітів.
 export interface JournalDeps {
   geoLog(): readonly GeoEvent[]; // події геосцени (туман: knownDetected веде журнал)
@@ -83,6 +87,7 @@ export interface JournalDeps {
   onAdd?(): void; // Т.268 (ADR-0219): новий запис — значок журналу оновлює лічильник
   // п52.2 (ADR-0293): бюст юніта бою рядком HTML (оперативник — portraitHtml, ворог — обличчя атласу); null — без бюста (рядок текстом)
   unitFace?(id: string): string | null;
+  target?: { live(t: JournalTarget): boolean; go(t: JournalTarget): void }; // ADR-0364 п. 16: чи ціль ще є і перехід до неї
   // п52.2 (аудит): хвилина гри для роздільників — без партії (стартовий екран) null; без залежності — party().geo.minute
   minute?(): number | null;
 }
@@ -127,6 +132,8 @@ export interface Journal {
   markRead(): void;
   // Т.414 (ADR-0280): рядок журналу, написаний про цю подію геосцени, науки чи цеху (плашка зупинки часу); немає — undefined
   lineOf(e: object): string | undefined;
+  // ADR-0364 п. 16: рядок з ціллю, що ще є, — кнопка, решта — текст; кличе renderAll
+  syncTargets(): void;
 }
 
 export function createJournal(deps: JournalDeps): Journal {
@@ -205,7 +212,7 @@ export function createJournal(deps: JournalDeps): Journal {
     markHeads();
   }
 
-  function journal(text: string, cls = '', cat: LogCat = 'geo', face?: string, at?: number, absorbedBy = false): void {
+  function journal(text: string, cls = '', cat: LogCat = 'geo', face?: string, at?: number, absorbedBy = false): HTMLLIElement {
     const li = entry(cat, cls, at);
     if (absorbedBy) li.dataset.absorbed = '1';
     if (face !== undefined) {
@@ -219,6 +226,33 @@ export function createJournal(deps: JournalDeps): Journal {
     put(li);
     unread = Math.min(unread + 1, 80); // не більше, ніж журнал тримає записів (кеп 80; аудит PR #587)
     deps.onAdd?.();
+    return li;
+  }
+
+  let links: { li: HTMLLIElement; target: JournalTarget }[] = [];
+  function link(li: HTMLLIElement, target: JournalTarget | undefined): void {
+    if (target !== undefined) links.push({ li, target });
+  }
+  function syncTargets(live: (t: JournalTarget) => boolean = (t) => deps.target?.live(t) ?? false): void {
+    links = links.filter((l) => l.li.isConnected); // записи за кепом 80
+    for (const { li, target } of links) {
+      const was = li.querySelector('.j-go');
+      if (live(target) === (was !== null)) continue;
+      if (was !== null) {
+        was.replaceWith(...was.childNodes);
+        continue;
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'j-go';
+      b.append(li.lastChild!); // текст запису — останнім вузлом (journal)
+      b.onclick = (ev) => {
+        if (deps.target?.live(target) !== true) return;
+        guardDoubleTap(ev); // під журналом — «Замовити», «Перехопити»: другий клік подвійного тапу натиснув би їх
+        deps.target.go(target);
+      };
+      li.append(b);
+    }
   }
 
   // п52.2 (ADR-0293): плитка бою — один запис журналу; рядки бою (бюст ➜ ворог, «промах ×N», роздільники ходів) — всередині.
@@ -442,7 +476,7 @@ export function createJournal(deps: JournalDeps): Journal {
         // п52.2 (ADR-0293): підсумок місії зонда — у плитці бою, не окремим записом
         const result = e.type === 'mission_won' || e.type === 'mission_evacuated' || e.type === 'mission_lost';
         // у «Усе» — лише в плитці; у вкладці «Геосцена» — окремим записом, як досі (ADR-0027)
-        journal(msg.text, msg.cls, 'geo', undefined, e.minute, result && absorbed('geo', msg.text));
+        link(journal(msg.text, msg.cls, 'geo', undefined, e.minute, result && absorbed('geo', msg.text)), geoTarget(e));
         lines.set(e, msg.text);
       }
       if (e.type === 'probe_shot_down') noteRankUp(p, e.fighter, e.minute);
@@ -590,7 +624,7 @@ export function createJournal(deps: JournalDeps): Journal {
       const e = log[seenWorkshopLog];
       const msg = workshopEventText(e, (id) => names.get(id) ?? tr('gj.someone'));
       if (msg) {
-        journal(msg.text, msg.cls, 'base');
+        link(journal(msg.text, msg.cls, 'base'), workshopTarget(e));
         lines.set(e, msg.text); // Т.414
       }
     }
@@ -615,6 +649,8 @@ export function createJournal(deps: JournalDeps): Journal {
     tile = null;
     lastTile = null;
     absorb = { geo: false, econ: false };
+    syncTargets(() => false); // записи попередньої партії: той самий id зонда тут — інший зонд
+    links = [];
   }
 
   return {
@@ -640,7 +676,18 @@ export function createJournal(deps: JournalDeps): Journal {
       unread = 0;
     },
     lineOf: (e) => lines.get(e),
+    syncTargets: () => syncTargets(),
   };
+}
+
+// ADR-0364 п. 16: зонд — виявлено, приземлився, збитий; виріб «Кузні» — готовий (зварене — справа «Алхімічної»)
+function geoTarget(e: GeoEvent): JournalTarget | undefined {
+  const at = e.type === 'probe_detected' || e.type === 'probe_landed' || e.type === 'probe_shot_down';
+  return at ? { kind: 'probe', id: e.probeId } : undefined;
+}
+function workshopTarget(e: WorkshopEvent): JournalTarget | undefined {
+  if (e.type === 'produced') return { kind: 'forge', item: e.id };
+  return e.type === 'interceptor_produced' ? { kind: 'forge', item: 'interceptor' } : undefined;
 }
 
 // п52.2 (ADR-0293): групи журналу — нова доба або 2 години гри без записів

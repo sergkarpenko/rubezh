@@ -19,6 +19,7 @@ import {
   LOADOUT_SLOTS,
   LOADOUT_TILE_PX,
   createLoadout,
+  forgeItemFor,
   loadoutHtml,
   pickId,
   missionBrief,
@@ -53,8 +54,19 @@ beforeEach(() => {
     renderAll: vi.fn(),
     openProfile: vi.fn(),
     closed: vi.fn(),
+    openForge: vi.fn(),
   };
 });
+
+// ADR-0364 п. 15: порожня зона без запасу — кнопка: плиток не відкриває, вікно закриває без висадки й просить «Кузню» на item
+function expectForge(zone: HTMLButtonElement, item: string | undefined): void {
+  vi.mocked(deps.openForge).mockClear();
+  expect(zone.disabled).toBe(false);
+  expect([zone.getAttribute('aria-expanded'), zone.getAttribute('aria-pressed')]).toEqual([null, null]);
+  zone.click();
+  expect(deps.openForge).toHaveBeenCalledExactlyOnceWith(item);
+  expect([deps.box.classList.contains('hidden'), deps.box.innerHTML]).toEqual([true, '']);
+}
 
 describe('бюст у шапці картки (ADR-0358 EARS 1)', () => {
   it('кнопка профілю з іменем і позивним; тап просить профіль саме цього бійця, вікно й відкриті плитки лишаються', () => {
@@ -183,13 +195,13 @@ describe('контролер вікна', () => {
   });
 
   // п75.4 (ADR-0352 п. 7, 9), ADR-0356 рішення 4: виріб зі здобичі — плитками зони спини
-  it('«Здобич»: без складу зона вимкнена; плитка видає виріб і показує ефект, інша — міняє, та сама — знімає; плитки лишаються', () => {
+  it('«Здобич»: без складу зона веде в «Кузню»; плитка видає виріб і показує ефект, інша — міняє, та сама — знімає; плитки лишаються', () => {
     const [a, c] = missionSquad(party.roster);
     const lo = createLoadout(deps);
     lo.open(vi.fn());
     const zone = (id = a.id): HTMLButtonElement => btn(zoneId('loot', id));
-    expect([zone().disabled, zone().textContent, zone().getAttribute('aria-label')]).toEqual([true, '', 'Здобич: на складі нічого']);
-    lo.close();
+    expect([zone().disabled, zone().textContent, zone().getAttribute('aria-label')]).toEqual([false, '', 'Здобич: на складі нічого']);
+    expectForge(zone(), 'venom'); // ADR-0364 п. 15
     party.workshop.store.web = 1;
     party.workshop.store.venom = 2;
     lo.open(vi.fn());
@@ -282,7 +294,7 @@ describe('контролер вікна', () => {
   });
 
   // ADR-0356 рішення 2, 3, EARS 5, 6, 8
-  it('зони: порядок «око, броня, здобич, зброя, модуль, пояс»; порожня — «×N», без речей — вимкнена; око — одним тапом', () => {
+  it('зони: порядок «око, броня, здобич, зброя, модуль, пояс»; порожня — «×N», без речей — кнопка в «Кузню»; око — одним тапом', () => {
     const [a] = missionSquad(party.roster);
     const zones = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.lo-card.on .lo-zone')];
     const view = (): string[] => zones().map((z) => [z.dataset.zone, z.className.split(' ')[1], z.textContent].join(' ').trim());
@@ -295,7 +307,7 @@ describe('контролер вікна', () => {
       'Здобич: на складі нічого',
       'Зброя: АР-14 «Гарт» — змінити',
     ]);
-    expect(zones().map((z) => z.disabled)).toEqual([true, true, true, false]);
+    expect(zones().map((z) => z.disabled)).toEqual([false, false, false, false]); // ADR-0364 п. 15
     expect(zones().map((z) => z.querySelector<HTMLElement>('.itm-icon')?.dataset.item)).toEqual([
       'optics',
       'light-armor',
@@ -702,12 +714,13 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     tile('a', s.id, 'none').click(); // «без» — те саме
     expect(party.workshop.equipped[s.id]?.armor).not.toBe(true);
     expect([s.maxAp, party.workshop.store.armor]).toEqual([bare, 1]);
-    // без броні на складі і на бійці — зона вимкнена
+    // без броні на складі і на бійці — зона веде в «Кузню» (ADR-0364 п. 15); легку відкрито тим самим протоколом
     party.workshop.store.armor = 0;
     party.workshop.store['light-armor'] = 0;
     lo.close();
     lo.open(vi.fn());
-    expect(btn(zoneId('armor', s.id)).disabled).toBe(true);
+    party.research.completed.push('armor');
+    expectForge(btn(zoneId('armor', s.id)), 'light-armor');
   });
 
   it('шашка казана і глушник «Кузні» — плитка-перемикач, як стимулятор', () => {
@@ -973,5 +986,69 @@ describe('«Спорядити» у вікні висадки', () => {
     tap();
     expect([squad(), party.workshop.store.medkit]).toEqual(['Повернути', 0]);
     document.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 90, clientY: 90 })); // зняти вартового
+  });
+});
+
+describe('порожня зона без запасу — перехід до «Кузні» (ADR-0364 п. 15, EARS 12)', () => {
+  it('тап закриває вікно без висадки: «Почати» не кличе, склад і бійці ті самі, фокус лишає переходу', () => {
+    const go = vi.fn();
+    const lo = createLoadout(deps);
+    const [a] = missionSquad(party.roster);
+    const before = JSON.stringify([party.workshop, party.roster]);
+    lo.open(go);
+    expectForge(btn('btn-lo-i-' + a.id + '-optics'), 'optics');
+    expect([go, deps.closed, deps.journal].map((f) => vi.mocked(f).mock.calls.length)).toEqual([0, 0, 0]);
+    expect(JSON.stringify([party.workshop, party.roster])).toBe(before);
+  });
+
+  it('подвійний тап: другий клік того самого місця не доходить до «Замовити», що вже під пальцем', () => {
+    const lo = createLoadout(deps);
+    const [a] = missionSquad(party.roster);
+    lo.open(vi.fn());
+    const under = document.body.appendChild(document.createElement('button'));
+    under.onclick = vi.fn();
+    const tap = (el: HTMLElement, x: number): boolean =>
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 50 }));
+    tap(btn(zoneId('armor', a.id)), 50);
+    expect(deps.openForge).toHaveBeenCalledTimes(1);
+    tap(under, 52);
+    expect(under.onclick).not.toHaveBeenCalled();
+    tap(under, 150); // інше місце — звичайний тап
+    expect(under.onclick).toHaveBeenCalledTimes(1);
+  });
+
+  it('що показує «Кузня»: око — саме його й недослідженим; броня, здобич, модуль — першу відкриту; немає — без речі', () => {
+    const [a] = missionSquad(party.roster);
+    const item = (z: 'eye' | 'armor' | 'loot' | 'mod'): string | undefined => forgeItemFor(party, a, z);
+    expect(party.research.completed).toEqual([]);
+    party.econ.money = 0; // гроші й трофеї не важать
+    expect([item('eye'), item('armor'), item('loot'), item('mod')]).toEqual(['optics', undefined, 'venom', undefined]);
+    party.research.completed.push('armor', 'weapon-mods');
+    expect([item('armor'), item('mod')]).toEqual(['light-armor', undefined]); // «Гарт» модулів не бере
+    const mods = Object.fromEntries(
+      (['sniper', 'jet'] as const).map((w) => {
+        party.workshop.equipped[a.id] = { weapon: w } as SoldierEquipment;
+        return [w, item('mod')];
+      })
+    );
+    expect(mods).toEqual({ sniper: 'scope', jet: 'long-barrel' }); // приціл «Гейзеру» не пасує
+  });
+
+  it.each(['погоня', 'бій'] as const)('%s перехоплювача: зони без запасу вимкнені, як без бази; зі складом — діють', (status) => {
+    party.intercept.fighters[0].status = status;
+    party.workshop.store.web = 1;
+    const [a] = missionSquad(party.roster);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    const zones = [btn('btn-lo-i-' + a.id + '-optics'), btn(zoneId('armor', a.id)), btn(zoneId('loot', a.id))];
+    expect(zones.map((z) => z.disabled)).toEqual([true, true, false]);
+    expect(zones.map((z) => z.getAttribute('aria-label'))).toEqual([
+      'Кібернетичне око: на складі нічого',
+      'Броня: на складі нічого',
+      'Здобич: обрати виріб · на складі 1',
+    ]);
+    zones[0].click();
+    expect(deps.openForge).not.toHaveBeenCalled();
+    expect(deps.box.classList.contains('hidden')).toBe(false);
   });
 });
