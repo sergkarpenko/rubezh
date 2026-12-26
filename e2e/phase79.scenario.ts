@@ -4,10 +4,14 @@
 // - «Спорядити» на бійця, загін місії й усіх боєготових (EARS 2–4, 13–14, 16): сейв «Авто» — той самий, що після тих
 //   самих видач по одній ядром у Node; «Повернути» знімає рівно видане й зникає після зміни спорядження чи
 //   перезавантаження; числа на кнопках і на вкладці «Загін» — число видач.
-// - Шкала небезпеки (EARS 6–7): усі 20 сцен таблиці п. 7 — справжні вікна місій, з бронею й без.
+// - Шкала небезпеки (EARS 6): усі 20 сцен таблиці п. 7 — справжні вікна місій, з легкою чи важкою бронею й без. EARS 7
+//   («сцена без рівня — без шкали») вікном гри не відтворити (усі сцени мають рівень) — тримає src/ui/loadout.test.ts.
 // - «Ангар» (EARS 8, 15) і «Кузня» (EARS 9): три слоти за будь-якого складу, числа й бюсти — літералами.
 // - Прокрутка й висоти (EARS 10, п. 12): «Ангар», «Кузня» (і #1240), «Загін» і ряд дій вікна висадки; прокрутку картки
 //   вікна висадки тримає таблиця ADR-0356 в e2e/phase76.scenario.ts — тут лише те, чого там немає.
+// Тут не тримається: вимкнені кнопки в бою й після кінця партії (EARS 3) — unit-тести src/ui/; «сторінка довша не більш
+// як на 65 px» (п. 12, «Ангар» на малих вікнах) — різниця зі збіркою до п79.4, її тут не відтворити: росту не дає межа
+// висоти картки машини (202 і 212 px, запас ≈ 2 px).
 // Тексти — дослівно з ADR-0362 п. 11 літералами (EARS 12). Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
 import { canEnterBetrayal, enterBetrayal } from '../src/core/betrayal';
@@ -408,6 +412,7 @@ for (const lang of LANGS) {
     expect(await autoSave(page), 'загін: як видачі по одній').toEqual(oracle(save, 'squad'));
     for (const id of ['s1', 's2', 's3']) expect(await cardAmber(page, id), `${id}: бурштину немає`).toEqual([]);
     await expectButton(page, '#btn-gear-squad', t.undoTitle(SQUAD_GEAR), t.undo, null);
+    await expect(page.locator('#loadout-dialog .gear-one'), '«Повернути» — лише на натиснутій').toHaveCount(0);
     await tap('#btn-gear-squad');
     expect(await autoSave(page), 'загін: «Повернути»').toEqual(before);
     await expectButton(page, '#btn-gear-squad', t.squad(SQUAD_GEAR), t.equip, String(SQUAD_GEAR));
@@ -420,13 +425,15 @@ for (const lang of LANGS) {
     expect((await stripAt(page, '#btn-lo-pick-s2 .gear-strip')).pips).toBe('oooooo');
     expect((await stripAt(page, '#btn-lo-pick-s1 .gear-strip')).pips, 'решта — як були').toBe(SQUAD_STRIPS.s1);
     await expectButton(page, '#btn-gear-s2', t.undoTitle(SHARES.s2), '', null);
+    const rest = String(SQUAD_GEAR - SHARES.s2);
+    await expectButton(page, '#btn-gear-squad', t.squad(SQUAD_GEAR - SHARES.s2), t.equip, rest);
     await tap('#btn-gear-s2');
     expect(await autoSave(page), 'боєць: «Повернути»').toEqual(before);
     expect(errors, errors.join(' | ')).toEqual([]);
   });
 }
 
-test('п79.5: «Повернути» зникає після зміни спорядження руками й після перезавантаження', async ({ page }) => {
+test('п79.5: «Повернути» зникає після зміни спорядження руками, найму й перезавантаження', async ({ page }) => {
   const errors = watchErrors(page);
   const t = TEXT.uk;
   const { save } = mixedSave();
@@ -438,6 +445,15 @@ test('п79.5: «Повернути» зникає після зміни спор
   await expect(all).not.toHaveAttribute('aria-label', t.undoTitle(ROSTER_GEAR));
   await page.locator('#btn-equip-s2-medkit').click(); // видане тим самим назад «Повернути» не вертає
   await expectButton(page, '#btn-gear-all', t.none, '', null, false);
+
+  // найм нічого не видає й не бере зі складу, але стан уже не той
+  await loadSave(page, save);
+  await all.click();
+  await expectButton(page, '#btn-gear-all', t.undoTitle(ROSTER_GEAR), '', null);
+  await click(page, '#btn-hire');
+  await click(page, '#btn-recruit');
+  await expect(page.locator('#roster > .soldier')).toHaveCount(7);
+  await expect(all).not.toHaveAttribute('aria-label', t.undoTitle(ROSTER_GEAR));
 
   await loadSave(page, save);
   await all.click();
@@ -516,12 +532,14 @@ interface Scene {
   button: string;
 }
 
-// Сейв зі сценою: загін у строю, спорядження — лише легка броня всьому ростеру (armored) чи жодної
+// Сейв зі сценою: загін у строю, спорядження — лише броня всьому ростеру (armored: через одного важка й легка) чи жодної
 function sceneSave(p: Party, button: string, armored: boolean): Scene {
   for (const u of p.roster.soldiers) u.hp = u.maxHp;
   p.roster.hospital = {};
   const raw = JSON.parse(serializeParty(p, '')) as Raw;
-  raw.state.workshop.equipped = armored ? Object.fromEntries(p.roster.soldiers.map((u) => [u.id, { ...NO_GEAR, light: true }])) : {};
+  raw.state.workshop.equipped = armored
+    ? Object.fromEntries(p.roster.soldiers.map((u, i) => [u.id, { ...NO_GEAR, ...(i % 2 ? { light: true } : { armor: true }) }]))
+    : {};
   return { save: JSON.stringify(raw), button };
 }
 
@@ -806,7 +824,7 @@ for (const win of [
           expect(m.out, `${label}: слоти в картці`).toBeLessThanOrEqual(0.5);
           expect(m.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
           if (win.touch) expect(m.small, `${label}: цілі дотику`).toBe(0);
-          else {
+          if (!win.touch) {
             expect(m.page, `${label}: сторінка без прокрутки`).toBeLessThanOrEqual(0);
             expect(m.column, `${label}: колонка без прокрутки`).toBeLessThanOrEqual(0);
           }
@@ -822,36 +840,44 @@ for (const win of [
 const FORGE_WEAR = { s1: ['optics', 'mg'], s2: ['light-armor'], s3: ['armor', 'medkit'] } as const;
 const forgeSave = (): Save => makeSave(forgeState, FORGE_WEAR);
 
-// Виріб картки «Кузні» → скільком з 6 бійців бракує. Правило (ґ): бійці з порожнім слотом, у який річ стає, мінус склад і
-// черга; речі одного слота рахуються разом.
+// Річ «Кузні» → кому з s1…s6 (номери за ростером) її бракує. Правило (ґ): бійці з порожнім слотом, у який річ стає, і
+// поранені теж (s6 — у лікарні); склад і черга дістаються першим за ростером, бюсти — решті; речі одного слота — разом.
 function forgeState(raw: Raw): void {
   raw.state.econ.money = 5000;
   raw.state.research.completed = ['armor', 'mg', 'launcher', 'sniper', 'shotgun', 'jet', 'weapon-mods'];
   Object.assign(raw.state.roster.careers.s2, { role: 'sniper', xp: 2 });
   Object.assign(raw.state.roster.careers.s3, { role: 'assault', xp: 2 });
-  Object.assign(raw.state.workshop.store, { 'light-armor': 1, grenade: 2, sniper: 1 });
+  Object.assign(raw.state.workshop.store, { 'light-armor': 1, grenade: 2, sniper: 1, cloak: 1 });
+  raw.state.roster.hospital.s6 = 900;
 }
 
-// Броня: s2, s3 у броні — без неї 4, на складі 1 → 3 (і легка, і важка). Око: є в s1 → 5. Гель: є в s3 → 5. Граната: 6 − 2 = 4.
-// Заряд: 6. Глушник: 1. Зброя — кому з «Гартом» вона за таблицею: «Голка» — s2 (на складі 1) → 0; «Гейзер» — s3 → 1;
-// «Грім» — решта без ролі (s4, s5, s6) → 3; «Шквал» і «Град» — нікому (замість них «Гейзер» і «Грім»). Модулі — кованій зброї
-// без модуля: лише «Град» s1 → 1 для кожного, що пасує. Вироби — 6.
-const NEED: Readonly<Record<string, number>> = {
-  medkit: 5,
-  grenade: 4,
-  optics: 5,
-  armor: 3,
-  'light-armor': 3,
-  'breach-charge': 6,
-  jammer: 1,
-  shotgun: 0,
-  sniper: 0,
-  mg: 0,
-  launcher: 3,
-  jet: 1,
-  scope: 1,
-  mag: 1,
-  'long-barrel': 1,
+// Броня: s2, s3 у броні — без неї s1, s4, s5, s6, на складі одна → s4–s6 (і легка, і важка). Око є в s1, гель — у s3.
+// Граната: дві на складі дістались s1 і s2. Вироби — один слот на всі: на складі один «Плащ тіні» → s2–s6. Зброя — кому з
+// «Гартом» вона за таблицею: «Голка» — s2 (на складі є) → нікому; «Гейзер» — s3; «Грім» — решта без ролі; «Шквал» і
+// «Град» — нікому. Модулі — кованій зброї без модуля: лише «Град» s1.
+const LOOT = [2, 3, 4, 5, 6];
+const WHO: Readonly<Record<string, readonly number[]>> = {
+  medkit: [1, 2, 4, 5, 6],
+  grenade: [3, 4, 5, 6],
+  optics: [2, 3, 4, 5, 6],
+  armor: [4, 5, 6],
+  'light-armor': [4, 5, 6],
+  'breach-charge': [1, 2, 3, 4, 5, 6],
+  jammer: [1],
+  shotgun: [],
+  sniper: [],
+  mg: [],
+  launcher: [4, 5, 6],
+  jet: [3],
+  scope: [1],
+  mag: [1],
+  'long-barrel': [1],
+  venom: LOOT,
+  fuse: LOOT,
+  web: LOOT,
+  cloak: LOOT,
+  rune: LOOT,
+  blink: LOOT,
 };
 
 async function openForge(page: Page): Promise<void> {
@@ -878,10 +904,10 @@ for (const lang of LANGS) {
     expect(new Set(faces).size, 'обличчя різні').toBe(6);
     await openForge(page);
     const seen = new Set<string>();
-    for (const g of [0, 1, 2]) {
+    for (const g of [0, 1, 2, 4]) {
       for (const id of await forgeGroup(page, g)) {
-        const n = NEED[id];
-        if (n === undefined) continue;
+        expect(WHO[id], `${id}: річ є в таблиці`).toBeDefined();
+        const n = WHO[id]!.length;
         seen.add(id);
         const tile = page.locator('#rc-itm-' + id);
         await expect(tile.locator('.rc-need'), id).toHaveText(n === 0 ? [] : [String(n)]);
@@ -893,12 +919,11 @@ for (const lang of LANGS) {
         else {
           await expect(who, id).toHaveAttribute('aria-label', t.need(n));
           const got = await who.locator('i .pt').evaluateAll((ps) => ps.map((p) => (p as HTMLElement).dataset.portrait!));
-          expect(got, `${id}: бюсти — останні в ростері з тих, кому вона потрібна`).toEqual(faces.filter((f) => got.includes(f)));
-          expect(got, `${id}: бюстів стільки, скільки число`).toHaveLength(n);
+          expect(got, `${id}: бюсти тих, кому забракне`).toEqual(WHO[id]!.map((i) => faces[i - 1]));
         }
       }
     }
-    expect([...seen].sort(), 'усі речі таблиці перевірені').toEqual(Object.keys(NEED).sort());
+    expect([...seen].sort(), 'усі речі таблиці перевірені').toEqual(Object.keys(WHO).sort());
     // замовлення додає чергу — число на плитці спадає
     await forgeGroup(page, 0);
     await click(page, '#rc-itm-light-armor');
@@ -908,17 +933,6 @@ for (const lang of LANGS) {
     expect(errors, errors.join(' | ')).toEqual([]);
   });
 }
-
-// Бюсти конкретно тих, кому складу не вистачило: два гранати вже на складі дістались s1 і s2 — бюсти s3–s6
-test('п79.5: «Кузня» — склад і черга дістаються першим за ростером, бюсти — останнім', async ({ page }) => {
-  await openGame(page, forgeSave().save);
-  const faces = await page.locator('#roster .s-face .pt').evaluateAll((ps) => ps.map((p) => (p as HTMLElement).dataset.portrait!));
-  await openForge(page);
-  await forgeGroup(page, 0);
-  await click(page, '#rc-itm-grenade');
-  const got = await page.locator('#bv-card .rc-who i .pt').evaluateAll((ps) => ps.map((p) => (p as HTMLElement).dataset.portrait!));
-  expect(got).toEqual(faces.slice(2));
-});
 
 // Замір картки обраної речі: прокрутка, висота рядка назви, висоти плиток — з числом і бюстами й без них
 const forgeSizes = (page: Page, bare: boolean) =>
@@ -937,24 +951,41 @@ const forgeSizes = (page: Page, bare: boolean) =>
     return out;
   }, bare);
 
-// Вікна п. 12: настільні й ширини #1240; склад порожній, тож бюсти — в усіх шести бійців і числа на всіх плитках
+// Вікна п. 12: настільні й ширини #1240, два стани: усе відкрито й склад порожній (найбільше бюстів) та стан із запасом
+// на складі (плашка «є N» довша — тоді бюсти й тиснуть на назву). Ширин 1190–1210 тут немає: там бюсти переносяться (#1290)
+const forgeStates = (): Readonly<Record<string, Save>> => ({
+  'склад порожній': makeSave((raw) => {
+    forgeState(raw);
+    for (const id of Object.keys(raw.state.workshop.store)) raw.state.workshop.store[id] = 0;
+  }),
+  'із запасом': makeSave((raw) => {
+    forgeState(raw);
+    Object.assign(raw.state.workshop.store, { launcher: 2, medkit: 2, optics: 2 });
+  }, FORGE_WEAR),
+});
+
 for (const width of [1366, 1024, 972, 979, 1260, 1267]) {
   test(`п79.5: «Кузня» ${width} × 768 — бюсти й число не додають ні прокрутки, ні рядка (uk / en / de)`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width, height: 768 });
-    for (const lang of LANGS) {
-      await openGame(page, makeSave((raw) => (raw.state.econ.money = 5000)).save, lang);
-      await openForge(page);
-      for (const g of [0, 1, 2, 4]) {
-        for (const id of await forgeGroup(page, g)) {
-          await click(page, '#rc-itm-' + id);
-          const label = `${lang} ${width} ${id}`;
-          const [full, bare] = [await forgeSizes(page, false), await forgeSizes(page, true)];
-          expect(full.over, `${label}: прокрутка картки`).toBeLessThanOrEqual(bare.over);
-          expect(full.name, `${label}: рядок назви`).toBeLessThanOrEqual(bare.name + 0.5);
-          expect(full.tiles, `${label}: плитки`).toEqual([74]);
-          expect(full.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
+    for (const [state, { save }] of Object.entries(forgeStates())) {
+      for (const lang of LANGS) {
+        await openGame(page, save, lang);
+        await openForge(page);
+        let busts = 0;
+        for (const g of [0, 1, 2, 4]) {
+          for (const id of await forgeGroup(page, g)) {
+            await click(page, '#rc-itm-' + id);
+            const label = `${state} ${lang} ${width} ${id}`;
+            const [full, bare] = [await forgeSizes(page, false), await forgeSizes(page, true)];
+            busts += await page.locator('#bv-card .rc-who').count();
+            expect(full.over, `${label}: прокрутка картки`).toBeLessThanOrEqual(bare.over);
+            expect(full.name, `${label}: рядок назви`).toBeLessThanOrEqual(bare.name + 0.5);
+            expect(full.tiles, `${label}: плитки`).toEqual([74]);
+            expect(full.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
+          }
         }
+        expect(busts, `${state} ${lang}: бюсти є, замір не порожній`).toBeGreaterThanOrEqual(12);
       }
     }
     expect(errors, errors.join(' | ')).toEqual([]);
@@ -1000,6 +1031,8 @@ const hidden = (page: Page, css: string) =>
   page.evaluate((css) => {
     const measure = () => ({
       page: document.documentElement.scrollHeight,
+      // настільне вікно прокручує не сторінку, а колонку ростера
+      column: document.getElementById('status')?.scrollHeight ?? 0,
       rows: [...document.querySelectorAll('#roster > .soldier')].map((r) => r.getBoundingClientRect().height),
       pick: document.querySelector('.lo-pickrow')?.getBoundingClientRect().height ?? 0,
       head: document.querySelector('.lo-card.on .lo-head')?.getBoundingClientRect().height ?? 0,
@@ -1053,41 +1086,48 @@ for (const win of [
         expect(Math.min(roster.w, roster.h), `${label}: кнопка «Загону» ≥ 44`).toBeGreaterThanOrEqual(43.9);
         expect(roster.strip[0], `${label}: ширина смужки`).toBe(40);
         expect(roster.strip[1], `${label}: висота риски`).toBe(5);
-        expect(roster.strip[2], `${label}: смужка під бюстом`).toBeGreaterThanOrEqual(0);
+        expect(roster.strip[2], `${label}: смужка на 3 px під бюстом`).toBeCloseTo(3, 0);
         expect(roster.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
         const strips = await hidden(page, '.gear-strip');
         expect(strips.full.rows, `${label}: смужка висоти рядка не додає`).toEqual(strips.without.rows);
         const button = await hidden(page, '#btn-gear-all');
         expect(button.full.page - button.without.page, `${label}: сторінка від кнопки`).toBeLessThanOrEqual(25);
+        expect(button.full.column - button.without.column, `${label}: колонка від кнопки`).toBeLessThanOrEqual(25);
 
         await openLoadout(page, probe);
-        const row = await page.evaluate(() => {
-          const actions = document.querySelector('#loadout-dialog .lo-actions')!;
-          const kids = [...actions.children].map((c) => c.getBoundingClientRect());
-          const squad = document.getElementById('btn-gear-squad')!.getBoundingClientRect();
-          const one = document.querySelector('.lo-card.on .gear-one')!.getBoundingClientRect();
-          return {
-            count: kids.length,
-            rows: new Set(kids.map((k) => Math.round(k.top))).size,
-            last: Math.max(...kids.map((k) => k.right)) - squad.right,
-            end: actions.getBoundingClientRect().right - squad.right,
-            over: actions.scrollWidth - actions.clientWidth,
-            squad: Math.min(squad.width, squad.height),
-            one: [one.width, one.height],
-          };
-        });
-        expect([row.count, row.rows], `${label}: три кнопки в один ряд`).toEqual([3, 1]);
-        expect(row.last, `${label}: «Спорядити» — крайня праворуч`).toBeLessThanOrEqual(0.5);
-        expect(row.end, `${label}: притиснута праворуч`).toBeLessThanOrEqual(1);
-        expect(row.over, `${label}: ряд не виходить за вікно`).toBeLessThanOrEqual(0);
+        const actionsRow = async (word: string): Promise<void> => {
+          const label = `${key} ${lang} ${word}`;
+          const row = await page.evaluate(() => {
+            const actions = document.querySelector('#loadout-dialog .lo-actions')!;
+            const kids = [...actions.children].map((c) => c.getBoundingClientRect());
+            const squad = document.getElementById('btn-gear-squad')!.getBoundingClientRect();
+            return {
+              count: kids.length,
+              rows: new Set(kids.map((k) => Math.round(k.top))).size,
+              last: Math.max(...kids.map((k) => k.right)) - squad.right,
+              end: actions.getBoundingClientRect().right - squad.right,
+              over: actions.scrollWidth - actions.clientWidth,
+              squad: Math.min(squad.width, squad.height),
+            };
+          });
+          expect([row.count, row.rows], `${label}: три кнопки в один ряд`).toEqual([3, 1]);
+          expect(row.last, `${label}: кнопка загону — крайня праворуч`).toBeLessThanOrEqual(0.5);
+          expect(row.end, `${label}: притиснута праворуч`).toBeLessThanOrEqual(1);
+          expect(row.over, `${label}: ряд не виходить за вікно`).toBeLessThanOrEqual(0);
+          if (win.touch) expect(row.squad, `${label}: кнопка загону ≥ 44`).toBeGreaterThanOrEqual(43.9);
+        };
+        await actionsRow(TEXT[lang].equip);
         if (win.touch) {
-          expect(row.squad, `${label}: кнопка загону ≥ 44`).toBeGreaterThanOrEqual(43.9);
-          expect(Math.min(...row.one), `${label}: кнопка бійця ≥ 44`).toBeGreaterThanOrEqual(43.9);
+          const one = await page.locator('.lo-card.on .gear-one').boundingBox();
+          expect(Math.min(one!.width, one!.height), `${label}: кнопка бійця ≥ 44`).toBeGreaterThanOrEqual(43.9);
         }
         const inCard = await hidden(page, '.gear-strip');
         expect(inCard.full.pick, `${label}: ряд «хто летить»`).toBe(inCard.without.pick);
         const headBare = await hidden(page, '.gear-one');
         expect(headBare.full.head, `${label}: шапка картки`).toBe(headBare.without.head);
+        await page.locator('#btn-gear-squad').click();
+        await expect(page.locator('#btn-gear-squad')).toHaveAttribute('aria-label', TEXT[lang].undoTitle(SQUAD_GEAR));
+        await actionsRow(TEXT[lang].undo);
         await page.locator('#btn-deploy-cancel').click();
       }
       expect(errors, errors.join(' | ')).toEqual([]);
