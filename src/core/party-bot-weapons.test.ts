@@ -69,6 +69,19 @@ describe('partyBotScienceStep: виріб і видача зброї', () => {
     expect([p.workshop.store.shotgun, p.workshop.store.sniper, p.workshop.store.mg]).toEqual([0, 0, 0]);
   });
 
+  it('без `weapons` зброю, а без `equip` решту спорядження зі складу не видає', () => {
+    const p = party(['sniper', 'assault', null]);
+    Object.assign(p.workshop.store, { shotgun: 1, sniper: 1, mg: 1, 'light-armor': 3, optics: 3, medkit: 3, jammer: 1 });
+    partyBotScienceStep(p, { ...W, weapons: false, equip: true, lightArmor: ['none'] });
+    expect([weaponOf(p, 0), weaponOf(p, 1), weaponOf(p, 2)]).toEqual(['rifle', 'rifle', 'rifle']);
+    expect(p.workshop.store).toMatchObject({ 'light-armor': 2, optics: 0, medkit: 0, jammer: 0 }); // `equip` — видає
+    const q = party(['sniper', 'assault', null]);
+    Object.assign(q.workshop.store, { shotgun: 1, sniper: 1, mg: 1, armor: 3, optics: 3, medkit: 3, jammer: 1 });
+    partyBotScienceStep(q, { ...W, equip: false });
+    expect([weaponOf(q, 0), weaponOf(q, 1), weaponOf(q, 2)]).toEqual(['sniper', 'shotgun', 'mg']);
+    expect(q.workshop.store).toMatchObject({ armor: 3, optics: 3, medkit: 3, jammer: 1 });
+  });
+
   it('роль змінила потребу: «Град» повертається на склад, коли новобранець стає снайпером', () => {
     const p = party([null, null, null]);
     p.workshop.store.mg = 1;

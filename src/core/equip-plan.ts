@@ -252,7 +252,9 @@ export function equipPlan(party: EquipParty, soldiers: readonly Unit[], options:
 
 /**
  * Виконати план чинними діями ядра по одній, у його порядку. Кроки бійців, яких немає в `soldiers`, пропускаються: частка
- * одного бійця в плані загону — той самий план із переліком з одного бійця.
+ * одного бійця в плані загону — той самий план із переліком з одного бійця. Це правда лише для плану без `replace`: там
+ * річ одному бійцеві може звільнити заміна в іншого. Склад, що змінився після плану, — відмова ядра посеред видачі, тож план
+ * рахувати перед самим виконанням.
  */
 export function applyEquipPlan(workshop: WorkshopState, soldiers: readonly Unit[], steps: readonly EquipStep[]): void {
   const byId = new Map(soldiers.map((s) => [s.id, s]));

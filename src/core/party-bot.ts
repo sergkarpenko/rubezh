@@ -180,7 +180,7 @@ import {
   equipmentOf,
 } from './workshop';
 
-// п79.2: правила зброї й броні за роллю переїхали в equip-plan.ts; імпорт із party-bot лишається чинним
+// Правила зброї й броні за роллю — в equip-plan.ts: вони спільні з кнопкою «Спорядити»; тут — для тестів бота
 export { botArmor, botWeapon } from './equip-plan';
 
 export const TICKS_PER_DAY = 1440 / TICK_MINUTES; // 48 тіків на добу геоцени
@@ -674,8 +674,9 @@ function holdMode(policy: PartyBotPolicy, hold: boolean): HoldMode {
   return hold && policy.holdCover ? 'cover' : hold;
 }
 
-// п79.2 (ADR-0362 п. 6): правило видачі — спільна з кнопкою «Спорядити» функція `equipPlan` (equip-plan.ts); таблиця бота —
-// поля політики, режим — «із замінами». Групи слотів бот видає у своїх місцях кроку: вироби — до замовлень «Кузні».
+// ADR-0362 п. 6: правило видачі — спільна з кнопкою «Спорядити» функція `equipPlan` (equip-plan.ts); таблиця бота —
+// поля політики, режим — «із замінами». Групи слотів бот видає у різних місцях кроку: вироби — до замовлення
+// самих виробів (кому дісталось зі складу, тому не замовляти), решту — після всіх замовлень.
 function botEquip(party: Party, policy: PartyBotPolicy, group: EquipGroup): void {
   const ready = readySoldiers(party.roster);
   const options = { rule: policy, squad: botSquadSize(party, policy), groups: [group], replace: true };
