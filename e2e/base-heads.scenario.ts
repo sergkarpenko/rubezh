@@ -146,11 +146,19 @@ for (const [w, h] of [
         await expect(pic).toBeVisible();
         expect(await pic.evaluate((sc) => sc.scrollLeft), `місце ${place + 1}: зсув після «✕»`).toBe(before.x);
       }
-      // аудит PR #1124: «Кузня» з «Ангара», коли картину сховано вкладкою «Мапа», — зсув після «✕» той самий
-      const before = await panTo(page, 1 / 2);
+      // аудит PR #1124: картку відкрито, коли картину сховано вкладкою «Мапа», — зсув після «✕» той самий. З ADR-0364 п. 9
+      // «Ангар» — на «Вузлі», тож з «Мапи» картку приміщення відкриває «Наступний крок», а «Кузню» — слот під картиною
+      let before = await panTo(page, 1 / 2);
       await page.locator('#geo-tab-map').tap();
       await expect(pic).toBeHidden();
-      await page.evaluate(() => document.getElementById('btn-hangar-forge')!.click());
+      await page.locator('#next-step').tap();
+      await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'lab');
+      await dropPan(page);
+      await page.locator('#bv-close').tap();
+      await expect(pic).toBeVisible();
+      expect(await pic.evaluate((sc) => sc.scrollLeft), '«Наступний крок» з «Мапи»: зсув після «✕»').toBe(before.x);
+      before = await panTo(page, 1 / 4);
+      await page.locator('#btn-hangar-forge').tap();
       await expect(page.locator('#bv-card')).toContainText('Кузня');
       await dropPan(page);
       await page.locator('#bv-close').tap();

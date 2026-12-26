@@ -4,6 +4,7 @@
 // - кожна порада Яреми — один раз: журнал показаних карток за партію, зі збереженням і завантаженням посередині;
 // - тумблер «Навчання» (вимкнений до старту і вимкнений у «Налаштуваннях» посеред партії) — жодної картки;
 // - «Пропустити навчання» на пораді — картки більше немає ні в цій партії, ні після збереження й завантаження;
+// - Т.765: на вкладках картка внизу не закриває «Запустити місію» назавжди — сторінка гортається далі на її висоту;
 // - вузькі вікна 320 × 568 і 568 × 320 пальцем: порада 4 і порада 1 у вікні, не на кнопках часу, кнопки ≥ 44 px.
 // Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
@@ -240,4 +241,43 @@ for (const win of [
       await context.close();
     }
   });
+}
+
+// Т.765 (ADR-0364 п. 9): «Мапа» без «Ангара» на високому телефоні вміщується майже вся, і картка внизу стояла на «Запустити
+// місію», а гортати було нікуди. Тепер під вмістом є місце на її висоту: донизу — і кнопка вся над карткою; закрито — місця немає
+for (const win of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 568, height: 320 },
+  { width: 844, height: 390 },
+]) {
+  for (const lang of ['uk', 'de']) {
+    test.describe(`п80.3: навчання на «Мапі» — ${win.width} × ${win.height}, ${lang}`, () => {
+      test.use({ viewport: win, hasTouch: true, isMobile: true });
+      test(`п80.3: з карткою навчання «Запустити місію» доступна (${win.width} × ${win.height}, ${lang})`, async ({ page }) => {
+        const errors = watchErrors(page);
+        await page.addInitScript((l) => localStorage.setItem('rubezh.settings.lang', l), lang);
+        await newParty(page, 'on', true);
+        const mission = page.locator('#ops button.mission').first();
+        for (let i = 0; i < MAX_TICKS && (await mission.count()) === 0; i++)
+          await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+        await page.locator('#geo-tab-map').tap();
+        expect(await cardKey(page), 'картку навчання не закрито').not.toBeNull();
+        await page.evaluate(async () => {
+          scrollTo(0, document.documentElement.scrollHeight);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        });
+        const over = await mission.evaluate((b) => {
+          const r = b.getBoundingClientRect();
+          const at = (x: number, y: number): boolean => b.contains(document.elementFromPoint(x, y));
+          const [l, t, right, bottom] = [r.left + 6, r.top + 6, r.right - 6, r.bottom - 6];
+          return [at(l, t), at(right, t), at(l, bottom), at(right, bottom)]; // усі кути: в альбомі картка накривала лівий край
+        });
+        expect(over, 'кнопка — над карткою й смугою вкладок, уся під пальцем').toEqual([true, true, true, true]);
+        while ((await cardKey(page)) !== null) await closeCard(page);
+        expect(await page.evaluate(() => document.body.style.getPropertyValue('--tut-room')), 'без картки місця немає').toBe('');
+        expect(errors).toEqual([]);
+      });
+    });
+  }
 }

@@ -4,7 +4,13 @@
 // менші за 44 px на дотику (ADR-0200). Кнопка меню запускає ту саму дію: «✦ Перехопити» — погоня, «▶ Премія» —
 // вікно «Спорядження». Ангар без дій — картка району (п42.3). Партія — нова, сід 42, «норма»; зонд у повітрі — тіками,
 // інцидент — у сейві (як e2e/hangar.scenario.ts).
+// ADR-0364 п. 9–12 (EARS 5–8): перехід до кожної з трьох машин з мапи й «Док» — картка чи панель «Ангара» перед очима; на
+// вкладках — «Вузол», де картки не стають в один ряд — плитки ≥ 44 px з крапкою «чекає дія»; число — на вкладці й заголовку.
 import { expect, test, type Page } from '@playwright/test';
+import { hangarPos } from '../src/core/intercept';
+import type { GeoState } from '../src/core/geo';
+import type { RegionId } from '../src/core/regions';
+import { showFighter } from './hangar-tab';
 
 const WINDOWS = [
   { label: '1366 × 768', width: 1366, height: 768, touch: false, sheet: false },
@@ -152,10 +158,75 @@ for (const win of WINDOWS) {
       await menu.locator('#mm-hangar').click();
       await expect(menu).toBeHidden();
       await expect(page.locator('#fighter-card-1'), '«Ангар» — картка машини ангара').toBeInViewport();
+      if (win.touch) {
+        // ADR-0364 п. 11: на вкладках «Ангар» — на «Вузлі»
+        await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
+        await page.locator('#geo-tab-map').click();
+      }
       await tapCell(page, base, win.touch);
       await menu.locator('button').first().click();
       await expect(menu).toBeHidden();
       await expect(page.locator('#ops .op-air'), 'погоня — та сама дія, що в рядку').toContainText('погоня');
+      expect(errors).toEqual([]);
+    });
+
+    test(`п80.3: з мапи — до картки кожної машини, «Док» — до «Ангара» — ${win.label}`, async ({ page }) => {
+      const errors = await newParty(page);
+      const regions: readonly RegionId[] = ['north', 'east', 'south'];
+      const raw = await viaSave(page, ({ state }) => {
+        const f = state.intercept.fighters[0];
+        state.intercept.fighters = regions.map((region, i) => ({ ...f, id: i + 1, region, gunModule: i === 0 }));
+        state.workshop.store['gun-module'] = 1; // чекає на №2 і №3, а №1 модуль має
+      });
+      for (let i = 0; i < 200 && (await page.locator('#ops .op-air').count()) === 0; i++)
+        await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+      const tiles = win.touch && win.width < 800;
+      const card = (n: number) => page.locator('#fighter-card-' + n);
+      const map = async (): Promise<void> => {
+        if (win.touch) await page.locator('#geo-tab-map').click();
+        else await page.locator('#geo-view-city').click();
+        await expect(page.locator('#geo')).toBeVisible();
+      };
+      // верх вузла — між шапкою й смугою вкладок
+      const topInView = (sel: string) =>
+        page.locator(sel).evaluate((e) => {
+          const y = e.getBoundingClientRect().top;
+          const tabbed = document.body.classList.contains('geo-tabbed');
+          const bar = document.getElementById('geo-tabs')!.getBoundingClientRect();
+          const head = tabbed ? document.getElementById('topbar')!.getBoundingClientRect().bottom : 0;
+          return y >= head && y + 24 <= (bar.width > bar.height ? bar.top : innerHeight);
+        });
+      for (const [i, region] of regions.entries()) {
+        const n = i + 1;
+        await map();
+        if (win.touch) await expect(page.locator('#hangar-panel'), 'на «Мапі» «Ангара» немає').toBeHidden();
+        await tapCell(page, hangarPos(region, raw.state.geo as GeoState), win.touch);
+        await page.locator('#mm-hangar').click();
+        if (win.touch) await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
+        await expect(page.locator('#fighter .fighter-card:visible')).toHaveCount(tiles ? 1 : 3);
+        await expect(card(n)).toBeVisible();
+        expect(await topInView(`#fighter-card-${n} .fc-title`), `картка №${n} — у виді`).toBe(true);
+      }
+      await showFighter(page, 2);
+      if (!win.touch) await page.locator('#geo-view-base').click();
+      // на телефоні видно лише низ дока (картину обрізано згори) — середина кнопки під заголовком
+      await page.locator('#bv-dock').evaluate((b) => (b as HTMLButtonElement).click());
+      await expect(page.locator('#geo')).toBeVisible({ visible: !win.touch });
+      expect(await topInView('#hangar-panel h2'), '«Док» — панель «Ангар» у виді').toBe(true);
+      await expect(card(2), '«Док» обраної машини не міняє').toBeVisible();
+      await expect(page.locator('#hangar-pending')).toHaveText('2');
+      if (win.touch) await expect(page.locator('#geo-tab-base .tab-badge')).toHaveText('2');
+      const picks = await page.locator('.f-pick').evaluateAll((bs) =>
+        bs.map((b) => {
+          const r = b.getBoundingClientRect();
+          return [r.width >= 44 && r.height >= 44, b.getAttribute('aria-pressed'), b.querySelector('.fp-dot') !== null];
+        })
+      );
+      expect(picks).toEqual([
+        [tiles, 'false', false],
+        [tiles, String(tiles), true],
+        [tiles, String(!tiles), true], // без плиток обраною лишилась остання з переходів
+      ]);
       expect(errors).toEqual([]);
     });
 

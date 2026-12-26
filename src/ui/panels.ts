@@ -97,7 +97,16 @@ import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
 import { hoursText, probeNo, regionName, ticksText } from './text';
-import { MODULE_SLOTS, hangarGain, hangarPending, isReserve, mastUseless, moduleSlotFree, pendingRank } from './hangar-hint';
+import {
+  MODULE_SLOTS,
+  fighterPending,
+  hangarGain,
+  hangarPending,
+  isReserve,
+  mastUseless,
+  moduleSlotFree,
+  pendingRank,
+} from './hangar-hint';
 import { t } from './i18n';
 import { errorText } from './rule-text';
 import { fighterBtnId, fighterStatus, fighterWhere } from './fighter-texts';
@@ -230,6 +239,8 @@ export interface Panels {
   renderGeo(): void;
   renderOperations(): void; // п28.2: панель «Операції» під мапою — усі старти (src/ui/operations-panel.ts)
   renderFighter(): void;
+  /** ADR-0364 п. 11: перехід до вузла картки машини спершу обирає цю машину; вузол поза картками вибору не міняє. */
+  pickFighterOf(node: Element): void;
   renderFinances(): void;
   renderRoster(): void;
   renderInterceptCtx(): void;
@@ -433,6 +444,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   // п19.4 (ADR-0159 п. 15): перехоплювачі, що показують кнопки регіонів «Призначити» (розгорнуто кліком).
   const assignOpen = new Set<number>();
   let assignParty: Party | null = null; // аудит PR #523: нова партія чи сейв — розгорнуті ряди скидаються
+  let shownFighter: number | null = null; // ADR-0364 п. 10: машина, чию картку показано під плитками; null — перша
 
   // П7.4 (ADR-0032): панель винищувача — статус/HP; кнопки дій залежно від стану: «Ремонт (50)»
   // (пошкоджений на базі); п62.2: дистанції бою — на полі перехоплення (src/ui/air-field.ts).
@@ -444,11 +456,13 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (assignParty !== party) {
       assignParty = party;
       assignOpen.clear();
+      shownFighter = null;
     }
     // аудит PR #523: «Призначити» — лише на базі; після вильоту розгорнутий ряд не повертається сам
     for (const f of party.intercept.fighters) if (f.status !== 'на базі') assignOpen.delete(f.id);
     const box = el('fighter');
     box.innerHTML = '';
+    document.getElementById('fighter-picks')?.remove();
     renderHangarCount(box, hangarPending(party));
     renderInterceptCtx(); // П7.5: контекст-стрічка повітряного бою у фокусній зоні
     // Т.43 (знахідка 15): перерване перехоплення лишається рядком на панелі до
@@ -482,6 +496,44 @@ export function createPanels(deps: PanelsDeps): Panels {
     // з тьмяним перехоплювачем і «＋»; ангар повний — слота немає
     const n = interceptorCount(party.workshop, party.intercept);
     if (n < MAX_FIGHTERS) box.appendChild(forgeSlot(party, n));
+    if (party.intercept.fighters.length > 1) box.before(fighterTiles(party));
+    showFighter(shownFighter);
+  }
+
+  // ADR-0364 п. 10: плитка на кожну машину — малюнок, «№N · район», поділки HP, крапка «чекає дія». Чи картки стають в один
+  // ряд, а плитки не потрібні, вирішують стилі за шириною панелі (src/styles/touch.css); у колонках плиток не видно
+  function fighterTiles(party: Party): HTMLElement {
+    const box = document.createElement('div');
+    box.id = 'fighter-picks';
+    box.dataset.n = String(party.intercept.fighters.length);
+    for (const f of party.intercept.fighters) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'btn-fighter-pick-' + f.id;
+      b.className = 'f-pick';
+      const name = document.createElement('span');
+      name.className = 'fp-name';
+      name.textContent = b.title = fighterTitle(f);
+      const pending = fighterPending(f, party.workshop);
+      const label = [name.textContent, `HP ${f.hp}/${fighterMaxHp(f)}`, ...(pending > 0 ? [t('hangar.pending', { n: pending })] : [])];
+      b.setAttribute('aria-label', label.join(' · '));
+      b.append(fighterPic(f), name, fighterHp(f));
+      if (pending > 0) b.insertAdjacentHTML('beforeend', '<i class="fp-dot"></i>');
+      b.onclick = () => showFighter(f.id);
+      box.appendChild(b);
+    }
+    return box;
+  }
+
+  // Без перемальовування: перехід до машини тримає вузол її картки чи кнопки, а плитка — фокус
+  function showFighter(id: number | null): void {
+    const { fighters } = deps.getParty().intercept;
+    shownFighter = id;
+    const shown = fighters.find((f) => f.id === id) ?? fighters.at(0);
+    for (const f of fighters) {
+      document.getElementById('fighter-card-' + f.id)?.classList.toggle('fc-off', f !== shown);
+      document.getElementById('btn-fighter-pick-' + f.id)?.setAttribute('aria-pressed', String(f === shown));
+    }
   }
 
   // ADR-0362 п. 10: число на заголовку «Ангара» — скільки дій чекає; нуль — числа немає
@@ -521,38 +573,18 @@ export function createPanels(deps: PanelsDeps): Panels {
     return forge;
   }
 
-  // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
-  // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
-  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), ремонт,
-  // модуль, перебазування (значок «rebase», #1057; повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
-  function fighterCard(party: Party, f: Fighter): HTMLElement {
-    const card = document.createElement('div');
-    card.className = 'fighter-card';
-    card.id = 'fighter-card-' + f.id;
-    const hurt = f.hp < fighterMaxHp(f);
+  const fighterTitle = (f: Fighter): string => t('shell.no', { n: f.id }) + ' · ' + regionName(f.region);
+
+  // Малюнок машини й смуга HP — у картці та на плитці
+  function fighterPic(f: Fighter): HTMLElement {
     const pic = document.createElement('i');
     // п67.4 (ADR-0329): машина з модулем слота «система» — свій рядок аркуша fighter-systems.png (щогла, форсаж)
-    pic.className = 'fc-pic' + (hurt ? ' hurt' : '') + (f.system !== undefined ? ' sys-' + f.system : '');
+    pic.className = 'fc-pic' + (f.hp < fighterMaxHp(f) ? ' hurt' : '') + (f.system !== undefined ? ' sys-' + f.system : '');
     pic.setAttribute('aria-hidden', 'true');
     pic.style.backgroundImage = 'url("' + (f.system !== undefined ? fighterSystemsUrl : fighterCardsUrl) + '")';
-    card.appendChild(pic);
-    const body = document.createElement('div');
-    body.className = 'fc-body';
-    const title = document.createElement('div');
-    title.className = 'fc-title';
-    title.textContent = t('shell.no', { n: f.id }) + ' · ' + regionName(f.region);
-    if (isReserve(party, f)) {
-      // #1109: ангар машини не додає огляду — позначка «резерв» з поясненням у підказці
-      const tag = document.createElement('span');
-      tag.className = 'fc-reserve';
-      tag.textContent = t('hangar.reserve');
-      tag.title = t('hangar.reserveTitle');
-      title.append(' ', tag);
-    }
-    body.appendChild(title);
-    // п59.3 (ADR-0314 п. 1, 8): пілот — бюст, позивний, зірки, «збито N / M» і смуга до наступного звання
-    // п68.3 (ADR-0331 п. 3): Курсант чи Пілот з Асом чи Легендою в тому самому ангарі — позначка «★★ поруч: досвід ×2»
-    body.insertAdjacentHTML('beforeend', pilotHtml(f, mentoredHere(party, f)));
+    return pic;
+  }
+  function fighterHp(f: Fighter): HTMLElement {
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
     hp.setAttribute('role', 'img');
@@ -566,7 +598,37 @@ export function createPanels(deps: PanelsDeps): Panels {
       s.className = (i < f.hp ? 'on' : '') + (i >= fighterBaseHp(f) ? ' pl' : '');
       hp.appendChild(s);
     }
-    body.appendChild(hp);
+    return hp;
+  }
+
+  // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
+  // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
+  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), ремонт,
+  // модуль, перебазування (значок «rebase», #1057; повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
+  function fighterCard(party: Party, f: Fighter): HTMLElement {
+    const card = document.createElement('div');
+    card.className = 'fighter-card';
+    card.id = 'fighter-card-' + f.id;
+    const hurt = f.hp < fighterMaxHp(f);
+    card.appendChild(fighterPic(f));
+    const body = document.createElement('div');
+    body.className = 'fc-body';
+    const title = document.createElement('div');
+    title.className = 'fc-title';
+    title.textContent = fighterTitle(f);
+    if (isReserve(party, f)) {
+      // #1109: ангар машини не додає огляду — позначка «резерв» з поясненням у підказці
+      const tag = document.createElement('span');
+      tag.className = 'fc-reserve';
+      tag.textContent = t('hangar.reserve');
+      tag.title = t('hangar.reserveTitle');
+      title.append(' ', tag);
+    }
+    body.appendChild(title);
+    // п59.3 (ADR-0314 п. 1, 8): пілот — бюст, позивний, зірки, «збито N / M» і смуга до наступного звання
+    // п68.3 (ADR-0331 п. 3): Курсант чи Пілот з Асом чи Легендою в тому самому ангарі — позначка «★★ поруч: досвід ×2»
+    body.insertAdjacentHTML('beforeend', pilotHtml(f, mentoredHere(party, f)));
+    body.appendChild(fighterHp(f));
     // п59.3 (ADR-0314 п. 4; макет t580/hangar-375): модулі — квадратними значками під смугою HP (замість «· модуль ✓» у рядку
     // стану й кнопок «Модуль» / «Зняти модуль» словами): встановлений — підсвічений, тап знімає; на складі — тьмяний з «+»
     const state = document.createElement('div');
@@ -1182,6 +1244,10 @@ export function createPanels(deps: PanelsDeps): Panels {
     renderGeo,
     renderOperations: () => renderOperations(deps.getParty(), deps),
     renderFighter,
+    pickFighterOf: (node) => {
+      const id = node.closest('.fighter-card')?.id;
+      if (id !== undefined) showFighter(Number(id.slice('fighter-card-'.length)));
+    },
     renderFinances,
     renderRoster,
     renderInterceptCtx,

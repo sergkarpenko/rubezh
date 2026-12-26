@@ -2754,11 +2754,11 @@ async function openProbes(page: Page): Promise<void> {
 // його тап відкриває «Мапу» і кнопку місії між шапкою і смугою. Ширше (iPad в альбомі) — смуги немає, «Наступний крок» у
 // заголовку «Геосцени»; п28.2 — і вкладок колонки немає. Стан — геосцена з приземленим зондом.
 const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
-  // п28.2: «Операції» — одразу під мапою; п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, середня колонка —
-  // «Ангар», «Райони» — у «Загоні» під «Фінансами» (п42.2, ADR-0281: «Фінанси» прибрано)
-  map: ['Мета кампанії', 'Геосцена', 'Операції', 'Ангар'],
+  // п28.2: «Операції» — одразу під мапою; п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, «Ангар» — на
+  // «Вузлі» (ADR-0364 п. 9), «Райони» — у «Загоні» під «Фінансами» (п42.2, ADR-0281: «Фінанси» прибрано)
+  map: ['Мета кампанії', 'Геосцена', 'Операції'],
   squad: ['Ростер загону'], // п42.2 (ADR-0281): «Фінанси» прибрано; п42.3: «Райони» — картка тапом по мапі
-  base: ['База'], // п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
+  base: ['База', 'Ангар'], // ADR-0364 п. 9: «Ангар» — під «Базою»; п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
   // п28.3 (ADR-0230): вкладки «Журнал» немає — журнал значком у шапці (expectGeoTabs нижче)
 };
 async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promise<void> {
@@ -2809,9 +2809,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
     });
     // п39.2: в альбомі до 500 px заввишки «Мета кампанії» — під мапою (src/styles/, @media (max-height: 500px))
     const album = tab === 'map' && page.viewportSize()!.height <= 500;
-    expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(
-      album ? ['Геосцена', 'Мета кампанії', 'Операції', 'Ангар'] : want
-    );
+    expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(album ? ['Геосцена', 'Мета кампанії', 'Операції'] : want);
     // п28.3 (аудит PR #604), Т.575 (ADR-0309 п. 1): журнал — значок у шапці перед «Меню», видний на всіх вкладках (п39.3 — з «Меню»)
     await expect(page.locator('#btn-menu'), `${label}, «${tab}»: «Меню»`).toBeVisible();
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
@@ -3189,6 +3187,7 @@ for (const win of TOUCH_WINDOWS) {
       await page.locator(tabbedWin ? '#geo-tab-base' : '#geo-view-base').tap();
       await expect(page.locator('#base-view')).toBeVisible();
       await check('картина бази', '#base-view');
+      await check('«Ангар»', '#hangar-panel'); // ADR-0364 п. 9: на вкладках він тут, а не на «Мапі»
       await page.locator('#bv-place-6').tap();
       await expect(page.locator('#bv-card')).toContainText('Вільне місце');
       await check('картка вільного місця', '#base-view');

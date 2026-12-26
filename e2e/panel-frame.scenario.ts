@@ -34,20 +34,20 @@ const MAIN: Record<string, Widths[]> = {
     },
   ],
   '375x667': [
-    { topbar: 343, 'goal-panel': 319, 'geo-panel': 307, 'ops-panel': 307, 'hangar-panel': 307 },
+    { topbar: 343, 'goal-panel': 319, 'geo-panel': 307, 'ops-panel': 307 },
     { topbar: 343, 'Ростер загону': 307 },
-    { topbar: 343, 'base-panel': 307 },
+    { topbar: 343, 'base-panel': 307, 'hangar-panel': 307 },
   ],
   // 667 × 375: до п39.4 «Бракує» смуги «Мети» виходило за вікно на 40 px
   '667x375': [
-    { topbar: 635, 'goal-panel': 539, 'geo-panel': 539, 'ops-panel': 539, 'hangar-panel': 539 },
+    { topbar: 635, 'goal-panel': 539, 'geo-panel': 539, 'ops-panel': 539 },
     { topbar: 635, 'Ростер загону': 539 },
-    { topbar: 635, 'base-panel': 539 },
+    { topbar: 635, 'base-panel': 539, 'hangar-panel': 539 },
   ],
   '568x320': [
-    { topbar: 536, 'goal-panel': 440, 'geo-panel': 440, 'ops-panel': 440, 'hangar-panel': 440 },
+    { topbar: 536, 'goal-panel': 440, 'geo-panel': 440, 'ops-panel': 440 },
     { topbar: 536, 'Ростер загону': 440 },
-    { topbar: 536, 'base-panel': 440 },
+    { topbar: 536, 'base-panel': 440, 'hangar-panel': 440 },
   ],
 };
 

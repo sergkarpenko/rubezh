@@ -70,9 +70,12 @@ export function pendingRank({ pilot }: Pick<Fighter, 'pilot'>): number | null {
   return rank > pilotLevel(pilot) ? null : rank;
 }
 
-/** ADR-0362 п. 10: число на заголовку «Ангара» — вільні слоти, модуль до яких є на складі, і пілоти без обраної навички. */
-export function hangarPending({ intercept, workshop }: Party): number {
-  const slots = (f: Fighter): number =>
-    MODULE_SLOTS.filter((ids) => ids.some((id) => moduleSlotFree(f, id) && workshop.store[id] > 0)).length;
-  return intercept.fighters.reduce((n, f) => n + slots(f) + (pendingRank(f) === null ? 0 : 1), 0);
+/** Скільки дій чекає на машині: вільні слоти, модуль до яких є на складі, і пілот без обраної навички (ADR-0362 п. 10). */
+export function fighterPending(f: Fighter, { store }: Party['workshop']): number {
+  const slots = MODULE_SLOTS.filter((ids) => ids.some((id) => moduleSlotFree(f, id) && store[id] > 0)).length;
+  return slots + (pendingRank(f) === null ? 0 : 1);
 }
+
+/** Число на заголовку «Ангара» й на вкладці «Вузол» (ADR-0362 п. 10, ADR-0364 п. 12). */
+export const hangarPending = ({ intercept, workshop }: Party): number =>
+  intercept.fighters.reduce((n, f) => n + fighterPending(f, workshop), 0);

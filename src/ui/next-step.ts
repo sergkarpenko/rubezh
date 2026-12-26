@@ -236,6 +236,14 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
 // Т.79: клік по рядку — прокрутка до кнопки, підсвітка (CSS-анімація
 // .step-target, без таймерів; знімається на animationend чи blur) і фокус. Повертає кнопку або null, якщо її немає.
 // п24.4 (ADR-0203): `reveal` — відкрити вкладку смуги геосцени на дотику, де лежить кнопка (до прокрутки).
+// ADR-0364 п. 11: на вкладках панель «Ангар» чи картка машини буває вищою за місце між шапкою й смугою вкладок (його лишають
+// scroll-margin у touch.css) — тоді видно її верх, а не середину; без цих полів — завжди центр
+function tallerThanView(t: HTMLElement): boolean {
+  const cs = getComputedStyle(t);
+  const margins = (parseFloat(cs.scrollMarginTop) || 0) + (parseFloat(cs.scrollMarginBottom) || 0);
+  return margins > 0 && t.getBoundingClientRect().height + margins > window.innerHeight;
+}
+
 export function showStepTarget(target: StepTarget, reveal: (t: HTMLElement) => void = () => {}): HTMLElement | null {
   const found =
     target.id !== undefined
@@ -245,7 +253,7 @@ export function showStepTarget(target: StepTarget, reveal: (t: HTMLElement) => v
   if (t === undefined) return null;
   reveal(t);
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів не має scrollIntoView
-  t.scrollIntoView?.({ block: 'center' }); // центр — рамка спалаху не обрізається краєм вікна (аудит PR #393)
+  t.scrollIntoView?.({ block: tallerThanView(t) ? 'start' : 'center' }); // центр — рамка спалаху не обрізається краєм вікна (аудит PR #393)
   t.classList.remove('step-target');
   void t.offsetWidth; // перезапуск анімації на повторний клік
   t.classList.add('step-target');

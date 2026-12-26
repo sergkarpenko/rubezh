@@ -3,7 +3,7 @@
    1100 px»), не бій; з мишею і на ширших вікнах жодне правило нижче не діє. Колонки сітки #layout розпадаються
    (display: contents) на одну стрічку панелей; видимі лише панелі з data-gt активної вкладки (body[data-geo-tab]).
    «Мапа» — мапа, «Операції» (п28.2; до п28.2 — «Інциденти», «Сенсорна сітка» — «А. Сенсорна сітка на «Мапі»»),
-   «Перехоплювачі», «Мета кампанії», «Райони»; «Загін» — «Фінанси», «Ростер» (п42.2, ADR-0281: «Фінанси» прибрано); «Вузол» — картина бази (до п25.4 — «Дослідження», «Кузня»); до п28.3 — «Журнал». Шапка — компактна
+   «Мета кампанії», «Райони» (до ADR-0364 — ще «Перехоплювачі», з п39.2 «Ангар»); «Загін» — «Фінанси», «Ростер» (п42.2, ADR-0281: «Фінанси» прибрано); «Вузол» — картина бази й «Ангар» (до п25.4 — «Дослідження», «Кузня»); до п28.3 — «Журнал». Шапка — компактна
    липка («А. Компактна липка»): без назви, тонша рамка, щільніші чипи, «Наступний крок» рядком під кнопками.
    п28.3 (ADR-0228 п. 10, ADR-0230; рішення власника Т.280 «Значок скрізь», Т.282 «А. У шапці»): смуга — «Мапа · Загін ·
    Вузол»; журнал — значок у шапці перед «Меню» (Т.575; п39.3 — з «Меню»; src/ui/log-badge.ts), розгорнутий — на весь екран
@@ -32,7 +32,7 @@ body.geo-tabbed main#layout {
   align-items: stretch;
   gap: 8px;
   min-height: 0;
-  padding: 8px 8px calc(72px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 8px calc(72px + env(safe-area-inset-bottom, 0px) + var(--tut-room, 0px)); /* --tut-room — src/ui/tutorial.ts */
 }
 body.geo-tabbed #focus,
 body.geo-tabbed #side,
@@ -58,7 +58,7 @@ body.geo-tabbed #geo {
   margin: 0 auto;
 }
 /* порядок «Мапи»: мапа → «Операції» (п28.2; до п28.2 — «Інциденти» і «Сенсорна сітка») → «Перехоплювачі» → «Мета» →
-   «Райони»; п39.2 (ADR-0276 п. 1): «Мета» — смугою над мапою, далі мапа → «Операції» → «Ангар»; «Райони» — у «Загоні»
+   «Райони»; п39.2 (ADR-0276 п. 1): «Мета» — смугою над мапою, далі мапа → «Операції»; «Ангар» — на «Вузлі» під «Базою» (ADR-0364 п. 9); «Райони» — у «Загоні»
    під «Фінансами» (порядок DOM; п42.2, ADR-0281: «Фінанси» прибрано — «Райони» першими) */
 body.geo-tabbed #goal-panel {
   order: 0;
@@ -71,6 +71,11 @@ body.geo-tabbed #ops-panel {
 }
 body.geo-tabbed section.panel:has(> #fighter) {
   order: 4;
+}
+/* ADR-0364 п. 11: перехід показує панель чи картку між липкою шапкою (--gt-top — її низ) і смугою вкладок */
+body.geo-tabbed #hangar-panel,
+body.geo-tabbed .fighter-card {
+  scroll-margin: calc(var(--gt-top, 0px) + 8px) 0 calc(72px + env(safe-area-inset-bottom, 0px));
 }
 /* п39.2 (ADR-0276, кандидат «на вузькому — сіткою»): на смузі вкладок картки «Ангара» — сіткою, скільки вміщається
    (iPad 834 — три в ряд); рядок переривання — на всю ширину, порожній слот «Кузні» (#1047) — клітинкою сітки */
@@ -88,6 +93,44 @@ body.geo-tabbed #fighter .fighter-card {
 }
 body.geo-tabbed #fighter .fc-forge {
   margin: 0;
+}
+/* ADR-0364 п. 10: картки всіх машин не стають в один ряд сітки (240 px і проміжок 8 на картку: дві — 488 px, три — 736) —
+   плитки машин і під ними картка обраної; ширина — вмісту панелі, тож і поворот, і рамка рахуються самі */
+body.geo-tabbed #hangar-panel {
+  container: hangar / inline-size;
+}
+@container hangar (max-width: 487.98px) {
+  body.geo-tabbed #fighter-picks {
+    display: grid;
+  }
+  body.geo-tabbed #fighter-picks ~ #fighter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.geo-tabbed #fighter-picks ~ #fighter > .fc-off {
+    display: none;
+  }
+}
+@container hangar (max-width: 735.98px) {
+  body.geo-tabbed #fighter-picks[data-n='3'] {
+    display: grid;
+  }
+  body.geo-tabbed #fighter-picks[data-n='3'] ~ #fighter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.geo-tabbed #fighter-picks[data-n='3'] ~ #fighter > .fc-off {
+    display: none;
+  }
+}
+/* 320 px: «Legende · abgeschossen 13 +3» — одним рядком, картка кожної машини однієї висоти */
+@media (max-width: 340px) {
+  body.geo-tabbed .fighter-card .fc-rank {
+    font-size: 11px;
+  }
+}
+body.geo-tabbed #fighter-picks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 8px;
 }
 /* п39.2: в альбомі телефона (до 500 px заввишки) смуга над мапою лишила б мапі ≈ 80 px висоти — «Мета» там під мапою */
 @media (max-height: 500px) {
@@ -285,7 +328,7 @@ body.geo-tabbed #geo-tabs {
     gap: 6px;
   }
   body.geo-tabbed main#layout {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--tut-room, 0px));
   }
 }
 /* п34.4 (Т.353, ADR-0267 П1; рішення власника «Б»): альбом телефона — шапка й смуга забирали 201 px із 320
@@ -311,7 +354,7 @@ body.geo-tabbed #geo-tabs {
     gap: 2px;
   }
   body.geo-tabbed main#layout {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--tut-room, 0px));
     padding-right: 92px;
   }
   body.geo-tabbed header#topbar {
@@ -345,6 +388,11 @@ body.geo-tabbed #geo-tabs {
     border-image-width: 8px;
   }
   /* картка навчання — по центру вмісту, лівіше за стовпчик смуги (аудит PR: на 568 × 320 накривала «Мапу») */
+  /* смуга вкладок — стовпчиком збоку: знизу місця не забирає */
+  body.geo-tabbed #hangar-panel,
+  body.geo-tabbed .fighter-card {
+    scroll-margin-bottom: 8px;
+  }
   body.geo-tabbed #tut-card {
     left: calc(50% - 46px - env(safe-area-inset-right, 0px) / 2);
     width: min(440px, calc(100vw - 108px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));

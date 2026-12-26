@@ -328,8 +328,16 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     return t !== null && !TUT_CARDS[k].battle && !own ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
   }
 
+  // Т.765: на вкладках картка внизу не має закривати останнього рядка назавжди — сторінка дістає під вмістом місце на її
+  // висоту (touch.css, --tut-room): «Мапа» без «Ангара» коротша за вікно, і відгорнути «Операції» з-під картки було б нікуди
   function place(): void {
     if (box === null || cur === null || box.classList.contains('hidden')) return;
+    placeBox(box, cur);
+    // і коли картка вгорі: інакше прокрутка, що міняє місце картки, міняла б висоту сторінки
+    document.body.style.setProperty('--tut-room', box.offsetHeight + 8 + 'px');
+  }
+
+  function placeBox(box: HTMLElement, cur: TutKey): void {
     // п24.4 (ADR-0203): на смузі вкладок геосцени картка — над смугою (z-index картки вищий)
     // п34.4: стовпчик смуги праворуч (альбом телефона) — 0, картка від низу вікна
     const bar = document.body.classList.contains('geo-tabbed') ? document.getElementById('geo-tabs') : null;
@@ -365,6 +373,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     unhighlight();
     box.style.removeProperty('--tut-bar');
     box.style.removeProperty('--tut-head');
+    if (cur === null) document.body.style.removeProperty('--tut-room'); // під вікном місце лишається — прокрутка не стрибає
     if (cur === null || deps.overlayOpen()) {
       box.classList.add('hidden');
       return;
@@ -408,7 +417,10 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
         if (!TUT_CARDS[cur].battle) deps.reveal?.(cur);
       }
     }
-    if (cur === null && box?.classList.contains('hidden') !== false) return; // нічого не показано й не було — DOM не чіпаємо
+    if (cur === null && box?.classList.contains('hidden') !== false) {
+      if (box !== null) document.body.style.removeProperty('--tut-room'); // картку закрито під вікном (висадка)
+      return; // нічого не показано й не було — картки не чіпаємо
+    }
     render();
   }
 

@@ -6,12 +6,13 @@
 //   «Фінансами» в одній колонці), праворуч «Ростер» (п42.2–п42.3, ADR-0281: «Фінанси» й
 //   «Райони» прибрано — «Райони» картка тапом по мапі); сторінка не гортається, усі три картки «Ангара» на 1366 —
 //   у виді без прокрутки колонки (до п39.2 «Перехоплювачі» починались на ≈ 650 px);
-// - 834 × 1194, 375 × 667 і 568 × 320 пальцем (смуга вкладок): на «Мапі» — «Мета», мапа, «Операції», «Ангар» (в альбомі
-//   до 500 px заввишки «Мета» — під мапою, мапа вся у виді, як до п39.2); у «Загоні» — «Ростер» (п42.3: «Райони» — картка на мапі); на iPad
-//   картки — сіткою в один ряд; без прокрутки вбік;
+// - 834 × 1194, 375 × 667, 568 × 320 і 320 × 568 пальцем (смуга вкладок): на «Мапі» — «Мета», мапа, «Операції» (в альбомі
+//   до 500 px заввишки «Мета» — під мапою, мапа вся у виді, як до п39.2); «Ангар» — на «Вузлі» під «Базою» (ADR-0364 п. 9); у «Загоні» — «Ростер» (п42.3: «Райони» — картка на мапі); на iPad
+//   картки — сіткою в один ряд, на телефоні — плитки машин і картка обраної; без прокрутки вбік;
 // - картка: картинка, смуга HP на чотири поділки, стан; «✦ Перехопити» з картки піднімає саме цей перехоплювач;
 //   #1047: порожній слот «Кузні» (лише коли ангар не повний) відкриває картку «Кузні» з кнопками замовлення.
 import { expect, test, type Page } from '@playwright/test';
+import { showFighter } from './hangar-tab';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -88,13 +89,19 @@ async function expectCards(page: Page): Promise<void> {
     await page.locator('#fighter .fc-hp').evaluateAll((hs) => hs.map((h) => h.querySelectorAll('s.on').length + '/' + h.children.length))
   ).toEqual(['4/4', '2/4', '4/4']);
   // п39.5: картинка — кадр Gemini з аркуша fighter-cards, 48 × 48; пошкоджений (№2) — друга клітинка
-  const pics = await page.locator('#fighter .fc-pic').evaluateAll((is) =>
-    is.map((i) => {
-      const r = i.getBoundingClientRect();
-      const cs = getComputedStyle(i);
-      return { w: r.width, h: r.height, bg: cs.backgroundImage, pos: cs.backgroundPosition };
-    })
-  );
+  // (де плитки — картка кожної машини по черзі, ADR-0364 п. 10)
+  const pics: { w: number; h: number; bg: string; pos: string }[] = [];
+  for (const n of [1, 2, 3]) {
+    await showFighter(page, n);
+    pics.push(
+      await page.locator(`#fighter-card-${n} .fc-pic`).evaluate((i) => {
+        const r = i.getBoundingClientRect();
+        const cs = getComputedStyle(i);
+        return { w: r.width, h: r.height, bg: cs.backgroundImage, pos: cs.backgroundPosition };
+      })
+    );
+  }
+  await showFighter(page, 1);
   for (const pic of pics) {
     expect(pic.w).toBe(48);
     expect(pic.h).toBe(48);
@@ -271,11 +278,10 @@ for (const win of [
       await hangarParty(page);
       await expect(page.locator('body')).toHaveClass(/geo-tabbed/);
       await page.locator('#geo-tab-map').tap();
-      await expectCards(page);
+      await expect(page.locator('#hangar-panel'), label + ': на «Мапі» «Ангара» немає').toBeHidden();
       const goal = await rect(page, '#goal-panel');
       const geo = await rect(page, '#geo-panel');
       const ops = await rect(page, '#ops-panel');
-      const hangar = await rect(page, '#hangar-panel');
       if (win.height > 500) expect(goal.bottom, label + ': «Мета» — над мапою').toBeLessThanOrEqual(geo.top);
       else {
         // в альбомі до 500 px заввишки «Мета» — під мапою, мапа вся у виді між шапкою і смугою (як до п39.2)
@@ -286,9 +292,18 @@ for (const win of [
         expect(map.bottom, label + ': мапа — у виді').toBeLessThanOrEqual(win.height);
       }
       expect(ops.top, label + ': «Операції» — під мапою').toBeGreaterThanOrEqual(geo.bottom);
-      expect(hangar.top, label + ': «Ангар» — під «Операціями»').toBeGreaterThanOrEqual(ops.bottom);
-      const cards = await page.locator('#fighter .fighter-card').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().top));
-      if (win.width >= 800) expect(new Set(cards.map(Math.round)).size, label + ': картки — в один ряд').toBe(1);
+      // ADR-0364 п. 9–10: «Ангар» — на «Вузлі» під «Базою»; від 800 px картки в один ряд, вужче — плитки й одна картка
+      await page.locator('#geo-tab-base').tap();
+      await expectCards(page);
+      const hangar = await rect(page, '#hangar-panel');
+      const base = await rect(page, '#base-panel');
+      expect(hangar.top, label + ': «Ангар» — під «Базою»').toBeGreaterThanOrEqual(base.bottom);
+      await expect(page.locator('#fighter .fighter-card:visible')).toHaveCount(win.width >= 800 ? 3 : 1);
+      await expect(page.locator('.f-pick:visible')).toHaveCount(win.width >= 800 ? 0 : 3);
+      if (win.width >= 800) {
+        const cards = await page.locator('#fighter .fighter-card').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().top));
+        expect(new Set(cards.map(Math.round)).size, label + ': картки — в один ряд').toBe(1);
+      }
       await expectPilotFits(page, label, CARD_H[win.width + 'x' + win.height]);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
@@ -305,12 +320,12 @@ for (const win of [
       expect(errors).toEqual([]);
     });
 
-    // #1047: порожній слот «Кузні» (2 з 3) — без прокрутки вбік; тап — вкладка «Вузол» з карткою «Кузні»
+    // #1047: порожній слот «Кузні» (2 з 3) — без прокрутки вбік; тап — картка «Кузні» на тій самій вкладці «Вузол»
     test(`#1047: слот «Кузні» тапом — ${win.width} × ${win.height}`, async ({ page }) => {
       const errors = watchErrors(page);
       const label = win.width + ' × ' + win.height;
       await hangarParty(page, 2);
-      await page.locator('#geo-tab-map').tap();
+      await page.locator('#geo-tab-base').tap();
       const slot = await rect(page, '#btn-hangar-forge');
       const hangar = await rect(page, '#hangar-panel');
       expect(slot.right, label + ': слот — у межах «Ангара»').toBeLessThanOrEqual(hangar.right);
@@ -328,12 +343,41 @@ for (const win of [
   });
 }
 
+// ADR-0364 п. 10: чи стають картки в один ряд, вирішує ширина «Ангара» (дві — від 488 px, три — від 736); де ні — плитка на
+// кожну машину й одна картка. Той самий стан у різних вікнах: поворот і Split View лише перераховують стилі
+for (const [count, wins] of [
+  [2, { '320x568': false, '440x956': false, '568x320': false, '667x375': true, '744x1133': true }],
+  [3, { '667x375': false, '744x1133': false, '768x1024': false, '810x1080': true, '844x390': false, '956x440': true }],
+] as const) {
+  test.describe(`п80.3: пороги ряду, машин ${count}`, () => {
+    test.use({ viewport: { width: 834, height: 1194 }, hasTouch: true });
+    test(`п80.3: картки в ряд чи плитки — машин ${count}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await hangarParty(page, count);
+      await page.locator('#geo-tab-base').tap();
+      for (const [win, row] of Object.entries(wins)) {
+        const [width, height] = win.split('x').map(Number);
+        await page.setViewportSize({ width, height });
+        await expect(page.locator('body'), win + ': вкладки').toHaveClass(/geo-tabbed/);
+        await expect(page.locator('#fighter .fighter-card:visible'), win + ': картки').toHaveCount(row ? count : 1);
+        await expect(page.locator('.f-pick:visible'), win + ': плитки').toHaveCount(row ? 0 : count);
+        const tops = await page
+          .locator('#fighter .fighter-card:visible')
+          .evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
+        expect(new Set(tops).size, win + ': картки — в один ряд').toBe(1);
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
 // п67.5 (Т.650, ADR-0329): гейти значків слота «система» в картці «Ангара» пальцем — 4 вікна × uk / en / de. На складі щогла
 // й форсаж по одному; №1 («Шпилі», у радарі) — слот вільний, обидва значки «+» і рядок «щогла нічого не додає»; №2 (пошкоджена)
 // — з форсажем: значок увімкнений, щогла вимкнена з причиною «Зніміть «Форсаж»…» у підказці. Значки — 44 px, у межах картки,
 // без прокрутки вбік; підписи — мовою гри; тап ставить щоглу, і форсаж на №1 вимикається з причиною зайнятого слота.
 // п67.5 (аудит PR #1120): стан картки («пошкоджений») — слово цілком у межах картки, не лише без прокрутки сторінки вбік
 async function expectStateInside(page: Page, label: string, id: number): Promise<void> {
+  await showFighter(page, id);
   const box = await rect(page, '#fighter-card-' + id);
   const state = await rect(page, `#fighter-card-${id} .fc-state`);
   const word = await page.locator(`#fighter-card-${id} .fc-state`).evaluate((e) => {
@@ -382,7 +426,7 @@ for (const win of [
         const label = `${lang} ${win.width} × ${win.height}`;
         const tx = SYSTEM_TEXTS[lang];
         await hangarParty(page, 3, [undefined, 'afterburner'], { lang, store: { 'sensor-mast': 1, afterburner: 1 } });
-        await page.locator('#geo-tab-map').tap();
+        await page.locator('#geo-tab-base').tap();
         const mast = page.locator('#fighter-card-1 #btn-mast-install');
         await expect(mast).toHaveAttribute('aria-label', tx.install);
         await expect(mast).toBeEnabled();
@@ -394,6 +438,7 @@ for (const win of [
         await expect(page.locator('#fighter-card-2 #btn-mast-install-2')).toBeDisabled();
         await expect(page.locator('#fighter-card-2 #btn-mast-install-2')).toHaveAttribute('title', tx.busyAfterburner);
         for (const id of [1, 2]) {
+          await showFighter(page, id);
           const box = await rect(page, '#fighter-card-' + id);
           const icons = await page
             .locator(`#fighter-card-${id} .fc-mod`)
@@ -410,6 +455,7 @@ for (const win of [
           await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
           label + ': без прокрутки вбік'
         ).toBe(0);
+        await showFighter(page, 1);
         await mast.tap();
         await expect(page.locator('#fighter-card-1 #btn-mast-remove')).toHaveAttribute('aria-pressed', 'true');
         const burner = page.locator('#fighter-card-1 #btn-afterburner-install');
