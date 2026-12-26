@@ -1963,6 +1963,20 @@ describe('цілі рядків журналу (ADR-0364 п. 16)', () => {
     expect(go.mock.calls.map(([t]) => key(t as JournalTarget)).sort()).toEqual(['interceptor', 'medkit', 'probe7', 'probe7', 'probe7']);
   });
 
+  it('подвійний тап по рядку: другий клік того самого місця не доходить до кнопки, що вже під пальцем', () => {
+    setup([{ type: 'probe_detected', ...probe }]);
+    const under = document.body.appendChild(document.createElement('button'));
+    under.onclick = vi.fn();
+    const tap = (el: HTMLElement, x: number): boolean =>
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 50 }));
+    tap(buttons()[0], 50);
+    expect(go).toHaveBeenCalledTimes(1);
+    tap(under, 52);
+    expect(under.onclick).not.toHaveBeenCalled();
+    tap(under, 150);
+    expect(under.onclick).toHaveBeenCalledTimes(1);
+  });
+
   it('ціль зникла — рядок знов текст, тап по старій кнопці нікуди не веде; повернулась — знов кнопка', () => {
     const { j } = setup([{ type: 'probe_detected', ...probe }]);
     const text = rows()[0].textContent;

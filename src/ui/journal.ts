@@ -15,6 +15,7 @@ import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, ngThreatS
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { fighterMaxHp, pilotLevel, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { guardDoubleTap } from './double-tap';
 import { pilotRankText } from './pilot';
 import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
@@ -245,8 +246,10 @@ export function createJournal(deps: JournalDeps): Journal {
       b.type = 'button';
       b.className = 'j-go';
       b.append(li.lastChild!); // текст запису — останнім вузлом (journal)
-      b.onclick = () => {
-        if (deps.target?.live(target) === true) deps.target.go(target);
+      b.onclick = (ev) => {
+        if (deps.target?.live(target) !== true) return;
+        guardDoubleTap(ev); // під журналом — «Замовити», «Перехопити»: другий клік подвійного тапу натиснув би їх
+        deps.target.go(target);
       };
       li.append(b);
     }

@@ -2374,6 +2374,42 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(document.querySelectorAll('#log button.j-go')).toHaveLength(0);
   });
 
+  it('цілі журналу: перехоплювач — плитка у фокусі (не «Замовити»); погоня — лише зонд; кінець партії — жодної', () => {
+    startParty();
+    btn('btn-save-1').click();
+    const load = (edit: (p: ReturnType<typeof createParty>) => void): void => {
+      const party = createParty(42);
+      party.workshop.queue.push({ id: 'interceptor', ticksLeft: 1, region: 'east' });
+      edit(party);
+      localStorage.setItem('rubezh.save.1', serializeParty(party, ''));
+      btn('btn-load-1').click();
+      btn('btn-tick').click();
+    };
+    const goals = (): string[] => [...document.querySelectorAll('#log button.j-go')].map((b) => b.textContent);
+    const forgeRow = expect.stringContaining('перехоплювач 2 виготовлено');
+    load(() => {});
+    expect(goals()).toEqual([forgeRow]);
+    document.querySelector<HTMLButtonElement>('#log button.j-go')!.click();
+    expect(document.activeElement?.id).toBe('rc-itm-interceptor');
+    btn('geo-view-city').click();
+    btn('btn-hangar-forge').click(); // слот «Ангара» — як був: одразу кнопка замовлення
+    expect(document.activeElement?.id).toBe('btn-order-interceptor');
+
+    for (let i = 0; i < 60 && document.querySelector('button.intercept:not(:disabled)') === null; i++) btn('btn-tick').click();
+    expect(goals()).toEqual([expect.stringContaining('Виявлено зонд'), forgeRow]);
+    document.querySelector<HTMLButtonElement>('button.intercept:not(:disabled)')!.click();
+    expect(goals()).toEqual([expect.stringContaining('Виявлено зонд')]);
+
+    startParty(); // під час погоні завантаження вимкнено
+    load((p) => {
+      p.geo.minute = 23 * 60 + 30; // цей самий тік — межа доби: виріб готовий і загроза 100
+      Object.assign(p.campaign, { threat: 98, assaults: 3 });
+    });
+    expect(btn('btn-tick').disabled).toBe(true);
+    expect($('log').textContent).toContain('перехоплювач 2 виготовлено');
+    expect(goals()).toEqual([]);
+  });
+
   it('флоу: «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
     localStorage.setItem('rubezh.settings.status-tab', 'base');
     startParty();

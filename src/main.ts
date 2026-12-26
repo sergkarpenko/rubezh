@@ -725,7 +725,7 @@ const panels = createPanels({
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
   // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази («База» на десктопі, вкладка «Вузол» на
   // дотику) і підсвітка кнопок замовлення перехоплювача
-  openForge: () => openForge('interceptor'), // п65.3 (ADR-0325): вкладка «Перехоплювач»
+  openForge: () => openForge('interceptor', '#btn-order-interceptor'), // п65.3 (ADR-0325): вкладка «Перехоплювач»
 });
 
 // #816: звуки бою — у мить старту свого кадру (постріл — з трасером, смерть — із згасанням, вибух — з вибухом)
@@ -1102,11 +1102,12 @@ function goTo(target: StepTarget): void {
     app.geoTabs?.reveal(node);
   });
 }
-// Картка «Кузні» на картині бази з обраним виробом; без item — та, що була
-function openForge(item?: ItemId | 'interceptor'): void {
+// Картка «Кузні» на картині бази з обраним виробом; без item — та, що була. Фокус — на плитці, а не на «Замовити»:
+// утримана Enter натиснула б її автоповтором
+function openForge(item?: ItemId | 'interceptor', selector = '#bv-card .rc-tile.sel'): void {
   if (app.geoTabs?.on() !== true) app.baseView?.setMode('base');
   app.baseView?.openRoom('forge', item);
-  goTo({ selector: item === 'interceptor' ? '#btn-order-interceptor' : '#bv-card .rc-tile.sel' });
+  goTo({ selector });
 }
 // ADR-0364 п. 16: рядок зонда в «Операціях»; фокус — на першу кнопку рядка, бо сам рядок його не бере
 function openProbe(id: string): void {

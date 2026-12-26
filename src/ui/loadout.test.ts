@@ -1001,6 +1001,22 @@ describe('порожня зона без запасу — перехід до «
     expect(JSON.stringify([party.workshop, party.roster])).toBe(before);
   });
 
+  it('подвійний тап: другий клік того самого місця не доходить до «Замовити», що вже під пальцем', () => {
+    const lo = createLoadout(deps);
+    const [a] = missionSquad(party.roster);
+    lo.open(vi.fn());
+    const under = document.body.appendChild(document.createElement('button'));
+    under.onclick = vi.fn();
+    const tap = (el: HTMLElement, x: number): boolean =>
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 50 }));
+    tap(btn(zoneId('armor', a.id)), 50);
+    expect(deps.openForge).toHaveBeenCalledTimes(1);
+    tap(under, 52);
+    expect(under.onclick).not.toHaveBeenCalled();
+    tap(under, 150); // інше місце — звичайний тап
+    expect(under.onclick).toHaveBeenCalledTimes(1);
+  });
+
   it('що показує «Кузня»: око — саме його й недослідженим; броня, здобич, модуль — першу відкриту; немає — без речі', () => {
     const [a] = missionSquad(party.roster);
     const item = (z: 'eye' | 'armor' | 'loot' | 'mod'): string | undefined => forgeItemFor(party, a, z);

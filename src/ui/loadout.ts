@@ -874,7 +874,8 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     });
   }
 
-  function toForge(item: ItemId | undefined): void {
+  function toForge(ev: MouseEvent, item: ItemId | undefined): void {
+    guardDoubleTap(ev); // під пальцем уже «Замовити»: другий клік витратив би гроші
     close();
     deps.openForge(item);
   }
@@ -910,7 +911,8 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     for (const [item, slot] of [['optics', 'optics'] as const, ...BELT_ITEMS])
       onTap(itemBtnId(s.id, item), () => actOn(item, () => (eq?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item)));
     // після решти: порожня зона не відкриває плиток і нічого не видає
-    for (const z of zonesOf(party, s, undefined, [])) if (z.state === 'empty') onTap(z.id, () => toForge(forgeItemFor(party, s, z.kind)));
+    for (const z of zonesOf(party, s, undefined, []))
+      if (z.state === 'empty') onTap(z.id, (ev) => toForge(ev, forgeItemFor(party, s, z.kind)));
   }
 
   function render(): void {
