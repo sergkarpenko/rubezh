@@ -5,6 +5,7 @@
 // навпаки) — червоний тест. Звірка решти README — пункт реліз-кроку (ADR-0135).
 import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
+import { BASE_UK } from './ui/i18n/uk/base';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
 import { BETRAYAL_FINALE_LOST, BETRAYAL_FINALE_LOST_BY_PRESET, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
 import {
@@ -357,6 +358,11 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('кадр пострілу тримається ' + dec(FIRE_HOLD_MS / 1000) + ' с');
     expect(SOLDIER_NAMES).toHaveLength(CALLSIGNS.length);
     expect(readme).toContain('Імена й позивні — з пулів по ' + CALLSIGNS.length + ' без повторів');
+  });
+  // п78.7 (Т.753, ADR-0358): великі портрети — нові написи вікон з коду
+  it('Фаза 78: картка новобранця — кнопка «Взяти в загін» з коду', () => {
+    expect(readme).toContain('за «Взяти в загін · ¤ціна»');
+    expect(BASE_UK['hire.take']).toBe('Взяти в загін · ¤{n}');
   });
   // п44.6 (Т.440, ADR-0284): картинки предметів — число картинок з коду
   it('Фаза 44: картинки предметів у «Кузні», «Лабораторії», спорядженні й ростері', () => {
