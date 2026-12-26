@@ -1109,10 +1109,11 @@ function openForge(item?: ItemId | 'interceptor', selector = '#bv-card .rc-tile.
   app.baseView?.openRoom('forge', item);
   goTo({ selector });
 }
-// ADR-0364 п. 16: рядок зонда в «Операціях»; фокус — на першу кнопку рядка, бо сам рядок його не бере
+// ADR-0364 п. 16: рядок зонда в «Операціях»; фокус — на сам рядок, а не на «Перехопити» (та сама утримана Enter)
 function openProbe(id: string): void {
+  const row = document.getElementById('op-probe-' + id);
+  if (row !== null) row.tabIndex = -1;
   goTo({ id: 'op-probe-' + id });
-  document.querySelector<HTMLElement>('#op-probe-' + id + ' button:not(:disabled)')?.focus({ preventScroll: true });
 }
 function openHangar(region: RegionId): void {
   if (app.geoTabs?.on() !== true) app.baseView?.setMode('city');

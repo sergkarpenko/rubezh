@@ -2360,7 +2360,7 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     row(/приземлився/).click();
     expect($('journal').classList.contains('expanded')).toBe(false);
     const op = document.querySelector('#ops [id^="op-probe-"]')!;
-    expect(op.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(op); // рядок, а не «Запустити місію»: утримана Enter її не натисне
     // висадка: око порожнє — вікно закрито без бою, «Кузня» — на оці, хоч його ще не досліджено
     document.querySelector<HTMLButtonElement>('button.mission')!.click();
     document.querySelector<HTMLButtonElement>('.lo-card.on [id$="-optics"]')!.click();
