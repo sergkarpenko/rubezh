@@ -34,6 +34,7 @@ import type { Party } from '../core/save';
 import { itemEffect } from './effects';
 import { lowerNoun, regionName, ticksText } from './text';
 import { hangarGain } from './hangar-hint';
+import { lackingSoldiers, needBustsHtml, needPillHtml, needText } from './forge-need';
 import { t } from './i18n';
 import { enemyText, itemText, orderText, trophyLackText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
@@ -324,13 +325,15 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
   return (
     '<div class="rc-detail"><div class="rc-big">' +
     itemPicHtml(id, isForgeWeapon(id) ? 84 : 64, true) +
-    '</div><div class="rc-dtx"><div><b>' +
+    '</div><div class="rc-dtx"><div class="rc-name"><b>' +
     esc(itemText(id)) +
     '</b> <span class="sci-badge ' +
     s.cls +
     '">' +
     esc(s.text) +
-    '</span></div><div class="sci-eff">' +
+    '</span>' +
+    needBustsHtml(lackingSoldiers(party, id)) +
+    '</div><div class="sci-eff">' +
     esc(itemEffect(id, party.roster.soldiers[0], party.workshop.equipped[party.roster.soldiers[0]?.id ?? ''])) + // 283 (а)
     '</div><div class="meta">' +
     t('forge.readyIn', { ticks: ticksText(ticks) }) +
@@ -359,6 +362,7 @@ function groupIcon(key: (typeof FORGE_GROUPS)[number]['key']): string {
 
 function tileHtml(party: Party, id: ItemId, sel: boolean): string {
   const s = itemState(party, id);
+  const need = lackingSoldiers(party, id).length;
   return (
     '<button type="button" class="rc-tile pic' +
     (sel ? ' sel' : '') +
@@ -371,12 +375,20 @@ function tileHtml(party: Party, id: ItemId, sel: boolean): string {
     esc(itemText(id)) +
     '" aria-label="' +
     // закрита плитка: і ціна, яку видно на ній
-    esc(itemText(id) + ', ' + s.text + (s.cls === 'lock' ? ', ' + itemTileText(party, id).replace('🔒 ', '') : '')) +
+    esc(
+      itemText(id) +
+        ', ' +
+        s.text +
+        (s.cls === 'lock' ? ', ' + itemTileText(party, id).replace('🔒 ', '') : '') +
+        (need > 0 ? ', ' + needText(need) : '')
+    ) +
     '">' +
     itemPicHtml(id, isForgeWeapon(id) ? 64 : 52, true) + // зброя 3 : 1 — ширша, щоб не була рискою
     '<span class="rc-s">' +
     esc(itemTileText(party, id)) +
-    '</span></button>'
+    '</span>' +
+    needPillHtml(need) +
+    '</button>'
   );
 }
 

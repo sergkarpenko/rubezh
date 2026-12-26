@@ -85,6 +85,7 @@ import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
+import { attr } from './item-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
 import { guardDoubleTap } from './double-tap';
 import { GEAR_ALL_ID, gearButtonHtml, gearStripHtml, rosterPlan, shareOf, tapGear } from './equip-hints';
@@ -95,7 +96,7 @@ import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
 import { hoursText, probeNo, regionName, ticksText } from './text';
-import { hangarGain, isReserve, mastUseless } from './hangar-hint';
+import { MODULE_SLOTS, hangarGain, hangarPending, isReserve, mastUseless, moduleSlotFree, pendingRank } from './hangar-hint';
 import { t } from './i18n';
 import { errorText } from './rule-text';
 import { fighterBtnId, fighterStatus, fighterWhere } from './fighter-texts';
@@ -106,7 +107,6 @@ export const ROSTER_WEAPON_W = 42;
 // п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
 const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
 // п59.3, п67.3 (ADR-0329): значки модулів картки «Ангара» — порядок, основа id кнопки, вид слота «система»
-const MODULE_IDS: readonly FighterItemId[] = ['gun-module', 'armor-plates', 'sensor-mast', 'afterburner'];
 const MODULE_BTN: Readonly<Record<FighterItemId, string>> = {
   'gun-module': 'btn-gun',
   'armor-plates': 'btn-plates',
@@ -448,6 +448,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     for (const f of party.intercept.fighters) if (f.status !== 'на базі') assignOpen.delete(f.id);
     const box = el('fighter');
     box.innerHTML = '';
+    renderHangarCount(box, hangarPending(party));
     renderInterceptCtx(); // П7.5: контекст-стрічка повітряного бою у фокусній зоні
     // Т.43 (знахідка 15): перерване перехоплення лишається рядком на панелі до
     // наступного старту — той самий текст, що в журналі; стан береться з журналу геосцени.
@@ -480,6 +481,15 @@ export function createPanels(deps: PanelsDeps): Panels {
     // з тьмяним перехоплювачем і «＋»; ангар повний — слота немає
     const n = interceptorCount(party.workshop, party.intercept);
     if (n < MAX_FIGHTERS) box.appendChild(forgeSlot(party, n));
+  }
+
+  // ADR-0362 п. 10: число на заголовку «Ангара» — скільки дій чекає; нуль — числа немає
+  function renderHangarCount(box: HTMLElement, n: number): void {
+    const title = box.previousElementSibling;
+    document.getElementById('hangar-pending')?.remove();
+    if (n === 0 || title === null) return;
+    const label = t('hangar.pending', { n });
+    title.insertAdjacentHTML('beforeend', `<b id="hangar-pending" role="img" aria-label="${label}" title="${label}">${n}</b>`);
   }
 
   // #1047: порожній слот «Ангара» — кнопка в «Кузню»; підпис для скрінрідера — обидва рядки
@@ -569,8 +579,8 @@ export function createPanels(deps: PanelsDeps): Panels {
             : t('fighter.ready')
           : wingRole(f) + // п69.3 (картка п69.3): «ведучий · …» / «ведений · …»
             (f.status === 'погоня' ? t('fighter.chasing', { no: f.targetId ? probeNo(f.targetId) : '?' }) : fighterStatus(f.status));
-    renderModules(party, f, body, state); // рядок стану — праворуч від значків (без зайвого рядка в колонці 280 px)
     card.appendChild(body);
+    renderModules(party, f, card, state); // рядок стану — праворуч від значків (без зайвого рядка в колонці 280 px)
     const acts = document.createElement('div');
     acts.className = 'fc-actions';
     renderChase(party, f, acts);
@@ -599,8 +609,8 @@ export function createPanels(deps: PanelsDeps): Panels {
   // кнопками (значок, назва, дія; 44 px на дотику). По порядку звань: спершу ★, потім ★★, ★★★ — і заднім числом у старому
   // сейві. Вибір незворотний; у повітряному бою цієї машини, у наземному бою й після кінця партії кнопки вимкнені.
   function renderSkillPick(party: Party, f: Fighter, card: HTMLElement): void {
-    const rank = (f.pilot.skills?.length ?? 0) + 1;
-    if (rank > pilotLevel(f.pilot)) return;
+    const rank = pendingRank(f);
+    if (rank === null) return;
     const box = document.createElement('div');
     box.className = 'fc-pick';
     box.id = 'skill-pick-' + f.id;
@@ -737,21 +747,22 @@ export function createPanels(deps: PanelsDeps): Panels {
   // неактивності (не в ангарі, бій, кінець партії) — один раз рядком під рядом; «лише на цілій машині» (ADR-0315) — підказкою.
   // п67.3 (ADR-0329): і модулі слота «система» — «Сенсорна щогла» і «Форсаж»; зайнятий слот — причиною в підказці значка
   // (як «лише на цілій машині»), щогла в ангарі всередині радара — рядком «нічого не додає» (друга картка п. 2).
-  function renderModules(party: Party, f: Fighter, body: HTMLElement, state: HTMLElement): void {
+  // ADR-0362 п. 10: три слоти видно завжди — ряд на всю ширину картки, під машиною: поруч із нею три значки й стан не вміщались
+  function renderModules(party: Party, f: Fighter, card: HTMLElement, state: HTMLElement): void {
     const row = document.createElement('div');
     row.className = 'fc-mods';
     const whys: string[] = [];
-    for (const id of MODULE_IDS) {
-      const why = renderModule(party, f, row, id);
-      // «лише на цілій машині» — підказкою значка: поруч уже «пошкоджений» і «Ремонт» (рядок не вміщався в колонку 1366 × 768)
-      if (why !== null && !HINT_ONLY.some((k) => t(k) === why) && !whys.includes(why)) whys.push(why);
-    }
-    if (row.childElementCount === 0) {
-      body.appendChild(state);
-      return;
+    for (const ids of MODULE_SLOTS) {
+      const shown = row.childElementCount;
+      for (const id of ids) {
+        const why = renderModule(party, f, row, id);
+        // «лише на цілій машині» — підказкою значка: поруч уже «пошкоджений» і «Ремонт» (рядок не вміщався в колонку 1366 × 768)
+        if (why !== null && !HINT_ONLY.some((k) => t(k) === why) && !whys.includes(why)) whys.push(why);
+      }
+      if (row.childElementCount === shown) row.insertAdjacentHTML('beforeend', emptySlotHtml(ids[0]));
     }
     row.appendChild(state);
-    body.appendChild(row);
+    card.appendChild(row);
     // аудит PR #1118: лише коли щогла стоїть чи її можна поставити (слот вільний), не поруч із «Зніміть «Форсаж»…»
     const mastHere = f.system === 'mast' || (f.system === undefined && party.workshop.store['sensor-mast'] > 0);
     if (mastHere && mastUseless(party, f.region)) whys.push(t('mast.useless'));
@@ -759,8 +770,14 @@ export function createPanels(deps: PanelsDeps): Panels {
       const w = document.createElement('div');
       w.className = 'btn-why';
       w.textContent = why;
-      body.appendChild(w);
+      card.appendChild(w);
     }
+  }
+
+  // ADR-0362 п. 10: порожній слот, модуля до якого немає й на складі, — не кнопка: що сюди стає і де це взяти
+  function emptySlotHtml(id: FighterItemId): string {
+    const label = attr(t('hangar.slot', { name: itemText(id) }));
+    return `<span class="fc-mod fc-empty" role="img" aria-label="${label}" title="${label}">${moduleIconHtml(id)}<b aria-hidden="true">+</b></span>`;
   }
 
   // Т.78 / п39.2: модуль ставиться зі складу й знімається назад безкоштовно й одразу, лише в ангарі; п59.3 — значком.
@@ -784,7 +801,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const b = document.createElement('button');
     b.type = 'button';
     b.id = fighterBtnId(MODULE_BTN[id] + (on ? '-remove' : '-install'), f);
-    b.className = 'fc-mod' + (on ? ' on' : '');
+    b.className = 'fc-mod' + (on ? ' on' : moduleSlotFree(f, id) ? ' gear-avail' : '');
     b.innerHTML = moduleIconHtml(id) + (on ? '' : '<b aria-hidden="true">+</b>');
     const item = itemText(id);
     const label =

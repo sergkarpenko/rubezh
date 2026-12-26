@@ -49,6 +49,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 // п52.3 (Т.497, ADR-0293): сцени місій — у mission-scene.ts (їх бере й мініатюра «Операцій»); тут — реекспорт
 export { INCIDENT_SCENE, MISSION_SCENE_IDS, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
+import { dangerHtml, missionDanger } from './danger';
 import { MISSION_MOTION, sceneHtml } from './scene-motion';
 
 // Що відкрило вікно: місія зонда, інциденту, печать, фінали трьох мет і вилазка.
@@ -113,7 +114,7 @@ export function missionBrief(party: Party, target: BriefTarget): MissionBrief | 
   }
 }
 
-export function briefHtml(b: MissionBrief | null): string {
+export function briefHtml(b: MissionBrief | null, danger = ''): string {
   if (b === null) return '';
   const url = missionSceneUrl(b.scene);
   return (
@@ -139,6 +140,7 @@ export function briefHtml(b: MissionBrief | null): string {
         '</span> +' +
         b.bonus +
         '</span>') +
+    danger +
     '</div></div>'
   );
 }
@@ -606,6 +608,12 @@ export interface LoadoutView {
   open?: PickZone;
 }
 
+// ADR-0362 п. 7: ромби небезпеки цієї місії для цього загону; сцени немає в таблиці — порожньо
+function dangerOf(party: Party, squad: readonly Unit[], brief: MissionBrief | null): string {
+  const level = brief === null ? undefined : missionDanger(party, brief.scene, squad);
+  return level === undefined ? '' : dangerHtml(level);
+}
+
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — chosenSquad чи вибір гравця у вікні).
 export function loadoutHtml(
   party: Party,
@@ -619,7 +627,7 @@ export function loadoutHtml(
     '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">' +
     t('loadout.title') +
     '</h2>' +
-    briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
+    briefHtml(brief, dangerOf(party, squad, brief)) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
     pickRowHtml(party, squad, shown, plan) + // п58.2 (ADR-0307 п. 1): хто летить
     // п24.2 (ADR-0201; 220 (г)): картка прокручується, «Висадити загін» і «Скасувати» закріплені внизу вікна
     '<div class="lo-carousel">' +
@@ -799,6 +807,9 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     tpl.innerHTML = html;
     const old = deps.box.querySelector('.lo-brief');
     const next = tpl.content.querySelector('.lo-brief');
+    // небезпека міняється з бронею й складом загону — самими ромбами, не всією смугою
+    const danger = next?.querySelector('.lo-danger');
+    if (danger) old?.querySelector('.lo-danger')?.replaceWith(danger.cloneNode(true));
     if (old === null || next === null || old.outerHTML !== next.outerHTML) {
       deps.box.replaceChildren(tpl.content);
       return;

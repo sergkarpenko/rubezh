@@ -131,6 +131,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Civilian Rescue</b>: {n} unarmed civilians in the far corner — lead them like fighters to a blue landing cell and evacuate (V); save at least {need}.',
   'help.anchor':
     '<b>Rift Anchor</b>: immobile, doesn’t shoot, HP {hp}, armor {armor}; every {every} demon turns it summons a demon (up to {max} per battle). Anchor destroyed — victory, even if demons remain.',
+  'help.gear':
+    'The Equip button issues gear from storage into empty slots. Diamonds by the mission name show the danger: it is higher when someone in the squad has no armor.',
   'help.h.districts': 'Districts',
   'help.trust':
     '<b>Trust</b>: −{left} / −{leftHidden} for a probe that left without a fight (detected / not), +{won} for a won mission, ±{story} from a story card; the subsidy follows trust, at 0 the district leaves.',

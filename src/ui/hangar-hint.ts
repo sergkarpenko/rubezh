@@ -5,11 +5,12 @@ import { radarRange } from '../core/research';
 import { sensorRadar } from '../core/base';
 import { fighterReserve, hangarSensorGain, hangarZone } from '../core/hangar-sensor';
 import { chebyshevWrap } from '../core/geo';
-import { MAST_SENSOR_RANGE, hangarPos } from '../core/intercept';
+import { MAST_SENSOR_RANGE, hangarPos, pilotLevel } from '../core/intercept';
 import { REGION_GRID_H, REGION_GRID_W } from '../core/regions';
 import type { Fighter } from '../core/intercept';
 import type { RegionId } from '../core/regions';
 import type { Party } from '../core/save';
+import type { FighterItemId } from '../core/workshop';
 import { t } from './i18n';
 
 function nodeRadar(party: Party): number {
@@ -52,4 +53,26 @@ export function mastUseless(party: Party, region: RegionId): boolean {
       if (chebyshevWrap(h, c) <= MAST_SENSOR_RANGE && chebyshevWrap(party.geo.base, c) > radar) return false;
     }
   return true;
+}
+
+// Слоти модулів машини в порядку значків картки: гарматний, бронеплити, «система» (щогла чи форсаж)
+export const MODULE_SLOTS: readonly (readonly FighterItemId[])[] = [['gun-module'], ['armor-plates'], ['sensor-mast', 'afterburner']];
+
+/** Чи вільний на машині слот цього модуля. */
+export function moduleSlotFree(f: Fighter, id: FighterItemId): boolean {
+  if (id === 'gun-module') return f.gunModule !== true;
+  return id === 'armor-plates' ? f.armorPlates !== true : f.system === undefined;
+}
+
+/** Звання, для якого пілот ще не обрав навички (по порядку: спершу ★); null — усе обрано. */
+export function pendingRank({ pilot }: Pick<Fighter, 'pilot'>): number | null {
+  const rank = (pilot.skills?.length ?? 0) + 1;
+  return rank > pilotLevel(pilot) ? null : rank;
+}
+
+/** ADR-0362 п. 10: число на заголовку «Ангара» — вільні слоти, модуль до яких є на складі, і пілоти без обраної навички. */
+export function hangarPending({ intercept, workshop }: Party): number {
+  const slots = (f: Fighter): number =>
+    MODULE_SLOTS.filter((ids) => ids.some((id) => moduleSlotFree(f, id) && workshop.store[id] > 0)).length;
+  return intercept.fighters.reduce((n, f) => n + slots(f) + (pendingRank(f) === null ? 0 : 1), 0);
 }

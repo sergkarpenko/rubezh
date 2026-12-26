@@ -82,9 +82,10 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(document.getElementById('interceptor-order')).toBeNull(); // одна «Замовити» — обраного виробу загону
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
     // п44.2 (ADR-0284, плитка Б): картинка й рядок стану — замок; назва й «не досліджено» — у підказці й aria-label
-    expect(q('#rc-itm-medkit').textContent).toBe('🔒 ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'); // Т.636: і ціна
+    expect(q('#rc-itm-medkit .rc-s').textContent).toBe('🔒 ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'); // Т.636: і ціна
+    // ADR-0362 EARS 9: і число бійців без гелю
     expect(q('#rc-itm-medkit').getAttribute('aria-label')).toBe(
-      'Регенеративний гель, не досліджено, ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'
+      'Регенеративний гель, не досліджено, ' + WORKSHOP_CATALOG.medkit.cost + ' кр., Потрібне бійцям: ' + party.roster.soldiers.length
     );
     expect(q('#rc-itm-medkit').title).toBe('Регенеративний гель');
     expect(document.querySelectorAll('.rc-tile .itm-icon[aria-hidden="true"]')).toHaveLength(FORGE_GROUPS[0].ids.length);
@@ -158,7 +159,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     b('rc-itm-medkit').click();
     expect(q('#forge-queue').textContent).toBe('порожня — «Кузня» стоїть');
     expect(chips('#forge-store')).toEqual(['Регенеративний гель 1']);
-    expect(q('#rc-itm-medkit').textContent).toBe(WORKSHOP_CATALOG.medkit.cost + ' кр. · ×1');
+    expect(q('#rc-itm-medkit .rc-s').textContent).toBe(WORKSHOP_CATALOG.medkit.cost + ' кр. · ×1');
   });
 
   it('склад на старті — «порожній»; у бою «Замовити» вимкнено; помилка ядра — у журнал без кидка', () => {
