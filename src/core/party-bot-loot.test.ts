@@ -129,6 +129,17 @@ describe('п75.6: видача виробів загонові', () => {
     expect(p.workshop.store.cloak).toBe(1);
   });
 
+  it('видає і з зайнятою чергою «Кузні» — черга спиняє лише замовлення', () => {
+    const p = rich();
+    Object.assign(p.research.trophies, cost('cloak'));
+    partyBotLootStep(p, LOOT);
+    expect(queue(p)).toEqual(['cloak']);
+    p.workshop.store.venom = 1;
+    partyBotLootStep(p, LOOT);
+    expect(worn(p)).toEqual(['venom', undefined, undefined, undefined]);
+    expect(queue(p)).toEqual(['cloak']);
+  });
+
   it('боєць змінив «Грім» на іншу зброю — «Суміш» іде на склад, а йому — інший виріб', () => {
     const p = rich();
     const [a] = squad(p);
