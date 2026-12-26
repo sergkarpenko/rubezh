@@ -68,9 +68,11 @@ let last: { party: Party; id: string; steps: readonly EquipStep[]; after: string
 const gearState = ({ roster, workshop }: Party): string =>
   JSON.stringify([roster.soldiers, roster.careers, workshop.equipped, workshop.store, workshop.modded]);
 
-// Що зніме «Повернути» на місці кнопки id; null — там «Спорядити» (ADR-0362 EARS 13–14)
+// Що зніме «Повернути» на місці кнопки id; null — там «Спорядити» (ADR-0362 EARS 13–14). Щойно стан розійшовся, тап забуто:
+// ті самі речі, видані потім руками, «Повернути» не вертають
 function undoOf(party: Party, id: string): readonly EquipStep[] | null {
-  return last?.id === id && last.party === party && last.after === gearState(party) ? last.steps : null;
+  if (last !== null && (last.party !== party || last.after !== gearState(party))) last = null;
+  return last?.id === id ? last.steps : null;
 }
 
 export const GEAR_ALL_ID = 'btn-gear-all';

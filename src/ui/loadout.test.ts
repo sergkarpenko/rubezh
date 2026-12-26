@@ -875,6 +875,10 @@ describe('«Спорядити» у вікні висадки', () => {
     btn('btn-gear-squad').click();
     btn('btn-lo-i-' + a!.id + '-medkit').click(); // зняв руками — «Повернути» немає, знову «Спорядити»
     expect(squad()).toBe('Спорядити1');
+    const note = (): string => document.querySelector('.lo-card.on .lo-note')!.textContent;
+    expect(note()).toBe('Регенеративний гель');
+    btn('btn-gear-squad').click(); // рядок картки — знову про зброю, не про торкнуту раніше річ
+    expect(note()).not.toBe('Регенеративний гель');
   });
 
   it('боєць: лише його частка плану загону, решта — кнопці загону', () => {

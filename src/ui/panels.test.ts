@@ -1140,6 +1140,27 @@ describe('renderRoster: «Спорядити» і смужка', () => {
     expect(all().title).toBe('Видати боєготовим зі складу в порожні слоти: 1');
   });
 
+  it('подвійний тап: другий клік того самого місця видане не знімає', () => {
+    const f = makeFixture();
+    vi.mocked(f.deps.renderAll).mockImplementation(() => f.panels.renderRoster());
+    f.party.workshop.store.medkit = 1;
+    f.panels.renderRoster();
+    for (let i = 0; i < 2; i++)
+      all().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
+    expect([f.party.workshop.store.medkit, all().title]).toEqual([0, 'Повернути на склад щойно видане: 1']);
+    document.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 90, clientY: 90 })); // зняти вартового
+  });
+
+  it('на складі зілля, якого рядки не показують, — число на кнопці нове', () => {
+    const f = makeFixture();
+    f.party.workshop.store.medkit = 9;
+    f.panels.renderRoster();
+    const n = Number(all().textContent);
+    f.party.workshop.store.stim = 1; // пояс першого й так бурштиновий: з усього ростера змінилось лише число
+    f.panels.renderRoster();
+    expect(Number(all().textContent)).toBe(n + 1);
+  });
+
   it('порожній склад, бій, кінець партії — вимкнена', () => {
     const empty = makeFixture();
     empty.panels.renderRoster();

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { squadSize } from '../core/research';
-import { equipItem, equipWeapon, type ItemId } from '../core/workshop';
+import { equipItem, equipWeapon, unequipItem, type ItemId } from '../core/workshop';
 import {
   GEAR_ALL_ID,
   GEAR_SQUAD_ID,
@@ -62,6 +62,8 @@ describe('області планів', () => {
     expect(plan.map((x) => x.soldierId)).toEqual([squad[0]!.id, squad[1]!.id]);
     expect(shareOf(plan, squad[1]!.id)).toEqual([{ soldierId: squad[1]!.id, id: 'stim' }]);
     expect(shareOf(plan, squad[2]!.id)).toEqual([]);
+    stock({ stim: 9 }); // зілля — усьому загонові, хоч би скільки в ньому бійців
+    expect(squadPlan(party, party.roster.soldiers).map((x) => x.soldierId)).toEqual(ids());
   });
 });
 
@@ -141,15 +143,45 @@ describe('кнопка (ADR-0362 п. 9, 11)', () => {
     expect((parse(gearButtonHtml(party, GEAR_ALL_ID, plan, true)) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it.each<[Lang, string, string, string]>([
-    ['en', 'Equip', 'Undo', 'Return what was just issued to storage: 1'],
-    ['de', 'Ausrüsten', 'Rückgängig', 'Eben Ausgegebenes ins Lager zurücklegen: 1'],
-  ])('слова кнопки: %s', (lang, equip, undo, title) => {
+  // ADR-0362 п. 11 — дослівно; українські підказки — у тесті вище
+  it.each<[Lang, string[]]>([
+    [
+      'en',
+      [
+        'Equip1',
+        'Issue from storage into the squad’s empty slots: 1',
+        'Issue from storage into this fighter’s empty slots: 1',
+        'Issue from storage into empty slots of fit operatives: 1',
+        'Equip: nothing in storage for empty slots',
+        'Undo',
+        'Return what was just issued to storage: 1',
+      ],
+    ],
+    [
+      'de',
+      [
+        'Ausrüsten1',
+        'Aus dem Lager in leere Plätze des Trupps ausgeben: 1',
+        'Aus dem Lager in leere Plätze dieses Kämpfers ausgeben: 1',
+        'Aus dem Lager in leere Plätze der Einsatzfähigen ausgeben: 1',
+        'Ausrüsten: nichts im Lager für leere Plätze',
+        'Rückgängig',
+        'Eben Ausgegebenes ins Lager zurücklegen: 1',
+      ],
+    ],
+  ])('слова й підказки кнопки: %s', (lang, want) => {
     setLang(lang);
     stock({ medkit: 1 });
-    expect(button(GEAR_SQUAD_ID).textContent).toBe(equip + '1');
+    const squad = button(GEAR_SQUAD_ID);
+    const before = [
+      squad.textContent,
+      squad.title,
+      button(gearFighterId('s1')).title,
+      button(GEAR_ALL_ID).title,
+      button(GEAR_ALL_ID, []).title,
+    ];
     tapGear(party, GEAR_SQUAD_ID, () => rosterPlan(party));
-    expect([button(GEAR_SQUAD_ID).textContent, button(GEAR_SQUAD_ID).title]).toEqual([undo, title]);
+    expect([...before, button(GEAR_SQUAD_ID).textContent, button(GEAR_SQUAD_ID).title]).toEqual(want);
   });
 });
 
@@ -203,6 +235,14 @@ describe('«Повернути» (ADR-0362 EARS 13–14)', () => {
   });
 
   it.each<[string, () => void]>([
+    [
+      'гель — іншому бійцеві, склад той самий',
+      () => {
+        const [a, b] = party.roster.soldiers;
+        unequipItem(party.workshop, a!, 'medkit');
+        equipItem(party.workshop, b!, 'medkit');
+      },
+    ],
     ['видача вручну', () => equipItem(party.workshop, party.roster.soldiers[1]!, 'grenade')],
     ['склад «Кузні»', () => stock({ optics: 1 })],
     ['зброя з модулем на складі', () => void (party.workshop.modded = { mg: { mag: 1 } })],
@@ -215,5 +255,15 @@ describe('«Повернути» (ADR-0362 EARS 13–14)', () => {
     expect(button(GEAR_ALL_ID).title).toContain('Повернути');
     change();
     expect(button(GEAR_ALL_ID).title).not.toContain('Повернути');
+  });
+
+  it('не оживає: зняв видане й видав те саме руками — це вже його видача', () => {
+    stock({ medkit: 1 });
+    const [a] = party.roster.soldiers;
+    tapGear(party, GEAR_ALL_ID, () => rosterPlan(party));
+    unequipItem(party.workshop, a!, 'medkit');
+    expect(button(GEAR_ALL_ID).textContent).toBe('1');
+    equipItem(party.workshop, a!, 'medkit');
+    expect(button(GEAR_ALL_ID).disabled).toBe(true);
   });
 });

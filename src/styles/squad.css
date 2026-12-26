@@ -1468,8 +1468,8 @@ button.itm-tile {
 .kills {
   color: rgb(var(--am-78));
 }
-/* ADR-0362 п. 8: смужка спорядження — броня, око, зброя, модуль, виріб, пояс; блакитна — видано, бурштинова — видасть
-   «Спорядити», темна — решта */
+/* ADR-0362 п. 8: смужка спорядження — броня, око, зброя, модуль, виріб, пояс; блакитна — видано, бурштинова,
+   порожня всередині, — видасть «Спорядити», темна — решта */
 .gear-strip {
   display: flex;
   justify-content: center;
@@ -1477,6 +1477,7 @@ button.itm-tile {
   pointer-events: none;
 }
 .gear-strip > i {
+  box-sizing: border-box;
   flex: 0 1 6px;
   height: 5px;
   border-radius: 1px;
@@ -1486,8 +1487,8 @@ button.itm-tile {
   background: rgb(var(--accent));
 }
 .gear-strip > .up {
-  background: rgb(var(--am-82));
-  box-shadow: 0 0 4px rgb(var(--am-82));
+  border: 1px solid rgb(var(--am-82));
+  background: none;
 }
 /* під бюстом ростера і на плитці «хто летить» — поверх, висоти ряду не додає */
 #roster .soldier > .gear-strip {
@@ -1503,12 +1504,18 @@ button.itm-tile {
 .lo-pick > .gear-strip > i {
   height: 4px;
 }
-/* плитка чи зона, яку заповнить «Спорядити» */
-button.gear-avail {
-  border-color: rgb(var(--am-82));
-  box-shadow:
-    0 0 0 1px rgb(var(--am-82)),
-    0 0 8px rgb(var(--am-82) / 0.6);
+/* плитка чи зона, яку заповнить «Спорядити»: пунктир, бо суцільна рамка того самого тону — «видано» */
+button.gear-avail,
+button.gear-avail:hover:not(:disabled) {
+  border: 2px dashed rgb(var(--am-82));
+  box-shadow: 0 0 8px rgb(var(--am-82) / 0.45);
+}
+/* рамка 2 px за рахунок полів: плитка того самого розміру */
+button.itm-tile.gear-avail {
+  padding: 2px;
+}
+#roster .eq-row button.itm-tile.gear-avail {
+  padding: 1px;
 }
 /* ADR-0362 п. 9: «Спорядити» / «Повернути» */
 button.gear-btn {
@@ -1519,6 +1526,9 @@ button.gear-btn {
   border-color: rgb(var(--am-82));
   color: rgb(var(--am-82));
   white-space: nowrap;
+}
+button.gear-btn:hover:not(:disabled) {
+  border-color: rgb(var(--am-82));
 }
 button.gear-btn:disabled {
   border-color: rgb(var(--nk-38a));
