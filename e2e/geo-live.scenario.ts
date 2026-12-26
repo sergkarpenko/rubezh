@@ -7,7 +7,7 @@
 // - п42.5: вогні нічного міста (три кадри Gemini, накладання «lighter») і «дихання» межі району (довіра < 70);
 //   удень вогнів немає; тумблер «Анімація» і «менше руху» гасять обидва ефекти.
 // - п42.6 (#792): журнал, відкритий клавішею L чи значком журналу в шапці (Т.575), ховає плашку зупинки.
-// Критерій плану «шапка на телефоні не вища, ніж зараз» гейтить e2e/phone-gates.scenario.ts (≤ 180 px).
+// Критерій плану «шапка на телефоні не вища, ніж зараз» гейтить e2e/phone-gates.scenario.ts (межі — ADR-0364 п. 19).
 import { expect, test, type Page } from '@playwright/test';
 import { allowancePct } from '../src/core/campaign';
 import { dailyAllowance, hirePrice, missionBonus } from '../src/core/economy';

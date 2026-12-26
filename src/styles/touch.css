@@ -192,6 +192,10 @@ body.geo-tabbed #topbar .actions button {
   padding-left: 7px;
   padding-right: 7px;
 }
+/* ADR-0364 п. 13: значки чипів «⚠», «¤» і бійця — лише в портреті телефона (нижче); деінде чипи словами */
+.chip-ic {
+  display: none;
+}
 body.geo-tabbed #next-step-slot {
   display: flex;
   align-items: stretch;
@@ -205,12 +209,11 @@ body.geo-tabbed #next-step {
   min-width: 0;
   white-space: normal;
 }
-/* п34.5 (Т.354, П2 ADR-0267): портрет телефона до 479 px — «Меню» і «?» у рядку поради поруч із журналом, кнопки
-   часу — окремим рядком (від 312 px — одним), дубль доби (чип «Д1»; доба є в годиннику) схований: шапка
-   218 → 174 px на 320 × 568. .actions — display: contents, тож кнопки стають пунктами шапки; порядок — order,
-   перенос після кнопок часу — ::before на всю ширину. Порядок Tab лишається за DOM (час → «Меню», «?» → порада) —
-   прийнято для дотику (аудит PR #702). Без поради (повітряний бій, кінець кампанії) порожній рядок поради схований; Т.575 (ADR-0309 п. 1) — значок
-   журналу в шапці перед «Меню», у тому ж рядку */
+/* портрет телефона до 479 px: дубль доби (чип «Д1»; доба є в годиннику) схований. .actions — display: contents, тож кнопки
+   стають пунктами шапки; порядок — order, перенос — ::before на всю ширину. Порядок Tab лишається за DOM (час → «Меню»,
+   «?» → порада) — прийнято для дотику (аудит PR #702). ADR-0364 п. 13 (вибір власника «А. Два ряди»; з п34.5 було три ряди,
+   170–174 px): перший ряд — чипи двома рядками, слова в них — значками, і праворуч кнопки часу 48 × 44; другий — порада,
+   журнал (Т.575), «Меню» й «?». Без поради (повітряний бій, кінець кампанії) її місце порожнє, кнопки — там само */
 @media (max-width: 479px) {
   body.geo-tabbed #campaign-progress {
     display: none;
@@ -219,14 +222,52 @@ body.geo-tabbed #next-step {
     display: contents;
   }
   body.geo-tabbed #topbar .chips {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
+    align-content: center;
+    gap: 2px 4px; /* два рядки по 21 px і 2 px — висота кнопок часу, 44 px */
+  }
+  body.geo-tabbed #topbar .chip {
+    position: relative; /* схований .chip-word не виходить за чип */
+    padding: 0 6px;
+    line-height: 19px;
+    font-size: 12px;
+  }
+  body.geo-tabbed .chip-ic {
+    display: inline;
+    font-style: normal;
+  }
+  /* U+FE0E — знак текстом: без нього iOS малює «⚠» кольоровим емодзі */
+  body.geo-tabbed #threat .chip-ic::before {
+    content: '\26a0\fe0e';
+  }
+  body.geo-tabbed #money-chip .chip-ic::before {
+    content: '¤';
+  }
+  body.geo-tabbed .chip-svg {
+    width: 13px;
+    height: 13px;
+    vertical-align: -2px;
+  }
+  /* слово — для зчитувача екрана, як .sr-only */
+  body.geo-tabbed .chip-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  body.geo-tabbed #threat .tbar {
+    width: 26px;
   }
   body.geo-tabbed #btn-tick,
   body.geo-tabbed #btn-event,
   body.geo-tabbed #btn-day {
     order: 1;
-    flex: 1 1 auto;
-    white-space: nowrap;
+    flex: 0 0 48px;
+    min-width: 44px;
+    padding-left: 0;
+    padding-right: 0;
   }
   body.geo-tabbed header#topbar::before {
     content: '';
@@ -252,6 +293,56 @@ body.geo-tabbed #next-step {
   body.geo-tabbed #btn-menu,
   body.geo-tabbed #btn-help {
     order: 4;
+  }
+  body.geo-tabbed #btn-log {
+    margin-left: auto;
+  }
+}
+/* до 359 px (344 — зовнішній екран складаного телефона) щільніші чипи лишаються двома рядками */
+@media (max-width: 359px) {
+  body.geo-tabbed #topbar .chips {
+    column-gap: 3px;
+  }
+  body.geo-tabbed #topbar .chip {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+}
+/* 320 px: чипи — до трьох рядків, смужка загрози поступається місцем числу */
+@media (max-width: 340px) {
+  body.geo-tabbed #threat .tbar {
+    display: none;
+  }
+  body.geo-tabbed #btn-tick,
+  body.geo-tabbed #btn-event,
+  body.geo-tabbed #btn-day {
+    flex-basis: 44px;
+  }
+}
+/* ADR-0364 п. 13: iPad у портреті — перший ряд чипи словами й усі кнопки, другий — порада. 262 px — чипи двома рядками
+   трьома мовами: поруч із кнопками це від ≈ 580 px завширшки; вужче (iPad у Split View) чипи стали б стовпчиком, і шапка
+   була б вища, ніж була, — там вони лишаються своїм рядом */
+@media (min-width: 480px) and (orientation: portrait) {
+  body.geo-tabbed #topbar .chips {
+    flex: 1 1 262px;
+    min-width: 0;
+  }
+  body.geo-tabbed #topbar .chip {
+    padding: 2px 6px;
+  }
+}
+/* 475–479 px: ланцюжок поруч із заголовком переносився б — він рядком нижче, як на вужчих */
+@media (max-width: 479px) {
+  body.geo-tabbed #goal-panel:not(.open):has(.chain-step:not(.done)) #campaign-goal {
+    flex-basis: 100%;
+  }
+}
+/* ADR-0364 п. 14: згорнута «Мета» телефона — лише не пройдені кроки, одним рядком (портрет; альбом до 700 px завширшки);
+   пройдені — у розгорнутій. Усе пройдено — смуга, як була. Стрілка перед першим видимим кроком зайва */
+@media (max-width: 479px), (max-width: 700px) and (orientation: landscape) {
+  body.geo-tabbed #goal-panel:not(.open) .goal-chain:has(> .chain-step:not(.done)) > .chain-step.done,
+  body.geo-tabbed #goal-panel:not(.open) .chain-step:not(.done, .chain-step:not(.done) ~ .chain-step) .chain-arr {
+    display: none;
   }
 }
 /* смуга вкладок — над рискою «додому» (env(safe-area-inset-bottom)); нижче за шапку (10) і вікна (90+) */

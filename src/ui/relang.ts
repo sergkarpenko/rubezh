@@ -57,20 +57,22 @@ function setLeadText(node: Element, text: string): void {
 }
 
 /** Де текст: `text` — перший непорожній текстовий вузол елемента, `label` — вузол перед елементом-значенням
- *  (`Баланс: <b id="money">`), `title` і `aria` — атрибути. */
+ *  (`Рахунок: <span id="campaign-score">`), `title` і `aria` — атрибути. */
 type Spot = 'text' | 'label' | 'title' | 'aria';
 
 /** Статичні тексти `index.html` за селектором — розмітку не змінено (українською вона та сама, ADR-0301 п. 13). */
 export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   ['#topbar h1', 'top.logo', 'text'],
   ['#threat', 'top.threatTitle', 'title'],
-  ['#threat', 'top.threat', 'text'],
+  ['#threat .chip-word', 'top.threat', 'text'],
   ['#campaign-progress', 'top.dayTitle', 'title'],
   ['#campaign-progress', 'top.day0', 'text'],
   ['#ng-plus', 'top.ngTitle', 'title'],
   ['#ng-plus', 'top.ng1', 'text'],
-  ['#money', 'top.balance', 'label'],
-  ['#ready', 'top.ready', 'label'],
+  ['#money-chip .chip-word', 'top.balance', 'text'],
+  ['#money-chip .chip-ic', 'top.balance', 'title'], // ADR-0364 п. 13: значок замість слова — слово в підказці
+  ['#ready-chip .chip-word', 'top.ready', 'text'],
+  ['#ready-chip .chip-ic', 'top.ready', 'title'],
   ['#btn-tick', 'top.tickTitle', 'title'],
   ['#btn-tick', 'top.tick', 'aria'], // Т.577 (ADR-0311): кнопки шапки — значки, назва в aria-label
   ['#btn-event', 'top.eventTitle', 'title'],

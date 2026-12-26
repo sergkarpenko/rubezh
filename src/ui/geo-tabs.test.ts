@@ -122,6 +122,9 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(document.body.dataset.geoTab).toBe('map');
     expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
     createGeoTabs({ store: memStore(), media: fakeMedia(false) }); // повторне створення не дублює кнопки
+    // ADR-0364 п. 13: значок «Загону» в чипі «Боєготові» — один; тексту чипа не міняє
+    expect($('ready-chip').querySelectorAll('.chip-ic > svg')).toHaveLength(1);
+    expect($('ready-chip').textContent!.trim()).toBe('Боєготові: —');
     expect($('geo-tabs').querySelectorAll('button')).toHaveLength(3);
   });
 
