@@ -331,7 +331,7 @@ body.geo-tabbed #next-step {
     padding: 2px 6px;
   }
 }
-/* 458–479 px: ланцюжок поруч із заголовком переносився б — він рядком нижче, як на вужчих */
+/* 475–479 px: ланцюжок поруч із заголовком переносився б — він рядком нижче, як на вужчих */
 @media (max-width: 479px) {
   body.geo-tabbed #goal-panel:not(.open):has(.chain-step:not(.done)) #campaign-goal {
     flex-basis: 100%;
