@@ -1178,6 +1178,7 @@ describe('renderRoster: сітка бюстів і картка обраного
     const [ta, tb] = [pick(a!.id), pick(b!.id)];
     const [ca, cb] = [a, b].map((s) => f.party.roster.careers[s!.id]!.callsign);
     expect(ta.textContent).toBe(ca + '✚');
+    expect([ta.title, tb.title]).toEqual([ca, cb]); // обрізаний у сітці позивний — підказкою
     expect(tb.textContent).toBe(cb + '⧗'); // «Рекрут» — без ролі
     expect([ta, tb].map((t) => t.querySelector<HTMLElement>('.pt')!.dataset.portrait)).toEqual(
       [a, b].map((s) => portraitKey(portraitCell(s!.id)!))

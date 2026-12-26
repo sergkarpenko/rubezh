@@ -1660,10 +1660,13 @@ button.r-pick {
     0 0 0 1px rgb(var(--accent)) inset,
     0 0 10px rgb(var(--accent) / 0.35);
 }
-/* у лікарні — пригашені бюст і позивний; смужки, рамка вибору й позначка лишаються яскравими */
-.r-pick.hurt > .pt,
-.r-pick.hurt > .r-call {
+/* у лікарні — пригашені бюст і позивний (кольором, не прозорістю: текст лишається читним на світлих темах); смужки, рамка
+   вибору й позначка — яскраві */
+.r-pick.hurt > .pt {
   opacity: 0.5;
+}
+.r-pick.hurt > .r-call {
+  color: rgb(var(--nk-75));
 }
 .r-pick > .gear-strip,
 .r-hp {
@@ -1708,6 +1711,15 @@ button.r-pick {
   border: 1px solid rgb(var(--accent));
   border-radius: 10px;
   background: rgb(var(--lift) / 0.04);
+}
+/* високе вікно з колонками — просторіша сітка: колонка з шістьма бійцями не порожня більш як наполовину (ADR-0228 п. 9) */
+@media (min-width: 1200px) and (min-height: 1000px) {
+  body:not(.geo-tabbed) #roster-grid {
+    gap: 10px;
+  }
+  body:not(.geo-tabbed) button.r-pick {
+    padding-block: 10px 9px;
+  }
 }
 /* шапка картки: ціль 44 × 44 поза сіткою, і ім'я в два рядки вміщується — шапка тієї самої висоти; місце — без transform:
    його має натиснута кнопка */

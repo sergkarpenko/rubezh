@@ -1088,11 +1088,12 @@ const ROW_MAIN: Readonly<Record<string, Readonly<Record<Lang, readonly number[]>
   },
 };
 
-// Рядок і плитки обраного, по черзі для кожного бійця
-async function cardHeights(page: Page): Promise<number[]> {
+// Рядок і плитки обраного, по черзі для кожного бійця; прокрутка — за п. 19 з кожним, не лише з обраним на вході
+async function cardHeights(page: Page, label: string): Promise<number[]> {
   const out: number[] = [];
   for (const id of SIX) {
     await click(page, '#btn-pick-' + id);
+    await expectScroll(page, label, id);
     out.push(
       await page.evaluate((id) => {
         const row = document.getElementById('btn-profile-' + id)!.closest('.soldier')!;
@@ -1114,36 +1115,39 @@ const SQUAD_MAX: Readonly<Record<string, readonly [over: number, header: number]
   '568 × 320': [186, 82],
   '956 × 440': [66, 82],
 };
-async function expectGrid(page: Page, label: string): Promise<void> {
+async function expectScroll(page: Page, label: string, id: string): Promise<void> {
   const m = await page.evaluate(() => {
     const status = document.getElementById('status')!;
-    const column = getComputedStyle(status).overflowY === 'auto' ? status.scrollHeight - status.clientHeight : 0;
     return {
       tabbed: document.body.classList.contains('geo-tabbed'),
       header: document.getElementById('topbar')!.getBoundingClientRect().height,
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
-      column,
-      tiles: [...document.querySelectorAll('#roster-grid > button')].map((b) => {
-        const r = b.getBoundingClientRect();
-        const strip = b.querySelector('.gear-strip')!;
-        const s = strip.getBoundingClientRect();
-        const inside = [...b.children].every((c) => {
-          const k = c.getBoundingClientRect();
-          return k.left >= r.left - 0.5 && k.right <= r.right + 0.5 && k.top >= r.top - 0.5 && k.bottom <= r.bottom + 0.5;
-        });
-        return { side: Math.min(r.width, r.height), strip: s.width, pip: s.height, pips: strip.children.length, inside };
-      }),
+      column: getComputedStyle(status).overflowY === 'auto' ? status.scrollHeight - status.clientHeight : 0,
     };
   });
-  expect(m.tiles, `${label}: бюст на бійця`).toHaveLength(SIX.length);
-  for (const t of m.tiles) {
+  const [over, header] = SQUAD_MAX[label.slice(0, label.lastIndexOf(' '))]!;
+  if (m.tabbed) expect(m.page - Math.max(0, m.header - header), `${label}: прокрутка «Загону», ${id}`).toBeLessThanOrEqual(over);
+  else expect([m.page, m.column], `${label}: прокрутка сторінки й колонки «Ростер», ${id}`).toEqual([0, 0]);
+}
+async function expectGrid(page: Page, label: string): Promise<void> {
+  const tiles = await page.evaluate(() =>
+    [...document.querySelectorAll('#roster-grid > button')].map((b) => {
+      const r = b.getBoundingClientRect();
+      const strip = b.querySelector('.gear-strip')!;
+      const s = strip.getBoundingClientRect();
+      const inside = [...b.children].every((c) => {
+        const k = c.getBoundingClientRect();
+        return k.left >= r.left - 0.5 && k.right <= r.right + 0.5 && k.top >= r.top - 0.5 && k.bottom <= r.bottom + 0.5;
+      });
+      return { side: Math.min(r.width, r.height), strip: s.width, pip: s.height, pips: strip.children.length, inside };
+    })
+  );
+  expect(tiles, `${label}: бюст на бійця`).toHaveLength(SIX.length);
+  for (const t of tiles) {
     expect(t.side, `${label}: бюст сітки ≥ 44`).toBeGreaterThanOrEqual(44);
     expect(t.strip, `${label}: смужка сітки ≥ 40`).toBeGreaterThanOrEqual(40);
     expect([t.pip, t.pips, t.inside], `${label}: риска 5 px, шість рисок, вміст у межах бюста`).toEqual([5, 6, true]);
   }
-  const [over, header] = SQUAD_MAX[label.slice(0, label.lastIndexOf(' '))]!;
-  if (m.tabbed) expect(m.page - Math.max(0, m.header - header), `${label}: прокрутка «Загону»`).toBeLessThanOrEqual(over);
-  else expect([m.page, m.column], `${label}: прокрутка сторінки й колонки «Ростер»`).toEqual([0, 0]);
 }
 
 for (const win of [
@@ -1192,7 +1196,7 @@ for (const win of [
         expect(strips.full.rows, `${label}: видно картку одного обраного`).toHaveLength(1);
         expect(strips.full.rows, `${label}: смужка висоти рядка не додає`).toEqual(strips.without.rows);
         await expectGrid(page, label);
-        const cards = await cardHeights(page);
+        const cards = await cardHeights(page, label);
         for (const [i, h] of cards.entries())
           expect(h, `${label}: картка s${i + 1} не вища за рядок на main`).toBeLessThanOrEqual(ROW_MAIN[key]![lang][i]! + 1);
         const button = await hidden(page, '#btn-gear-all');

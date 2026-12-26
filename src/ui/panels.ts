@@ -946,13 +946,14 @@ export function createPanels(deps: PanelsDeps): Panels {
       heal === undefined ? '' : t('roster.hospital', { ticks: ticksText(heal) }),
       gearStripText(party, s.id, plan),
     ].filter((x) => x !== '');
+    const call = attr(career ? callsignText(career.callsign) : soldierNameText(s.name));
     return (
       `<button type="button" id="btn-pick-${s.id}" class="r-pick${heal === undefined ? '' : ' hurt'}" aria-pressed="${on}" ` +
-      `aria-label="${attr(label.join(' · '))}"${busy ? ' disabled' : ''}>` +
+      `aria-label="${attr(label.join(' · '))}" title="${call}"${busy ? ' disabled' : ''}>` + // title — довгий позивний обрізано
       portraitHtml(s.id, ROSTER_AVATAR, 'rp' + s.id + '-') +
       `<span class="r-hp"><i style="width:${Math.round((100 * s.hp) / s.maxHp)}%;background:${hpColor(s.hp, s.maxHp)}"></i></span>` +
       gearStripHtml(party, s.id, plan) +
-      `<span class="r-call">${attr(career ? callsignText(career.callsign) : soldierNameText(s.name))}</span>` +
+      `<span class="r-call">${call}</span>` +
       (role === null ? '' : `<span class="r-role">${ROLE_INFO[role].glyph}</span>`) +
       (heal === undefined ? '' : '<span class="r-heal">⧗</span>') +
       '</button>'
