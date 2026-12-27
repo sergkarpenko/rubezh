@@ -209,13 +209,13 @@ for (const win of HELP_WINDOWS) {
 
 // п45.4 (Т.445, ADR-0285, 244 (в)): на низькому вікні (≤ 500 px) картина бази — смуга поверхів 280 px заввишки; до п45.4 тло
 // стале 771 × 430, і на сцені ширшій за 771 px праворуч лишалась порожня смуга (956 × 440 — 61 px, 915 × 412 — 20). Тепер тло —
-// на всю ширину сцени (вужча — гортання вбік, як і було); 12 місць — у кадрі, ціль ≥ 44 px (ADR-0201)
+// на всю ширину сцени (вужча — з п81.2 поверхи на ширину, без гортання вбік); 12 місць — у кадрі, ціль ≥ 44 px (ADR-0201)
 const BASE_PIC_WINDOWS = [
   { width: 956, height: 440, pans: false },
   { width: 915, height: 412, pans: false },
   { width: 1100, height: 500, pans: false }, // найширша сцена з дотиком і смугою вкладок (аудит PR #833)
-  { width: 844, height: 390, pans: true },
-  { width: 568, height: 320, pans: true },
+  { width: 844, height: 390, pans: false }, // п81.2 (ADR-0365 п. 8): поверхи на ширину — до нього гортались вбік
+  { width: 568, height: 320, pans: false },
 ] as const;
 for (const win of BASE_PIC_WINDOWS) {
   const label = `${win.width} × ${win.height}`;

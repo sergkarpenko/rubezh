@@ -199,11 +199,18 @@ for (const win of WINDOWS) {
         });
       for (const [i, region] of regions.entries()) {
         const n = i + 1;
+        // п81.2 (ADR-0365 п. 11): у портреті телефона картка приміщення ховає «Ангар» — перехід її закриває
+        if (tiles && win.width <= 479 && i > 0) {
+          await page.locator('#bv-place-1').click();
+          await expect(page.locator('#bv-card')).toBeVisible();
+          await expect(page.locator('#hangar-panel'), '«Ангар» під карткою').toBeHidden();
+        }
         await map();
         if (win.touch) await expect(page.locator('#hangar-panel'), 'на «Мапі» «Ангара» немає').toBeHidden();
         await tapCell(page, hangarPos(region, raw.state.geo as GeoState), win.touch);
         await page.locator('#mm-hangar').click();
         if (win.touch) await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
+        await expect(page.locator('#bv-card')).toBeHidden();
         await expect(page.locator('#fighter .fighter-card:visible')).toHaveCount(tiles ? 1 : 3);
         await expect(card(n)).toBeVisible();
         expect(await topInView(`#fighter-card-${n} .fc-title`), `картка №${n} — у виді`).toBe(true);

@@ -60,7 +60,7 @@ import { geoHotkey, isLogHotkey, isSpaceForEvent, runTime, type RunMode, type St
 import { createStopBanner } from './ui/stop-banner';
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
 import { hangarPending } from './ui/hangar-hint';
-import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
+import { nextStep, renderNextStep, showStepTarget, stepTargetNode, type StepTarget } from './ui/next-step';
 import { initGoalStrip } from './ui/goal-strip';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
@@ -1095,8 +1095,15 @@ function openBase(): void {
   if (app.geoTabs?.on() === true) app.geoTabs.set('base');
   else app.baseView?.setMode('base');
 }
-// Перехід до вузла геосцени: машина в «Ангарі» — спершу обрана (ADR-0364 п. 11), вкладка — та, де вузол лежить
+// Перехід до вузла геосцени: машина в «Ангарі» — спершу обрана (ADR-0364 п. 11), вкладка — та, де вузол лежить.
+// п81.2 (ADR-0365 п. 11): відкрита картка приміщення, що ховає «Ангар» (телефон), спершу закривається — до пошуку вузла в
+// showStepTarget, бо select перемальовує «Ангар»
 function goTo(target: StepTarget): void {
+  const hangar = stepTargetNode(target)?.closest('#hangar-panel') ?? null;
+  if (hangar !== null) {
+    app.geoTabs?.reveal(hangar);
+    if (app.baseView?.hides(hangar) === true) app.baseView.select(null);
+  }
   showStepTarget(target, (node) => {
     panels.pickFighterOf(node);
     app.geoTabs?.reveal(node);

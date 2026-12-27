@@ -2892,9 +2892,13 @@ async function expectRoomCards(page: Page, label: string, touch = false, require
       expect(m.cardBottom, `${label}, картка ${room}: низ картки на весь екран`).toBeCloseTo(m.vh, 0);
     } else if (m.static) expect(m.pic, `${label}, картка ${room}: картина не схована під карткою на її місці`).toBe(0);
     else expect(m.bottom, `${label}, картка ${room}: картка нижче за сцену панелі мапи`).toBeLessThanOrEqual(0.5);
+    // п81.2 (ADR-0365 п. 10): на телефоні до 479 px під відкритою карткою «Ангара» немає, після «✕» — знову є
+    const phone = touch && (await page.evaluate(() => window.innerWidth <= 479));
+    if (phone) await expect(page.locator('#hangar-panel'), `${label}, картка ${room}: «Ангар» під карткою`).toBeHidden();
     const close = page.locator('#bv-close');
     await (touch ? close.tap() : close.click());
     await expect(page.locator('#bv-card')).toBeHidden();
+    if (phone) await expect(page.locator('#hangar-panel'), `${label}, картка ${room}: «Ангар» після «✕»`).toBeVisible();
     // Т.268: картка на весь екран (альбом телефона) сторінку не гортає — навчання «Кузня» лишається над місцями
     if (touch && (await page.locator('#btn-tut-ok').isVisible())) await page.locator('#btn-tut-ok').tap();
   }
@@ -3182,7 +3186,7 @@ for (const win of TOUCH_WINDOWS) {
       await expect(page.locator('#tut-card')).toHaveAttribute('data-tut', 'tut-adv-lab');
       await page.locator('#btn-tut-ok').tap();
       // п25.3 (ADR-0209): картина бази — вкладка «Вузол» (до 1100 px) чи перемикач «Місто · База»; місця, док і
-      // картка вільного місця — цілі 44 (iPad в альбомі — кадр поверхів, телефон — гортання вбік), без прокрутки вбік.
+      // картка вільного місця — цілі 44 (iPad в альбомі — кадр поверхів, телефон — поверхи на ширину), без прокрутки вбік.
       // Т.645 (ADR-0328): картка ховає картину — місця й док міряємо до відкриття, картку — окремо
       const tabbedWin = win.width <= 1100;
       await page.locator(tabbedWin ? '#geo-tab-base' : '#geo-view-base').tap();
@@ -4643,6 +4647,29 @@ for (const win of [
         });
         expect(m.over, `${win.width} × ${win.height}, ${room}: прокрутка в наповненій картці`).toBeLessThanOrEqual(1);
         if (!m.static) expect(m.bottom, `${win.width} × ${win.height}, ${room}: картка нижче за сцену`).toBeLessThanOrEqual(0.5);
+        if (room === 'forge') {
+          // п81.2 (#1298, ADR-0365, таблиця 5): кожна вкладка з кожною обраною плиткою, зокрема «Перехоплювач»
+          const over = await page.evaluate(() => {
+            const card = document.getElementById('bv-card')!;
+            const ids = (sel: string): string[] => [...card.querySelectorAll(sel)].map((e) => e.id);
+            const click = (id: string): void => document.getElementById(id)!.click();
+            const out: Record<string, number> = {};
+            for (const tab of ids('.rc-ftabs > button')) {
+              click(tab);
+              for (const tile of ids('.rc-tile')) {
+                click(tile);
+                out[tile] = card.scrollHeight - card.clientHeight;
+              }
+            }
+            return out;
+          });
+          expect(Object.keys(over)).toContain('rc-itm-interceptor');
+          expect(Object.keys(over).length, 'плиток усіх вкладок').toBeGreaterThan(20);
+          expect(
+            Math.max(...Object.values(over)),
+            `${win.width} × ${win.height}: прокрутка «Кузні» ${JSON.stringify(over)}`
+          ).toBeLessThanOrEqual(1);
+        }
         await page.locator('#bv-close').click();
       }
       expect(errors).toEqual([]);

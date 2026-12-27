@@ -982,9 +982,18 @@ const forgeSizes = (page: Page, bare: boolean) =>
     style.textContent = bare ? '.rc-who, .rc-need { display: none !important }' : '';
     document.head.appendChild(style);
     const card = document.getElementById('bv-card')!;
+    // обличчя — нижче за картинку речі й у її стовпчику; null — облич немає
+    const under = (): boolean | null => {
+      const who = card.querySelector('.rc-detail .rc-who')?.getBoundingClientRect();
+      const pic = card.querySelector('.rc-detail .rc-big')!.getBoundingClientRect();
+      if (who === undefined || who.width === 0) return null;
+      return who.top >= pic.bottom && who.left >= pic.left - 0.5 && who.right <= pic.right + 0.5;
+    };
     const out = {
       over: card.scrollHeight - card.clientHeight,
       side: card.scrollWidth - card.clientWidth,
+      page: document.documentElement.scrollHeight,
+      under: under(),
       name: card.querySelector('.rc-name')?.getBoundingClientRect().height ?? 0,
       tiles: [...new Set([...card.querySelectorAll('.rc-tiles > .rc-tile')].map((e) => Math.round(e.getBoundingClientRect().height)))],
     };
@@ -1008,6 +1017,7 @@ const forgeStates = (): Readonly<Record<string, Save>> => ({
 // Кожна річ кожної вкладки, два стани складу, три мови: бюсти й число не вищать рядок назви й не додають прокрутки.
 // tiles — висота плиток, відома на настільних вікнах; де її не названо, — та сама, що без бюстів і числа
 async function expectForgeBusts(page: Page, where: string, tiles?: readonly number[]): Promise<void> {
+  const phone = page.viewportSize()!.width <= 479;
   for (const [state, { save }] of Object.entries(forgeStates())) {
     for (const lang of LANGS) {
       await openGame(page, save, lang);
@@ -1023,6 +1033,8 @@ async function expectForgeBusts(page: Page, where: string, tiles?: readonly numb
           expect(full.name, `${label}: рядок назви`).toBeLessThanOrEqual(bare.name + 0.5);
           expect(full.tiles, `${label}: плитки`).toEqual(tiles ?? bare.tiles);
           expect(full.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
+          expect(full.page, `${label}: сторінка`).toBeLessThanOrEqual(bare.page);
+          if (full.under !== null) expect(full.under, `${label}: обличчя — під картинкою речі`).toBe(phone);
         }
       }
       expect(busts, `${state} ${lang}: бюсти є, замір не порожній`).toBeGreaterThanOrEqual(12);
@@ -1045,6 +1057,11 @@ for (const win of [
   { width: 1194, height: 834, touch: true },
   { width: 600, height: 900, touch: false },
   { width: 600, height: 900, touch: true },
+  // п81.2 (ADR-0365 п. 7, #1309): до 479 px обличчя — під картинкою речі, і для виробів зі здобичі
+  { width: 360, height: 800, touch: true },
+  { width: 390, height: 844, touch: true },
+  { width: 440, height: 956, touch: true },
+  { width: 479, height: 900, touch: true },
 ] as const) {
   const key = `${win.width} × ${win.height}, ${win.touch ? 'дотик' : 'миша'}`;
   test.describe(`п80.6: «Кузня» — ${key}`, () => {
@@ -1057,12 +1074,12 @@ for (const win of [
   });
 }
 
-// #1240: прокрутка картки перехоплювача з повним складом. Нуля не вимагаємо (відомо: п'ять рядів значків за складу 10 і
-// більше) — тримаємо виміряне + 2 px. Числа — [972, 979, 1260, 1267] × 768, по 1 і по 10 речей кожного виду.
+// #1240: прокрутка картки перехоплювача з повним складом — тримаємо виміряне + 2 px. Числа — [972, 979, 1260, 1267] × 768,
+// по 1 і по 10 речей кожного виду; п81.2 (#1298, ADR-0365 п. 14): ангари одним рядом, «Замовити» — праворуч від назви
 const OVER_1240: Readonly<Record<Lang, Readonly<Record<1 | 10, readonly number[]>>>> = {
-  uk: { 1: [12, 8, 12, 8], 10: [32, 28, 32, 28] },
-  en: { 1: [12, 8, 12, 8], 10: [32, 28, 32, 28] },
-  de: { 1: [58, 54, 58, 54], 10: [78, 74, 78, 74] },
+  uk: { 1: [0, 0, 0, 0], 10: [0, 0, 0, 0] },
+  en: { 1: [0, 0, 0, 0], 10: [0, 0, 0, 0] },
+  de: { 1: [0, 0, 0, 0], 10: [0, 0, 0, 0] },
 };
 
 test('#1240: прокрутка картки перехоплювача «Кузні» з повним складом — не більша за виміряну (uk / en / de)', async ({ page }) => {
@@ -1082,7 +1099,15 @@ test('#1240: прокрутка картки перехоплювача «Куз
         await forgeGroup(page, 3);
         await click(page, '#rc-itm-interceptor');
         const over = (await forgeSizes(page, false)).over;
-        expect(over, `${lang} ${width} склад ${n}: прокрутка`).toBeLessThanOrEqual(OVER_1240[lang][n][i]! + 2);
+        expect.soft(over, `${lang} ${width} склад ${n}: прокрутка`).toBeLessThanOrEqual(OVER_1240[lang][n][i]! + 2);
+        const at = await page.evaluate(() => {
+          const box = (e: Element): DOMRect => e.getBoundingClientRect();
+          const name = box(document.querySelector('#interceptor-order b')!);
+          const order = box(document.getElementById('btn-order-interceptor')!);
+          const hangars = [...document.querySelectorAll('#interceptor-order .rc-hire button')].map((b) => Math.round(box(b).top));
+          return { beside: order.left > name.right && order.top < name.bottom, hangars: hangars.length, rows: new Set(hangars).size };
+        });
+        expect(at, `${lang} ${width} склад ${n}: «Замовити» біля назви, ангари одним рядом`).toEqual({ beside: true, hangars: 4, rows: 1 });
       }
     }
   }

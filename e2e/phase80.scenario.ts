@@ -81,7 +81,8 @@ interface Tabbed {
   header: Cell;
   map: Cell;
   squad: Cell;
-  base: Cell;
+  base: Cell; // 12s і 7n — ADR-0365, таблиця 1 (п81.2); 12n і 7s — виміряне
+  pan: number; // картина бази вбік — ADR-0365, таблиця 1
   launch1: Cell; // до кнопки першої операції
   launch2: Cell; // до «Запустити місію» другої
   repair: Cell; // до «Ремонту» першої машини
@@ -95,23 +96,23 @@ interface Columns {
 
 const TABBED: Readonly<Record<string, Tabbed>> = {
   // prettier-ignore
-  '320x568': { header: [141, 141, 117, 117], map: [407, 407, 383, 383], squad: [343, 343, 226, 226], base: [429, 547, 405, 523], launch1: [202, 202, 178, 178], launch2: [375, 375, 351, 351], repair: repair(393, 369), card: [310, 193] },
+  '320x568': { header: [141, 141, 117, 117], map: [407, 407, 383, 383], squad: [343, 343, 226, 226], base: [329, 447, 308, 424], pan: 55, launch1: [202, 202, 178, 178], launch2: [375, 375, 351, 351], repair: repair(393, 369), card: [310, 193] },
   // prettier-ignore
-  '375x667': { header: 113, map: 163, squad: [203, 203, 110, 110], base: [280, 362, 280, 362], launch1: 14, launch2: 131, repair: repair(244), card: [170, 77] },
+  '375x667': { header: 113, map: 163, squad: [203, 203, 110, 110], base: [183, 265, 183, 265], pan: 0, launch1: 14, launch2: 131, repair: repair(244), card: [170, 77] },
   // prettier-ignore
-  '390x844': { header: 113, map: 0, squad: 0, base: [103, 168, 103, 168], launch1: 0, launch2: 0, repair: repair(67), card: [0, 0] },
+  '390x844': { header: 113, map: 0, squad: 0, base: [14, 78, 14, 78], pan: 0, launch1: 0, launch2: 0, repair: repair(67), card: [0, 0] },
   // prettier-ignore
-  '440x956': { header: 113, map: 0, squad: 0, base: [0, 36, 0, 36], launch1: 0, launch2: 0, repair: repair(0), card: [0, 0] },
+  '440x956': { header: 113, map: 0, squad: 0, base: 0, pan: 0, launch1: 0, launch2: 0, repair: repair(0), card: [0, 0] },
   // prettier-ignore
-  '568x320': { header: 82, map: 362, squad: [279, 279, 186, 186], base: [477, 545, 477, 545], launch1: 217, launch2: 337, repair: repair(448), card: [253, 160] },
+  '568x320': { header: 82, map: 362, squad: [279, 279, 186, 186], base: [446, 514, 446, 514], pan: 0, launch1: 217, launch2: 337, repair: repair(448), card: [253, 160] },
   // prettier-ignore
-  '667x375': { header: 82, map: 262, squad: [224, 224, 131, 131], base: [422, 490, 422, 490], launch1: 157, launch2: 227, repair: repair(393), card: [198, 105] },
+  '667x375': { header: 82, map: 262, squad: [224, 224, 131, 131], base: [422, 490, 422, 490], pan: 0, launch1: 157, launch2: 227, repair: repair(393), card: [198, 105] },
   // prettier-ignore
-  '844x390': { header: 82, map: 258, squad: [209, 209, 116, 116], base: [407, 475, 407, 475], launch1: 153, launch2: 223, repair: repair(378), card: [183, 90] },
+  '844x390': { header: 82, map: 258, squad: [209, 209, 116, 116], base: [407, 475, 407, 475], pan: 0, launch1: 153, launch2: 223, repair: repair(378), card: [183, 90] },
   // prettier-ignore
-  '956x440': { header: 82, map: 258, squad: 66, base: [333, 455, 333, 455], launch1: 153, launch2: 223, repair: repair(304), card: [40, 40] },
+  '956x440': { header: 82, map: 258, squad: 66, base: [333, 455, 333, 455], pan: 0, launch1: 153, launch2: 223, repair: repair(304), card: [40, 40] },
   // prettier-ignore
-  '834x1194': { header: [122, 122, 112, 112], map: 0, squad: 0, base: 0, launch1: 0, launch2: 0, repair: repair(0), card: [0, 0] },
+  '834x1194': { header: [122, 122, 112, 112], map: 0, squad: 0, base: 0, pan: 0, launch1: 0, launch2: 0, repair: repair(0), card: [0, 0] },
 };
 
 const COLUMNS: Readonly<Record<string, Columns>> = {
@@ -186,7 +187,9 @@ const measureState = (page: Page): Promise<Measured> =>
       await open('squad');
       Object.assign(out, { squad: y(), card: need('#roster-card'), side: Math.max(side(), out.side as number) });
       await open('base');
-      Object.assign(out, { base: y(), repair: need('#btn-repair'), side: Math.max(side(), out.side as number) });
+      const pic = document.querySelector('#base-view .bv-scroll')!;
+      const pan = getComputedStyle(pic).overflowX === 'auto' ? pic.scrollWidth - pic.clientWidth : 0;
+      Object.assign(out, { base: y(), pan, repair: need('#btn-repair'), side: Math.max(side(), out.side as number) });
       await open('map');
     } else {
       await frames();
@@ -227,7 +230,7 @@ for (const [win, max] of Object.entries({ ...TABBED, ...COLUMNS })) {
           expect.soft(m.side, `${label}: прокрутка вбік`).toBe(0);
           if ('header' in max) {
             const t = max;
-            for (const k of ['header', 'map', 'squad', 'base', 'launch1', 'launch2', 'repair'] as const) within(k, t[k]);
+            for (const k of ['header', 'map', 'squad', 'base', 'pan', 'launch1', 'launch2', 'repair'] as const) within(k, t[k]);
             within('card', t.card[state.startsWith('12') ? 0 : 1]);
           } else {
             expect.soft(m.page, `${label}: сторінка не гортається`).toBe(0);

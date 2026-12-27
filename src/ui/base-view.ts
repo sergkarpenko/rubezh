@@ -5,8 +5,8 @@
 // ефектом, приміщення — рівень, ефект, «Покращити» / «Знести», будівництво — скільки лишилось; док гравідирижабля
 // веде до панелі «Перехоплювачі» (рішення власника Т.257 «Як є, док веде до панелі»).
 // Де картина: десктоп і iPad в альбомі — перемикач «Місто · База» у куті сцени панелі мапи (#geo-stage); дотик до 1100 px —
-// вкладка смуги «Вузол» (панель #base-panel), на вікні до 699 px завширшки чи до 500 px заввишки — поверхи на висоту з гортанням вбік
-// (рішення власника Т.257 «В. Гортання вбік»; CSS у src/styles/base-view.css). Вибір «Місто / База» — localStorage поза сейвом.
+// вкладка смуги «Вузол» (панель #base-panel), на вікні до 699 px завширшки чи до 500 px заввишки — поверхи на ширину екрана
+// (ADR-0365 п. 8, рішення власника п81.1 «Б. Поверхи на ширину»; CSS у src/styles/base-view.css). Вибір «Місто / База» — localStorage поза сейвом.
 // Ядро не змінюється: будівництво і знос — startBuild / demolishRoom з src/core/base.ts (причини — buildRefusal, мовою гравця — blockerText).
 // п25.4 (ADR-0210): «Лабораторія», «Кузня» і «Алхімічна» — широкі картки зі своїм вмістом (research-panel.ts,
 // workshop-panel.ts) замість панелей «Дослідження» і «Кузня» у «Вузлі»; на десктопі — поверх усієї картини.
@@ -262,6 +262,8 @@ export interface BaseView {
   setMode(m: GeoView): void;
   place(tabbed: boolean): void; // картина — на панелі мапи (десктоп) чи у вкладці «Вузол» (дотик до 1100 px)
   select(place: number | 'dock' | null): void;
+  // п81.2 (ADR-0365 п. 11): відкрита картка приміщення закриває панель: стоїть на весь екран або стиль ховає панель під нею
+  hides(panel: Element): boolean;
   // п25.4: відкрити картку приміщення kind (перше таке місце), для «Кузні» — вкладку й обраний виріб item;
   // false — такого приміщення немає. Вигляд «База» на десктопі вмикає викликач (main.ts).
   // п65.3 (ADR-0325), Т.636: item 'interceptor' — «Кузня» на вкладці «Перехоплювач», обрано новий перехоплювач
@@ -530,7 +532,8 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   view.style.setProperty('--bv-bg', 'url("' + bgUrl + '")');
   view.style.setProperty('--bv-rooms', 'url("' + roomsUrl + '")');
   view.style.setProperty('--bv-heads', 'url("' + headsUrl + '")');
-  view.innerHTML = '<div class="bv-scroll"><div class="bv-pic"></div></div><div class="bv-card hidden" id="bv-card" role="group"></div>';
+  view.innerHTML =
+    '<div class="bv-scroll"><div class="bv-clip"><div class="bv-pic"></div></div></div><div class="bv-card hidden" id="bv-card" role="group"></div>';
   const scroll = view.querySelector<HTMLElement>('.bv-scroll')!;
   const pic = view.querySelector<HTMLElement>('.bv-pic')!;
   const card = view.querySelector<HTMLElement>('#bv-card')!;
@@ -691,9 +694,9 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     picShown = shown;
     if (wide) card.dataset.room = kind;
     else delete card.dataset.room;
-    // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч
+    // гортання вбік (360 і 320 px; п81.2): на відкритті — від першого місця, край кадру — уже по поверхах
     if (!scrolled && selected === null && pans()) {
-      scroll.scrollLeft = Math.round((scroll.scrollWidth * 140) / BASE_BG_W);
+      scroll.scrollLeft = 0;
       scrolled = true;
     }
   }
@@ -744,6 +747,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     return true;
   }
 
+  function hides(panel: Element): boolean {
+    return typeof selected === 'number' && (getComputedStyle(card).position === 'fixed' || panel.getClientRects().length === 0);
+  }
+
   function reset(): void {
     selected = null;
     confirm = false;
@@ -752,5 +759,5 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     render();
   }
 
-  return { render, mode: () => current, setMode, place, select, openRoom, reset };
+  return { render, mode: () => current, setMode, place, select, hides, openRoom, reset };
 }
