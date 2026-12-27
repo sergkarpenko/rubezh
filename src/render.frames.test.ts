@@ -1210,7 +1210,7 @@ describe('render.frames: render.p29-10', () => {
 
     it('ADR-0366: над клітинкою — фігура з чотирма гвинтами й лічильник; зона — пунктиром', () => {
       const r = ctxRec();
-      drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2);
+      drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2, 960);
       expect(r.calls.filter((x) => x.m === 'ellipse')).toHaveLength(7); // тінь, чотири гвинти, корпус, око
       expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
       for (const day of [0, 1]) {
@@ -1230,23 +1230,29 @@ describe('render.frames: render.p29-10', () => {
       initSkylark((url, onLoad) => (/skylark(?!-icon)[^/]*\.webp/.test(url) ? onLoad(IMG) : undefined));
       try {
         const r = ctxRec();
-        drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2);
+        drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2, 960);
         expect(r.calls.filter((x) => x.m === 'ellipse')).toHaveLength(1);
         expect(r.calls.filter((x) => x.m === 'drawImage').map((x) => x.args)).toEqual([[IMG, 3 * 48 - 6, 4 * 48 - 15, 60, 60]]);
         expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
         // сяйво — лише малюнкові: до лічильника тінь канви скинуто
         expect(r.sets.filter((x) => x.p === 'shadowBlur' || x.p === 'shadowColor').map((x) => x.v)).toEqual(['#54e0ff', 8, 0]);
         // біля країв поля кадр притиснуто до них: гвинти не зрізано, тінь — на своїй клітинці
-        const frameAt = (x: number, y: number): unknown[] => {
+        const frameAt = (x: number, y: number, cells = 20): unknown[] => {
           const e = ctxRec();
-          drawSkylark(e.ctx, { x, y }, 48, 2);
+          drawSkylark(e.ctx, { x, y }, 48, 2, cells * 48);
           expect(e.calls.find((c) => c.m === 'ellipse')!.args[0]).toBe(x * 48 + 24);
           return e.calls.find((c) => c.m === 'drawImage')!.args.slice(1);
         };
-        expect([frameAt(0, 0), frameAt(19, 19)]).toEqual([
+        // «Брама» й «Серце Розриву» — 24 × 24
+        expect([frameAt(0, 0), frameAt(19, 19), frameAt(21, 5, 24), frameAt(23, 23, 24)]).toEqual([
           [0, -10, 60, 60],
           [900, 19 * 48 - 15, 60, 60],
+          [21 * 48 - 6, 5 * 48 - 15, 60, 60],
+          [1092, 23 * 48 - 15, 60, 60],
         ]);
+        const wide = ctxRec();
+        drawAnimFrame(wide.ctx, at(makeSkylarkAnim({ x: 22, y: 5 })), 0, 48, 8, 24 * 48, 24 * 48); // кадр — за шириною своєї мапи
+        expect(wide.calls.find((c) => c.m === 'drawImage')!.args[1]).toBe(22 * 48 - 6);
         const f = draw(makeSkylarkAnim({ x: 8, y: 2 }, { by: 's1', from: { x: 2, y: 2 } }), 1);
         expect(f.calls.filter((x) => x.m === 'drawImage').map((x) => x.args)).toEqual([[IMG, 8 * 48 - 6, 2 * 48 - 15, 60, 60]]);
       } finally {
