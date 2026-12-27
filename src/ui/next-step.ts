@@ -233,6 +233,15 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   return { text: NEXT_STEP.time, target: { id: 'btn-event' } };
 }
 
+// Вузол цілі: перша ввімкнена кнопка, інакше перша; undefined — такої немає
+export function stepTargetNode(target: StepTarget): HTMLElement | undefined {
+  const found =
+    target.id !== undefined
+      ? [document.getElementById(target.id)].filter((e): e is HTMLElement => e !== null)
+      : Array.from(document.querySelectorAll<HTMLElement>(target.selector ?? ''));
+  return found.find((e) => !(e as HTMLButtonElement).disabled) ?? found.at(0);
+}
+
 // Т.79: клік по рядку — прокрутка до кнопки, підсвітка (CSS-анімація
 // .step-target, без таймерів; знімається на animationend чи blur) і фокус. Повертає кнопку або null, якщо її немає.
 // п24.4 (ADR-0203): `reveal` — відкрити вкладку смуги геосцени на дотику, де лежить кнопка (до прокрутки).
@@ -245,11 +254,7 @@ function tallerThanView(t: HTMLElement): boolean {
 }
 
 export function showStepTarget(target: StepTarget, reveal: (t: HTMLElement) => void = () => {}): HTMLElement | null {
-  const found =
-    target.id !== undefined
-      ? [document.getElementById(target.id)].filter((e): e is HTMLElement => e !== null)
-      : Array.from(document.querySelectorAll<HTMLElement>(target.selector ?? ''));
-  const t = found.find((e) => !(e as HTMLButtonElement).disabled) ?? found.at(0);
+  const t = stepTargetNode(target);
   if (t === undefined) return null;
   reveal(t);
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів не має scrollIntoView

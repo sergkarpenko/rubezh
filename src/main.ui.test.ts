@@ -4737,6 +4737,19 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect([document.body.dataset.geoTab, off(), badge()]).toEqual(['map', [false, true], null]);
     btn('next-step').click();
     expect([document.body.dataset.geoTab, off(), document.activeElement?.id]).toEqual(['base', [true, false], 'btn-repair-2']);
+    // ADR-0365 п. 11: картка приміщення, що ховає «Ангар» (jsdom: без прямокутників), закривається до переходу; де «Ангар»
+    // під нею видно (iPad), — лишається
+    const card = (): boolean => !$('bv-card').classList.contains('hidden');
+    for (const seen of [false, true]) {
+      const rects = vi.spyOn($('hangar-panel'), 'getClientRects').mockReturnValue((seen ? [{}] : []) as unknown as DOMRectList);
+      btn('bv-place-1').click();
+      expect(card()).toBe(true);
+      $('geo-tab-map').click();
+      btn('next-step').click();
+      expect([document.body.dataset.geoTab, card(), document.activeElement?.id]).toEqual(['base', seen, 'btn-repair-2']);
+      rects.mockRestore();
+    }
+    btn('bv-close').click();
     btn('bv-dock').click();
     expect([document.body.dataset.geoTab, off()]).toEqual(['base', [true, false]]);
     save.state.workshop.store['gun-module'] = 1;

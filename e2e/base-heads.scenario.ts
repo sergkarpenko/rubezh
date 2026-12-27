@@ -123,9 +123,10 @@ async function dropPan(page: Page): Promise<void> {
     sc.style.display = '';
   });
 }
+// п81.2 (ADR-0365 п. 18): 375 × 667 і 844 × 390 більше не гортаються — гортання лишилось на 320 і 360 px завширшки
 for (const [w, h] of [
-  [375, 667],
-  [844, 390],
+  [320, 568],
+  [360, 800],
 ] as const) {
   test.describe(`зсув картини після «✕» — ${w} × ${h}`, () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
