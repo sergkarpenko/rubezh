@@ -993,7 +993,7 @@ const forgeSizes = (page: Page, bare: boolean) =>
   }, bare);
 
 // Вікна п. 12: настільні й ширини #1240, два стани: усе відкрито й склад порожній (найбільше бюстів) та стан із запасом
-// на складі (плашка «є N» довша — тоді бюсти й тиснуть на назву). Вікна #1290 (1194 × 834, 600 × 900) — гейти п80.6 (ADR-0364, EARS 16)
+// на складі (плашка «є N» довша — тоді бюсти й тиснуть на назву). Вікна #1290 — нижче (п80.6)
 const forgeStates = (): Readonly<Record<string, Save>> => ({
   'склад порожній': makeSave((raw) => {
     forgeState(raw);
@@ -1005,31 +1005,55 @@ const forgeStates = (): Readonly<Record<string, Save>> => ({
   }, FORGE_WEAR),
 });
 
+// Кожна річ кожної вкладки, два стани складу, три мови: бюсти й число не вищать рядок назви й не додають прокрутки.
+// tiles — висота плиток, відома на настільних вікнах; де її не названо, — та сама, що без бюстів і числа
+async function expectForgeBusts(page: Page, where: string, tiles?: readonly number[]): Promise<void> {
+  for (const [state, { save }] of Object.entries(forgeStates())) {
+    for (const lang of LANGS) {
+      await openGame(page, save, lang);
+      await openForge(page);
+      let busts = 0;
+      for (const g of [0, 1, 2, 4]) {
+        for (const id of await forgeGroup(page, g)) {
+          await click(page, '#rc-itm-' + id);
+          const label = `${state} ${lang} ${where} ${id}`;
+          const [full, bare] = [await forgeSizes(page, false), await forgeSizes(page, true)];
+          busts += await page.locator('#bv-card .rc-who').count();
+          expect(full.over, `${label}: прокрутка картки`).toBeLessThanOrEqual(bare.over);
+          expect(full.name, `${label}: рядок назви`).toBeLessThanOrEqual(bare.name + 0.5);
+          expect(full.tiles, `${label}: плитки`).toEqual(tiles ?? bare.tiles);
+          expect(full.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
+        }
+      }
+      expect(busts, `${state} ${lang}: бюсти є, замір не порожній`).toBeGreaterThanOrEqual(12);
+    }
+  }
+}
+
 for (const width of [1366, 1024, 972, 979, 1260, 1267]) {
   test(`п79.5: «Кузня» ${width} × 768 — бюсти й число не додають ні прокрутки, ні рядка (uk / en / de)`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width, height: 768 });
-    for (const [state, { save }] of Object.entries(forgeStates())) {
-      for (const lang of LANGS) {
-        await openGame(page, save, lang);
-        await openForge(page);
-        let busts = 0;
-        for (const g of [0, 1, 2, 4]) {
-          for (const id of await forgeGroup(page, g)) {
-            await click(page, '#rc-itm-' + id);
-            const label = `${state} ${lang} ${width} ${id}`;
-            const [full, bare] = [await forgeSizes(page, false), await forgeSizes(page, true)];
-            busts += await page.locator('#bv-card .rc-who').count();
-            expect(full.over, `${label}: прокрутка картки`).toBeLessThanOrEqual(bare.over);
-            expect(full.name, `${label}: рядок назви`).toBeLessThanOrEqual(bare.name + 0.5);
-            expect(full.tiles, `${label}: плитки`).toEqual([74]);
-            expect(full.side, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
-          }
-        }
-        expect(busts, `${state} ${lang}: бюсти є, замір не порожній`).toBeGreaterThanOrEqual(12);
-      }
-    }
+    await expectForgeBusts(page, `${width}`, [74]);
     expect(errors, errors.join(' | ')).toEqual([]);
+  });
+}
+
+// #1290 (ADR-0364 п. 20, EARS 16): на цих вікнах бюсти переносились під назву речі; перевірка — мишею й пальцем
+for (const win of [
+  { width: 1194, height: 834, touch: false },
+  { width: 1194, height: 834, touch: true },
+  { width: 600, height: 900, touch: false },
+  { width: 600, height: 900, touch: true },
+] as const) {
+  const key = `${win.width} × ${win.height}, ${win.touch ? 'дотик' : 'миша'}`;
+  test.describe(`п80.6: «Кузня» — ${key}`, () => {
+    test.use({ viewport: { width: win.width, height: win.height }, hasTouch: win.touch });
+    test(`#1290: бюсти «кому бракує» не переносять назву речі — ${key}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await expectForgeBusts(page, key);
+      expect(errors, errors.join(' | ')).toEqual([]);
+    });
   });
 }
 
@@ -1141,28 +1165,27 @@ async function cardHeights(page: Page, label: string): Promise<number[]> {
 }
 
 // ADR-0364 п. 8, 19: бюсти сітки — цілі 44 px зі смужкою шести рисок 5 px, не вужчою за 40 px; прокрутка «Загону» — не
-// більша за таблицю (рядок із сімома бійцями, тут їх шість). До п80.4 шапка вища за таблицю — її надлишок віднімаємо
-const SQUAD_MAX: Readonly<Record<string, readonly [over: number, header: number]>> = {
-  '1366 × 768': [0, 0],
-  '834 × 1194': [0, 122],
-  '440 × 956': [0, 113],
-  '375 × 667': [110, 113],
-  '320 × 568': [226, 117],
-  '568 × 320': [186, 82],
-  '956 × 440': [66, 82],
+// більша за таблицю (рядок із сімома бійцями, тут їх шість)
+const SQUAD_MAX: Readonly<Record<string, number>> = {
+  '1366 × 768': 0,
+  '834 × 1194': 0,
+  '440 × 956': 0,
+  '375 × 667': 110,
+  '320 × 568': 226,
+  '568 × 320': 186,
+  '956 × 440': 66,
 };
 async function expectScroll(page: Page, label: string, id: string): Promise<void> {
   const m = await page.evaluate(() => {
     const status = document.getElementById('status')!;
     return {
       tabbed: document.body.classList.contains('geo-tabbed'),
-      header: document.getElementById('topbar')!.getBoundingClientRect().height,
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
       column: getComputedStyle(status).overflowY === 'auto' ? status.scrollHeight - status.clientHeight : 0,
     };
   });
-  const [over, header] = SQUAD_MAX[label.slice(0, label.lastIndexOf(' '))]!;
-  if (m.tabbed) expect(m.page - Math.max(0, m.header - header), `${label}: прокрутка «Загону», ${id}`).toBeLessThanOrEqual(over);
+  const over = SQUAD_MAX[label.slice(0, label.lastIndexOf(' '))]!;
+  if (m.tabbed) expect(m.page, `${label}: прокрутка «Загону», ${id}`).toBeLessThanOrEqual(over);
   else expect([m.page, m.column], `${label}: прокрутка сторінки й колонки «Ростер», ${id}`).toEqual([0, 0]);
 }
 async function expectGrid(page: Page, label: string): Promise<void> {
