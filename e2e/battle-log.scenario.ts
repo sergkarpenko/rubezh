@@ -82,6 +82,7 @@ for (const win of WINDOWS) {
       await page.addInitScript(() => {
         localStorage.setItem('rubezh.settings.tutorial', 'off');
         localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): тут — звичайний вигляд
+        localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
       });
       await page.goto('./');
       await tap('#btn-help-close');

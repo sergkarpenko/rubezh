@@ -97,7 +97,10 @@ for (const win of WINDOWS) {
       const errors = watchErrors(page);
       const label = `${win.width} × ${win.height}`;
       const tap = (sel: string) => (win.touch ? page.locator(sel).tap() : page.locator(sel).click());
-      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+      await page.addInitScript(() => {
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+        localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
+      });
       await page.goto('./');
 
       // кожен файл src/styles/ у каскаді: його сторожове правило (простий селектор із середини файла) є в таблицях стилів

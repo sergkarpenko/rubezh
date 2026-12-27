@@ -38,6 +38,7 @@ async function open(page: Page): Promise<void> {
     localStorage.setItem('rubezh.settings.tutorial', 'off');
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): клітинки поля — у звичайному вигляді
+    localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
     localStorage.setItem('rubezh.save.1', data);
   }, save);
   await page.goto('./');
@@ -104,6 +105,7 @@ test("п51.6: «Як грати» — рядок «Кур'єра Розриву�
     localStorage.setItem('rubezh.settings.tutorial', 'off');
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): клітинки поля — у звичайному вигляді
+    localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
   });
   await page.goto('./');
   await expect(page.locator('#help-screen .help-box')).toBeVisible();

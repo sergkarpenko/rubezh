@@ -3400,6 +3400,7 @@ for (const win of [
       await page.addInitScript(() => {
         localStorage.setItem('rubezh.settings.tutorial', 'off');
         localStorage.setItem('rubezh.settings.story', 'off');
+        localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
       });
       await page.goto('./');
       const helpClose = page.locator('#btn-help-close');
@@ -4691,9 +4692,12 @@ for (const win of [
   // #1184 (Т.703, ADR-0346): у звичайному вигляді картки тут за низом вікна — бій на весь екран одразу
   { width: 568, height: 320, rows: null, full: true },
   { width: 640, height: 360, rows: null, full: true },
+  // п81.3 (ADR-0365 п. 12): малий портрет відкриває бій на весь екран; картки до 390 px завширшки — у два ряди
+  { width: 320, height: 568, rows: null, full: true, fullRows: 2 },
+  { width: 375, height: 667, rows: null, full: true, fullRows: 2 },
   // #645: низьке вікно з мишею — у стовпчику сітки бою п'ять бійців на весь ряд і ряд компактних турелей; поле й картки у вікні
   { width: 1280, height: 600, rows: 6, mouse: true },
-] as { width: number; height: number; rows: number | null; full?: true; mouse?: true }[]) {
+] as { width: number; height: number; rows: number | null; full?: true; fullRows?: number; mouse?: true }[]) {
   test.describe(`п27.7: смуга штурму з 9 картками — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: win.mouse !== true, isMobile: win.mouse !== true, viewport: { width: win.width, height: win.height } });
     test(`п27.7: 5 бійців і 4 турелі в смузі штурму — ${win.width} × ${win.height}`, async ({ page }) => {
@@ -4739,7 +4743,7 @@ for (const win of [
       };
       expect(await page.evaluate(() => document.body.classList.contains('battle-full')), 'бій на весь екран').toBe(win.full === true);
       if (win.full === true) {
-        // Т.703 (ADR-0346, EARS 3): картки, плитки й кнопки — у вікні, не накриті, ≥ 44 px, загін — одним рядом
+        // Т.703 (ADR-0346, EARS 3): картки, плитки й кнопки — у вікні, не накриті, ≥ 44 px, загін — одним рядом (малий портрет — двома)
         const measure = () =>
           page.evaluate(() => {
             const all = [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card, #btoolbar button, #bctx > *, #bfit')].filter((e) =>
@@ -4774,7 +4778,7 @@ for (const win of [
         expect(f.n, 'карток, плиток і кнопок на весь екран').toBeGreaterThanOrEqual(9 + 10 + 3);
         expect(f.bad, 'за вікном, накриті чи менші за 44 px').toEqual([]);
         expect(f.over, 'накладаються').toEqual([]);
-        expect(f.rows, 'рядів карток на весь екран').toBe(1);
+        expect(f.rows, 'рядів карток на весь екран').toBe(win.fullRows ?? 1);
         await expectNums();
         if (win.width === 568) {
           // решта вікон #1184 — та сама битва, розмір вікна міняється; 740 × 360 — і в хід демонів (плашка ходу довша)

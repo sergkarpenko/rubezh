@@ -4,27 +4,42 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { createGame, makeUnit, type GameState } from '../core/combat';
 import { isZoomed } from './field-zoom';
-import { LOW_QUERY, createFullBattle, fitFullBattle, fullLimits, openField, toggleWhole, type FullField } from './full-battle';
+import {
+  LOW_QUERY,
+  PORTRAIT_QUERY,
+  SMALL_QUERY,
+  createFullBattle,
+  fitFullBattle,
+  fullLimits,
+  openField,
+  toggleWhole,
+  type FullField,
+} from './full-battle';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
 const say = vi.fn();
 let low = false;
+let small = false; // малий портрет на дотику (ADR-0365 п. 12)
 let turn: (() => void) | null = null;
+let rotate: (() => void) | null = null; // зміна орієнтації
 beforeEach(() => {
   say.mockClear();
   localStorage.clear();
   document.body.innerHTML = BODY;
   document.body.className = '';
   low = false;
+  small = false;
   turn = null;
+  rotate = null;
   window.matchMedia = ((q: string) => ({
     get matches() {
-      return q === LOW_QUERY && low;
+      return (q === LOW_QUERY && low) || (q === SMALL_QUERY && small);
     },
     addEventListener: (_: string, f: () => void) => {
-      turn = f;
+      if (q === PORTRAIT_QUERY) rotate = f;
+      else turn = f;
     },
   })) as unknown as typeof window.matchMedia;
 });
@@ -72,6 +87,69 @@ describe('Т.703: чи бій на весь екран', () => {
     low = true;
     full.sync(false);
     expect($('btn-bfull').parentElement?.id).toBe('bctx');
+  });
+
+  const shown = (): boolean => document.body.classList.contains('battle-full');
+
+  it('малий портрет на дотику — типово на весь екран; збережений вибір переважає в обидва боки', () => {
+    small = true;
+    const full = createFullBattle({ onChange: () => {}, say });
+    full.sync(false);
+    expect(shown()).toBe(false);
+    full.sync(true);
+    expect(shown()).toBe(true);
+    expect($('btn-bfull').title).toBe('Звичайний вигляд');
+    $('btn-bfull').click();
+    full.sync(true);
+    expect(shown()).toBe(false);
+    expect($('btn-bfull').parentElement?.id).toBe('bctx'); // не в плитках, як у низькому альбомі
+    full.sync(false);
+    full.sync(true);
+    expect(shown()).toBe(false); // наступний бій — у вибраному вигляді
+    expect(localStorage.getItem('rubezh.settings.fullBattle')).toBe('0'); // ключ той самий, що й до ADR-0365
+    small = false; // високий телефон: вибране «на весь екран» лишається
+    localStorage.setItem('rubezh.settings.fullBattle', '1');
+    const tall = createFullBattle({ onChange: () => {}, say });
+    tall.sync(true);
+    expect(shown()).toBe(true);
+  });
+
+  it('висота вікна, що перейшла 800 px посеред бою, вигляду не перемикає — лише наступний бій', () => {
+    small = true;
+    const full = createFullBattle({ onChange: () => {}, say });
+    full.sync(true);
+    small = false; // панелі браузера сховались — вікно вище
+    full.sync(true);
+    expect(shown()).toBe(true);
+    full.sync(false);
+    full.sync(true);
+    expect(shown()).toBe(false);
+    small = true; // і навпаки
+    full.sync(true);
+    expect(shown()).toBe(false);
+  });
+
+  it('поворот у портрет малого вікна вмикає вигляд на весь екран; без зміни типового — зайвого кадру немає', () => {
+    low = true;
+    localStorage.setItem('rubezh.settings.fullBattleLow', '0');
+    const onChange = vi.fn(() => full.sync(true));
+    const full = createFullBattle({ onChange, say });
+    full.sync(true);
+    expect(shown()).toBe(false); // боком — свій вибір
+    [low, small] = [false, true];
+    rotate!();
+    turn!();
+    expect(shown()).toBe(true);
+    [low, small] = [true, false];
+    rotate!();
+    turn!();
+    expect(shown()).toBe(false);
+    onChange.mockClear();
+    low = false; // портрет високого телефона — звичайний, як до ADR-0365; малий портрет не змінився
+    rotate!();
+    expect(onChange).not.toHaveBeenCalled();
+    turn!();
+    expect(shown()).toBe(false);
   });
 
   it('тап по вимкненій плитці (дотик ловить смуга дій) — її причина; повз плитку чи без причини — мовчить', () => {

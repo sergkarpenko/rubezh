@@ -41,7 +41,8 @@ export interface BarkViewDeps {
   state(): GameState | null; // стан бою; поза боєм — null
   seed(): number; // сід партії (ADR-0318 п. 5)
   seen(id: string): boolean; // юніт у полі зору загону (туман, ADR-0006)
-  place(id: string): { cell: Box; field: Box } | null; // клітинка мовця і поле в CSS px `#battle-stage`; поза видом — null
+  // клітинка мовця, поле й видима кнопка «Усе поле» в CSS px `#battle-stage`; поза видом — null
+  place(id: string): { cell: Box; field: Box; fit?: Box } | null;
   calm(): boolean; // «менше руху»: хмарка без анімації появи
   callsign?(id: string): string | null; // позивний бійця (як на смузі загону й бюстах); немає — ім'я юніта
   // аудит PR #1033: хмарка — після анімацій своєї дії (хід демонів ядро застосовує одразу, кадри грають потім), над
@@ -62,13 +63,16 @@ export interface BarkView {
   clear(): void; // сховати хмарку й черги (вікно результату, кінець бою)
 }
 
-/** Місце хмарки: над клітинкою мовця, по центру; не вміщується згори — під нею; завжди в межах поля (критерій 2е). */
-export function barkPlace(cell: Box, field: Box, w: number, h: number): { left: number; top: number; below: boolean } {
-  const left = Math.max(field.left, Math.min(cell.left + cell.width / 2 - w / 2, field.left + field.width - w));
+/** Місце хмарки: над клітинкою мовця, по центру; не вміщується згори — під нею; завжди в межах поля (критерій 2е).
+ *  Кнопки «Усе поле» в куті поля не накриває — стає ліворуч від неї (п81.3). */
+export function barkPlace(cell: Box, field: Box, w: number, h: number, fit?: Box): { left: number; top: number; below: boolean } {
+  let left = Math.max(field.left, Math.min(cell.left + cell.width / 2 - w / 2, field.left + field.width - w));
   const above = cell.top - GAP - h;
   const below = above < field.top;
   const top = below ? Math.min(cell.top + cell.height + GAP, field.top + field.height - h) : above;
-  return { left: Math.round(left), top: Math.round(Math.max(field.top, top)), below };
+  const y = Math.max(field.top, top);
+  if (fit !== undefined && y < fit.top + fit.height && y + h > fit.top) left = Math.max(field.left, Math.min(left, fit.left - GAP - w));
+  return { left: Math.round(left), top: Math.round(y), below };
 }
 
 export function createBarkView(deps: BarkViewDeps): BarkView {
@@ -103,7 +107,7 @@ export function createBarkView(deps: BarkViewDeps): BarkView {
       if (name === null || at === null) continue; // мовець поза полем (евакуйований) чи поза видом — лише журнал
       box.textContent = t('jl.barkSay', { name, text: t(bark.key) });
       box.classList.remove('hidden');
-      const p = barkPlace(at.cell, at.field, box.offsetWidth, box.offsetHeight);
+      const p = barkPlace(at.cell, at.field, box.offsetWidth, box.offsetHeight, at.fit);
       box.style.left = p.left + 'px';
       box.style.top = p.top + 'px';
       box.dataset.side = p.below ? 'below' : 'above';

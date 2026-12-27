@@ -1,5 +1,6 @@
 // Т.703 (ADR-0346): бій на весь екран — поле на все вікно, загін угорі, дії внизу. Тут — чи ввімкнено (вибір гравця,
-// окремо для низького альбому: там бій відкривається так одразу, #1184), буфер канви під вікно й межі виду поля між
+// окремо для низького альбому: там бій відкривається так одразу, #1184; у малому портреті телефона — теж одразу,
+// ADR-0365 п. 12), буфер канви під вікно й межі виду поля між
 // панелями. Вигляд — `src/styles/battle-full.css` (клас `battle-full` на body), вид і жести — `field-zoom.ts`.
 // Лише шар відображення: ядро, сід і сейв від режиму не залежать.
 
@@ -11,6 +12,9 @@ import { t } from './i18n';
 
 // телефон боком і низькі вікна — той самий медіазапит, що блок альбому в battle-phone.css (міняти разом)
 export const LOW_QUERY = '(max-height: 480px) and (orientation: landscape)';
+// ADR-0365 п. 12: малий портрет телефона — плитки дій у звичайному вигляді за краєм вікна
+export const SMALL_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 479px) and (max-height: 800px)';
+export const PORTRAIT_QUERY = '(orientation: portrait)';
 const KEY = 'rubezh.settings.fullBattle'; // '1' / '0' поза сейвом; у низькому альбомі — свій ключ із «Low»
 const GAP = 6; // px між панелями і краєм мапи
 const DENSITY_MAX = 2; // px буфера на CSS px: малюнки — 48–96 px на клітинку, більша щільність лише повільніша
@@ -23,7 +27,14 @@ export interface FullBattle {
 }
 
 export function createFullBattle(deps: { onChange(): void; say(text: string): void }): FullBattle {
-  const media = typeof window.matchMedia === 'function' ? window.matchMedia(LOW_QUERY) : null;
+  const query = (q: string): MediaQueryList | null => (typeof window.matchMedia === 'function' ? window.matchMedia(q) : null);
+  // порядок важить: слухачі спрацьовують за порядком створення — поворот спершу оновлює small, тоді малює низький альбом
+  const portrait = query(PORTRAIT_QUERY);
+  const media = query(LOW_QUERY);
+  const smallNow = (): boolean => query(SMALL_QUERY)?.matches ?? false;
+  // малий портрет — на початку бою й після повороту: панелі браузера посеред бою міняють висоту вікна, а не вигляд
+  let small = false;
+  let started = false;
   const btn = el<HTMLButtonElement>('btn-bfull');
   const home = btn.parentElement!;
   const low = (): boolean => media?.matches ?? false;
@@ -36,7 +47,7 @@ export function createFullBattle(deps: { onChange(): void; say(text: string): vo
     } catch {
       // сховище недоступне
     }
-    return session[key()] ?? low();
+    return session[key()] ?? (low() || small);
   };
   btn.onclick = () => {
     const next = !on();
@@ -59,11 +70,19 @@ export function createFullBattle(deps: { onChange(): void; say(text: string): vo
     const why = tile?.querySelector('.tb-why')?.textContent;
     if (tile !== undefined && why && !el<HTMLButtonElement>('btn-end').disabled) deps.say(`${tile.getAttribute('aria-label')}: ${why}`);
   });
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- старий Safari (iOS < 14) не має addEventListener у MediaQueryList
+  /* eslint-disable @typescript-eslint/no-unnecessary-condition -- старий Safari (iOS < 14) не має addEventListener у MediaQueryList */
+  portrait?.addEventListener?.('change', () => {
+    if (small === smallNow()) return;
+    small = !small;
+    deps.onChange();
+  });
   media?.addEventListener?.('change', () => deps.onChange());
+  /* eslint-enable @typescript-eslint/no-unnecessary-condition */
   return {
     on,
     sync: (inBattle) => {
+      if (inBattle && !started) small = smallNow();
+      started = inBattle;
       const full = inBattle && on();
       document.body.classList.toggle('battle-full', full);
       const name = t(full ? 'shell.fullOff' : 'shell.fullOn');
