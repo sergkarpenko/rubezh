@@ -1210,13 +1210,20 @@ button.lo-zone.empty {
   body #loadout-dialog {
     padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)); /* три плитки предметів у ряд картки */
   }
+  /* п82.3: дев'ята річ пояса — третій ряд плиток; його 46 px дають поля й відступи вікна, не прокрутка картки */
   #loadout-dialog .screen-dialog {
     max-height: 100%;
-    padding-inline: 4px;
+    padding: 5px 4px;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); /* зріз не чіпає назви */
   }
-  /* п82.3: дев'ята річ пояса — третій ряд плиток; його 46 px дають поля вікна й смуга брифінгу, не прокрутка картки */
-  #loadout-dialog .lo-brief.has-scene {
-    height: 92px;
+  #loadout-dialog .screen-dialog > h2 {
+    margin-bottom: 2px;
+  }
+  #loadout-dialog .lo-carousel {
+    margin-top: 2px;
+  }
+  #loadout-dialog .lo-actions {
+    margin-top: 4px;
   }
 }
 /* п75.4 (аудит Т.728): повний склад — десята плитка («Здобич») не додає прокрутки: широке вікно — чотири плитки в

@@ -40,6 +40,7 @@ import {
   makeJetAnim,
   makeMoveAnim,
   makeShellAnim,
+  makeSkylarkAnim,
   makeSmokeAnim,
   makeBoomAnim,
   makeThrowAnim,
@@ -3468,6 +3469,8 @@ describe('Т.703: бій на весь екран', () => {
     expect(moved(makeJetAnim(near, [near, deep]))).toBeGreaterThan(0);
     expect(moved(makeAppearAnim(demon, deep, 10))).toBeGreaterThan(0);
     expect(moved(makeVoiceAnim(deep, [near]))).toBeGreaterThan(0);
+    expect(moved(makeSkylarkAnim(deep, { by: 's1', from: near }))).toBeGreaterThan(0); // ADR-0366 п. 18
+    expect(moved(makeSkylarkAnim(deep)), 'кінець «Жайвора» поля не рухає').toBe(0);
     expect(moved({ ...makeVoiceAnim(deep, [near]), fog: true }), 'бос у тумані — вид його не видає').toBe(0);
     expect(moved(makeWardAnim('alien', deep, 'a9', 4)), 'решта кадрів поля не рухає').toBe(0);
   });

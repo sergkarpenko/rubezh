@@ -1113,6 +1113,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       setOverwatch(ui.mission.state, sel.id);
       ui.itemMode = null; // аудит PR #1237: зведений виріб (граната, «Стрибок») — AP на нього вже може бракувати
       ui.tapCell = null;
+      ui.aimCell = null; // аудит PR #1333: клітинка наведення «Жайвора» — теж
       battle.enqueueAnims(prevLen); // П6.8: спалах дозору
       battle.binfo(t('in.ow.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
     } catch (e) {

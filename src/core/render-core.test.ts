@@ -579,11 +579,13 @@ describe('render-core: render-core', () => {
       expect(animsFromEvents([launch, move], [moved])[0]).toMatchObject({ launch: { from: s1.pos } });
       const up = { by: 's1', pos: at, left: 2 };
       const other = { by: 's2', pos: { x: 1, y: 1 }, left: 1 };
-      expect(shownSkylarks([up, other], [fly!])).toEqual([other]);
-      expect(shownSkylarks([up, other], [])).toEqual([up, other]);
-      // кінець: чекає в черзі — ще стоїть без лічильника; його кадр малює сам
+      expect(shownSkylarks([up, other], [fly!])).toEqual([{ pos: other.pos, left: 1 }]);
+      expect(shownSkylarks([up, other], []).map((s) => s.left)).toEqual([2, 1]);
+      // хід ворогів ще грає — число те, що до нього
+      expect(shownSkylarks([{ ...up, left: 1 }], [], new Map([['s1', 2]]))).toEqual([{ pos: at, left: 2 }]);
+      // кінець: чекає в черзі — останній хід ще стоїть; його кадр малює сам
       const wait = makeWebAnim('end', [{ x: 0, y: 0 }]);
-      expect(shownSkylarks([], [wait, fade!])).toEqual([{ pos: at }]);
+      expect(shownSkylarks([], [wait, fade!])).toEqual([{ pos: at, left: 1 }]);
       expect(shownSkylarks([], [fade!])).toEqual([]);
       for (const a of [calmAnim(fly!), quietFx(fly!)]) expect(a).toMatchObject({ calm: true, at });
     });

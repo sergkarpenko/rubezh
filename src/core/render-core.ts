@@ -733,15 +733,19 @@ export function makeSkylarkAnim(at: Vec2, launch?: SkylarkAnim['launch']): Skyla
   return { kind: 'skylark', at: { ...at }, ...(launch ? { launch } : {}), dur: SKYLARK_MS, start: null };
 }
 // Апарати, які поле малює статично (патерн shownWebs): без тих, чий кадр запуску ще в черзі, і з тими, чий кадр зникнення
-// ще чекає (вони вже нічого не бачать — без лічильника). Боєць запускає одного за бій, тож апарат впізнаємо за ним
+// ще чекає: до нього грає хід ворогів, у який апарат ще світив (EARS 6), — останній. held — ходи до цього ходу ворогів:
+// ядро їх уже зменшило. Боєць запускає одного за бій, тож апарат впізнаємо за ним
 export function shownSkylarks(
   all: readonly { by: string; pos: Vec2; left: number }[],
-  queue: readonly Anim[]
-): { pos: Vec2; left?: number }[] {
+  queue: readonly Anim[],
+  held?: ReadonlyMap<string, number>
+): { pos: Vec2; left: number }[] {
   const coming = new Set(queue.flatMap((a) => (a.kind === 'skylark' && a.launch ? [a.launch.by] : [])));
-  const ending = queue.flatMap((a, i) => (i > 0 && a.kind === 'skylark' && !a.launch ? [{ pos: a.at }] : []));
-  return [...all.filter((s) => !coming.has(s.by)), ...ending];
+  const up = all.filter((s) => !coming.has(s.by)).map((s) => ({ pos: s.pos, left: held?.get(s.by) ?? s.left }));
+  return [...up, ...endingSkylarks(queue).map((pos) => ({ pos, left: 1 }))];
 }
+export const endingSkylarks = (queue: readonly Anim[]): Vec2[] =>
+  queue.flatMap((a, i) => (i > 0 && a.kind === 'skylark' && !a.launch ? [a.at] : []));
 
 // Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
 export function shownSmoke<T extends { cells: readonly Vec2[] }>(clouds: readonly T[], queue: readonly Anim[]): T[] {

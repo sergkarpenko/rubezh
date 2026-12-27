@@ -26,6 +26,7 @@ import {
   SKYLARK_RANGE,
   SMOKE_AP_COST,
   distance,
+  endTurn,
   hasTerrainLine,
   hiddenFrom,
   isImpassable,
@@ -769,6 +770,61 @@ describe('toolbar: gear-p29-10', () => {
       expect(ops.some((o) => o.startsWith('fillText(2,'))).toBe(true);
       f.queue.push(f.pushed.at(-1)!);
       expect(drawnZones(f)).toBe(0);
+    });
+
+    it('аудит PR #1333: досяжні клітинки підсвічено, доки зведено; над своїм бійцем теж зависає; O знімає й наведення', () => {
+      const { f, st, u } = withLark();
+      const lit = (): boolean => {
+        ops.length = 0;
+        f.battle.renderBattle();
+        return ops.includes('fillRect(481,385,46,46)'); // клітинка 10,8 — край дальності
+      };
+      u.ap = SKYLARK_AP; // пішки туди не дійти — зона ходу її не світить
+      expect(lit()).toBe(false);
+      key(f, 'KeyF');
+      expect(lit()).toBe(true);
+      const ally = st.units[1]!;
+      click(f, ally.pos);
+      expect([f.ui.selectedId, f.ui.itemMode, f.ui.tapCell]).toEqual([u.id, 'skylark', ally.pos]);
+      f.ui.aimCell = { x: 8, y: 8 };
+      key(f, 'KeyO');
+      expect([f.ui.itemMode, f.ui.tapCell, f.ui.aimCell, u.overwatch]).toEqual([null, null, null, true]);
+      u.ap = 10;
+      key(f, 'KeyF');
+      click(f, ally.pos);
+      click(f, ally.pos);
+      expect(st.skylarks).toMatchObject([{ pos: ally.pos, by: u.id }]);
+    });
+
+    it('аудит PR #1333: доки грає хід демонів, число старе, а зона останнього ходу не в тумані; з кадром кінця — гасне', () => {
+      const { f, st, u } = withLark();
+      const at = { x: 12, y: 8 };
+      const foe = makeEnemy('demon', 'a97', 0, { x: 15, y: 8 });
+      st.units.push(foe);
+      st.skylarks = [{ pos: at, side: 'player', by: u.id, left: 2 }];
+      // хід загону скінчився, демон перейшов у зоні, почався новий хід загону
+      const turn = (from: { x: number; y: number }): number => {
+        f.battle.renderBattle();
+        const prev = st.log.length;
+        endTurn(st);
+        st.log.push({ type: 'move', unitId: foe.id, from, to: foe.pos });
+        endTurn(st);
+        f.pushed.length = 0;
+        f.battle.enqueueAnims(prev);
+        f.queue.splice(0, f.queue.length, ...f.pushed);
+        f.battle.alienTurnDone(prev, '');
+        return drawnZones(f);
+      };
+      const count = (n: number): boolean => ops.some((o) => o.startsWith(`fillText(${n},`));
+      expect([turn({ x: 16, y: 8 }), st.skylarks[0]!.left, count(2), count(1)]).toEqual([1, 1, true, false]);
+      f.queue.length = 0;
+      f.input.onKeyDown({ code: 'Escape', key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent); // пропуск — число вже нове
+      expect([drawnZones(f), count(2), count(1)]).toEqual([1, false, true]);
+      expect([turn({ x: 16, y: 8 }), st.skylarks, count(1)]).toEqual([1, undefined, true]);
+      expect(f.pushed.map((a) => a.kind)).toContain('move'); // демон іде зоною згаслого — хід видно
+      expect([vis(f).has('15,8'), sideSees(st, 'player', foe.pos)]).toEqual([true, false]);
+      f.queue.splice(0, f.queue.length - 1); // лишився сам кадр кінця: він грає — зони вже немає
+      expect([f.queue[0]!.kind, drawnZones(f), vis(f).has('15,8')]).toEqual(['skylark', 0, false]);
     });
 
     it('зона — ті самі клітинки, що відкриває апарат: квадрат радіуса 4 без закритого стіною', () => {
