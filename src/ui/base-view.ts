@@ -268,7 +268,7 @@ export interface BaseView {
   // false — такого приміщення немає. Вигляд «База» на десктопі вмикає викликач (main.ts).
   // п65.3 (ADR-0325), Т.636: item 'interceptor' — «Кузня» на вкладці «Перехоплювач», обрано новий перехоплювач
   openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId | 'interceptor'): boolean;
-  reset(): void; // нова чи завантажена партія: картку закрито, гортання — знову від шахти
+  reset(): void; // нова чи завантажена партія: картку закрито, гортання — знову від першого місця
 }
 
 const browserStore = {

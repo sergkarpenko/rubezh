@@ -1062,6 +1062,7 @@ for (const win of [
   { width: 390, height: 844, touch: true },
   { width: 440, height: 956, touch: true },
   { width: 479, height: 900, touch: true },
+  { width: 390, height: 844, touch: false }, // картинка з мишею вужча (56 px) — аудит PR #1319
 ] as const) {
   const key = `${win.width} × ${win.height}, ${win.touch ? 'дотик' : 'миша'}`;
   test.describe(`п80.6: «Кузня» — ${key}`, () => {

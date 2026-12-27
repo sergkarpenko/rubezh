@@ -793,10 +793,11 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
     margin: 0;
   }
 }
-/* з мишею картинка речі нижча (56 px) */
+/* з мишею картинка речі — 56 px */
 @media (pointer: fine) and (max-width: 479px) {
   .rc-detail .rc-who {
     top: 62px;
+    width: 56px;
   }
 }
 @media (max-width: 359px) {
@@ -1635,7 +1636,6 @@ body.geo-tabbed #base-view .bv-card {
       top: 0;
       width: max(100cqw, 346.8px);
       height: 100%;
-      overflow: hidden;
       overflow: clip;
     }
     /* масштаб — за шириною кадру; найменший дає крок поверху 43,3 px (кадр 346,8 px: 360 і 320 px гортаються вбік),
