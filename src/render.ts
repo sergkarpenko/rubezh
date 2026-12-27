@@ -168,3 +168,4 @@ export {
   drawTargetFrame,
   drawChanceLabel,
 } from './render-aim';
+export { drawSkylark, drawSkylarkZone } from './render-skylark';

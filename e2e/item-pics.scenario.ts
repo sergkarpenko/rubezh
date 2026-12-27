@@ -135,7 +135,7 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
+                return r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'));
               }).length,
               big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
@@ -153,8 +153,8 @@ for (const win of SIZES) {
               vw: document.documentElement.clientWidth,
             };
           });
-          // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
-          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2, 6][g];
+          // Т.636: у «Кузні» — спорядження 8 (п82.3: + «Жайвір», значок кодом до п82.4), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [8, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
           // п75.4: на найвужчому телефоні опис виробу зі здобичі — без великої картинки (`[data-loot]` у base-view.css)
@@ -202,7 +202,10 @@ for (const win of SIZES) {
           return {
             rows: rows.length,
             pics: pics.length,
-            empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+            empty: pics.filter(
+              (p) =>
+                p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'))
+            ).length,
             docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» — розміри й ряди
             tiles: rows
@@ -214,16 +217,16 @@ for (const win of SIZES) {
           };
         });
         expect(roster.rows, `${what}: плитки лише обраного`).toBe(1);
-        expect(roster.tiles.length, `${what}: сім плиток у ростері`).toBe(7);
+        expect(roster.tiles.length, `${what}: вісім плиток у ростері`).toBe(8);
         for (const t of roster.tiles) {
           expect(t.width, `${what}: плитка ростера не ширша за 56 px`).toBeLessThanOrEqual(56);
           expect(Math.abs(t.width - t.height), `${what}: плитка ростера квадратна`).toBeLessThanOrEqual(1);
           if (win.touch) expect(Math.min(t.width, t.height), `${what}: ціль дотику плитки ростера`).toBeGreaterThanOrEqual(44);
         }
-        // один ряд — скрізь, крім 320 px завширшки (сім плиток по 44 px не вміщаються)
+        // один ряд — скрізь, крім 320 px завширшки (вісім плиток по 44 px не вміщаються)
         if (win.width !== 320)
           expect(new Set(roster.tiles.map((t) => Math.round(t.top))).size, `${what}: плитки ростера в один ряд`).toBe(1);
-        expect(roster.pics, `${what}: картинки в ростері`).toBe(7);
+        expect(roster.pics, `${what}: картинки в ростері`).toBe(8);
         expect(roster.empty, `${what}: порожні картинки в ростері`).toBe(0);
         expect(roster.docX, `${what}: прокрутка вбік у ростері`).toBeLessThanOrEqual(0);
       }
@@ -243,7 +246,10 @@ for (const win of SIZES) {
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
           pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+          empty: pics.filter(
+            (p) =>
+              p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'))
+          ).length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: document.documentElement.clientWidth,

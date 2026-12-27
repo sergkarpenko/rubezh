@@ -469,7 +469,7 @@ export function quietFx(a: Anim): Anim {
   if (a.kind === 'move' || a.kind === 'death' || a.kind === 'throw') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   if (a.kind === 'gtrail' && a.fly !== undefined) return { ...a, still: true }; // п59.4: без польоту — значок у кінці
-  if (a.kind === 'web') return calmAnim(a); // п70.3: тенета — без нитки й росту
+  if (a.kind === 'web' || a.kind === 'skylark') return calmAnim(a); // п70.3: тенета — без нитки й росту; «Жайвір» — без польоту
   if (a.kind === 'gfx') return calmAnim(a); // п59.4: спалах і кільця на місці, без розльоту
   return a;
 }
@@ -551,6 +551,7 @@ export type Anim = (
   | AppearAnim // п43.4 (ADR-0282)
   | WebAnim // п70.3 (Т.668, ADR-0333)
   | RelayAnim
+  | SkylarkAnim // ADR-0366
 ) &
   SfxFlag;
 
@@ -718,6 +719,33 @@ export function shownWebs(
   const ending = queue.flatMap((a, i) => (i > 0 && a.kind === 'web' && a.phase === 'end' && (a.own === true) === own ? [a.cells] : []));
   return [...webs.filter((w) => (w.side === 'player') === own && !casting.has(w.by)).map((w) => w.cells), ...ending];
 }
+
+// ADR-0366 п. 18: «Жайвір» підлітає від бійця (launch) або гасне над клітинкою
+export interface SkylarkAnim extends CalmFlag {
+  kind: 'skylark';
+  launch?: { by: string; from: Vec2 };
+  at: Vec2;
+  dur: number;
+  start: number | null;
+}
+export const SKYLARK_MS = 600;
+export function makeSkylarkAnim(at: Vec2, launch?: SkylarkAnim['launch']): SkylarkAnim {
+  return { kind: 'skylark', at: { ...at }, ...(launch ? { launch } : {}), dur: SKYLARK_MS, start: null };
+}
+// Апарати, які поле малює статично (патерн shownWebs): без тих, чий кадр запуску ще в черзі, і з тими, чий кадр зникнення
+// ще чекає: до нього грає хід ворогів, у який апарат ще світив (EARS 6), — останній. held — ходи до цього ходу ворогів:
+// ядро їх уже зменшило. Боєць запускає одного за бій, тож апарат впізнаємо за ним
+export function shownSkylarks(
+  all: readonly { by: string; pos: Vec2; left: number }[],
+  queue: readonly Anim[],
+  held?: ReadonlyMap<string, number>
+): { pos: Vec2; left: number }[] {
+  const coming = new Set(queue.flatMap((a) => (a.kind === 'skylark' && a.launch ? [a.launch.by] : [])));
+  const up = all.filter((s) => !coming.has(s.by)).map((s) => ({ pos: s.pos, left: held?.get(s.by) ?? s.left }));
+  return [...up, ...endingSkylarks(queue).map((pos) => ({ pos, left: 1 }))];
+}
+export const endingSkylarks = (queue: readonly Anim[]): Vec2[] =>
+  queue.flatMap((a) => (a.start === null && a.kind === 'skylark' && !a.launch ? [a.at] : []));
 
 // Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
 export function shownSmoke<T extends { cells: readonly Vec2[] }>(clouds: readonly T[], queue: readonly Anim[]): T[] {
@@ -1798,6 +1826,12 @@ export function animsFromEvents(
     }
     if (e.type === 'web_end') {
       anims.push(makeWebAnim('end', e.cells, { own: e.own }));
+      i++;
+      continue;
+    }
+    if (e.type === 'skylark' || e.type === 'skylark_end') {
+      const by = e.type === 'skylark' ? byId.get(e.unitId) : undefined;
+      anims.push(makeSkylarkAnim(e.pos, by && { by: by.id, from: posAt(by, i) }));
       i++;
       continue;
     }

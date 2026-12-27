@@ -117,6 +117,7 @@ import {
   jetCells,
   shellsLeft,
   JAM_AP_COST,
+  SKYLARK_AP,
   SMOKE_AP_COST,
   hasLineOfSight,
   hiddenFrom,
@@ -134,7 +135,7 @@ import {
   type Unit,
   type Vec2,
 } from '../core/combat';
-import { blinkCells, placeTactics } from './loot-battle';
+import { blinkCells, placeTactics, skylarkCells, skylarkZone } from './loot-battle';
 import { TILE_KEY, fireModeHint, plantHint } from './toolbar';
 import { reachableCells, sideVisibleCells } from '../core/map';
 import { geoDay } from '../core/geo';
@@ -150,6 +151,8 @@ import {
   drawNightTerrain,
   drawPathPreview,
   drawReachZone,
+  drawSkylark,
+  drawSkylarkZone,
   drawRiftMarker,
   drawEscortZone,
   drawCourierRift,
@@ -183,6 +186,8 @@ import {
   pendingHp,
   pendingWard,
   pendingCloak,
+  endingSkylarks,
+  shownSkylarks,
   shownWebs,
   veiledSeen,
   recoilPx,
@@ -252,7 +257,8 @@ export interface BattleUIState {
   // п73.3 (ADR-0340 п. 18): 'ward' («Оберіг» рунника, ціль — себе чи свого в радіусі)
   // п29.10 (ADR-0244): 'shell' — епіцентр снаряда «Грому», 'jet' — напрямок струменя «Гейзера», 'smoke' — епіцентр шашки
   // п75.4 (ADR-0352): 'web' — епіцентр «Тенет», 'blink' — клітинка «Стрибка»
-  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'ward' | 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | null;
+  // ADR-0366: 'skylark' — клітинка, над якою зависне «Жайвір»
+  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'ward' | 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | 'skylark' | null;
   tacticsOpen?: boolean; // п29.10: картка «Тактика» біля тулбара відкрита
   hoverPath: Vec2[] | null; // прев'ю шляху під курсором
   hoverAp: number;
@@ -314,8 +320,12 @@ export function heavyTileView(sel: Unit | undefined): HeavyTileView {
 // Причина, з якої витратник «Тактики» зараз не взяти (null — можна): немає, витрачено, мало AP.
 // п75.4: і вироби зі здобичі — «Тенета», «Стрибок» (раз на бій)
 const LOOT_AP = { web: GRENADE_AP_COST, blink: BLINK_AP } as const;
-export type TacticItem = 'smoke' | 'jammer' | 'web' | 'blink';
-const TACTIC_ITEMS: readonly TacticItem[] = ['smoke', 'jammer', 'web', 'blink'];
+const BELT_AP = { smoke: SMOKE_AP_COST, jammer: JAM_AP_COST, skylark: SKYLARK_AP } as const;
+const BELT_NONE = { smoke: 'tac.noSmoke', jammer: 'tac.noJammer', skylark: 'tac.noLoot' } as const;
+export type TacticItem = 'smoke' | 'jammer' | 'web' | 'blink' | 'skylark';
+const TACTIC_ITEMS: readonly TacticItem[] = ['smoke', 'jammer', 'web', 'blink', 'skylark'];
+// Кнопки, яких у картці немає, доки виробу не взяв у бій ніхто, — щоб картка не росла даремно
+const TACTIC_IF_TAKEN: readonly TacticItem[] = ['web', 'blink', 'skylark'];
 export function tacticReason(st: GameState, sel: Unit | undefined, item: TacticItem): string | null {
   if (sel === undefined) return null;
   if (item === 'web' || item === 'blink') {
@@ -324,9 +334,9 @@ export function tacticReason(st: GameState, sel: Unit | undefined, item: TacticI
     return it.lootUsed === true ? t('tac.spent') : sel.ap < LOOT_AP[item] ? t('role.reason.ap') : null;
   }
   const has = st.items?.[sel.id]?.[item];
-  if (has === undefined) return item === 'smoke' ? t('tac.noSmoke') : t('tac.noJammer');
+  if (has === undefined) return t(BELT_NONE[item]);
   if (has === false) return t('tac.spent');
-  return sel.ap < (item === 'smoke' ? SMOKE_AP_COST : JAM_AP_COST) ? t('role.reason.ap') : null;
+  return sel.ap < BELT_AP[item] ? t('role.reason.ap') : null;
 }
 
 // Анімаційний рушій бою (AnimEngine у main.ts) — тонкий адаптер: черга,
@@ -572,8 +582,9 @@ export function validBarrelTargets(state: GameState, shooter: Unit, vis: Readonl
   return out;
 }
 
-// п73.3 (ADR-0340 п. 18): режими, де тап по своєму — ціль, а не вибір бійця; режими дії ролі — світять плитку «Роль»
-export const aimsOwn = (mode: BattleUIState['itemMode']): boolean => mode === 'medkit' || mode === 'aid' || mode === 'ward';
+// п73.3 (ADR-0340 п. 18): режими, де тап по своєму — ціль, а не вибір бійця (ADR-0366 п. 10: «Жайвір» зависає й над ним); режими дії ролі — світять плитку «Роль»
+export const aimsOwn = (mode: BattleUIState['itemMode']): boolean =>
+  mode === 'medkit' || mode === 'aid' || mode === 'ward' || mode === 'skylark';
 export const roleArmed = (mode: BattleUIState['itemMode']): boolean => mode === 'precise' || mode === 'aid' || mode === 'ward';
 
 export function validHealTargets(state: GameState, healer: Unit): Unit[] {
@@ -643,7 +654,7 @@ const shotAtUnit = (a: Anim | null, u: Unit): Extract<Anim, { kind: 'tracer' }> 
 function actionCell(a: Anim): Vec2 | undefined {
   if (a.kind === 'tracer' || a.kind === 'shell') return a.to; // #1209: снаряд — одразу туди, де буде вибух
   if (a.kind === 'throw') return a.from; // Т.715: спершу кидач, далі — вибух
-  if (a.kind === 'boom' || a.kind === 'appear') return a.at;
+  if (a.kind === 'boom' || a.kind === 'appear' || (a.kind === 'skylark' && a.launch !== undefined)) return a.at;
   if (a.kind === 'jet') return a.cells.at(-1);
   if (a.kind === 'voice') return a.fog === true ? a.targets[0] : a.at; // бос у тумані — лише вражені: де він, вид не каже (ADR-0006)
   return undefined;
@@ -769,7 +780,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const p: TurnPlate = {
       acting: deps.hasRaf(),
       skip: null,
-      summary: alienTurnSummary(mission.state.log.slice(prevLen), mission.state.units, visibleCells()),
+      summary: alienTurnSummary(mission.state.log.slice(prevLen), mission.state.units, visibleCells([])), // уже без згаслих
     };
     plate = p;
     const finishPlate = (): void => {
@@ -819,7 +830,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     plate =
       from === null
         ? { acting: true, skip: null, summary: null }
-        : { acting: false, skip: null, summary: alienTurnSummary(mission.state.log.slice(from), mission.state.units, visibleCells()) };
+        : { acting: false, skip: null, summary: alienTurnSummary(mission.state.log.slice(from), mission.state.units, visibleCells([])) };
   }
 
   function autoStopped(): void {
@@ -928,10 +939,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     return ui.mission.state.units.find((u) => u.id === ui.selectedId && u.alive);
   }
 
-  function visibleCells(): Set<string> {
+  // ADR-0366 EARS 6: «Жайвір», що згас після ходу ворогів, світив увесь цей хід (ended) — поле й журнал його зону показують
+  function visibleCells(ended: readonly Vec2[] = endingSkylarks(deps.anim.queued())): Set<string> {
     // п17.4: туман сторони гравця — ядро (`sideVisibleCells`, закривачі сторони)
     if (!ui.mission) return new Set<string>();
-    return sideVisibleCells(ui.mission.state, 'player');
+    const lit = ended.map((pos) => ({ pos, side: 'player' as const, by: '', left: 1 }));
+    const st = ui.mission.state;
+    return sideVisibleCells(lit.length === 0 ? st : { ...st, skylarks: [...(st.skylarks ?? []), ...lit] }, 'player');
   }
 
   // П14.4 (фідбек прев'ю): демон, який ВІДОБРАЖАЄТЬСЯ у клітинці. Під час
@@ -962,11 +976,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
     const veiled = takeVeiledBefore(mission.state); // п31.6
     if (!deps.hasRaf()) return;
+    const ended = mission.state.log.slice(prevLen).flatMap((e) => (e.type === 'skylark_end' ? [e.pos] : []));
     deps.anim.push(
       animsFromEvents(
         mission.state.log.slice(prevLen),
         mission.state.units,
-        visibleCells(),
+        visibleCells(ended),
         hpBefore,
         mission.state.map.vision,
         hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
@@ -1184,6 +1199,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const ambUnits = drawUnits(ctx, st, vis, fa);
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
     for (const cloud of shownSmoke(st.smoke ?? [], deps.anim.queued())) drawSmokeCloud(ctx, cloud.cells, BCELL);
+    for (const s of skylarksNow(st)) drawSkylark(ctx, s.pos, BCELL, s.left); // ADR-0366: над усіма
 
     drawAnimLayer(ctx, world, st, fa);
 
@@ -1217,6 +1233,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function relayHeld(held: number): number {
     if (plate?.acting !== true) relayShown = held;
     return relayShown;
+  }
+  // ADR-0366 п. 12: так само ходи «Жайворів» — доки грає хід демонів, число ще старе
+  let larksLeft: ReadonlyMap<string, number> = new Map();
+  function skylarksNow(st: GameState): ReturnType<typeof shownSkylarks> {
+    if (plate?.acting !== true) larksLeft = new Map((st.skylarks ?? []).map((s) => [s.by, s.left]));
+    return shownSkylarks(st.skylarks ?? [], deps.anim.queued(), larksLeft);
   }
   function renderRelayChip(st: GameState): void {
     const chip = el('bctx-relay');
@@ -1494,6 +1516,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (obj?.kind === 'relay') drawRelayZone(ctx, obj.zone, BCELL, relayHeld(obj.held) / obj.need);
     for (const web of shownWebs(st.webs ?? [], deps.anim.queued())) drawWeb(ctx, web, BCELL);
     for (const web of shownWebs(st.webs ?? [], deps.anim.queued(), true)) drawOwnWeb(ctx, web, BCELL); // п75.4: сітки бійців
+    // ADR-0366 п. 18: що бачить «Жайвір» — пунктиром
+    for (const s of skylarksNow(st)) drawSkylarkZone(ctx, skylarkZone(st, s.pos), BCELL, day);
     if (obj?.kind === 'nest') drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
@@ -1586,6 +1610,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п75.4: «Тенета» — квадрат 3 × 3 кольору своєї сітки; «Стрибок» — усі клітинки, куди можна, і обрана рамкою
     if (ui.itemMode === 'blink' && sel && playerTurnActive() && deps.anim.active() === null) {
       drawReachZone(ctx, blinkCells(st, sel, visibleCells()), sel.pos, BCELL, day);
+      if (ui.tapCell) drawTargetFrame(ctx, { gx: ui.tapCell.x, gy: ui.tapCell.y, cell: BCELL, day });
+    }
+    // ADR-0366 п. 18: «Жайвір» — куди долетить, зона огляду під вказівником чи обраною клітинкою, обрана — рамкою
+    if (ui.itemMode === 'skylark' && sel && playerTurnActive() && deps.anim.active() === null) {
+      const focus = ui.aimCell ?? ui.tapCell;
+      drawReachZone(ctx, skylarkCells(st, sel), sel.pos, BCELL, day);
+      if (focus) drawSkylarkZone(ctx, skylarkZone(st, focus), BCELL, day);
       if (ui.tapCell) drawTargetFrame(ctx, { gx: ui.tapCell.x, gy: ui.tapCell.y, cell: BCELL, day });
     }
     if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke' || ui.itemMode === 'web') && ui.tapCell) {
@@ -2040,11 +2071,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       if (hAp !== null) hAp.textContent = hv.ap === null ? '' : hv.ap + ' AP';
       tileReason(hb, hv.reason);
       hb.classList.toggle('armed', ui.itemMode === 'shell' || ui.itemMode === 'jet');
-      // «Тактика»: видна, коли шашку, глушник чи (п75.4) «Тенета» або «Стрибок» узяв у бій хоч хтось;
-      // кнопка виробу зі здобичі — лише коли він у загоні є, щоб картка не росла даремно
+      // «Тактика»: видна, коли хоч щось із її виробів узяв у бій хоч хтось
       const taken = (item: TacticItem): boolean =>
         Object.values(st.items ?? {}).some((it) => (item === 'web' || item === 'blink' ? it.loot === item : it[item] !== undefined));
-      for (const item of ['web', 'blink'] as const) document.getElementById('btn-' + item)?.toggleAttribute('hidden', !taken(item));
+      for (const item of TACTIC_IF_TAKEN) document.getElementById('btn-' + item)?.toggleAttribute('hidden', !taken(item));
       tb.hidden = !TACTIC_ITEMS.some(taken);
       if (tb.hidden) ui.tacticsOpen = false;
       tb.disabled = busy || sel === undefined;
@@ -2073,7 +2103,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     }
   }
 
-  // «Тактика»: стан чотирьох кнопок картки
+  // «Тактика»: стан кнопок картки
   function renderTacticButtons(st: GameState, sel: Unit | undefined, busy: boolean): void {
     for (const item of TACTIC_ITEMS) {
       const b = document.getElementById('btn-' + item) as HTMLButtonElement | null;

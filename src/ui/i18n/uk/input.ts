@@ -145,6 +145,11 @@ export const INPUT_UK = {
   'in.blink.confirm': 'Повторний тап у цю клітинку — стрибок ({ap} AP).',
   'in.blink.done': '{name}: «Стрибок». AP {ap}/{maxAp}.',
   'in.blink.noAp': 'Не вистачає AP: «Стрибок» коштує {cost}, є {ap}.',
+  // ADR-0366 п. 23
+  'in.skylark.arm': '«Жайвір»: тапніть клітинку (≤{range}) — повторний тап у неї — запуск ({ap} AP).',
+  'in.skylark.confirm': 'Повторний тап у цю клітинку — запуск ({ap} AP).',
+  'in.skylark.done.m': '{name} запустив «Жайвора». AP {ap}/{maxAp}.',
+  'in.skylark.done.f': '{name} запустила «Жайвора». AP {ap}/{maxAp}.',
   'in.jam.spent': '{name}: глушник уже спрацював.',
   'in.jam.none': '{name}: глушника немає (видайте у вікні спорядження перед вильотом).',
   'in.jam.noAp': 'Не вистачає AP: глушник коштує {cost}, є {ap}.',

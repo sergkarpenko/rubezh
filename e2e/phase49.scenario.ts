@@ -16,7 +16,7 @@ function watchErrors(page: Page): string[] {
 }
 
 const DESKTOP_GATE = 736;
-const PHONE_H: Record<string, number> = { growth: 1728, city: 1474, story: 1820, foes: 2038 }; // п79.4 (Т.758): «Місто» + рядок про «Спорядити» й ромби; п70.3 (Т.668): + Ткач і «Ретранслятор»; п63.3 (Т.616): + Мерехтун і «Уламок Розриву» — виміряне + 2 px; п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px; п59.3 (Т.582): «Розвиток» + схема пілота; п66.3 (Т.640): «Розвиток» + рівень III, «Тир» і «Ефірний генератор» (як у acceptance)
+const PHONE_H: Record<string, number> = { growth: 1728, city: 1474, story: 1820, foes: 2078 }; // п82.3 (Т.782): + «Жайвір» — виміряне + 2 px; п79.4 (Т.758): «Місто» + рядок про «Спорядити» й ромби; п70.3 (Т.668): + Ткач і «Ретранслятор»; п63.3 (Т.616): + Мерехтун і «Уламок Розриву» — виміряне + 2 px; п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px; п59.3 (Т.582): «Розвиток» + схема пілота; п66.3 (Т.640): «Розвиток» + рівень III, «Тир» і «Ефірний генератор» (як у acceptance)
 
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },
@@ -49,7 +49,8 @@ async function checkPics(page: Page, tab: string, pics: Pic[]): Promise<void> {
           }
           return null;
         };
-        const each = els.map(urlOf);
+        const drawn = els.filter((e) => !e.querySelector('svg.itm-code')); // значок кодом (ADR-0366 п. 18) вантажити нічого
+        const each = drawn.map(urlOf);
         for (const u of each) if (u) urls.add(u);
         const loaded = await Promise.all(
           [...urls].map(
@@ -117,10 +118,10 @@ for (const w of WINDOWS) {
           { sel: '.help-district', count: 4 },
           { sel: '.help-scene', count: 2 },
         ],
-        // 7 сцен місій (п51.4 — «Кур'єр Розриву», п63.3 — «Уламок Розриву», п70.3 — «Ретранслятор»); значки: «Грім», «Гейзер» (42 px) + 7 предметів (16 px)
+        // 7 сцен місій (п51.4 — «Кур'єр Розриву», п63.3 — «Уламок Розриву», п70.3 — «Ретранслятор»); значки: «Грім», «Гейзер» (42 px) + 8 предметів (16 px; «Жайвір» до малюнка — svg)
         foes: [
           { sel: '.help-scene', count: 7 },
-          { sel: '.help-gear', count: 2 + 3 + 2 + 2 },
+          { sel: '.help-gear', count: 2 + 3 + 2 + 3 },
         ],
         // 8 облич мовців (22 px + рамка 1 px з боків = 24)
         story: [
@@ -153,7 +154,7 @@ for (const w of WINDOWS) {
         gear.filter((g) => !g.wpn).every((g) => g.w === 16),
         'значки предметів 16 px'
       ).toBe(true);
-      expect(gear.filter((g) => !g.wpn).length).toBe(7);
+      expect(gear.filter((g) => !g.wpn).length).toBe(8);
       expect(errors).toEqual([]);
     });
   });

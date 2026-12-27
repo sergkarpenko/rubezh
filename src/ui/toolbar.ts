@@ -10,6 +10,9 @@ import {
   EVAC_AP_COST,
   JAM_AP_COST,
   JAM_RADIUS,
+  SKYLARK_AP,
+  SKYLARK_TURNS,
+  SKYLARK_VISION,
   SMOKE_AP_COST,
   SMOKE_RANGE,
   SMOKE_TURNS,
@@ -56,6 +59,7 @@ export type ToolbarActionId =
   | 'jammer'
   | 'web'
   | 'blink'
+  | 'skylark'
   | 'role'
   | 'plant'
   | 'evac'
@@ -136,6 +140,13 @@ export const TACTICS_ACTIONS: readonly ToolbarAction[] = [
   // п75.4 (ADR-0352 п. 11, 22): вироби зі здобичі
   act('web', 'item.web', () => itemEffect('web') + t('tb.key', { key: 'T' }), 'web'),
   act('blink', 'item.blink', () => itemEffect('blink') + t('tb.key', { key: 'B' }), 'blink'),
+  // ADR-0366 п. 17
+  act(
+    'skylark',
+    'item.skylark',
+    () => t('tb.skylarkHint', { ap: SKYLARK_AP, t: SKYLARK_TURNS, r: SKYLARK_VISION }) + t('tb.key', { key: 'F' }),
+    'skylark'
+  ),
 ];
 
 // Т.33: клавіша і ціна в AP — у кутках плитки (висота плитки без змін); ціни — з констант ядра.
@@ -152,6 +163,7 @@ export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   jammer: 'J',
   web: 'T', // п75.4 (ADR-0352 п. 11)
   blink: 'B', // ADR-0352 п. 22
+  skylark: 'F', // ADR-0366 п. 17
   role: 'R',
   plant: 'C', // п33.5
   evac: 'V',
@@ -167,6 +179,7 @@ const ITEM_AP: Partial<Record<ToolbarActionId, number>> = {
   jammer: JAM_AP_COST,
   web: GRENADE_AP_COST,
   blink: BLINK_AP,
+  skylark: SKYLARK_AP,
   plant: PLANT_AP_COST,
   evac: EVAC_AP_COST,
 };

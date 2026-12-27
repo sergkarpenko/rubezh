@@ -5,6 +5,8 @@
 // навпаки) — червоний тест. Звірка решти README — пункт реліз-кроку (ADR-0135).
 import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
+import readmeEn from '../README.en.md?raw';
+import readmeDe from '../README.de.md?raw';
 import { BASE_UK } from './ui/i18n/uk/base';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
 import { BETRAYAL_FINALE_LOST, BETRAYAL_FINALE_LOST_BY_PRESET, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
@@ -39,12 +41,17 @@ import { ITEM_ICON_IDS } from './ui/item-icon';
 import { PROJECT_ICON_IDS } from './ui/project-icon';
 import { LOOT_IDS } from './core/workshop';
 import { SETTINGS_NOTE } from './ui/settings';
+import { TILE_KEY } from './ui/toolbar';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import {
   CAST_RANGE,
   MEND_AMOUNT,
   SHARD_CARRY_AP,
   SHARD_PICK_AP,
+  SKYLARK_AP,
+  SKYLARK_RANGE,
+  SKYLARK_TURNS,
+  SKYLARK_VISION,
   WARD_AMOUNT,
   WEB_AP,
   WEB_CAST_AP,
@@ -402,7 +409,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('інциденти (сцени «Порятунку цивільних» і «Якоря Розриву» поруч із рядками)');
     expect(readme).toContain('довіра й бонуси районів (плитки чотирьох районів)');
     expect(readme).toContain("нові місії («Диверсія», «Кур'єр Розриву» й «Ретранслятор» теж) зі сценами"); // п51.7: + «Кур'єр Розриву»; п70.7: + «Ретранслятор»
-    expect(readme).toContain('шашка й глушник — кожен зі значком');
+    expect(readme).toContain('шашка, глушник і «Жайвір» — кожен зі значком');
     expect(readme).toContain('«Сюжет» — обличчя восьми мовців у заголовку');
     expect(readme).toContain('опис стислий, повний — у підказці; стислий не обривається на півфразі');
   });
@@ -410,6 +417,20 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   it('Фаза 50: гучний пуск «Грому» і одна тема на всю ніч', () => {
     expect(readme).toContain('снаряд «Грому» — гучний пуск зі свистом і гуркотом');
     expect(readme).toContain('по черзі, одна тема на всю ніч (опівночі не міняється)');
+  });
+  // ADR-0366 п. 23, 26: «Жайвір» — картка «Тактика», клавіша й числа ядра трьома мовами
+  it('Фаза 82: «Жайвір» — клавіша F, ціна, дальність, радіус і ходи; uk / en / de', () => {
+    expect(TILE_KEY.skylark).toBe('F');
+    expect(readme).toContain('«Шашка», «Глушник», «Тенета», «Стрибок» і «Жайвір» (клавіша **F**) — у картці плитки «Тактика»');
+    expect(readme).toContain(
+      `«Жайвір» (витратник: ${SKYLARK_AP} AP, до ${SKYLARK_RANGE} клітинок, і в туман — зависає над клітинкою й ${SKYLARK_TURNS} ходи відкриває туман у радіусі ${SKYLARK_VISION}`
+    );
+    expect(readmeEn).toContain(`**Skylark** (key **F**): for ${SKYLARK_AP} AP it hovers over a cell up to ${SKYLARK_RANGE} cells away`);
+    expect(readmeEn).toContain(`within radius ${SKYLARK_VISION} for ${SKYLARK_TURNS} turns`);
+    expect(readmeDe).toContain(
+      `**Lerche** aus der Schmiede (Taste **F**): Für ${SKYLARK_AP} AP schwebt sie über einem Feld bis zu ${SKYLARK_RANGE} Felder`
+    );
+    expect(readmeDe).toContain(`${SKYLARK_TURNS} Züge lang den Nebel im Radius ${SKYLARK_VISION}`);
   });
   // п51.7 (Т.492, ADR-0291): «Кур'єр Розриву» — числа з ядра
   it("Фаза 51: «Кур'єр Розриву» — поріг загрози, HP, броня, ходи, сцени", () => {

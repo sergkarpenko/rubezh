@@ -22,8 +22,11 @@ import {
   OVERWATCH_AP_COST,
   PLANT_AP_COST,
   RIFLE,
+  SKYLARK_AP,
+  SKYLARK_RANGE,
   SMOKE_AP_COST,
   distance,
+  endTurn,
   hasTerrainLine,
   hiddenFrom,
   isImpassable,
@@ -38,7 +41,7 @@ import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId }
 import { advanceTime, missionTargets, geoDay } from '../core/geo';
 import { WEAPONS } from '../core/weapons';
 import { BLINK_AP, BLINK_RANGE, makeEnemy } from '../core/enemies';
-import { blinkBlock, blinkCells, placeTactics } from './loot-battle';
+import { blinkBlock, blinkCells, placeTactics, skylarkBlock, skylarkCells, skylarkZone } from './loot-battle';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
 import { makeTracerAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
@@ -114,6 +117,7 @@ describe('toolbar: toolbar', () => {
         ['btn-jammer', JAM_AP_COST + ' AP', 'J'],
         ['btn-web', GRENADE_AP_COST + ' AP', 'T'], // п75.4 (ADR-0352 п. 11, 22)
         ['btn-blink', BLINK_AP + ' AP', 'B'],
+        ['btn-skylark', SKYLARK_AP + ' AP', 'F'], // ADR-0366 п. 17
       ]);
     });
   });
@@ -131,6 +135,7 @@ describe('toolbar: toolbar', () => {
         'btn-jammer',
         'btn-web',
         'btn-blink',
+        'btn-skylark',
       ]);
       expect(TOOLBAR_ACTIONS.map((a) => a.id)).toEqual([
         'snap',
@@ -280,6 +285,7 @@ describe('toolbar: gear-p29-10', () => {
     input: ReturnType<typeof createInput>;
     pushed: Anim[];
     queue: Anim[];
+    paint: ReturnType<typeof vi.fn>; // намальований кадр поля
     binfo(): string;
   }
 
@@ -300,6 +306,7 @@ describe('toolbar: gear-p29-10', () => {
     };
     const pushed: Anim[] = [];
     const queue: Anim[] = [];
+    const paint = vi.fn();
     const deps: BattleDeps = {
       getParty: () => party,
       journal: vi.fn(),
@@ -311,7 +318,7 @@ describe('toolbar: gear-p29-10', () => {
       stopAuto: vi.fn(),
       autoBusy: () => false,
       cancelGeoAnim: vi.fn(),
-      ambient: { paintBattle: vi.fn() },
+      ambient: { paintBattle: paint },
     };
     const battle = createBattleUI(ui, deps);
     const input = createInput(ui, battle, {
@@ -322,7 +329,7 @@ describe('toolbar: gear-p29-10', () => {
     });
     for (let i = 0; i < 3000 && missionTargets(party.geo).length === 0; i++) advanceTime(party.geo, 1);
     battle.launch(missionTargets(party.geo)[0]!.id);
-    return { party, ui, battle, input, pushed, queue, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
+    return { party, ui, battle, input, pushed, queue, paint, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
   }
 
   const click = (f: Fixture, c: { x: number; y: number }): void =>
@@ -657,8 +664,214 @@ describe('toolbar: gear-p29-10', () => {
       document.body.classList.add('battle-full'); // дії внизу вікна — картка над плиткою
       expect(place(800, row)).toEqual(['100px', '122px']);
       document.body.classList.remove('battle-full');
+      // #1330: панель бою обрізає все за своїм краєм — межа картки не край вікна, а край панелі; ширша — переноситься
+      vw.mockReturnValue(1366);
+      const panel = document.createElement('div');
+      panel.className = 'panel';
+      panel.getBoundingClientRect = () => ({ left: 9, right: 1019 }) as DOMRect;
+      panel.append(column, row);
+      expect(place(1013, column)).toEqual(['', '200px']);
+      expect(place(1014, column)).toEqual(['-294px', '200px']);
+      expect(place(1033, row)).toEqual(['80px', '266px']);
+      const card = box({ offsetWidth: 288 });
+      placeTactics(card, tile, row);
+      expect(card.style.maxWidth).toBe(1019 - 9 - 12 + 'px');
       vw.mockRestore();
     });
+  });
+
+  // ADR-0366 п. 17, 18; EARS 4, 11, 12
+  describe('п82.3: «Жайвір» у бою', () => {
+    // «Жайвір» — лише у вибраного; поле без стін і низьких укриттів, загін у ряд ліворуч, ворогів немає
+    function withLark(): { f: Fixture; st: GameState; u: Unit } {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      st.map = { ...st.map, blocked: new Set(), low: new Set(), water: undefined, vision: undefined, balconies: undefined };
+      st.units = st.units.filter((x) => x.side === 'player');
+      st.units.forEach((x, i) => (x.pos = { x: 0, y: 8 + i }));
+      const u = st.units[0]!;
+      st.items = { [u.id]: { medkit: false, grenade: false, skylark: true } };
+      f.ui.selectedId = u.id;
+      f.battle.renderBattle();
+      return { f, st, u };
+    }
+    const DASH = 'setLineDash(7,5)'; // пунктир зони огляду «Жайвора»
+    const drawnZones = (f: Fixture): number => {
+      ops.length = 0;
+      f.battle.renderBattle();
+      return ops.filter((o) => o === DASH).length;
+    };
+
+    it('кнопка — лише коли його взяв хоч хтось; причини — немає, витрачено, мало AP; F каже те саме словами', () => {
+      const { f, st, u } = withLark();
+      const other = st.units[1]!;
+      expect([btn('btn-tactics').hidden, btn('btn-skylark').hidden, btn('btn-skylark').disabled]).toEqual([false, false, false]);
+      expect(tacticReason(st, u, 'skylark')).toBeNull();
+      expect(tacticReason(st, other, 'skylark')).toBe('немає');
+      f.ui.selectedId = other.id;
+      key(f, 'KeyF');
+      expect(f.binfo()).toContain('«Жайвора» немає (видайте у вікні спорядження перед вильотом).');
+      f.ui.selectedId = u.id;
+      u.ap = SKYLARK_AP - 1;
+      expect(tacticReason(st, u, 'skylark')).toBe('мало AP');
+      key(f, 'KeyF');
+      expect(f.binfo()).toBe('✗ Недостатньо очок дій для «Жайвора»');
+      u.ap = 10;
+      st.items![u.id]!.skylark = false;
+      expect(tacticReason(st, u, 'skylark')).toBe('витрачено');
+      key(f, 'KeyF');
+      expect(f.binfo()).toContain('«Жайвора» вже запущено.');
+      expect(f.ui.itemMode).toBeNull();
+      delete st.items![u.id]!.skylark;
+      f.battle.renderBattle();
+      expect([btn('btn-tactics').hidden, btn('btn-skylark').hidden]).toEqual([true, true]);
+    });
+
+    it.each(['ctrlKey', 'altKey', 'metaKey'])('%s + F — пошук браузера, «Жайвора» не зводить', (mod) => {
+      const { f } = withLark();
+      f.input.onKeyDown({ code: 'KeyF', key: 'f', [mod]: true } as unknown as KeyboardEvent);
+      expect(f.ui.itemMode).toBeNull();
+    });
+
+    it('досяжні клітинки — до 10, без стін, туман не заважає; відмови — словами ядра, режим лишається', () => {
+      const { f, st, u } = withLark();
+      st.map = { ...st.map, blocked: new Set(['5,8']) };
+      const cells = skylarkCells(st, u);
+      expect(cells.has(SKYLARK_RANGE + ',8')).toBe(true);
+      expect([cells.has(SKYLARK_RANGE + 1 + ',8'), cells.has('5,8')]).toEqual([false, false]);
+      expect(skylarkBlock(st, u, { x: -1, y: 8 })).toBe('Клітинка за межами мапи');
+      key(f, 'KeyF');
+      expect(f.ui.itemMode).toBe('skylark');
+      expect(btn('btn-tactics').classList.contains('armed')).toBe(true);
+      click(f, { x: 12, y: 8 });
+      expect(f.binfo()).toBe('✗ Задалеко: «Жайвір» летить до 10 клітинок.');
+      click(f, { x: 5, y: 8 });
+      expect(f.binfo()).toBe('✗ Над стіною «Жайвір» не зависає.');
+      expect([f.ui.itemMode, f.ui.tapCell, st.skylarks ?? []]).toEqual(['skylark', null, []]);
+    });
+
+    it('зона огляду — під вказівником, потім під обраною клітинкою; другий тап запускає: предмет, AP, кадр, рядок', () => {
+      const { f, st, u } = withLark();
+      key(f, 'KeyF');
+      expect(drawnZones(f)).toBe(0);
+      const hover = (x: number, y: number): void => f.input.battleCanvasHover({ clientX: x * 48 + 24, clientY: y * 48 + 24 } as MouseEvent);
+      hover(8, 8);
+      expect([f.ui.aimCell, drawnZones(f)]).toEqual([{ x: 8, y: 8 }, 1]);
+      hover(13, 8); // задалеко — зони немає
+      expect([f.ui.aimCell, drawnZones(f)]).toEqual([null, 0]);
+      click(f, { x: 7, y: 9 });
+      expect(f.binfo()).toBe('Повторний тап у цю клітинку — запуск (3 AP).');
+      expect([st.skylarks ?? [], drawnZones(f)]).toEqual([[], 1]);
+      click(f, { x: 7, y: 9 });
+      expect(st.skylarks).toEqual([{ pos: { x: 7, y: 9 }, side: 'player', by: u.id, left: 2 }]);
+      expect([f.ui.itemMode, f.ui.tapCell, f.ui.aimCell, st.items![u.id]!.skylark]).toEqual([null, null, null, false]);
+      expect(f.binfo()).toMatch(/запусти(в|ла) «Жайвора»\. AP \d+\/\d+\.$/);
+      expect(f.pushed.at(-1)).toMatchObject({ kind: 'skylark', at: { x: 7, y: 9 }, launch: { by: u.id, from: u.pos } });
+      // стоїть над полем: зона пунктиром і лічильник; доки кадр запуску в черзі — ні
+      expect(drawnZones(f)).toBe(1);
+      expect(ops.some((o) => o.startsWith('fillText(2,'))).toBe(true);
+      f.queue.push(f.pushed.at(-1)!);
+      expect(drawnZones(f)).toBe(0);
+    });
+
+    it('аудит PR #1333: досяжні клітинки підсвічено, доки зведено; над своїм бійцем теж зависає; O знімає й наведення', () => {
+      const { f, st, u } = withLark();
+      const lit = (): boolean => {
+        ops.length = 0;
+        f.battle.renderBattle();
+        return ops.includes('fillRect(481,385,46,46)'); // клітинка 10,8 — край дальності
+      };
+      u.ap = SKYLARK_AP; // пішки туди не дійти — зона ходу її не світить
+      expect(lit()).toBe(false);
+      key(f, 'KeyF');
+      expect(lit()).toBe(true);
+      const ally = st.units[1]!;
+      click(f, ally.pos);
+      expect([f.ui.selectedId, f.ui.itemMode, f.ui.tapCell]).toEqual([u.id, 'skylark', ally.pos]);
+      f.ui.aimCell = { x: 8, y: 8 };
+      key(f, 'KeyO');
+      expect([f.ui.itemMode, f.ui.tapCell, f.ui.aimCell, u.overwatch]).toEqual([null, null, null, true]);
+      u.ap = 10;
+      key(f, 'KeyF');
+      click(f, ally.pos);
+      click(f, ally.pos);
+      expect(st.skylarks).toMatchObject([{ pos: ally.pos, by: u.id }]);
+    });
+
+    it('аудит PR #1333: доки грає хід демонів, число старе, а зона останнього ходу не в тумані; з кадром кінця — гасне', () => {
+      const { f, st, u } = withLark();
+      const at = { x: 12, y: 8 };
+      const foe = makeEnemy('demon', 'a97', 0, { x: 15, y: 8 });
+      st.units.push(foe);
+      st.skylarks = [{ pos: at, side: 'player', by: u.id, left: 2 }];
+      // хід загону скінчився, демон перейшов у зоні, почався новий хід загону
+      const turn = (from: { x: number; y: number }): number => {
+        f.battle.renderBattle();
+        const prev = st.log.length;
+        endTurn(st);
+        st.log.push({ type: 'move', unitId: foe.id, from, to: foe.pos });
+        st.log.push({ type: 'shot', shooterId: u.id, targetId: foe.id, mode: 'snap', hit: false, damage: 0 });
+        endTurn(st);
+        f.pushed.length = 0;
+        f.battle.enqueueAnims(prev);
+        f.queue.splice(0, f.queue.length, ...f.pushed);
+        f.battle.alienTurnDone(prev, '');
+        return drawnZones(f);
+      };
+      const count = (n: number): boolean => ops.some((o) => o.startsWith(`fillText(${n},`));
+      expect([turn({ x: 16, y: 8 }), st.skylarks[0]!.left, count(2), count(1)]).toEqual([1, 1, true, false]);
+      const skip = (): string => {
+        f.queue.length = 0;
+        f.input.onKeyDown({ code: 'Escape', key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent);
+        f.battle.renderBattle();
+        return document.getElementById('bturn')!.textContent!;
+      };
+      expect(skip()).toContain('Демонів у полі зору: 1'); // пропуск — число вже нове
+      expect([drawnZones(f), count(2), count(1)]).toEqual([1, false, true]);
+      st.skylarks!.push({ pos: { x: 17, y: 17 }, side: 'player', by: 's8', left: 2 }); // другий апарат світить далі
+      expect([turn({ x: 16, y: 8 }), st.skylarks!.length, count(1), count(2)]).toEqual([2, 1, true, true]);
+      expect(f.pushed.map((a) => a.kind)).toContain('move'); // демон іде зоною згаслого — хід видно
+      expect(f.pushed.find((x) => x.kind === 'dnum')).toMatchObject({ miss: true }); // і промах по ньому
+      // на полі видно демона, якого показує згаслий; за ним — тінь, як і доти. Стан уже без апарата
+      const frame = (): { cells: { x: number; y: number; visible: boolean }[] } => f.paint.mock.lastCall![1];
+      const lit = (x: number, y = 8): boolean => frame().cells.find((c) => c.x === x && c.y === y)!.visible;
+      expect([lit(15), lit(16), lit(18, 18), sideSees(st, 'player', foe.pos)]).toEqual([true, false, true, false]);
+      expect(vis(f).has('15,8')).toBe(true); // за цими клітинками рядки пише журнал
+      f.queue.splice(0, f.queue.length, { ...f.queue.at(-1)!, start: 0 }); // кадр кінця пішов — зони вже немає
+      expect([f.queue[0]!.kind, drawnZones(f), lit(15)]).toEqual(['skylark', 1, false]);
+      expect(skip()).toContain('Демонів у полі зору: 0'); // підсумок — за полем, яке гравець бачить тепер
+    });
+
+    it('зона — ті самі клітинки, що відкриває апарат: квадрат радіуса 4 без закритого стіною', () => {
+      const { st } = withLark();
+      expect(skylarkZone(st, { x: 8, y: 8 }).size).toBe(81);
+      st.map = { ...st.map, blocked: new Set(['8,7']) };
+      const zone = skylarkZone(st, { x: 8, y: 8 });
+      expect([zone.has('8,7'), zone.has('8,5'), zone.has('8,11')]).toEqual([true, false, true]);
+    });
+
+    it('EARS 4: ворог далі власного огляду, видний лише через «Жайвора», — ціль «Голки»; без нього постріл не виходить', () => {
+      const { f, st, u } = withLark();
+      const foe = makeEnemy('demon', 'a97', 0, { x: 15, y: 8 });
+      st.units.push(foe);
+      u.weapon = { ...WEAPONS.sniper };
+      const shoot = (): number => {
+        const shots = st.log.filter((e) => e.type === 'shot').length;
+        key(f, 'Digit2');
+        click(f, foe.pos);
+        click(f, foe.pos);
+        f.input.disarm();
+        return st.log.filter((e) => e.type === 'shot').length - shots;
+      };
+      expect(sideSees(st, 'player', foe.pos)).toBe(false);
+      expect(shoot()).toBe(0);
+      st.skylarks = [{ pos: { x: 11, y: 8 }, side: 'player', by: u.id, left: 2 }];
+      f.battle.renderBattle();
+      expect(vis(f).has('15,8')).toBe(true);
+      u.ap = 12;
+      expect(shoot()).toBe(1);
+    });
+    const vis = (f: Fixture): ReadonlySet<string> => f.battle.visibleCells();
   });
 
   describe('п29.10: дії снаряда, струменя, шашки й глушника', () => {

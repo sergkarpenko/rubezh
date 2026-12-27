@@ -51,6 +51,9 @@ import {
   SMOKE_TURNS,
   JAM_AP_COST,
   JAM_RADIUS,
+  SKYLARK_AP,
+  SKYLARK_RANGE,
+  launchSkylark,
   WEB_AP,
   WEB_TURNS,
   useDash,
@@ -75,7 +78,7 @@ import { t } from './i18n';
 import { broodEffectText, broodText, itemText, unitNameText, weaponNameText } from './core-names';
 import { sniperDesc } from './roles';
 import { errorText, ruleUiText } from './rule-text';
-import { blinkBlock, lootNote } from './loot-battle';
+import { blinkBlock, lootNote, skylarkBlock } from './loot-battle';
 import { byGender } from './text';
 import { aimsOwn, evacBlockReason, jetDir, roleArmed, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
@@ -137,6 +140,7 @@ export interface InputUI {
   armSmoke(): void; // п29.10: «Димова шашка» (кнопка картки, клавіша D)
   armLoot(id: 'web' | 'blink'): void; // п75.4 (ADR-0352): «Тенета» (T) чи «Стрибок» (B) вибраного
   useJammerSelected(): void; // п29.10: «Глушник» вибраного (кнопка картки, клавіша J)
+  armSkylark(): void; // ADR-0366: «Жайвір» вибраного (кнопка картки, клавіша F)
   useRole(): void; // п16.4 (ADR-0147): дія ролі вибраного (плитка «Роль», клавіша R)
   evacuateSelected(): void; // Т.71 (ADR-0075): евакуація вибраного (клавіша V)
   plantSelected(): void; // п33.5 (Т.347): «Заряд» вибраного в «Диверсії» (плитка «Заряд», клавіша C)
@@ -325,8 +329,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       clickGrenade(st, sel, cell, u);
       return;
     }
-    if (ui.itemMode === 'blink') {
-      clickBlink(st, sel, cell);
+    if (ui.itemMode === 'blink' || ui.itemMode === 'skylark') {
+      clickCellItem(st, sel, cell, ui.itemMode);
       return;
     }
     if (ui.itemMode === 'shell' || ui.itemMode === 'smoke' || ui.itemMode === 'web') {
@@ -565,27 +569,32 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return;
   }
 
-  // п75.4 (ADR-0352 п. 22): «Стрибок» — тап-тап у клітинку; відмова за видимим гравцеві, режим лишається
-  function clickBlink(st: GameState, sel: Unit, cell: Vec2): void {
+  // п75.4 (ADR-0352 п. 22): «Стрибок» — тап-тап у клітинку; відмова за видимим гравцеві, режим лишається. ADR-0366 п. 18:
+  // так само «Жайвір»
+  function clickCellItem(st: GameState, sel: Unit, cell: Vec2, item: 'blink' | 'skylark'): void {
     if (battle.animating()) return;
-    const block = blinkBlock(st, sel, cell, battle.visibleCells());
+    const lark = item === 'skylark';
+    const block = lark ? skylarkBlock(st, sel, cell) : blinkBlock(st, sel, cell, battle.visibleCells());
     if (block !== null) {
       battle.binfo('✗ ' + block);
       return;
     }
     if (!sameCell(ui.tapCell, cell)) {
       ui.tapCell = cell;
-      battle.binfo(t('in.blink.confirm', { ap: BLINK_AP }));
+      battle.binfo(lark ? t('in.skylark.confirm', { ap: SKYLARK_AP }) : t('in.blink.confirm', { ap: BLINK_AP }));
       battle.renderBattle();
       return;
     }
     ui.itemMode = null;
     ui.tapCell = null;
+    ui.aimCell = null;
     try {
       const prevLen = st.log.length;
-      useBlink(st, sel.id, cell);
+      (lark ? launchSkylark : useBlink)(st, sel.id, cell);
       battle.enqueueAnims(prevLen);
-      battle.binfo(t('in.blink.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
+      battle.binfo(
+        t(lark ? `in.skylark.done.${g(sel.name)}` : 'in.blink.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp })
+      );
     } catch (e) {
       battle.binfo('✗ ' + errorText(e));
     }
@@ -835,6 +844,14 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       if (!sameCell(next, ui.aimCell)) {
         ui.aimCell = next;
         if (next !== null) ui.hoverPath = null;
+        battle.renderBattle();
+      }
+    }
+    // ADR-0366 п. 18: зона огляду «Жайвора» йде за вказівником
+    if (ui.itemMode === 'skylark') {
+      const next = skylarkBlock(ui.mission.state, sel, cell) === null ? cell : null;
+      if (!sameCell(next, ui.aimCell)) {
+        ui.aimCell = next;
         battle.renderBattle();
       }
     }
@@ -1096,6 +1113,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       setOverwatch(ui.mission.state, sel.id);
       ui.itemMode = null; // аудит PR #1237: зведений виріб (граната, «Стрибок») — AP на нього вже може бракувати
       ui.tapCell = null;
+      ui.aimCell = null; // аудит PR #1333: клітинка наведення «Жайвора» — теж
       battle.enqueueAnims(prevLen); // П6.8: спалах дозору
       battle.binfo(t('in.ow.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
     } catch (e) {
@@ -1221,7 +1239,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return sel;
   }
 
-  function armMode(mode: 'shell' | 'jet' | 'smoke' | 'web' | 'blink', text: string): void {
+  function armMode(mode: 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | 'skylark', text: string): void {
     ui.fireMode = null;
     ui.itemMode = mode;
     ui.tapCell = null;
@@ -1277,6 +1295,17 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const cost = id === 'web' ? GRENADE_AP_COST : BLINK_AP;
     if (sel.ap < cost) return battle.binfo(t(id === 'web' ? 'in.item.noApThrow' : 'in.blink.noAp', { cost, ap: sel.ap }));
     armMode(id, id === 'web' ? t('in.web.arm', { n: GRENADE_RANGE, ap: cost }) : t('in.blink.arm', { n: BLINK_RANGE, ap: cost }));
+  }
+
+  // ADR-0366 п. 10, 18: «Жайвір» — відмови словами ядра
+  function armSkylark(): void {
+    const sel = armable();
+    if (sel === null) return;
+    const has = ui.mission?.state.items?.[sel.id]?.skylark;
+    if (has !== true)
+      return battle.binfo('✗ ' + ruleUiText({ code: has === false ? 'skylark.used' : 'skylark.none', params: { name: sel.name } }));
+    if (sel.ap < SKYLARK_AP) return battle.binfo('✗ ' + ruleUiText({ code: 'skylark.ap', params: {} }));
+    armMode('skylark', t('in.skylark.arm', { range: SKYLARK_RANGE, ap: SKYLARK_AP }));
   }
 
   function useJammerSelected(): void {
@@ -1418,6 +1447,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     } else if (ev.code === 'KeyT' || ev.code === 'KeyB') {
       // п75.4: Ctrl/Alt/Meta+T / B (нова вкладка, закладки) дії не зводять
       if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) armLoot(ev.code === 'KeyT' ? 'web' : 'blink');
+    } else if (ev.code === 'KeyF') {
+      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) armSkylark(); // Ctrl/Meta+F — пошук на сторінці
     } else if (ev.code === 'KeyJ') {
       // п29.10: утримана J і Ctrl/Alt/Meta+J «Глушник» не вмикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useJammerSelected();
@@ -1454,6 +1485,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     armSmoke,
     armLoot,
     useJammerSelected,
+    armSkylark,
     useRole,
     useStimSelected,
     evacuateSelected,

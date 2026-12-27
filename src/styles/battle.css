@@ -264,8 +264,11 @@
   position: absolute;
   z-index: 5;
   top: 0;
-  left: calc(100% + 6px); /* місце біля плитки «Тактика» ставить renderBattle (стовпчик — праворуч, ряд — під нею) */
+  left: calc(100% + 6px); /* місце біля плитки «Тактика» й найбільшу ширину ставить placeTactics */
   display: flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  width: max-content;
   gap: 6px;
   padding: 6px;
   background: rgb(var(--nk-16c) / 0.94);

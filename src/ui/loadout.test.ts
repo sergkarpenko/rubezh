@@ -723,14 +723,15 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     expectForge(btn(zoneId('armor', s.id)), 'light-armor');
   });
 
-  it('шашка казана і глушник «Кузні» — плитка-перемикач, як стимулятор', () => {
+  it('шашка казана, глушник і «Жайвір» «Кузні» — плитка-перемикач, як стимулятор', () => {
     const s = missionSquad(party.roster)[0];
     party.workshop.store.smoke = 1;
     party.workshop.store.jammer = 1;
+    party.workshop.store.skylark = 1; // ADR-0366 п. 15
     const lo = createLoadout(deps);
     lo.open(vi.fn());
     // п44.4: картинка замість слова («шашка», «глушник»)
-    for (const id of ['smoke', 'jammer']) {
+    for (const id of ['smoke', 'jammer', 'skylark']) {
       expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('×1'); // п45.2: «×N» на складі
       expect(
         btn('btn-lo-i-' + s.id + '-' + id)
@@ -740,7 +741,8 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     }
     btn('btn-lo-i-' + s.id + '-smoke').click();
     btn('btn-lo-i-' + s.id + '-jammer').click();
-    expect(party.workshop.equipped[s.id]).toMatchObject({ smoke: true, jammer: true });
+    btn('btn-lo-i-' + s.id + '-skylark').click();
+    expect(party.workshop.equipped[s.id]).toMatchObject({ smoke: true, jammer: true, skylark: true });
     expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('✓');
     expect(btn('btn-lo-i-' + s.id + '-smoke').getAttribute('aria-pressed')).toBe('true');
   });

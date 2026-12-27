@@ -31,13 +31,18 @@ export function drawReachZone(
   }
   ctx.strokeStyle = pal.reachOutline;
   ctx.lineWidth = REACH_OUTLINE_W;
+  traceZone(ctx, zone, cell);
+  strokeOnDay(ctx, day, () => ctx.stroke());
+  ctx.restore();
+}
+
+// Контур зони клітинок — шляхом канви; колір, товщину й пунктир ставить викликач
+export function traceZone(ctx: CanvasRenderingContext2D, zone: ReadonlySet<string>, cell: number): void {
   ctx.beginPath();
   for (const e of zoneOutlineSegments(zone)) {
     ctx.moveTo(e.x1 * cell + e.nx, e.y1 * cell + e.ny - e.e1);
     ctx.lineTo(e.x2 * cell + e.nx, e.y2 * cell + e.ny + e.e2);
   }
-  strokeOnDay(ctx, day, () => ctx.stroke());
-  ctx.restore();
 }
 
 // Т.44: прев'ю шляху — ламана через центри клітинок від оперативника до цілі, коло в кінці

@@ -1,10 +1,13 @@
-// п75.4 (Т.723, ADR-0352 п. 18, 19, 22): вироби зі здобичі в бою — клітинки «Стрибка», прев'ю бонусу шкоди й місце картки
-// «Тактика». Правила — у ядрі (src/core/loot.ts); тут — лише те, що бачить гравець.
+// п75.4 (Т.723, ADR-0352 п. 18, 19, 22): вироби картки «Тактика» в бою — клітинки «Стрибка» й «Жайвора» (ADR-0366 п. 18),
+// прев'ю бонусу шкоди й місце самої картки. Правила — у ядрі (src/core/loot.ts); тут — лише те, що бачить гравець.
 import {
   FUSE_DAMAGE,
+  SKYLARK_RANGE,
+  SKYLARK_VISION,
   VENOM_DAMAGE,
   distance,
   hiddenFrom,
+  isBlocked,
   isImpassable,
   isInside,
   type GameState,
@@ -12,6 +15,7 @@ import {
   type Vec2,
 } from '../core/combat';
 import { BLINK_RANGE } from '../core/enemies';
+import { computeVisibleCells } from '../core/map';
 import { itemText } from './core-names';
 import { t } from './i18n';
 import { ruleUiText } from './rule-text';
@@ -35,6 +39,23 @@ export function blinkCells(st: GameState, sel: Unit, vis: ReadonlySet<string>): 
   return out;
 }
 
+// Чому «Жайвора» туди не запустити — порядок відмов `launchSkylark` ядра; туман запуску не заважає. null — можна.
+export function skylarkBlock(st: GameState, sel: Unit, to: Vec2): string | null {
+  if (!isInside(st.map, to)) return ruleUiText({ code: 'skylark.outside', params: {} });
+  if (distance(sel.pos, to) > SKYLARK_RANGE) return ruleUiText({ code: 'skylark.range', params: { n: SKYLARK_RANGE } });
+  return isBlocked(st.map, to) ? ruleUiText({ code: 'skylark.wall', params: {} }) : null;
+}
+
+export function skylarkCells(st: GameState, sel: Unit): Set<string> {
+  const out = new Set<string>();
+  for (let y = 0; y < st.map.height; y++)
+    for (let x = 0; x < st.map.width; x++) if (skylarkBlock(st, sel, { x, y }) === null) out.add(x + ',' + y);
+  return out;
+}
+
+// Клітинки, які «Жайвір» бачить (чи побачить) над pos, — тим самим правилом, що й туман сторони
+export const skylarkZone = (st: GameState, pos: Vec2): Set<string> => computeVisibleCells(st, pos, 'player', SKYLARK_VISION);
+
 // Прев'ю бонусу: «Отрута рою» — до першого влучного пострілу, «Вибухова суміш» — до першого вибуху; вжито чи немає — ''.
 export function lootNote(st: GameState, sel: Unit | undefined, id: 'venom' | 'fuse'): string {
   const it = sel === undefined ? undefined : st.items?.[sel.id];
@@ -42,15 +63,20 @@ export function lootNote(st: GameState, sel: Unit | undefined, id: 'venom' | 'fu
   return t('in.lootBonus', { item: itemText(id), n: id === 'venom' ? VENOM_DAMAGE : FUSE_DAMAGE });
 }
 
-// Місце картки «Тактика»: біля своєї плитки (стовпчик — праворуч, ряд — під нею, на весь екран — над нею), але в межах
-// вікна (#1231): стовпчик біля правого краю — картка ліворуч від тулбара, ряд — зсунута вліво.
+// Місце картки «Тактика»: біля своєї плитки (стовпчик — праворуч, ряд — під нею, на весь екран — над нею), але цілком у
+// видимій частині — вікна (#1231) й панелі бою, що обрізає все за своїм краєм (#1330): стовпчик біля краю — картка
+// ліворуч від тулбара, ряд — зсунута вліво. Ширша за видиму частину — кнопки переносяться у другий ряд (ADR-0366 п. 17).
 const CARD_GAP = 6;
 export function placeTactics(card: HTMLElement, tile: HTMLElement, bar: HTMLElement): void {
   const column = bar.offsetHeight >= bar.offsetWidth;
   const full = document.body.classList.contains('battle-full'); // ADR-0346: дії внизу вікна — картка над плиткою
+  const panel = bar.closest('.panel')?.getBoundingClientRect();
+  const left = Math.max(0, panel?.left ?? 0) + CARD_GAP;
+  const right = Math.min(document.documentElement.clientWidth, panel?.right ?? Infinity) - CARD_GAP;
+  card.style.maxWidth = right - left + 'px';
   card.style.top =
     (column ? tile.offsetTop : full ? tile.offsetTop - card.offsetHeight - CARD_GAP : tile.offsetTop + tile.offsetHeight + CARD_GAP) + 'px';
   card.style.left = column ? '' : tile.offsetLeft + 'px';
-  const over = card.getBoundingClientRect().right + CARD_GAP - document.documentElement.clientWidth;
+  const over = card.getBoundingClientRect().right - right;
   if (over > 0) card.style.left = (column ? -card.offsetWidth - CARD_GAP : tile.offsetLeft - over) + 'px';
 }

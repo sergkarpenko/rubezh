@@ -65,6 +65,7 @@ import {
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
 import { aimStep } from './unit-aim';
+import { drawSkylarkFrame } from './render-skylark';
 
 // --- п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 ---
 // Кольори: пара — біло-блакитна, дим шашки — сизий, перешкоди глушника — ціан «Рубежу» з фіолетом Розриву.
@@ -1111,6 +1112,9 @@ export function drawAnimFrame(
       return;
     case 'web': // п70.3 (Т.668, ADR-0333)
       drawWebFrame(ctx, a, t, cell);
+      return;
+    case 'skylark': // ADR-0366 п. 18
+      drawSkylarkFrame(ctx, a, t, cell);
       return;
     case 'relay':
       drawRelayFrame(ctx, a, t, cell);

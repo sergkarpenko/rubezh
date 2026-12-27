@@ -40,6 +40,7 @@ import {
   makeJetAnim,
   makeMoveAnim,
   makeShellAnim,
+  makeSkylarkAnim,
   makeSmokeAnim,
   makeBoomAnim,
   makeThrowAnim,
@@ -1061,12 +1062,12 @@ describe('тулбар: причини блокування дій (П13.2, кр
     const icons = (): Element[] => [...document.querySelectorAll('#btoolbar svg.tb-icon')];
     const before = icons();
     const drawn = before.map((i) => i.outerHTML);
-    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»; п75.4: + «Тенета» і «Стрибок»
-    expect(before.length).toBe(19);
+    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»; п75.4: + «Тенета» і «Стрибок»; п82.3: + «Жайвір»
+    expect(before.length).toBe(20);
     f.battle.renderBattle(); // стан плиток — DOM, іконки не чіпаються
     f.battle.renderBattle();
     const after = icons();
-    expect(after.length).toBe(19);
+    expect(after.length).toBe(20);
     after.forEach((icon, i) => expect(icon).toBe(before[i])); // ті самі вузли, не перестворені
     expect(after.map((i) => i.outerHTML)).toEqual(drawn);
   });
@@ -3468,6 +3469,8 @@ describe('Т.703: бій на весь екран', () => {
     expect(moved(makeJetAnim(near, [near, deep]))).toBeGreaterThan(0);
     expect(moved(makeAppearAnim(demon, deep, 10))).toBeGreaterThan(0);
     expect(moved(makeVoiceAnim(deep, [near]))).toBeGreaterThan(0);
+    expect(moved(makeSkylarkAnim(deep, { by: 's1', from: near }))).toBeGreaterThan(0); // ADR-0366 п. 18
+    expect(moved(makeSkylarkAnim(deep)), 'кінець «Жайвора» поля не рухає').toBe(0);
     expect(moved({ ...makeVoiceAnim(deep, [near]), fog: true }), 'бос у тумані — вид його не видає').toBe(0);
     expect(moved(makeWardAnim('alien', deep, 'a9', 4)), 'решта кадрів поля не рухає').toBe(0);
   });

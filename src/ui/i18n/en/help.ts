@@ -274,7 +274,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.armor':
     '<b>Armor</b> — one per fighter: light +{hp} HP and +{ap} AP, heavy −{heavy} per hit and −{penalty} AP. Squad card portraits show a shield with the armor value.',
   'help.tactics':
-    '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn.',
+    '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn; the Forge’s Skylark (F) — hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it).',
 
   // schemes (`help-schemes.ts`)
   'hs.probe.label':

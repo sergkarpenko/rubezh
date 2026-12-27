@@ -826,6 +826,9 @@ export function battleEventText(
   // заглушених у тумані не називаємо
   if (e.type === 'smoke') return { text: tr('jl.smoke', { name: name(e.unitId), x: e.center.x, y: e.center.y }), cls: '' };
   if (e.type === 'smoke_end') return { text: tr('jl.smokeEnd'), cls: '' };
+  // ADR-0366 п. 23: запускає лише боєць загону
+  if (e.type === 'skylark') return { text: tr('jl.skylark', { name: name(e.unitId), x: e.pos.x, y: e.pos.y }), cls: '' };
+  if (e.type === 'skylark_end') return { text: tr('jl.skylarkEnd'), cls: '' };
   if (e.type === 'jam') {
     const seenTargets = e.targets.filter(unitSeen);
     const who = seenTargets.length > 0 ? seenTargets.map(name).join(', ') : tr('jl.jamNone');

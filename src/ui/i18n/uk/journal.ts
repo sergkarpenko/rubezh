@@ -84,6 +84,8 @@ export const JOURNAL_UK = {
   'jl.bark': '{name}: «{text}»',
   'jl.smoke': '☁ {name} кидає димову шашку в ({x}, {y})',
   'jl.smokeEnd': '☁ Хмара розвіялась',
+  'jl.skylark': '⌖ {name} запускає «Жайвора» над ({x}, {y})', // ADR-0366 п. 23
+  'jl.skylarkEnd': '⌖ «Жайвір» згас',
   'jl.jamNone': 'видимих цілей немає',
   'jl.jam': '⌁ {name} вмикає глушник: {who}',
   'jl.jammed': '⌁ {name} заглушено — пропускає хід',

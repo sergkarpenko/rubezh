@@ -905,6 +905,7 @@ const WHO: Readonly<Record<string, readonly number[]>> = {
   'light-armor': [4, 5, 6],
   'breach-charge': [1, 2, 3, 4, 5, 6],
   jammer: [1],
+  skylark: [1, 2, 3, 4, 5, 6],
   shotgun: [],
   sniper: [],
   mg: [],
@@ -1110,6 +1111,31 @@ test('#1240: прокрутка картки перехоплювача «Куз
         });
         expect(at, `${lang} ${width} склад ${n}: «Замовити» біля назви, ангари одним рядом`).toEqual({ beside: true, hangars: 4, rows: 1 });
       }
+    }
+  }
+  expect(errors, errors.join(' | ')).toEqual([]);
+});
+
+// #1320: вужчі вікна й увесь склад із двозначними числами — і зброя з модулем: шість рядків значків прокручували картку
+// на 46 / 35 / 29 px (941 / 960 / 972 × 768)
+test('#1320: картка перехоплювача «Кузні» з усім складом не гортається — 941, 960, 972, 1260 × 768 (uk / en / de)', async ({ page }) => {
+  const errors = watchErrors(page);
+  const { save } = makeSave((raw) => {
+    raw.state.econ.money = 0; // «Бракує кредитів» — ще рядок під ангарами
+    for (const id of Object.keys(raw.state.workshop.store)) raw.state.workshop.store[id] = 12;
+    raw.state.workshop.modded = { launcher: { mag: 1 } };
+    raw.state.workshop.queue = [{ id: 'breach-charge', ticksLeft: 10 }];
+  });
+  for (const width of [941, 960, 972, 1260]) {
+    await page.setViewportSize({ width, height: 768 });
+    for (const lang of LANGS) {
+      await openGame(page, save, lang);
+      await openForge(page);
+      await forgeGroup(page, 3);
+      await click(page, '#rc-itm-interceptor');
+      const { over, side } = await forgeSizes(page, false);
+      await expect(page.locator('#interceptor-order .btn-why')).toBeVisible();
+      expect.soft({ over, side }, `${lang} ${width}`).toEqual({ over: 0, side: 0 });
     }
   }
   expect(errors, errors.join(' | ')).toEqual([]);

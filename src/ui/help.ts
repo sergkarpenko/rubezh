@@ -16,6 +16,8 @@ import {
   OVERWATCH_ACC_PENALTY,
   STIM_AP_BONUS,
   JAM_RADIUS,
+  SKYLARK_TURNS,
+  SKYLARK_VISION,
   SMOKE_TURNS,
   VISION_RANGE,
 } from '../core/combat';
@@ -1162,7 +1164,10 @@ function gearHtml(): string {
           penalty: HEAVY_ARMOR_AP_PENALTY,
         })
     ) +
-    li(gearItems('smoke', 'jammer') + t('help.tactics', { turns: SMOKE_TURNS, radius: JAM_RADIUS })) +
+    li(
+      gearItems('smoke', 'jammer', 'skylark') +
+        t('help.tactics', { turns: SMOKE_TURNS, radius: JAM_RADIUS, t: SKYLARK_TURNS, r: SKYLARK_VISION })
+    ) +
     '</ul></div>'
   );
 }

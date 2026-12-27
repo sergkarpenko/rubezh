@@ -183,6 +183,7 @@ const BELT: readonly [ItemId, keyof SoldierEquipment][] = [
   ['grenade', 'grenade'],
   ['breach-charge', 'charge'],
   ['jammer', 'jammer'],
+  ['skylark', 'skylark'],
   ['stim', 'stim'],
   ['shield', 'shield'],
   ['smoke', 'smoke'],
@@ -517,7 +518,7 @@ test('п76.5: порядок Tab «око, броня, здобич, зброя,
     `btn-lo-loot-${unit}`,
     `btn-lo-weapon-${unit}`,
     `btn-lo-mod-${unit}`,
-    ...['medkit', 'grenade', 'breach-charge', 'jammer', 'stim', 'shield', 'elixir', 'smoke'].map((i) => `btn-lo-i-${unit}-${i}`),
+    ...['medkit', 'grenade', 'breach-charge', 'jammer', 'skylark', 'stim', 'shield', 'elixir', 'smoke'].map((i) => `btn-lo-i-${unit}-${i}`),
   ];
   await tabTo(page, order[0]!);
   const seen: string[] = [];
@@ -551,6 +552,7 @@ const ALL12: SoldierEquipment = {
   shield: true,
   smoke: true,
   jammer: true,
+  skylark: true,
   weapon: 'sniper',
   mod: 'scope',
   loot: 'cloak',

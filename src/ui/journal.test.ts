@@ -1458,6 +1458,15 @@ describe('journal: journal', () => {
       expect(battleEventText(evBattle({ type: 'jammed', unitId: 'd0' }), nm, undefined, undefined, seen)).toBeNull();
     });
 
+    it('ADR-0366: запуск «Жайвора» — з іменем і клітинкою, зникнення — без', () => {
+      const pos = { x: 5, y: 6 };
+      expect(battleEventText(evBattle({ type: 'skylark', unitId: 's1', pos }), nm)).toEqual({
+        text: '⌖ Олена запускає «Жайвора» над (5, 6)',
+        cls: '',
+      });
+      expect(battleEventText(evBattle({ type: 'skylark_end', pos }), nm)?.text).toBe('⌖ «Жайвір» згас');
+    });
+
     it('спорядження загиблого: легка броня — на склад, шашка й глушник — втрачено', () => {
       expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['light-armor'] }, crew)?.text).toBe(
         '⚑ Кузня: Олена — спорядження повернуто на склад (Легка броня)'
