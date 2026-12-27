@@ -4,62 +4,13 @@
 // acceptance; 16 — phase79 (#1290). EARS 1 (ядро не змінено) — диф фази, не тест; EARS 15 (ніщо не гортається більше, ніж на
 // `main`) — разовий вимір двох збірок, гейт двох збірок у CI не зробити; його числа — в описі PR.
 //
-// Сейв save-phase80.json — стан виміру таблиці п. 19: партія бота (сід 7, «норма») до 41-ї доби, 12 бійців (четверо в
-// лікарні), 3 перехоплювачі, дві операції, склад і трофеї по 12, усім пілотам обрано навички. Решта три стани — з нього:
-// перші 7 бійців і без навичок (як у бота). Журнали ядра в ньому порожні, курсори по них — нуль (вигляд той самий).
-import { readFileSync } from 'node:fs';
+// Стани виміру (12s, 12n, 7s, 7n) і сейв save-phase80.json — e2e/mid-campaign.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { watchErrors, type Lang } from './lang-gates';
+import { watchErrors } from './lang-gates';
+import { LANGS, loadSave, openGame, stateSave, STATES, type Raw, type State } from './mid-campaign';
 
-const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
-const STATES = ['12s', '12n', '7s', '7n'] as const;
-type State = (typeof STATES)[number];
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Raw = { state: Record<string, any> };
-const SAVE = readFileSync(new URL('./save-phase80.json', import.meta.url), 'utf8');
-
-function stateSave(name: State, edit: (raw: Raw) => void = () => {}): string {
-  const raw = JSON.parse(SAVE) as Raw;
-  const { roster, intercept } = raw.state;
-  if (name.startsWith('7')) {
-    for (const u of roster.soldiers.splice(7) as { id: string }[]) {
-      delete roster.careers[u.id];
-      delete roster.hospital[u.id];
-    }
-  }
-  if (name.endsWith('n')) for (const f of intercept.fighters) delete f.pilot.skills;
-  edit(raw);
-  return JSON.stringify(raw);
-}
-
-// Гра з сейвом у слоті 1: «Як грати» закрите, «Продовжити»
-async function openGame(page: Page, save: string, lang: Lang): Promise<void> {
-  await page.addInitScript(
-    ([s]) => {
-      localStorage.setItem('rubezh.settings.tutorial', 'off');
-      localStorage.setItem('rubezh.settings.story', 'off');
-      localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
-      localStorage.setItem('rubezh.save.1', s!);
-    },
-    [save]
-  );
-  await page.goto('./?lang=' + lang);
-  const help = page.locator('#btn-help-close');
-  if (await help.isVisible()) await help.click();
-  await page.locator('#btn-start-continue').click();
-  await expect(page.locator('#geo-panel')).toBeVisible();
-}
-
-// Інший сейв без перезавантаження сторінки — меню «Збереження», слот 1
-async function loadSave(page: Page, save: string): Promise<void> {
-  await page.evaluate((data) => {
-    localStorage.setItem('rubezh.save.1', data);
-    for (const id of ['btn-menu', 'btn-menu-save', 'btn-load-1']) (document.getElementById(id) as HTMLButtonElement).click();
-    document.getElementById('btn-save-close')?.click();
-  }, save);
-  await expect(page.locator('#save-dialog')).toBeHidden();
-}
+// ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
+const NORMAL_BATTLE = { 'rubezh.settings.fullBattle': '0' };
 
 // Зняти сейв гри (слот 2) — стан ядра після дій
 async function readSave(page: Page): Promise<Raw> {
@@ -212,7 +163,7 @@ for (const [win, max] of Object.entries({ ...TABBED, ...COLUMNS })) {
     test(`п80.6: таблиця п. 19 — чотири стани, uk / en / de — ${width} × ${height}`, async ({ page }) => {
       const errors = watchErrors(page);
       for (const lang of LANGS) {
-        await openGame(page, stateSave('12s'), lang);
+        await openGame(page, stateSave('12s'), lang, NORMAL_BATTLE);
         for (const state of STATES) {
           await loadSave(page, stateSave(state));
           const m = await measureState(page);
@@ -281,7 +232,7 @@ for (const win of [
 
     test(`п80.6: кожен боєць досяжний, сім речей видають і знімають, обраний тримається — ${key}`, async ({ page }) => {
       const errors = watchErrors(page);
-      await openGame(page, stateSave('12s'), 'uk');
+      await openGame(page, stateSave('12s'), 'uk', NORMAL_BATTLE);
       const squad = page.locator('#geo-tab-squad');
       if (await squad.isVisible()) await squad.click();
       const first = await readSave(page);
@@ -387,7 +338,8 @@ for (const win of [
           raw.state.geo.ufos = [];
           raw.state.intercept.activeUfoId = null;
         }),
-        'uk'
+        'uk',
+        NORMAL_BATTLE
       );
       const click = (id: string): Promise<void> => page.evaluate((i) => (document.getElementById(i) as HTMLButtonElement).click(), id);
       const press = async (selector: string, text: RegExp): Promise<void> => {
