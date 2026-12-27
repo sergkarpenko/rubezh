@@ -100,6 +100,7 @@ export function drawSkylark(ctx: CanvasRenderingContext2D, at: Vec2, cell: numbe
   drawFigure(ctx, cx, cy, width);
   ctx.fillStyle = 'rgba(10,16,24,0.85)';
   ctx.strokeStyle = EYE;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(cx + 15, cy + 13, 8, 0, FULL);
   ctx.fill();

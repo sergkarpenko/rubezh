@@ -1236,6 +1236,7 @@ describe('render.frames: render.p29-10', () => {
         expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
         // сяйво — лише малюнкові: до лічильника тінь канви скинуто
         expect(r.sets.filter((x) => x.p === 'shadowBlur' || x.p === 'shadowColor').map((x) => x.v)).toEqual(['#54e0ff', 8, 0]);
+        expect(r.sets.filter((x) => x.p === 'lineWidth').map((x) => x.v)).toEqual([1.5]); // обідок лічильника
         // біля країв поля кадр притиснуто до них: гвинти не зрізано, тінь — на своїй клітинці
         const frameAt = (x: number, y: number, cells = 20): unknown[] => {
           const e = ctxRec();
