@@ -6,6 +6,7 @@
 // інцидент — у сейві (як e2e/hangar.scenario.ts).
 // ADR-0364 п. 9–12 (EARS 5–8): перехід до кожної з трьох машин з мапи й «Док» — картка чи панель «Ангара» перед очима; на
 // вкладках — «Вузол», де картки не стають в один ряд — плитки ≥ 44 px з крапкою «чекає дія»; число — на вкладці й заголовку.
+// п80.6 (Т.768): «Наступний крок» і тап по ангару без дій — до картки кожної машини; дії «Ангара» — з картки №2 і №3.
 import { expect, test, type Page } from '@playwright/test';
 import { hangarPos } from '../src/core/intercept';
 import type { GeoState } from '../src/core/geo';
@@ -227,6 +228,103 @@ for (const win of WINDOWS) {
         [tiles, String(tiles), true],
         [tiles, String(!tiles), true], // без плиток обраною лишилась остання з переходів
       ]);
+      expect(errors).toEqual([]);
+    });
+
+    // ADR-0364 п. 11, EARS 7: «Наступний крок» і тап по ангару без дій — два інші шляхи до картки кожної з трьох машин
+    test(`п80.6: «Наступний крок» і тап по ангару — до картки кожної машини — ${win.label}`, async ({ page }) => {
+      const errors = await newParty(page);
+      // усі три — поза вузлом «Рубіж»: тап по ангару «Шпилів» без дій відкриває картину бази (ADR-0314 п. 7, не змінено)
+      const regions: readonly RegionId[] = ['east', 'south', 'west'];
+      const tiles = win.touch && win.width < 800;
+      const map = async (): Promise<void> => {
+        if (win.touch) await page.locator('#geo-tab-map').click();
+        else await page.locator('#geo-view-city').click();
+        await expect(page.locator('#geo')).toBeVisible();
+      };
+      const fleet = (hurt: number | null) =>
+        viaSave(page, ({ state }) => {
+          const f = state.intercept.fighters[0];
+          state.intercept.fighters = regions.map((region, i) => ({ ...f, id: i + 1, region, hp: i + 1 === hurt ? 1 : 4 }));
+          state.econ.money = 10_000;
+        });
+      const expectCard = async (n: number, label: string): Promise<void> => {
+        if (win.touch) await expect(page.locator('body'), label).toHaveAttribute('data-geo-tab', 'base');
+        await expect(page.locator('#fighter .fighter-card:visible'), label).toHaveCount(tiles ? 1 : 3);
+        await expect(page.locator(`#fighter-card-${n} .fc-title`), `${label}: картка №${n} — у виді`).toBeInViewport();
+      };
+      for (const [i] of regions.entries()) {
+        const n = i + 1;
+        const raw = await fleet(n);
+        await map();
+        await page.locator('#next-step').click();
+        await expectCard(n, `«Наступний крок», №${n}`);
+        await expect(page.locator(n === 1 ? '#btn-repair' : `#btn-repair-${n}`), `№${n}: кнопка поради`).toBeFocused();
+        // той самий стан без пошкоджень і без зондів: дій у меню немає — тап по ангару веде в картку, а не в меню
+        await fleet(null);
+        await map();
+        // у колонках усі три картки видно й без тапу — слід переходу: спалах саме на картці №n (клас згасає сам, тож запис)
+        await page.evaluate(() => {
+          const flashed: string[] = [];
+          (window as unknown as { flashed: string[] }).flashed = flashed;
+          new MutationObserver((list) => {
+            for (const m of list) {
+              const t = m.target as HTMLElement;
+              if (t.classList.contains('step-target') && !flashed.includes(t.id)) flashed.push(t.id);
+            }
+          }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        });
+        await tapCell(page, hangarPos(regions[i]!, raw.state.geo as GeoState), win.touch);
+        await expect(page.locator('#map-menu'), `№${n}: меню немає`).toBeHidden();
+        await expect
+          .poll(() => page.evaluate(() => (window as unknown as { flashed: string[] }).flashed), { message: `тап по ангару, №${n}` })
+          .toEqual([`fighter-card-${n}`]);
+        await expectCard(n, `тап по ангару, №${n}`);
+      }
+      expect(errors).toEqual([]);
+    });
+
+    // ADR-0364 п. 10, EARS 6: усі дії «Ангара» — у картці обраної машини (не першої)
+    test(`п80.6: ремонт, модуль, перебазування, навичка й «✦ Перехопити» з картки №2 і №3 — ${win.label}`, async ({ page }) => {
+      const errors = await newParty(page);
+      await viaSave(page, ({ state }) => {
+        const f = state.intercept.fighters[0];
+        const pilot = (i: number) => ({ ...f.pilot, callsign: ['Сапсан', 'Шаман', 'Ґрафіт'][i] });
+        state.intercept.fighters = (['north', 'east', 'south'] as const).map((region, i) => ({ ...f, id: i + 1, region, pilot: pilot(i) }));
+        state.intercept.fighters[1].pilot.downed = 13;
+        state.intercept.fighters[2].hp = 1;
+        state.workshop.store['gun-module'] = 1;
+        state.econ.money = 10_000;
+      });
+      for (let i = 0; i < 200 && (await page.locator('#ops .op-air').count()) === 0; i++)
+        await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+      if (win.touch) await page.locator('#geo-tab-base').click();
+      const press = async (id: string): Promise<void> => {
+        const b = page.locator('#' + id);
+        await (win.touch ? b.tap() : b.click());
+      };
+      const fighter = async (n: number) => {
+        const raw = await viaSave(page);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (raw.state.intercept.fighters as any[])[n - 1];
+      };
+      await showFighter(page, 2);
+      await press('btn-gun-install-2');
+      expect((await fighter(2)).gunModule, 'модуль №2').toBe(true);
+      // перший доступний вибір звання — кнопка з картки
+      const skill = page.locator('#skill-pick-2 button').first();
+      await (win.touch ? skill.tap() : skill.click());
+      expect((await fighter(2)).pilot.skills, 'навичка №2').toHaveLength(1);
+      await showFighter(page, 3);
+      await press('btn-assign-3');
+      await press('btn-assign-3-west');
+      expect((await fighter(3)).region, 'перебазування №3').toBe('west');
+      await press('btn-repair-3');
+      expect((await fighter(3)).status, 'ремонт №3').toBe('ремонт');
+      // погоня — останньою: під час неї збереження вимкнено, тож стан — з картки
+      await showFighter(page, 2);
+      await press('btn-hangar-chase-2');
+      await expect(page.locator('#fighter-card-2 .fc-state'), '«✦ Перехопити» №2').toContainText('погоня');
       expect(errors).toEqual([]);
     });
 

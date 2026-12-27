@@ -48,6 +48,9 @@ import { ENEMY_KINDS, ENEMY_NAMES, VOICE_DAMAGE, VOICE_EVERY, type EnemyKind } f
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
 import { dayOrd } from './help-schemes';
+import { HELP_DE } from './i18n/de/help';
+import { HELP_EN } from './i18n/en/help';
+import { HELP_UK } from './i18n/uk/help';
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS } from '../core/siege';
 import { BEYOND_SIZE } from '../core/beyond';
 import {
@@ -968,5 +971,21 @@ describe('п33.6: «Після кампанії» у вкладці «Рішен
       '«Нова гра+» після третьої перемоги: нова партія з трьома ветеранами й протоколами, щабель до НГ+3: загроза ×1,1 на щабель, з НГ+2 — ще +1 ворог у бою. ' +
         '«Тримати місто»: кампанія триває, кожні 5 діб +1 ворог (до +5), рахунок — «Протримались N діб».'
     );
+  });
+});
+
+// ADR-0364 п. 17, EARS 14: речення «Як грати» про «Спорядити» (#1294) — дослівно трьома мовами (гейт висоти — german і acceptance)
+describe('ADR-0364 п. 17: видача й модулі «Кузні» дослівно', () => {
+  it('uk / en / de', () => {
+    expect([HELP_UK['help.issue'], HELP_EN['help.issue'], HELP_DE['help.issue']]).toEqual([
+      '<b>Видача</b>: зброя й предмети — перед вильотом чи кнопкою «Спорядити» в «Ростері», гарматний модуль — у картці перехоплювача; гель, граната й заряд витрачаються в бою.',
+      '<b>Issuing</b>: weapons and items — before the sortie or with Equip in the Roster, the gun module — on the interceptor card; gel, grenades and charges are used up in battle.',
+      '<b>Ausgabe</b>: Waffen und Gegenstände — vor dem Einsatz oder mit „Ausrüsten“ in der Truppliste, das Geschützmodul — auf der Karte des Abfangjägers; Gel, Granaten und Ladungen werden im Kampf verbraucht.',
+    ]);
+    expect([HELP_UK['help.mods'], HELP_EN['help.mods'], HELP_DE['help.mods']]).toEqual([
+      '<b>Модулі</b> «Кузні» — приціл, магазин, ствол: один на зброю «Кузні», ставиться перед вильотом чи кнопкою «Спорядити».',
+      '<b>Mods</b> from the Forge — scope, magazine, barrel: one per Forge weapon, fitted before the sortie or with Equip.',
+      '<b>Module</b> aus der Schmiede — Zielfernrohr, Magazin, Lauf: eins pro Schmiede-Waffe, angebracht vor dem Einsatz oder mit „Ausrüsten“.',
+    ]);
   });
 });
