@@ -47,11 +47,15 @@ import {
   shellsLeft,
   throwSmoke,
   useJammer,
+  launchSkylark,
   webHolds,
   sideSees,
   JAM_AP_COST,
   JAM_KINDS,
   JAM_RADIUS,
+  SKYLARK_AP,
+  SKYLARK_RANGE,
+  SKYLARK_VISION,
   SMOKE_AP_COST,
   SMOKE_RANGE,
   grenadeZone,
@@ -68,7 +72,9 @@ import {
   GRENADE_AP_COST,
   distance,
   blastChainZone,
+  hasLineOfSight,
   hasTerrainLine,
+  inViewRange,
   weaponHasMode,
   type GameState,
   type Unit,
@@ -723,6 +729,56 @@ function webReady(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
   return best;
 }
 
+// п82.5 (ADR-0366 п. 16): «Жайвір» бота й «Авто» — поруч із розвідкою ADR-0273. Запуск — коли загін не бачить жодного
+// ворога й над полем немає його апарата, на дорогу ворога: найкоротший шлях від зони ворогів до місця, куди вони йдуть,
+// поки нікого не бачать (`alienPatrol`). Клітинки дороги, яких загін не бачить, важать тим більше, чим ближче вони до
+// місця, де ворог має бути цього ходу (LARK_PACE клітинок за хід, розкид LARK_SPREAD); ще 1 важить кожна невидима
+// клітинка поруч з останньою відомою позицією ворога. Нижче LARK_MIN — не запускати. Загін знає лише свою пам'ять, мапу
+// й зону ворогів — як `seekZone`. Числа — вимір на боях кампанії (docs/steps/T.784.md).
+export const LARK_PACE = 4;
+export const LARK_SPREAD = 6;
+export const LARK_MIN = 4;
+const LARK_NEAR = 2; // клітинки довкола останньої відомої позиції
+// Бої з метою, де апарат допомагає; без мети (зонд, печаті, фінали з босом) — теж. В «Обороні» показаний ворог виманював
+// загін від генератора (загиблих 0,66 → 1,03 за бій), в «Ескорті», «Якорі» й решті апарат рідко когось показував.
+const LARK_KINDS: readonly ObjectiveKind[] = ['rescue', 'nest', 'voice'];
+
+// Невидимі клітинки, де може бути ворог, з вагою; порядок сталий (дорога, далі останній контакт) — детермінізм без RNG.
+function larkCells(state: GameState): { pos: Vec2; weight: number }[] {
+  const from = (state.enemyZone ?? ALIEN_SPAWN)[0];
+  const road = [from, ...(findPath(state, from, alienPatrol(state)[0], undefined, { has: () => false }) ?? [])];
+  const at = Math.min((state.turn - 1) * LARK_PACE, road.length - 1);
+  const out = road.map((pos, i) => ({ pos, weight: Math.exp(-(((i - at) / LARK_SPREAD) ** 2)) }));
+  const last = scoutMemos.get(state)?.lastSeen;
+  if (last)
+    for (let dx = -LARK_NEAR; dx <= LARK_NEAR; dx++)
+      for (let dy = -LARK_NEAR; dy <= LARK_NEAR; dy++) out.push({ pos: { x: last.x + dx, y: last.y + dy }, weight: 1 });
+  const seen = fog(state);
+  return out.filter(({ pos }) => isInside(state.map, pos) && !isBlocked(state.map, pos) && !seen.has(pos.x + ',' + pos.y));
+}
+
+// Клітинка запуску й хто запускає: найбільша вага клітинок, які відкриє апарат; рівність — порядок `larkCells`, боєць —
+// перший за порядком юнітів, хто дістає. null — запускати нікому чи нема куди.
+export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
+  if (state.homeZone || (state.objective && !LARK_KINDS.includes(state.objective.kind))) return null;
+  if ((state.skylarks ?? []).some((s) => s.side === 'player')) return null;
+  const carriers = state.units.filter((u) => u.side === 'player' && u.alive && u.ap >= SKYLARK_AP && state.items?.[u.id]?.skylark);
+  if (carriers.length === 0) return null;
+  const cells = larkCells(state);
+  let best: { unit: Unit; pos: Vec2 } | null = null;
+  let most = LARK_MIN;
+  for (const { pos } of cells) {
+    const unit = carriers.find((u) => distance(u.pos, pos) <= SKYLARK_RANGE);
+    if (!unit) continue;
+    const opens = cells.filter((c) => inViewRange(state, pos, SKYLARK_VISION, c.pos) && hasLineOfSight(state, pos, c.pos, 'player'));
+    const sum = opens.reduce((a, c) => a + c.weight, 0);
+    if (sum <= most) continue;
+    best = { unit, pos };
+    most = sum;
+  }
+  return best;
+}
+
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 function soldierStep(
   state: GameState,
@@ -757,6 +813,12 @@ function soldierStep(
     memo.quiet = 0;
     memo.leg = 0;
     memo.lastSeen = { ...pickTarget(state, u, enemies, tactics).pos };
+  }
+  // п82.5: «Жайвір» — перед рухом і дозором, щоб показаного ворога бачив уже весь загін; запускає той, хто дістає
+  const lark = enemies.length === 0 ? larkSpot(state) : null;
+  if (lark) {
+    launchSkylark(state, lark.unit.id, lark.pos);
+    return true;
   }
   // п33.4 (ADR-0265 п. 5): «Диверсія» — закласти заряд, на якому стоїш; після останнього — до зони висадки й евакуація
   // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.

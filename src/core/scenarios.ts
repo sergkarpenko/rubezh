@@ -267,10 +267,12 @@ export const SCENARIOS: readonly Scenario[] = [
 // доби в описах uk / en / de, умови e2e й тестів сторінки) змінились би разом. Віхи грає бот без цих двох кроків — як до
 // п67.5, байт у байт; щогла й форсаж гравцеві доступні в будь-якій вісі з «Кузні».
 // п75.6 (Т.725, ADR-0352): і без виробів зі здобичі — з тієї самої причини; трофеї шести нових типів у віхах є.
+// п82.5 (Т.784, ADR-0366): і без «Жайвора» — так само; гравець кує його у «Кузні» будь-якої віхи.
 const SCENARIO_POLICY = {
   ...CAMPAIGN_POLICY,
   interceptorsUpTo: 2,
   loot: undefined,
+  skylarks: undefined,
   workshopOrders: CAMPAIGN_POLICY.workshopOrders.filter((id) => id !== 'sensor-mast' && id !== 'afterburner'),
 };
 

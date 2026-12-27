@@ -171,6 +171,15 @@ describe('таблиця кнопки «Спорядити» (EQUIP_BUTTON_RULE)
     expect(button(p, 2)).toEqual([]);
   });
 
+  it('«Жайвір» (п82.5, ADR-0366 п. 16) — кожному з перших `squad` бійців, поки є на складі; виданого не чіпає', () => {
+    const p = crew([null, null, null, null], { skylark: 2 });
+    wear(p, 0, 'skylark');
+    expect(brief(p, button(p, 3))).toEqual(['2: skylark', '3: skylark']); // четвертий — поза загоном
+    p.workshop.store.skylark = 1;
+    expect(brief(p, button(p))).toEqual(['2: skylark']);
+    expect(brief(p, equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: 4, groups: ['brew', 'loot'] }))).toEqual([]);
+  });
+
   it('вироби, зілля, дим і «Стрибок» — лише першим `squad` бійцям; решта речей — усім', () => {
     const p = crew([null, null], { cloak: 1, blink: 2, elixir: 2, smoke: 2, 'light-armor': 2, launcher: 2, mag: 2 });
     expect(brief(p, button(p, 1))).toEqual(['1: launcher, mag, light-armor, elixir, smoke, cloak', '2: launcher, mag, light-armor']);

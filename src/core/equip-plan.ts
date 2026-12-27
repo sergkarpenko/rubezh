@@ -65,13 +65,13 @@ export interface EquipStep {
 }
 
 // Групи слотів — бот видає їх у різних місцях свого кроку. `weapon` — зброя і модулі; `gear` — броня, око, гель, граната,
-// заряд і глушник; `brew` — зілля й дим; `loot` — вироби: останніми, бо «Вибухова суміш» дивиться на гранату й «Грім».
+// заряд, глушник і «Жайвір»; `brew` — зілля й дим; `loot` — вироби: останніми, бо «Вибухова суміш» дивиться на гранату й «Грім».
 export type EquipGroup = 'weapon' | 'gear' | 'brew' | 'loot';
 const EQUIP_GROUPS: readonly EquipGroup[] = ['weapon', 'gear', 'brew', 'loot'];
 
 export interface EquipPlanOptions {
   rule: EquipRule;
-  squad: number; // скільком першим бійцям — вироби, зілля, дим і глушник (решта речей — усім)
+  squad: number; // скільком першим бійцям — вироби, зілля, дим, глушник і «Жайвір» (решта речей — усім)
   groups?: readonly EquipGroup[]; // немає — усі
   // Режим бота «із замінами»: інша зброя «Кузні» — на рольову, інша броня — на ту, що за таблицею, виріб, який бійцеві
   // нічого не дає, — на склад. Немає — лише порожні слоти й «Гарт»: виданого план не чіпає.
@@ -217,6 +217,8 @@ function planGear(d: Draft): void {
   }
   // п29.11 (ADR-0245): глушник — один на загін, першому бійцеві, коли в загоні його ще немає
   if (d.first.length > 0 && inStock(d, 'jammer') && !d.first.some((s) => worn(d, s)?.jammer)) addStep(d, d.first[0], { id: 'jammer' });
+  // п82.5 (ADR-0366 п. 16): «Жайвір» — кожному з перших `squad` бійців, поки є на складі
+  for (const s of d.first) if (inStock(d, 'skylark') && !worn(d, s)?.skylark) addStep(d, s, { id: 'skylark' });
 }
 
 function planBrew(d: Draft): void {

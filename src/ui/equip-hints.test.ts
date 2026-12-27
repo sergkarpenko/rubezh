@@ -89,10 +89,10 @@ describe('смужка (ADR-0362 п. 8)', () => {
     }
   });
 
-  it('«Жайвір»: на поясі — видано; на складі кнопка його ще не дає (ADR-0366 п. 16)', () => {
+  it('«Жайвір»: на складі — кнопка дасть (п82.5, ADR-0366 п. 16), на поясі — видано', () => {
     const s = party.roster.soldiers[0]!;
     stock({ skylark: 1 });
-    expect(strip(s.id)).toBe('------');
+    expect(strip(s.id)).toBe('-----u');
     equipItem(party.workshop, s, 'skylark');
     expect(strip(s.id)).toBe('-----o');
   });

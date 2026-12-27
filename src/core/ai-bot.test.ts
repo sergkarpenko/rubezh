@@ -1507,6 +1507,7 @@ describe('Бот зі спорядженням: глушник, шашка, сн
         weapons: false,
         brew: undefined,
         base: undefined,
+        skylarks: undefined, // п82.5: інакше порожню чергу займає «Жайвір»
       };
       const party = ready();
       party.research.completed.push('jammer');
