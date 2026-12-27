@@ -871,6 +871,20 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     expect(textSeed(s)).toBe(2120174525);
   });
 
+  // Аудит Т.784: бот без «Жайвора» веде партію, як до п82.5, — у сейві лиш порожній лічильник складу п82.2.
+  it('сід 7 без «Жайвора» (`skylarks` немає): сейв без лічильника — байт у байт еталон п75.3', () => {
+    let s = '';
+    simulateParty(7, 'норма', {
+      policy: { ...CAMPAIGN_POLICY, skylarks: undefined },
+      maxDays: 20,
+      onTick: (p) => {
+        s = serializeParty(p as Party);
+      },
+    });
+    const old = s.replace('"skylark":0,', '');
+    expect([s.length, old.length, textSeed(old)]).toEqual([84411 + 12, 84411, 1478140930]);
+  });
+
   it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п82.5 (до п29.2 — байт у байт еталон п26.6)', () => {
     let s = '';
     simulateParty(7, 'норма', {
