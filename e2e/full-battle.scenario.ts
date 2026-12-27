@@ -369,3 +369,29 @@ for (const [width, height] of [
     await context.close();
   });
 }
+
+// #1039: вміст вищий за вікно (вкладка браузера iPad) — коротша підказка не вкорочує сторінку, прогорнуте поле стоїть під пальцем
+test('п81.3: iPad у низькому вікні — поле на місці, коли підказка коротшає', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 768, height: 780 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await quiet(page);
+  await enter(page);
+  const at = (): Promise<{ field: number; scroll: number; text: number }> =>
+    page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById('binfo')!);
+      return {
+        field: document.getElementById('battle')!.getBoundingClientRect().top,
+        scroll: scrollY,
+        text: r.getBoundingClientRect().height, // висота самих рядків, а не блока
+      };
+    });
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const before = await at();
+  expect(before.scroll, 'сторінка гортається').toBeGreaterThan(17);
+  await page.locator('#bsquad .sq-card').first().dispatchEvent('click'); // картка — під шапкою
+  await expect.poll(async () => (await at()).text, { message: 'підказка коротша на рядок' }).toBeLessThan(before.text - 10);
+  const after = await at();
+  expect(after.field, 'верх поля').toBeCloseTo(before.field, 0);
+  await context.close();
+});

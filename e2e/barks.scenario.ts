@@ -14,6 +14,7 @@ const WINDOWS: { width: number; height: number; touch: boolean; normal?: true }[
   { width: 320, height: 568, touch: true, normal: true },
   { width: 320, height: 568, touch: true },
   { width: 375, height: 667, touch: true, normal: true },
+  { width: 375, height: 667, touch: true }, // хмарка бійця біля «Усе поле» — без зсуву накривала б кнопку
   { width: 568, height: 320, touch: true },
   { width: 1366, height: 768, touch: false },
 ];
