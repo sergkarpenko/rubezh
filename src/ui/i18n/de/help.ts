@@ -276,7 +276,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.armor':
     '<b>Panzerung</b> — eine pro Kämpfer: leicht +{hp} HP und +{ap} AP, schwer −{heavy} pro Treffer und −{penalty} AP. Porträt auf der Truppkarte: Schild mit dem Wert.',
   'help.tactics':
-    '<b>Taktik</b>: Rauchbombe aus dem Kessel (D) — eine kreuzförmige Wolke für {turns} Züge, niemand sieht hindurch; Störsender der Schmiede (J) — Golems und Drohnen im Radius {radius} setzen einen Zug aus.',
+    '<b>Taktik</b>: Rauchbombe (D) — Kreuzwolke für {turns} Züge, blickdicht; Störsender (J) — Golems und Drohnen im Radius {radius} setzen einen Zug aus; Lerche (F) — {t} Züge Sicht im Radius {r}, nicht durch Wände und Rauch.',
 
   // Schemata (`help-schemes.ts`)
   'hs.probe.label':

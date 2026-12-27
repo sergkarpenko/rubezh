@@ -919,6 +919,7 @@ describe('п49.4: картинки у «Ворогах і спорядженні
       [
         ['smoke', itemName('smoke')],
         ['jammer', itemName('jammer')],
+        ['skylark', itemName('skylark')], // ADR-0366 п. 25
       ],
     ]);
     // значки — перед назвою рядка (жирним)

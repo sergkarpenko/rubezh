@@ -30,6 +30,7 @@ const KEYS_BY_TILE: Record<string, string[]> = {
   'btn-jammer': ['tac.noJammer', 'tac.spent', AP],
   'btn-web': ['tac.noLoot', 'tac.spent', AP],
   'btn-blink': ['tac.noLoot', 'tac.spent', AP],
+  'btn-skylark': ['tac.noLoot', 'tac.spent', AP],
   'btn-role': ROLE,
   'btn-evac': ['tile.onlyPoint', 'tile.outZone', AP],
 };

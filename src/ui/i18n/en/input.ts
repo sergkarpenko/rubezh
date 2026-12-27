@@ -125,6 +125,11 @@ export const INPUT_EN: Dict<typeof INPUT_UK> = {
   'in.blink.confirm': 'Tap this cell again to jump ({ap} AP).',
   'in.blink.done': '{name}: ‘Blink’. AP {ap}/{maxAp}.',
   'in.blink.noAp': 'Not enough AP: Blink costs {cost}, you have {ap}.',
+  // ADR-0366 п. 23
+  'in.skylark.arm': 'Skylark: tap a cell (≤{range}) — tap it again to launch ({ap} AP).',
+  'in.skylark.confirm': 'Tap this cell again to launch ({ap} AP).',
+  'in.skylark.done.m': '{name} launched the Skylark. AP {ap}/{maxAp}.',
+  'in.skylark.done.f': '{name} launched the Skylark. AP {ap}/{maxAp}.',
   'in.jam.spent': '{name}: the jammer has already gone off.',
   'in.jam.none': '{name}: no jammer (issue one in the loadout window before the sortie).',
   'in.jam.noAp': 'Not enough AP: the jammer costs {cost}, you have {ap}.',

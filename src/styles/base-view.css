@@ -1522,6 +1522,20 @@ body.geo-tabbed #base-view .bv-card {
     font-size: 11px;
     line-height: 14px;
   }
+  /* п82.3: «Замовити» — праворуч від назви, а не від усього опису: довгий ефект («Жайвір») стискався до 110 px і
+     прокручував картку на 568 × 320 */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx > :not(.rc-name, button) {
+    grid-column: 1 / -1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx > button.research {
+    grid-area: 1 / 2;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx > .btn-why {
+    grid-row: auto;
+    max-width: none;
+    margin-top: 0;
+    text-align: left;
+  }
   /* «Замовити» виробу — ціль дотику 44 px (п24.2); перехоплювача — 34 px під рядом ангарів */
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx button.research {
     margin-top: 2px;
@@ -1696,6 +1710,47 @@ body.geo-tabbed #base-view .bv-card {
   }
   body #base-view .bv-card.wide > .rc-forge .rc-dtx > :is(.sci-eff, .btn-why) {
     margin-block: 0;
+  }
+}
+/* ADR-0366 п. 19: восьма плитка «Спорядження» й ще один значок складу — без зайвого ряду на планшеті */
+@container (min-width: 700px) {
+  body #base-view .bv-card .rc-forge .rc-tiles.pics:has(> :nth-child(8)) {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  body #base-view .bv-card.wide > .rc-forge .rc-store.sm {
+    column-gap: 2px;
+  }
+}
+/* #1320: вузька картка з мишею (вікна 941–979 і 1260–1267 px) — повний склад із двозначними числами займав шість рядків
+   і прокручував картку. Підписи «Черга» й «Склад» — у рядку зі своїм значенням, значки складу дрібніші */
+@media (pointer: fine) {
+  @container (min-width: 471px) and (max-width: 593px) {
+    body #base-view .bv-card.wide > .rc-forge .rc-lbl {
+      float: left;
+      margin: 0 4px 0 0;
+      line-height: 16px;
+    }
+    body #base-view .bv-card.wide > .rc-forge .rc-qbar {
+      clear: left;
+    }
+    body #base-view .bv-card.wide > .rc-forge .rc-store.sm {
+      display: block;
+      line-height: 16px;
+    }
+    body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip {
+      height: 16px;
+      margin: 0 1px 0 0;
+      vertical-align: top;
+    }
+    body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > :is(.itm-icon, .wpn-icon) {
+      zoom: 0.8;
+    }
+    body #base-view .bv-card.wide > .rc-forge .rc-dtx > :is(.sci-eff, #forge-hangar-lbl) {
+      line-height: 13px;
+    }
+    body #base-view .bv-card.wide > .rc-forge #interceptor-order .rc-hire > button {
+      margin-top: 1px;
+    }
   }
 }
 @media (pointer: coarse) and (max-width: 479px) {

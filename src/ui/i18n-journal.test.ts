@@ -54,6 +54,8 @@ describe('словник journal', () => {
       { type: 'death', unitId: 'b' },
       { type: 'grenade', unitId: 'a', center: { x: 1, y: 2 }, hits: [] },
       { type: 'smoke_end' },
+      { type: 'skylark', unitId: 'a', pos: { x: 1, y: 2 } },
+      { type: 'skylark_end', pos: { x: 1, y: 2 } },
     ] as unknown as GameEvent[];
     const texts = events.map((e) => battleEventText(e, (id) => (id === 'a' ? 'Olena' : 'Hound'))?.text);
     expect(texts).toEqual([
@@ -61,6 +63,8 @@ describe('словник journal', () => {
       '✝ Hound died',
       '✦ Olena throws a grenade at (1, 2): nobody in the area',
       '☁ The cloud has cleared',
+      '⌖ Olena launches the Skylark over (1, 2)',
+      '⌖ The Skylark is gone',
     ]);
     const brood = broodLines([makeUnit({ id: 'x', side: 'alien', pos: { x: 0, y: 0 }, brood: 'ash', champion: true, maxHp: 12 })]);
     for (const l of brood) expect(l).not.toMatch(CYR);

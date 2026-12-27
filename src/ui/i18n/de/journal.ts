@@ -80,6 +80,8 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.bark': '{name}: „{text}“',
   'jl.smoke': '☁ {name} wirft eine Rauchbombe auf ({x}, {y})',
   'jl.smokeEnd': '☁ Die Wolke hat sich verzogen',
+  'jl.skylark': '⌖ {name} startet die Lerche über ({x}, {y})', // ADR-0366 п. 23
+  'jl.skylarkEnd': '⌖ Die Lerche ist fort',
   'jl.jamNone': 'keine sichtbaren Ziele',
   'jl.jam': '⌁ {name} schaltet den Störsender ein: {who}',
   'jl.jammed': '⌁ {name} gestört — setzt einen Zug aus',

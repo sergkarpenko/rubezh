@@ -1,7 +1,7 @@
 // e2e/phase78.scenario.ts — п78.6 (Т.751, ADR-0358): гейти великих портретів. Шість вікон ADR-0358 п. 9, українська,
 // англійська й німецька; усі вікна — з дотиком, телефони — isMobile.
 // - EARS 1–3: профіль з бюста ростера й з бюста в шапці картки вікна спорядження — ім'я, звання, HP, вбивства, місії, шлях,
-//   біографія (усі 12 пулу), зброя й усі 11 речей; квадрат портрета — числа знімків п78.1; без прокрутки; «✕», Esc і тап
+//   біографія (усі 12 пулу), зброя й усі 12 речей; квадрат портрета — числа знімків п78.1; без прокрутки; «✕», Esc і тап
 //   повз закривають; рядок ростера не розгортається.
 // - EARS 4, 11: «＋ Вербувати» — картка того, хто прийде, гроші й ростер не змінюються; «Скасувати», Esc і тап повз — теж;
 //   «Взяти в загін» списує ціну з кнопки й додає саме його; картка не прокручується.
@@ -40,7 +40,20 @@ const WORDS = {
   de: { ranks: ['Rekrut', 'Kämpfer', 'Feldwebel', 'Veteran'], runesmith: 'runenschmied', missions: 'Einsätze', best: 'Bester im Gefecht' },
 } as const;
 // «Повне спорядження» fullRoster() — речі поза зброєю (data-item значка)
-const ITEMS = ['armor', 'breach-charge', 'cloak', 'grenade', 'jammer', 'long-barrel', 'medkit', 'optics', 'shield', 'smoke', 'stim'];
+const ITEMS = [
+  'armor',
+  'breach-charge',
+  'cloak',
+  'grenade',
+  'jammer',
+  'long-barrel',
+  'medkit',
+  'optics',
+  'shield',
+  'skylark',
+  'smoke',
+  'stim',
+];
 
 // Шість вікон ADR-0358 п. 9; side — сторона квадрата портрета профілю (EARS 2); у низьких (альбом телефона) портрет — на
 // всю висоту картки, тож side там немає
@@ -95,6 +108,7 @@ function fullRoster(): { save: string; probe: string } {
       grenade: true,
       charge: true,
       jammer: true,
+      skylark: true,
       smoke: true,
       stim: true,
       shield: true,
@@ -329,7 +343,7 @@ for (const win of WINDOWS) {
           expect(title, `${what}: ім'я в заголовку`).toContain(shown(lang, 'soldier', who));
           expect(await face.getAttribute('aria-label'), `${what}: кнопка-бюст названа як заголовок`).toBe(title);
           await expect(page.locator('.pf-bio'), `${what}: біографія`).toHaveText(shown(lang, 'bio', BIOGRAPHIES[i]!));
-          // позивний, звання й роль, HP, вбивства, місії, шлях звань, зброя й усі 11 речей
+          // позивний, звання й роль, HP, вбивства, місії, шлях звань, зброя й усі 12 речей
           const calls = i === 1 ? longest('de', 'callsign') : newCareer(i).callsign;
           await expect(page.locator('.pf-call'), `${what}: позивний`).toContainText(shown(lang, 'callsign', calls));
           await expect(dialog(page).locator('.pf-rank'), `${what}: звання`).toContainText(WORDS[lang].ranks[3]);
@@ -349,7 +363,7 @@ for (const win of WINDOWS) {
           const items = await dialog(page)
             .locator('.pf-gear [data-item]')
             .evaluateAll((x) => x.map((e) => (e as HTMLElement).dataset.item!));
-          expect(items.sort(), `${what}: усі 11 речей`).toEqual(ITEMS);
+          expect(items.sort(), `${what}: усі 12 речей`).toEqual(ITEMS);
           const m = await expectPortrait(page, '#profile-dialog', id, what);
           if (win.side !== null) {
             expect(m.pic, `${what}: квадрат портрета`).toEqual([win.side, win.side]);

@@ -29,8 +29,11 @@ import {
   ANIM_MAX_FRAME_STEP_MS,
   BOOM_MS,
   type WebAnim,
+  SKYLARK_MS,
+  makeWebAnim,
   THROW_MS,
   makeThrowAnim,
+  shownSkylarks,
   shownSmoke,
   waitingBarrels,
   throwFlight,
@@ -559,6 +562,30 @@ describe('render-core: render-core', () => {
       expect(shownSmoke([old, cloud], [])).toEqual([old, cloud]);
       const same = { cells: cloud.cells, left: 1 };
       expect(shownSmoke([same, old, cloud], queue)).toEqual([same, old]); // стара хмара на тих самих клітинках — видно
+    });
+
+    it('ADR-0366: «Жайвір» — кадр запуску від бійця й кадр зникнення; з поля він є рівно між ними', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const at = { x: 8, y: 3 };
+      const launch: GameEvent = { type: 'skylark', unitId: 's1', pos: at };
+      const end: GameEvent = { type: 'skylark_end', pos: at };
+      const [fly, fade] = animsFromEvents([launch, end], [s1]);
+      expect(fly).toMatchObject({ kind: 'skylark', at, launch: { by: 's1', from: s1.pos }, dur: SKYLARK_MS, sfx: [launch] });
+      expect(fade).toMatchObject({ kind: 'skylark', at, dur: SKYLARK_MS, sfx: [end] });
+      expect(fade).not.toHaveProperty('launch');
+      // після запуску боєць пішов далі — апарат летить звідти, де той стояв
+      const moved = { ...s1, pos: { x: 5, y: 2 } };
+      const move: GameEvent = { type: 'move', unitId: 's1', from: s1.pos, to: moved.pos };
+      expect(animsFromEvents([launch, move], [moved])[0]).toMatchObject({ launch: { from: s1.pos } });
+      const up = { by: 's1', pos: at, left: 2 };
+      const other = { by: 's2', pos: { x: 1, y: 1 }, left: 1 };
+      expect(shownSkylarks([up, other], [fly!])).toEqual([other]);
+      expect(shownSkylarks([up, other], [])).toEqual([up, other]);
+      // кінець: чекає в черзі — ще стоїть без лічильника; його кадр малює сам
+      const wait = makeWebAnim('end', [{ x: 0, y: 0 }]);
+      expect(shownSkylarks([], [wait, fade!])).toEqual([{ pos: at }]);
+      expect(shownSkylarks([], [fade!])).toEqual([]);
+      for (const a of [calmAnim(fly!), quietFx(fly!)]) expect(a).toMatchObject({ calm: true, at });
     });
 
     it('Т.715: бочка, яку підірвала граната, стоїть до свого спалаху; у тумані — не видає себе', () => {

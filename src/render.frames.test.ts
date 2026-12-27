@@ -21,6 +21,8 @@ import {
   JAM_COLOR,
   SMOKE_COLOR,
   drawJammedMark,
+  drawSkylark,
+  drawSkylarkZone,
   drawSmokeCloud,
   drawUnitSprite,
   ATLAS_FRAME,
@@ -94,6 +96,7 @@ import {
   makeMissAnim,
   pendingAppear,
   makeWebAnim,
+  makeSkylarkAnim,
   THROW_MS,
   quietFx,
   flinchOffset,
@@ -1191,6 +1194,39 @@ describe('render.frames: render.p29-10', () => {
       expect(lines(fogged, 0.7)).toBeGreaterThan(1);
     });
 
+    it('ADR-0366: «Жайвір» летить від бійця й гальмує над клітинкою; кінець — гасне на місці; «менше руху» — проявляється', () => {
+      const goal = { x: 8, y: 2 };
+      const up = makeSkylarkAnim(goal, { by: 's1', from: { x: 2, y: 2 } });
+      const down = makeSkylarkAnim(goal);
+      const shadowX = (a: Anim, t: number): number => draw(a, t).calls.find((x) => x.m === 'ellipse')!.args[0] as number; // тінь — першою
+      const alpha = (a: Anim, t: number): unknown => draw(a, t).sets.find((x) => x.p === 'globalAlpha')?.v;
+      const px = (x: number): number => x * 48 + 24;
+      expect([shadowX(up, 0), shadowX(up, 0.5), shadowX(up, 1)]).toEqual([px(2), px(6.5), px(8)]);
+      expect([shadowX(down, 0), shadowX(down, 0.9)]).toEqual([px(8), px(8)]);
+      expect([alpha(up, 0.25), alpha(down, 0.25)]).toEqual([undefined, 0.75]);
+      expect([shadowX(calmAnim(up), 0.25), alpha(calmAnim(up), 0.25), alpha(calmAnim(down), 0.25)]).toEqual([px(8), 0.25, 0.75]);
+    });
+
+    it('ADR-0366: над клітинкою — фігура з чотирма гвинтами й лічильник; без ходів — без нього; зона — пунктиром', () => {
+      const r = ctxRec();
+      drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2);
+      expect(r.calls.filter((x) => x.m === 'ellipse')).toHaveLength(7); // тінь, чотири гвинти, корпус, око
+      expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
+      const gone = ctxRec();
+      drawSkylark(gone.ctx, { x: 3, y: 4 }, 48);
+      expect(gone.calls.filter((x) => x.m === 'fillText')).toEqual([]);
+      for (const day of [0, 1]) {
+        const z = ctxRec();
+        drawSkylarkZone(z.ctx, new Set(['1,1', '2,1']), 48, day);
+        expect(z.calls.filter((x) => x.m === 'fillRect').map((x) => x.args)).toEqual([
+          [48, 48, 48, 48],
+          [96, 48, 48, 48],
+        ]);
+        expect(z.calls.filter((x) => x.m === 'lineTo')).toHaveLength(6); // контур двох клітинок — без спільного ребра
+        expect(z.calls.some((x) => x.m === 'setLineDash')).toBe(true);
+      }
+    });
+
     it('струмінь — клуби на клітинках до голови і ціанова вісь; «менше руху» — усі клітинки одразу', () => {
       const cells = [
         { x: 3, y: 2 },
@@ -1268,6 +1304,8 @@ describe('render.frames: render.p29-10', () => {
       expect(battleSounds(ev({ type: 'jet', hits: [] }))).toEqual(['jet']);
       expect(battleSounds(ev({ type: 'smoke' }))).toEqual(['smoke']);
       expect(battleSounds(ev({ type: 'jam' }))).toEqual(['jam']);
+      expect(battleSounds(ev({ type: 'skylark' }))).toEqual(['skylark']); // ADR-0366 п. 18
+      expect(battleSounds(ev({ type: 'skylark_end' }))).toEqual(['skylark-end']);
       expect(battleSounds(ev({ type: 'ward' }))).toEqual(['ward']);
       expect(battleSounds(ev({ type: 'boss_shield' }))).toEqual(['shield']);
       expect(shotSound('snap', makeEnemy('swarm', 'w1', 0, { x: 0, y: 0 }))).toBe('drone');

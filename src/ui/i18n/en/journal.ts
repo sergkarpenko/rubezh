@@ -80,6 +80,8 @@ export const JOURNAL_EN: Dict<typeof JOURNAL_UK> = {
   'jl.bark': '{name}: “{text}”',
   'jl.smoke': '☁ {name} throws a smoke bomb at ({x}, {y})',
   'jl.smokeEnd': '☁ The cloud has cleared',
+  'jl.skylark': '⌖ {name} launches the Skylark over ({x}, {y})', // ADR-0366 п. 23
+  'jl.skylarkEnd': '⌖ The Skylark is gone',
   'jl.jamNone': 'no visible targets',
   'jl.jam': '⌁ {name} switches on the jammer: {who}',
   'jl.jammed': '⌁ {name} jammed — skips a turn',

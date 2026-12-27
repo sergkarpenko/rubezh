@@ -201,7 +201,7 @@ for (const [win, max] of Object.entries({ ...TABBED, ...COLUMNS })) {
 
 // --- EARS 2–4, 17: сітка й картка --------------------------------------------------------------------------------
 
-// Сім речей картки бійця (ключі плиток — слоти спорядження)
+// Вісім речей картки бійця (ключі плиток — слоти спорядження)
 const SLOTS = [
   ['armor', 'armor'],
   ['light', 'light-armor'],
@@ -210,6 +210,7 @@ const SLOTS = [
   ['grenade', 'grenade'],
   ['charge', 'breach-charge'],
   ['jammer', 'jammer'],
+  ['skylark', 'skylark'],
 ] as const;
 
 // Боєць із вибраним бюстом: натиснутий лише він, видно лише його рядок
@@ -230,9 +231,13 @@ for (const win of [
   test.describe(`п80.6: сітка й картка — ${key}`, () => {
     test.use({ viewport: { width: win.width, height: win.height }, hasTouch: win.touch, isMobile: win.touch });
 
-    test(`п80.6: кожен боєць досяжний, сім речей видають і знімають, обраний тримається — ${key}`, async ({ page }) => {
+    test(`п80.6: кожен боєць досяжний, вісім речей видають і знімають, обраний тримається — ${key}`, async ({ page }) => {
       const errors = watchErrors(page);
-      await openGame(page, stateSave('12s'), 'uk', NORMAL_BATTLE);
+      // стан 12s знято до «Жайвора» (п82.3) — на складі його ще немає
+      const stocked = stateSave('12s', (raw) => {
+        raw.state.workshop.store.skylark = 12;
+      });
+      await openGame(page, stocked, 'uk', NORMAL_BATTLE);
       const squad = page.locator('#geo-tab-squad');
       if (await squad.isVisible()) await squad.click();
       const first = await readSave(page);

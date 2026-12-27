@@ -64,7 +64,7 @@ beforeEach(() => {
 
 describe('п25.4: картка «Кузні» — вкладки, плитки, обраний виріб', () => {
   // п29.10 (ADR-0244): «Спорядження» — вісім виробів (і легка броня та глушник), «Зброя» — п'ять, «Модулі» — три
-  it('широка картка; «Спорядження» — сім виробів (з зарядом), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
+  it('широка картка; «Спорядження» — вісім виробів (з зарядом і «Жайвором»), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
     openForge();
     expect(q('#bv-card').dataset.room).toBe('forge');
     // Т.636 (варіант А власника): один ряд вкладок з картинками, «Перехоплювач» — четверта, за рискою
@@ -78,7 +78,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(document.querySelectorAll('.rc-ftabs [role="tab"] .rc-tab-ic > *')).toHaveLength(5);
     expect(document.querySelectorAll('.rc-ftabs .rc-tab-sep + #rc-fgrp-3')).toHaveLength(1);
     expect(document.querySelectorAll('[role="tablist"]')).toHaveLength(1);
-    expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'light-armor', 'breach-charge', 'jammer']);
+    expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'light-armor', 'breach-charge', 'jammer', 'skylark']);
     expect(document.getElementById('interceptor-order')).toBeNull(); // одна «Замовити» — обраного виробу загону
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
     // п44.2 (ADR-0284, плитка Б): картинка й рядок стану — замок; назва й «не досліджено» — у підказці й aria-label
@@ -132,6 +132,9 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
 
   it('обраний — ефект числом до замовлення, час готовності, «Замовити — C кр.»; не досліджено — вимкнено без повтору причини', () => {
     openForge();
+    // ADR-0366 п. 1: «Жайвір» без протоколу — першого дня обрано його, а не замкнений гель
+    expect(q('.rc-detail').textContent).toContain('Жайвір');
+    b('rc-itm-medkit').click();
     expect(q('.rc-detail').textContent).toContain('+' + HEAL_AMOUNT + ' HP');
     expect(q('.rc-detail').textContent).toContain('Готовність через ' + ticksText(WORKSHOP_CATALOG.medkit.ticks));
     expect(b('btn-order-medkit').disabled).toBe(true);
@@ -149,6 +152,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     const all = party.roster.soldiers;
     party.workshop.store.medkit = 1;
     openForge();
+    b('rc-itm-medkit').click();
     expect(q('#rc-itm-medkit > .rc-need').textContent).toBe(String(all.length - 1));
     const busts = (): string[] =>
       [...document.querySelectorAll('.rc-detail .rc-name > .rc-who > i')].map((i) => i.querySelector('clipPath')!.id);
@@ -156,6 +160,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     party.workshop.store.medkit = all.length;
     b('rc-fgrp-1').click();
     b('rc-fgrp-0').click();
+    b('rc-itm-medkit').click();
     expect(document.querySelector('#rc-itm-medkit > .rc-need')).toBeNull();
     expect(document.querySelector('.rc-who')).toBeNull();
     expect(q('#rc-itm-medkit').getAttribute('aria-label')).not.toContain('Потрібне');

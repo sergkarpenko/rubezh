@@ -134,6 +134,11 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.blink.confirm': 'Tippe dieses Feld noch einmal zum Springen an ({ap} AP).',
   'in.blink.done': '{name}: „Sprung“. AP {ap}/{maxAp}.',
   'in.blink.noAp': 'Zu wenig AP: Der Sprung kostet {cost}, du hast {ap}.',
+  // ADR-0366 п. 23
+  'in.skylark.arm': 'Lerche: Tippe ein Feld an (≤{range}) — noch einmal tippen zum Starten ({ap} AP).',
+  'in.skylark.confirm': 'Tippe dieses Feld noch einmal zum Starten an ({ap} AP).',
+  'in.skylark.done.m': '{name} hat die Lerche gestartet. AP {ap}/{maxAp}.',
+  'in.skylark.done.f': '{name} hat die Lerche gestartet. AP {ap}/{maxAp}.',
   'in.jam.spent': '{name}: Der Störsender wurde schon ausgelöst.',
   'in.jam.none': '{name}: kein Störsender (in der Ausrüstung vor dem Einsatz ausgeben).',
   'in.jam.noAp': 'Zu wenig AP: Der Störsender kostet {cost}, du hast {ap}.',

@@ -58,7 +58,9 @@ export type SoundName =
   | 'jam'
   | 'drone'
   | 'ghost'
-  | 'ward';
+  | 'ward'
+  | 'skylark' // ADR-0366 п. 18: запуск і зникнення «Жайвора»
+  | 'skylark-end';
 
 // п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595);
 // Т.503 (п53.2): значення — функція рецепта (base — playRecipeBase, p27 — playRecipe27, p29 — playRecipe29).
@@ -99,6 +101,8 @@ const SOUND_GROUP = {
   drone: 'p29',
   ghost: 'p29',
   ward: 'p29',
+  skylark: 'p29',
+  'skylark-end': 'p29',
   built: 'p27',
   protocol: 'p27',
   incident: 'p27',
@@ -287,6 +291,8 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'jet') return ['jet']; // п29.10 (ADR-0244)
   if (e.type === 'smoke') return ['smoke'];
   if (e.type === 'jam') return ['jam'];
+  if (e.type === 'skylark') return ['skylark'];
+  if (e.type === 'skylark_end') return ['skylark-end'];
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
@@ -600,6 +606,16 @@ function playRecipe29(c: SoundContext, name: SoundOf<'p29'>, t: number): void {
       note(c, t, 'sine', 988, undefined, 0.35, 0.09);
       note(c, t, 'triangle', 1318.5, 1250, 0.3, 0.06);
       note(c, t + 0.06, 'sine', 1976, undefined, 0.25, 0.04);
+      break;
+    case 'skylark': // запуск: гвинти набирають оберти, коротка трель
+      note(c, t, 'sawtooth', 140, 420, 0.45, 0.05);
+      note(c, t, 'triangle', 280, 840, 0.45, 0.06);
+      note(c, t + 0.3, 'sine', 1760, 2350, 0.08, 0.06);
+      note(c, t + 0.4, 'sine', 2093, 2637, 0.1, 0.06);
+      break;
+    case 'skylark-end': // зникнення: та сама трель униз, гвинти спиняються
+      note(c, t, 'sine', 2093, 1175, 0.12, 0.06);
+      note(c, t + 0.08, 'triangle', 420, 110, 0.35, 0.06);
       break;
   }
 }

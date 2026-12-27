@@ -56,6 +56,7 @@ export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
   'afterburner',
   'breach-charge',
   'jammer',
+  'skylark', // ADR-0366 п. 14: без протоколу
   ...LOOT_IDS, // п75.4 (ADR-0352 п. 8): вироби зі здобичі — вкладка «Здобич»
   ...ALL_FORGE_WEAPONS,
   ...WEAPON_MOD_IDS,
