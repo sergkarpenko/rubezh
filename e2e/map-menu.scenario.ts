@@ -263,8 +263,22 @@ for (const win of WINDOWS) {
         // той самий стан без пошкоджень і без зондів: дій у меню немає — тап по ангару веде в картку, а не в меню
         await fleet(null);
         await map();
+        // у колонках усі три картки видно й без тапу — слід переходу: спалах саме на картці №n (клас згасає сам, тож запис)
+        await page.evaluate(() => {
+          const flashed: string[] = [];
+          (window as unknown as { flashed: string[] }).flashed = flashed;
+          new MutationObserver((list) => {
+            for (const m of list) {
+              const t = m.target as HTMLElement;
+              if (t.classList.contains('step-target') && !flashed.includes(t.id)) flashed.push(t.id);
+            }
+          }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        });
         await tapCell(page, hangarPos(regions[i]!, raw.state.geo as GeoState), win.touch);
         await expect(page.locator('#map-menu'), `№${n}: меню немає`).toBeHidden();
+        await expect
+          .poll(() => page.evaluate(() => (window as unknown as { flashed: string[] }).flashed), { message: `тап по ангару, №${n}` })
+          .toEqual([`fighter-card-${n}`]);
         await expectCard(n, `тап по ангару, №${n}`);
       }
       expect(errors).toEqual([]);

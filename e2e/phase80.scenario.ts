@@ -229,7 +229,6 @@ for (const [win, max] of Object.entries({ ...TABBED, ...COLUMNS })) {
             const t = max;
             for (const k of ['header', 'map', 'squad', 'base', 'launch1', 'launch2', 'repair'] as const) within(k, t[k]);
             within('card', t.card[state.startsWith('12') ? 0 : 1]);
-            expect.soft(m.small, `${label}: кнопки шапки — не менші за 44 px`).toBeGreaterThanOrEqual(44);
           } else {
             expect.soft(m.page, `${label}: сторінка не гортається`).toBe(0);
             within('status', max.status);
@@ -237,6 +236,7 @@ for (const [win, max] of Object.entries({ ...TABBED, ...COLUMNS })) {
             if (max.side === undefined) expect(m.sideColumn, `${label}: спільної колонки немає`).toBeNull();
             else within('sideColumn', max.side);
           }
+          if (touch) expect.soft(m.small, `${label}: кнопки шапки — не менші за 44 px`).toBeGreaterThanOrEqual(44);
         }
       }
       expect(errors, errors.join(' | ')).toEqual([]);
@@ -288,7 +288,9 @@ for (const win of [
         const bust = page.locator('#btn-pick-' + id);
         for (const part of ['.pt', '.r-hp', '.gear-strip', '.r-call', '.r-role'])
           await expect(bust.locator(part).first(), `${id}: ${part}`).toBeVisible();
-        await expect(bust.locator('.r-heal'), `${id}: позначка лікарні`).toHaveCount(hospital.includes(id) ? 1 : 0);
+        const heal = bust.locator('.r-heal');
+        if (hospital.includes(id)) await expect(heal, `${id}: позначка лікарні`).toBeVisible();
+        else await expect(heal, `${id}: позначки лікарні немає`).toHaveCount(0);
         await bust.click();
         await expectPicked(page, id, id);
         await expect(page.locator('#profile-dialog'), `${id}: тап по бюсту сітки профілю не відкриває`).toBeHidden();
@@ -297,7 +299,7 @@ for (const win of [
       await page.locator('#btn-pick-' + hospital[0]!).click();
       await expect(page.locator('#roster-card .soldier:visible .s-stats .meta')).toHaveCount(1);
 
-      // новобранець без речей (ids[7] — сьомий найм): не боєць на вході; дві дії — бюст і плитка
+      // новобранець без речей (ids[7] — восьмий у ростері): не боєць на вході; дві дії — бюст і плитка
       const target = ids[7]!;
       await page.locator('#btn-pick-' + target).click();
       await expectPicked(page, target, 'новобранець');
@@ -325,6 +327,9 @@ for (const win of [
       const other = stateSave('7s', (raw) => {
         raw.state.roster.hospital[raw.state.roster.soldiers[0].id] = 500;
       });
+      // обраний до завантаження є і в новому сейві, але в лікарні: правило входу його не візьме
+      await page.locator('#btn-pick-' + ids[0]!).click();
+      await expectPicked(page, ids[0]!, 'перед завантаженням');
       await loadSave(page, other);
       const entry = await page.locator('#roster-grid > button').evaluateAll((bs) => {
         const b = bs.find((x) => !x.classList.contains('hurt') && x.querySelector('.gear-strip i.up') !== null);
@@ -397,6 +402,7 @@ for (const win of [
       await click('btn-log');
       await press('#log button.j-go', /[Гг]ранат/);
       await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'forge');
+      await expect(page.locator('#rc-itm-grenade'), '«Кузню» видно: вкладка чи картина бази перемкнулась').toBeVisible();
       await expect(page.locator('#rc-itm-grenade')).toHaveAttribute('aria-pressed', 'true');
 
       // зонд: тіками до появи в «Операціях», рядок журналу веде на його рядок
@@ -404,7 +410,10 @@ for (const win of [
       else await click('geo-view-city');
       for (let i = 0; i < 200 && (await page.locator('#ops [id^="op-probe-"]').count()) === 0; i++) await click('btn-tick');
       await expect(page.locator('#ops [id^="op-probe-"]'), 'зонд за 200 тіків').not.toHaveCount(0);
+      // з іншої вкладки: тап по рядку має сам увімкнути «Мапу» (ADR-0364 п. 16)
+      if (win.touch) await click('geo-tab-squad');
       await press('#log button.j-go', /зонд/i);
+      if (win.touch) await expect(page.locator('body'), 'рядок зонда вмикає «Мапу»').toHaveAttribute('data-geo-tab', 'map');
       await expect
         .poll(() => page.evaluate(() => document.activeElement?.id ?? ''), { message: 'фокус — на рядку зонда, не на кнопці' })
         .toMatch(/^op-probe-/);
