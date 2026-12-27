@@ -587,6 +587,7 @@ describe('render-core: render-core', () => {
       const wait = makeWebAnim('end', [{ x: 0, y: 0 }]);
       expect(shownSkylarks([], [wait, fade!])).toEqual([{ pos: at, left: 1 }]);
       expect(shownSkylarks([], [fade!])).toEqual([]);
+      expect(shownSkylarks([up], [wait, fly!])).toEqual([]); // запуск у черзі — не кінець
       for (const a of [calmAnim(fly!), quietFx(fly!)]) expect(a).toMatchObject({ calm: true, at });
     });
 

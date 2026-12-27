@@ -939,15 +939,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     return ui.mission.state.units.find((u) => u.id === ui.selectedId && u.alive);
   }
 
-  function visibleCells(): Set<string> {
+  // ADR-0366 EARS 6: «Жайвір», що згас після ходу ворогів, світив увесь цей хід (ended) — кадри ходу його зону показують
+  function visibleCells(ended: readonly Vec2[] = []): Set<string> {
     // п17.4: туман сторони гравця — ядро (`sideVisibleCells`, закривачі сторони)
     if (!ui.mission) return new Set<string>();
-    return seenWith(ui.mission.state, endingSkylarks(deps.anim.queued()));
-  }
-  // ADR-0366 EARS 6: «Жайвір», що згас після ходу ворогів, світив увесь цей хід — доки хід грає, його зона не в тумані
-  function seenWith(st: GameState, ended: readonly Vec2[]): Set<string> {
-    const seen = sideVisibleCells(st, 'player');
-    return ended.length === 0 ? seen : new Set([...seen, ...ended.flatMap((at) => [...skylarkZone(st, at)])]);
+    const lit = ended.map((pos) => ({ pos, side: 'player' as const, by: '', left: 1 }));
+    const st = ui.mission.state;
+    return sideVisibleCells(lit.length === 0 ? st : { ...st, skylarks: [...(st.skylarks ?? []), ...lit] }, 'player');
   }
 
   // П14.4 (фідбек прев'ю): демон, який ВІДОБРАЖАЄТЬСЯ у клітинці. Під час
@@ -978,13 +976,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
     const veiled = takeVeiledBefore(mission.state); // п31.6
     if (!deps.hasRaf()) return;
-    const events = mission.state.log.slice(prevLen);
-    const ended = events.flatMap((e) => (e.type === 'skylark_end' ? [e.pos] : []));
+    const ended = mission.state.log.slice(prevLen).flatMap((e) => (e.type === 'skylark_end' ? [e.pos] : []));
     deps.anim.push(
       animsFromEvents(
-        events,
+        mission.state.log.slice(prevLen),
         mission.state.units,
-        seenWith(mission.state, ended),
+        visibleCells(ended),
         hpBefore,
         mission.state.map.vision,
         hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
@@ -1165,7 +1162,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const st = mission.state;
     noteVeiledStart(st); // п31.6 (аудит PR #677): знімок нерозкритих привидів до першої пачки
 
-    const vis = visibleCells();
+    const vis = visibleCells(endingSkylarks(deps.anim.queued()));
     const fa = frameAnims(st, vis);
     followAction(st, fa.activeAnim, fa.movingId);
 

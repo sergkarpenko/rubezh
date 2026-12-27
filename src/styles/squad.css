@@ -1462,7 +1462,7 @@ button.itm-tile {
   bottom: auto;
   font-size: 10px;
 }
-/* вісім плиток ростера (п82.3) — в один ряд колонки 284 px (ноутбук, плитка 34 px); телефон 372–419 px — нижче, біля
+/* вісім плиток ростера (п82.3) — в один ряд колонки 284 px (ноутбук, плитка 34 px); телефон 374–419 px — нижче, біля
    #roster-card */
 #roster .eq-row button.itm-tile {
   padding: 0;
@@ -1773,9 +1773,9 @@ button:is(.r-pick, .f-pick) {
   border-radius: 10px;
   background: rgb(var(--lift) / 0.04);
 }
-/* п82.3: вісім цілей по 44 px — 352 px: на телефоні 372–419 px картка обраного — від краю до краю панелі, її плитки
+/* п82.3: вісім цілей по 44 px — 352 px: на телефоні 374–419 px картка обраного — від краю до краю панелі, її плитки
    впритул; вужче — два ряди, як і до восьмої плитки */
-@media (pointer: coarse) and (min-width: 372px) and (max-width: 419px) {
+@media (pointer: coarse) and (min-width: 374px) and (max-width: 419px) {
   #roster-card {
     margin-inline: -17px;
     padding-inline: 0;

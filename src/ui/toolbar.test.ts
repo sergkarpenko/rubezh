@@ -285,6 +285,7 @@ describe('toolbar: gear-p29-10', () => {
     input: ReturnType<typeof createInput>;
     pushed: Anim[];
     queue: Anim[];
+    paint: ReturnType<typeof vi.fn>; // намальований кадр поля
     binfo(): string;
   }
 
@@ -305,6 +306,7 @@ describe('toolbar: gear-p29-10', () => {
     };
     const pushed: Anim[] = [];
     const queue: Anim[] = [];
+    const paint = vi.fn();
     const deps: BattleDeps = {
       getParty: () => party,
       journal: vi.fn(),
@@ -316,7 +318,7 @@ describe('toolbar: gear-p29-10', () => {
       stopAuto: vi.fn(),
       autoBusy: () => false,
       cancelGeoAnim: vi.fn(),
-      ambient: { paintBattle: vi.fn() },
+      ambient: { paintBattle: paint },
     };
     const battle = createBattleUI(ui, deps);
     const input = createInput(ui, battle, {
@@ -327,7 +329,7 @@ describe('toolbar: gear-p29-10', () => {
     });
     for (let i = 0; i < 3000 && missionTargets(party.geo).length === 0; i++) advanceTime(party.geo, 1);
     battle.launch(missionTargets(party.geo)[0]!.id);
-    return { party, ui, battle, input, pushed, queue, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
+    return { party, ui, battle, input, pushed, queue, paint, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
   }
 
   const click = (f: Fixture, c: { x: number; y: number }): void =>
@@ -808,6 +810,7 @@ describe('toolbar: gear-p29-10', () => {
         const prev = st.log.length;
         endTurn(st);
         st.log.push({ type: 'move', unitId: foe.id, from, to: foe.pos });
+        st.log.push({ type: 'shot', shooterId: u.id, targetId: foe.id, mode: 'snap', hit: false, damage: 0 });
         endTurn(st);
         f.pushed.length = 0;
         f.battle.enqueueAnims(prev);
@@ -817,14 +820,24 @@ describe('toolbar: gear-p29-10', () => {
       };
       const count = (n: number): boolean => ops.some((o) => o.startsWith(`fillText(${n},`));
       expect([turn({ x: 16, y: 8 }), st.skylarks[0]!.left, count(2), count(1)]).toEqual([1, 1, true, false]);
-      f.queue.length = 0;
-      f.input.onKeyDown({ code: 'Escape', key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent); // пропуск — число вже нове
+      const skip = (): string => {
+        f.queue.length = 0;
+        f.input.onKeyDown({ code: 'Escape', key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent);
+        f.battle.renderBattle();
+        return document.getElementById('bturn')!.textContent!;
+      };
+      expect(skip()).toContain('Демонів у полі зору: 1'); // пропуск — число вже нове
       expect([drawnZones(f), count(2), count(1)]).toEqual([1, false, true]);
       expect([turn({ x: 16, y: 8 }), st.skylarks, count(1)]).toEqual([1, undefined, true]);
       expect(f.pushed.map((a) => a.kind)).toContain('move'); // демон іде зоною згаслого — хід видно
-      expect([vis(f).has('15,8'), sideSees(st, 'player', foe.pos)]).toEqual([true, false]);
+      expect(f.pushed.find((x) => x.kind === 'dnum')).toMatchObject({ miss: true }); // і промах по ньому
+      // на полі видно демона, якого показує згаслий; за ним — тінь, як і доти. Стан уже без апарата
+      const frame = (): { cells: { x: number; y: number; visible: boolean }[] } => f.paint.mock.lastCall![1];
+      const lit = (x: number): boolean => frame().cells.find((c) => c.x === x && c.y === 8)!.visible;
+      expect([lit(15), lit(16), sideSees(st, 'player', foe.pos)]).toEqual([true, false, false]);
       f.queue.splice(0, f.queue.length - 1); // лишився сам кадр кінця: він грає — зони вже немає
-      expect([f.queue[0]!.kind, drawnZones(f), vis(f).has('15,8')]).toEqual(['skylark', 0, false]);
+      expect([f.queue[0]!.kind, drawnZones(f), lit(15)]).toEqual(['skylark', 0, false]);
+      expect(skip()).toContain('Демонів у полі зору: 0'); // підсумок — за полем, яке гравець бачить тепер
     });
 
     it('зона — ті самі клітинки, що відкриває апарат: квадрат радіуса 4 без закритого стіною', () => {
