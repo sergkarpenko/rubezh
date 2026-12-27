@@ -6,6 +6,7 @@
 // - картки «Лабораторії» й «Кузні» без прокрутки всередині (рядок штату вгорі); з п44.3 — протоколи «Лабораторії» картинками в один ряд (6);
 //   з п45.3 (Т.444, ADR-0285, 236 (з)) — і з обраним техномантом (рядок обраного — праворуч під «У роботі»);
 // - вікно «Збереження» відкривається з верху (було прокручене на 74 px), верх екрана перемоги досяжний (зрізано на 26 px).
+// - вікна «Налаштування», «Нова партія» й «Збереження» — у два стовпчики без прокрутки (ADR-0365 п. 15, #1299).
 // Ширші альбоми (667 × 375, 844 × 390) — ті самі гейти: правило карток діє до 500 px заввишки, бою — до 380 px (844 × 390 —
 // розкладка бою як до п38.4).
 import { expect, test, type Page } from '@playwright/test';
@@ -370,6 +371,72 @@ for (const win of ALBUMS) {
       });
       expect(m.top, `${label}: верх екрана перемоги зрізано`).toBeGreaterThanOrEqual(0);
       expect(m.bottom, `${label}: низ екрана перемоги недосяжний`).toBeLessThanOrEqual(m.vh);
+      expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    });
+
+    test(`ADR-0365: вікна боком — два стовпчики без прокрутки — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      // left / right — що має стояти ліворуч і праворуч; обхід клавіатурою — порядок розмітки
+      const check = async (id: string, left: string[], right: string[], wide: string[]): Promise<void> => {
+        const dialog = page.locator('#' + id);
+        await expect(dialog).toBeVisible();
+        const m = await dialog.evaluate(
+          (d, sel) => {
+            const box = (s: string): DOMRect => d.querySelector(s)!.getBoundingClientRect();
+            const panel = d.querySelector('.screen-dialog')!.getBoundingClientRect();
+            const all = [...d.querySelectorAll('button, input, summary')].filter((e) => e.getBoundingClientRect().height > 0);
+            return {
+              over: d.scrollHeight - d.clientHeight,
+              side: d.scrollWidth - d.clientWidth,
+              inside: panel.top >= 0 && panel.bottom <= innerHeight,
+              left: Math.max(...sel.left.map((s) => box(s).right)),
+              right: Math.min(...sel.right.map((s) => box(s).left)),
+              sameRow: Math.abs(box(sel.left[0]!).top - box(sel.right[0]!).top),
+              wide: sel.wide.map((s) => box(s).width / panel.width),
+              small: all.filter(
+                (e) => e.matches('button') && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 43.9
+              ).length,
+            };
+          },
+          { left, right, wide }
+        );
+        const what = `${label}, #${id}`;
+        expect(m.over, `${what}: прокрутка`).toBeLessThanOrEqual(0);
+        expect(m.side, `${what}: прокрутка вбік`).toBeLessThanOrEqual(0);
+        expect(m.inside, `${what}: панель у вікні`).toBe(true);
+        expect(m.right, `${what}: стовпчики поруч, без накладань`).toBeGreaterThan(m.left);
+        expect(m.sameRow, `${what}: стовпчики — з одного рядка`).toBeLessThanOrEqual(2);
+        for (const w of m.wide) expect(w, `${what}: рядок на всю ширину`).toBeGreaterThan(0.8);
+        expect(m.small, `${what}: цілі менші за 44 px`).toBe(0);
+      };
+      await newGame(page);
+      await page.locator('#btn-menu').tap();
+      await page.locator('#btn-menu-settings').tap();
+      const part = (name: string): string => `[data-section="${name}"]`;
+      await check('settings-dialog', [part('lang'), part('theme')], ['sound', 'ambient', 'tutorial'].map(part), ['h2']);
+      // Tab проходить кнопки в порядку розмітки: мова, перемикачі, теми, навчання, «Закрити» — і по колу
+      const order = await page.locator('#settings-dialog button').evaluateAll((all) => all.map((b) => b.id));
+      const seen: string[] = [];
+      while (seen.length < order.length) {
+        await page.keyboard.press('Tab');
+        seen.push(await page.evaluate(() => document.activeElement!.id));
+      }
+      expect(seen, `${label}: порядок обходу «Налаштувань»`).toEqual(order);
+      await page.locator('#settings-close').tap();
+      await page.locator('#btn-menu').tap();
+      await page.locator('#btn-menu-save').tap();
+      await page.locator('#btn-save-1').tap();
+      const row = (n: number): string => `.save-row:nth-child(${n})`;
+      await check('save-dialog', [row(1), row(3)], [row(2), row(4)], ['#save-panel']);
+      const head = await page.locator('#save-dialog').evaluate((d) => {
+        const [h, b] = ['h2', '#btn-save-close'].map((s) => d.querySelector(s)!.getBoundingClientRect());
+        return b!.top < h!.bottom && b!.left >= h!.right;
+      });
+      expect(head, `${label}: «Закрити» — у рядку заголовка «Збереження»`).toBe(true);
+      await page.reload();
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#new-game-more summary').tap();
+      await check('new-game-dialog', ['#new-game-preset'], ['#new-game-more'], ['h2', '.dialog-actions']);
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
   });

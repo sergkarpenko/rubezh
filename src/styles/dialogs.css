@@ -686,3 +686,120 @@ h2 svg.h-icon {
   color: rgb(var(--nk-72a));
   font-size: 13px;
 }
+/* ADR-0365 п. 15 (вибір власника «Так, два стовпчики», #1299): телефон боком — вікнам бракує висоти, а не ширини.
+   Порядок розмітки (і обходу клавіатурою) той самий, місця — сіткою; межі прокрутки — таблиця 4 ADR-0365.
+   Вужче за 540 px (розділений екран; телефонів таких немає) два стовпчики налазять один на одного — там один, як був */
+@media (pointer: coarse) and (min-width: 540px) and (max-height: 500px) and (orientation: landscape) {
+  #settings-dialog .screen-dialog,
+  #save-dialog .screen-dialog,
+  #new-game-dialog .screen-dialog {
+    display: grid;
+    max-width: 760px;
+  }
+  #settings-dialog h2,
+  #save-dialog h2,
+  #new-game-dialog h2 {
+    margin-bottom: 4px;
+  }
+  /* «Налаштування»: ліворуч мова й теми, праворуч перемикачі парами, внизу примітка й «Закрити» */
+  #settings-dialog .screen-dialog {
+    grid-template:
+      'title title'
+      'lang sound'
+      'theme ambient'
+      'theme tutorial'
+      'note close' / minmax(0, 1fr) minmax(0, 1.3fr);
+    column-gap: 12px;
+    max-width: 720px;
+  }
+  #settings-dialog h2 {
+    grid-area: title;
+  }
+  [data-section='lang'] {
+    grid-area: lang;
+  }
+  [data-section='sound'] {
+    grid-area: sound;
+  }
+  [data-section='ambient'] {
+    grid-area: ambient;
+  }
+  [data-section='theme'] {
+    grid-area: theme;
+  }
+  [data-section='tutorial'] {
+    grid-area: tutorial;
+  }
+  #settings-dialog h3 {
+    margin-top: 6px;
+  }
+  #settings-lang button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  #settings-theme button {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .settings-switch {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .settings-switch-name {
+    font-size: 13px;
+  }
+  #settings-note {
+    grid-area: note;
+    align-self: center;
+    margin-top: 8px;
+  }
+  #settings-dialog .dialog-actions {
+    grid-area: close;
+    margin-top: 8px;
+  }
+  /* «Збереження»: «Закрити» — у рядку заголовка, слоти — у два стовпчики */
+  #save-dialog .screen-dialog {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #save-dialog .screen-dialog > .dialog-actions {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  #btn-save-close {
+    min-width: 120px;
+  }
+  #save-panel {
+    grid-column: 1 / 3;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    align-items: start;
+  }
+  /* рядок стану («Збереження недоступне…», підсумок імпорту) і питання про імпорт — на всю ширину */
+  #save-panel > :not(.save-row) {
+    grid-column: 1 / 3;
+  }
+  /* «Нова партія»: складність ліворуч, «Додатково» праворуч, кнопки — рядком унизу */
+  #new-game-dialog {
+    padding-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  #new-game-dialog .screen-dialog {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  #new-game-dialog h2,
+  #new-game-dialog .dialog-actions {
+    grid-column: 1 / 3;
+  }
+  #new-game-dialog .preset-cards {
+    gap: 3px;
+    margin-block: 4px 0;
+  }
+  #new-game-more {
+    margin-top: 4px;
+  }
+  #new-game-dialog .dialog-actions {
+    margin-top: 12px;
+  }
+}

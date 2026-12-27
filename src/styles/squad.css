@@ -1545,8 +1545,9 @@ button.itm-tile {
   gap: 6px;
 }
 /* телефон: п'ять кнопок зайнятого слота — в один ряд. Слово головної кнопки лишається, де ряд із ним вміщується:
-   «Завантажити» — від 375 px, «Laden» — від 331, «Load» — всюди */
-@media (max-width: 479px) {
+   «Завантажити» — від 375 px, «Laden» — від 331, «Load» — всюди. Боком, у два стовпчики (ADR-0365 п. 15), — ті самі
+   відступи: ряд цілий від 667 px завширшки англійською й німецькою, від 700 — і українською */
+@media (max-width: 479px), (pointer: coarse) and (min-width: 540px) and (max-height: 500px) and (orientation: landscape) {
   .save-row,
   .save-file {
     gap: 4px;
@@ -1806,6 +1807,19 @@ button:is(.r-pick, .f-pick) {
 #loadout-dialog .lo-actions > .gear-squad {
   margin-left: auto;
   padding-inline: 8px;
+}
+/* ADR-0365 п. 16 (#1300): телефон боком — висоту картці дають самі відступи; висота вікна — усе між полями тла
+   (100 % — і з безпечними полями iPhone, на відміну від 100dvh − 16 px) */
+@media (pointer: coarse) and (max-height: 420px) and (orientation: landscape) {
+  #loadout-dialog .screen-dialog {
+    max-height: 100%;
+  }
+  #loadout-dialog .screen-dialog > h2 {
+    margin-bottom: 4px;
+  }
+  #loadout-dialog .lo-actions {
+    margin-top: 4px;
+  }
 }
 @media (max-width: 460px) {
   .gear-squad > span {

@@ -41,6 +41,8 @@ const WORDS = {
 const low = (w: Win): boolean => w.height <= 480;
 // ADR-0364 п. 14: згорнута «Мета» телефона (портрет до 479 px, альбом до 700) — лише не пройдені кроки; усе пройдено — як була
 const goalShort = (w: Win): boolean => w.width <= 479 || (w.width <= 700 && w.width > w.height);
+// ADR-0365 п. 15: телефон боком — екрани кінця у два стовпчики (текст | плитки по дві)
+const twoColumns = (w: Win): boolean => w.touch && w.width > w.height && w.height <= 500;
 // Сцени на екранах кінця немає: альбом телефона (до 500 px) і вузький телефон до 620 px заввишки (ADR-0335, Т.675)
 const sceneHidden = (w: Win): boolean => w.height <= 500 || (w.width <= 479 && w.height <= 620);
 
@@ -507,7 +509,18 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
       imgTop: r.top,
       top: d.querySelector('h2')!.getBoundingClientRect().top,
     };
-    const gap = [out.top, innerHeight - buttons().at(-1)!.getBoundingClientRect().bottom];
+    const parts = [...d.children].filter((c) => c !== frame && c.getBoundingClientRect().height > 0);
+    const bottom = Math.max(...parts.map((c) => c.getBoundingClientRect().bottom)); // низ нижчого зі стовпчиків
+    const gap = [out.top, innerHeight - buttons().at(-1)!.getBoundingClientRect().bottom, innerHeight - bottom];
+    const title = d.querySelector('h2')!.getBoundingClientRect();
+    const grid = d.querySelector('.end-actions')!.getBoundingClientRect();
+    const text = parts.filter((c) => !c.matches('h2, .end-actions')).map((c) => c.getBoundingClientRect());
+    const columns = {
+      titleAbove: title.bottom <= Math.min(grid.top, ...text.map((r) => r.top)),
+      titleCentre: Math.abs((title.left + title.right) / 2 - innerWidth / 2),
+      gap: grid.left - Math.max(...text.map((r) => r.right)), // текст ліворуч від плиток, без накладань
+      textOverlaps: text.filter((r, i) => i > 0 && r.top < text[i - 1]!.bottom - 1).length,
+    };
     const scrolls = d.scrollHeight > d.clientHeight;
     const tiles = buttons().map((b) => {
       const svg = b.querySelector('svg.btn-icon')!.getBoundingClientRect();
@@ -531,9 +544,9 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
     const room = d.scrollHeight <= d.clientHeight;
     frame.removeAttribute('style');
     d.scrollTop = d.scrollHeight;
-    const last = buttons().at(-1)!.getBoundingClientRect();
+    const last = Math.max(...parts.map((c) => c.getBoundingClientRect().bottom));
     d.scrollTop = 0;
-    return { ...out, gap, scrolls, tiles, without, room, reachable: last.bottom <= innerHeight };
+    return { ...out, gap, columns, scrolls, tiles, without, room, reachable: last <= innerHeight };
   });
   if (sceneHidden(win)) expect(m.shown, `${label}: сцени тут не передбачено`).toBe(false);
   else expect(m.shown, `${label}: сцену видно, лише коли з нею екран не прокручується`).toBe(m.room);
@@ -543,8 +556,15 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
     expect(m.natural, `${label}: сцена декодується`).toBeGreaterThan(0);
     expect(m.h, `${label}: сцена не нижча за 72 px`).toBeGreaterThanOrEqual(72);
   }
+  const two = twoColumns(win);
+  if (two) {
+    expect(m.columns.titleAbove, `${label}: заголовок — над обома стовпчиками`).toBe(true);
+    expect(m.columns.titleCentre, `${label}: заголовок — на всю ширину, по центру`).toBeLessThanOrEqual(2);
+    expect(m.columns.gap, `${label}: текст ліворуч, плитки праворуч, без накладань`).toBeGreaterThanOrEqual(8);
+    expect(m.columns.textOverlaps, `${label}: рядки тексту не налазять один на одного`).toBe(0);
+  }
   if (!m.shown && !m.scrolls)
-    expect(Math.abs(m.gap[0]! - m.gap[1]!), `${label}: без сцени вміст по центру (${m.gap})`).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.gap[0]! - m.gap[two ? 2 : 1]!), `${label}: без сцени вміст по центру (${m.gap})`).toBeLessThanOrEqual(2);
   if (win.width === 375 && win.height === 667) expect(m.scrolls, `${label}: усі кнопки без прокрутки`).toBe(false);
   const iconPx = win.height <= 500 ? 26 : win.width >= 700 && win.height >= 700 ? 44 : 36;
   for (const b of m.tiles) {
@@ -553,9 +573,9 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
     expect(b.w, `${label}: #${b.id} — не вужча за 44 px`).toBeGreaterThanOrEqual(44);
   }
   const row = m.tiles.filter((b) => b.top === m.tiles[0]!.top).length;
-  expect(row, `${label}: плиток у першому ряду`).toBe(Math.min(m.count, win.width < 360 ? 2 : 3));
+  expect(row, `${label}: плиток у першому ряду`).toBe(Math.min(m.count, two || win.width < 360 ? 2 : 3));
   expect(m.top, `${label}: верх екрана не зрізано`).toBeGreaterThanOrEqual(0);
-  expect(m.reachable, `${label}: остання кнопка досяжна`).toBe(true);
+  expect(m.reachable, `${label}: низ екрана (плитки й текст) досяжний`).toBe(true);
   if (m.without) expect(m.withScene, `${label}: кнопки, що вміщались без сцени, вміщаються з нею (${m.count})`).toBe(true);
   return m.without;
 }
