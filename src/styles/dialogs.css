@@ -694,7 +694,6 @@ h2 svg.h-icon {
   #save-dialog .screen-dialog,
   #new-game-dialog .screen-dialog {
     display: grid;
-    align-content: start;
     max-width: 760px;
   }
   #settings-dialog h2,

@@ -41,9 +41,9 @@ const WORDS = {
 const low = (w: Win): boolean => w.height <= 480;
 // ADR-0364 п. 14: згорнута «Мета» телефона (портрет до 479 px, альбом до 700) — лише не пройдені кроки; усе пройдено — як була
 const goalShort = (w: Win): boolean => w.width <= 479 || (w.width <= 700 && w.width > w.height);
-// Сцени на екранах кінця немає: альбом телефона (до 500 px) і вузький телефон до 620 px заввишки (ADR-0335, Т.675)
 // ADR-0365 п. 15: телефон боком — екрани кінця у два стовпчики (текст | плитки по дві)
 const twoColumns = (w: Win): boolean => w.touch && w.width > w.height && w.height <= 500;
+// Сцени на екранах кінця немає: альбом телефона (до 500 px) і вузький телефон до 620 px заввишки (ADR-0335, Т.675)
 const sceneHidden = (w: Win): boolean => w.height <= 500 || (w.width <= 479 && w.height <= 620);
 
 let base = '';
