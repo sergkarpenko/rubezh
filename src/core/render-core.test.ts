@@ -586,7 +586,8 @@ describe('render-core: render-core', () => {
       // кінець: чекає в черзі — останній хід ще стоїть; його кадр малює сам
       const wait = makeWebAnim('end', [{ x: 0, y: 0 }]);
       expect(shownSkylarks([], [wait, fade!])).toEqual([{ pos: at, left: 1 }]);
-      expect(shownSkylarks([], [fade!])).toEqual([]);
+      expect(shownSkylarks([], [fade!])).toEqual([{ pos: at, left: 1 }]); // хід ворогів без кадрів — теж доти, доки кадр кінця не почався
+      expect(shownSkylarks([], [{ ...fade!, start: 0 }])).toEqual([]);
       expect(shownSkylarks([up], [wait, fly!])).toEqual([]); // запуск у черзі — не кінець
       for (const a of [calmAnim(fly!), quietFx(fly!)]) expect(a).toMatchObject({ calm: true, at });
     });

@@ -837,7 +837,7 @@ describe('toolbar: gear-p29-10', () => {
       const lit = (x: number, y = 8): boolean => frame().cells.find((c) => c.x === x && c.y === y)!.visible;
       expect([lit(15), lit(16), lit(18, 18), sideSees(st, 'player', foe.pos)]).toEqual([true, false, true, false]);
       expect(vis(f).has('15,8')).toBe(true); // за цими клітинками рядки пише журнал
-      f.queue.splice(0, f.queue.length - 1); // лишився сам кадр кінця: він грає — зони вже немає
+      f.queue.splice(0, f.queue.length, { ...f.queue.at(-1)!, start: 0 }); // кадр кінця пішов — зони вже немає
       expect([f.queue[0]!.kind, drawnZones(f), lit(15)]).toEqual(['skylark', 1, false]);
       expect(skip()).toContain('Демонів у полі зору: 0'); // підсумок — за полем, яке гравець бачить тепер
     });

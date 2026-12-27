@@ -745,7 +745,7 @@ export function shownSkylarks(
   return [...up, ...endingSkylarks(queue).map((pos) => ({ pos, left: 1 }))];
 }
 export const endingSkylarks = (queue: readonly Anim[]): Vec2[] =>
-  queue.flatMap((a, i) => (i > 0 && a.kind === 'skylark' && !a.launch ? [a.at] : []));
+  queue.flatMap((a) => (a.start === null && a.kind === 'skylark' && !a.launch ? [a.at] : []));
 
 // Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
 export function shownSmoke<T extends { cells: readonly Vec2[] }>(clouds: readonly T[], queue: readonly Anim[]): T[] {
