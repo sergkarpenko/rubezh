@@ -68,25 +68,23 @@ function drawFigure(ctx: CanvasRenderingContext2D, cx: number, cy: number): void
   ctx.shadowBlur = 0;
 }
 
-/** Апарат над клітинкою; left — скільки ходів лишилось (без нього — без лічильника). */
-export function drawSkylark(ctx: CanvasRenderingContext2D, at: Vec2, cell: number, left?: number): void {
+/** Апарат над клітинкою; left — скільки ходів лишилось. */
+export function drawSkylark(ctx: CanvasRenderingContext2D, at: Vec2, cell: number, left: number): void {
   const cx = (at.x + 0.5) * cell;
   const cy = (at.y + 0.5) * cell;
   ctx.save();
   drawFigure(ctx, cx, cy);
-  if (left !== undefined) {
-    ctx.fillStyle = 'rgba(10,16,24,0.85)';
-    ctx.strokeStyle = EYE;
-    ctx.beginPath();
-    ctx.arc(cx + 15, cy + 13, 8, 0, FULL);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#eaf6ff';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(left), cx + 15, cy + 13.5);
-  }
+  ctx.fillStyle = 'rgba(10,16,24,0.85)';
+  ctx.strokeStyle = EYE;
+  ctx.beginPath();
+  ctx.arc(cx + 15, cy + 13, 8, 0, FULL);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#eaf6ff';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(left), cx + 15, cy + 13.5);
   ctx.restore();
 }
 

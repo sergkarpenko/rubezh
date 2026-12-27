@@ -1648,9 +1648,6 @@ button.gear-avail:hover:not(:disabled) {
 button.itm-tile.gear-avail {
   padding: 2px;
 }
-#roster .eq-row button.itm-tile.gear-avail {
-  padding: 0;
-}
 #roster .eq-row .gear-avail > .itm-icon {
   margin: -1px; /* полів у плитки ростера немає — рамка заходить на край картинки */
 }
@@ -1788,10 +1785,8 @@ button:is(.r-pick, .f-pick) {
   #roster-card > .soldier {
     margin-inline: 16px;
   }
-  #roster-card > .eq-row:not([hidden]) {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+  #roster-card > .eq-row {
+    text-align: center;
   }
   #roster #roster-card > .eq-row > button.itm-tile {
     margin-inline: 0;

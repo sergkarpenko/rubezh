@@ -1207,14 +1207,11 @@ describe('render.frames: render.p29-10', () => {
       expect([shadowX(calmAnim(up), 0.25), alpha(calmAnim(up), 0.25), alpha(calmAnim(down), 0.25)]).toEqual([px(8), 0.25, 0.75]);
     });
 
-    it('ADR-0366: над клітинкою — фігура з чотирма гвинтами й лічильник; без ходів — без нього; зона — пунктиром', () => {
+    it('ADR-0366: над клітинкою — фігура з чотирма гвинтами й лічильник; зона — пунктиром', () => {
       const r = ctxRec();
       drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2);
       expect(r.calls.filter((x) => x.m === 'ellipse')).toHaveLength(7); // тінь, чотири гвинти, корпус, око
       expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
-      const gone = ctxRec();
-      drawSkylark(gone.ctx, { x: 3, y: 4 }, 48);
-      expect(gone.calls.filter((x) => x.m === 'fillText')).toEqual([]);
       for (const day of [0, 1]) {
         const z = ctxRec();
         drawSkylarkZone(z.ctx, new Set(['1,1', '2,1']), 48, day);
