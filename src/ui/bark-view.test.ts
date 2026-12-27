@@ -92,6 +92,15 @@ describe('п61.3: місце хмарки (критерій 2е)', () => {
     expect(q.top).toBeGreaterThanOrEqual(field.top);
     expect(q.top + 30).toBeLessThanOrEqual(field.top + field.height);
   });
+  it('п81.3: кнопка «Усе поле» в куті — хмарка ліворуч від неї; на іншій висоті й далі від неї — без змін', () => {
+    const fit = { left: 260, top: 26, width: 44, height: 44 };
+    const cell = { left: 280, top: 90, width: 20, height: 20 };
+    expect(barkPlace(cell, field, 100, 30, fit)).toEqual({ left: 156, top: 56, below: false });
+    expect(barkPlace(cell, field, 100, 30).left).toBeGreaterThan(156);
+    expect(barkPlace({ ...cell, top: 200 }, field, 100, 30, fit)).toEqual(barkPlace({ ...cell, top: 200 }, field, 100, 30));
+    expect(barkPlace({ ...cell, left: 60 }, field, 100, 30, fit)).toEqual(barkPlace({ ...cell, left: 60 }, field, 100, 30));
+    expect(barkPlace(cell, field, 290, 30, fit).left).toBe(field.left); // не вміщується поруч — усе одно в межах поля
+  });
 });
 
 describe('п61.3: показ реплік', () => {

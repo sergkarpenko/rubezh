@@ -112,6 +112,7 @@ function ui(page: Page, touch: boolean) {
       ([s, th, cards]) => {
         localStorage.clear();
         localStorage.setItem('rubezh.settings.tutorial', 'off');
+        localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
         localStorage.setItem('rubezh.settings.story', cards);
         localStorage.setItem('rubezh.settings.sound', '0');
         localStorage.setItem('rubezh.settings.theme', th);

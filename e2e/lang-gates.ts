@@ -161,7 +161,10 @@ export function helpers(page: Page, win: Win) {
     await clearCards();
   };
   const noTutorial = async (): Promise<void> => {
-    await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+    await page.addInitScript(() => {
+      localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
+    });
   };
   return { tap, clearCards, tickToMission, noTutorial };
 }
@@ -184,6 +187,7 @@ export async function flow(
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
   });
   await page.goto(`./?lang=${lang}`);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);

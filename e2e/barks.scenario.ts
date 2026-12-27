@@ -9,12 +9,15 @@ const SEED = 42;
 const PRESET = 'норма';
 const TICKS_PER_DAY = 1440 / TICK_MINUTES;
 
-const WINDOWS = [
+// normal — збережений вибір «звичайний вигляд»: малий портрет типово відкриває бій на весь екран (ADR-0365 п. 12)
+const WINDOWS: { width: number; height: number; touch: boolean; normal?: true }[] = [
+  { width: 320, height: 568, touch: true, normal: true },
   { width: 320, height: 568, touch: true },
-  { width: 375, height: 667, touch: true },
+  { width: 375, height: 667, touch: true, normal: true },
+  { width: 375, height: 667, touch: true }, // хмарка бійця біля «Усе поле» — без зсуву накривала б кнопку
   { width: 568, height: 320, touch: true },
   { width: 1366, height: 768, touch: false },
-] as const;
+];
 
 interface Shown {
   text: string;
@@ -63,16 +66,21 @@ async function watchBarks(page: Page): Promise<void> {
 
 interface Opts {
   barksOff?: boolean;
+  normal?: boolean;
   lang?: 'en' | 'de';
 }
 
 async function autoBattle(page: Page, touch: boolean, opts: Opts = {}): Promise<Shown[]> {
   const barksOff = opts.barksOff === true;
   const tap = (sel: string) => (touch ? page.locator(sel).tap() : page.locator(sel).click());
-  await page.addInitScript((off) => {
-    localStorage.setItem('rubezh.settings.tutorial', 'off');
-    if (off) localStorage.setItem('rubezh.settings.barks', '0');
-  }, barksOff);
+  await page.addInitScript(
+    ([off, normal]) => {
+      localStorage.setItem('rubezh.settings.tutorial', 'off');
+      if (off) localStorage.setItem('rubezh.settings.barks', '0');
+      if (normal) localStorage.setItem('rubezh.settings.fullBattle', '0');
+    },
+    [barksOff, opts.normal === true]
+  );
   await page.goto(opts.lang ? `./?lang=${opts.lang}` : './');
   await tap('#btn-help-close');
   await tap('#btn-start-new');
@@ -105,13 +113,15 @@ async function autoBattle(page: Page, touch: boolean, opts: Opts = {}): Promise<
 }
 
 for (const win of WINDOWS) {
-  test.describe(`п61.3: репліки бою — ${win.width} × ${win.height}`, () => {
+  const label = `${win.width} × ${win.height}${win.normal === true ? ', звичайний вигляд' : ''}`;
+  test.describe(`п61.3: репліки бою — ${label}`, () => {
     test.use({ hasTouch: win.touch, isMobile: win.touch, viewport: { width: win.width, height: win.height } });
 
-    test(`п61.3: хмарка в межах поля, не на кнопках дій; рядок у журналі — ${win.width} × ${win.height}`, async ({ page }) => {
+    test(`п61.3: хмарка в межах поля, не на кнопках дій; рядок у журналі — ${label}`, async ({ page }) => {
       test.setTimeout(240_000);
-      const label = `${win.width} × ${win.height}`;
-      const shown = await autoBattle(page, win.touch);
+      const shown = await autoBattle(page, win.touch, { normal: win.normal === true });
+      const full = await page.evaluate(() => document.body.classList.contains('battle-full'));
+      expect(full, `${label}: вигляд бою`).toBe(win.touch && win.normal !== true);
       expect(shown.length, `${label}: хоч одна хмарка за бій`).toBeGreaterThan(0);
       for (const s of shown) {
         expect(s.text, `${label}: «Ім'я: репліка»`).toMatch(/^.+: .+$/);

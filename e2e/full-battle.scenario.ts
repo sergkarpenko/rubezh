@@ -247,3 +247,151 @@ test('Т.703: «Авто» — поле їде до дії; посунув па�
   expect(await views('1'), 'хід, у якому поле посунули, — стоїть').toEqual([held]);
   await context.close();
 });
+
+// п81.3 (ADR-0365 п. 12–13; рішення власника «Б. Малі телефони»): малий портрет на дотику відкриває бій на весь екран
+const enter = async (page: Page, lang = 'uk'): Promise<void> => {
+  await page.goto(`./?lang=${lang}`);
+  if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').click();
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="kinds"]').click();
+  await page.locator('#ops button.mission').first().dispatchEvent('click');
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+};
+const quiet = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+  });
+};
+// кнопки, плитки й картки за вікном чи менші за 44 px і прокрутка сторінки
+const outside = (page: Page): Promise<{ bad: string[]; page: number; tiles: number }> =>
+  page.evaluate(() => {
+    const all = [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card, #btoolbar button, #bctx > *, #bfit')].filter((e) =>
+      e.checkVisibility()
+    );
+    const bad = all.filter((e) => {
+      const r = e.getBoundingClientRect();
+      const inside = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+      return !inside || (e.tagName === 'BUTTON' && Math.min(r.width, r.height) < 44);
+    });
+    const de = document.documentElement;
+    return {
+      bad: bad.map((e) => e.id || e.dataset.unit || e.className),
+      page: de.scrollHeight - de.clientHeight,
+      tiles: all.filter((e) => e.closest('#btoolbar') !== null).length,
+    };
+  });
+
+for (const [width, height, touch, full] of [
+  [320, 568, true, true],
+  [375, 667, true, true],
+  [440, 800, true, true],
+  [440, 801, true, false],
+  [375, 667, false, false], // з мишею — звичайний, як до ADR-0365
+] as const) {
+  test(`п81.3: типовий вигляд бою в портреті — ${width} × ${height}${touch ? '' : ', миша'}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const page = await context.newPage();
+    await quiet(page);
+    const body = page.locator('body');
+    for (const lang of full ? ['uk', 'en', 'de'] : ['uk']) {
+      await enter(page, lang);
+      if (!full) {
+        await expect(body, 'типово — звичайний вигляд').not.toHaveClass(/battle-full/);
+        continue;
+      }
+      await expect(body, `${lang}: типово — на весь екран`).toHaveClass(/battle-full/);
+      const m = await outside(page);
+      expect(m.tiles, `${lang}: плитки дій є`).toBeGreaterThanOrEqual(10);
+      expect({ bad: m.bad, page: m.page }, `${lang}: усе у вікні, сторінка не гортається`).toEqual({ bad: [], page: 0 });
+    }
+    // вибір гравця переважає в обидва боки й діє в наступному бою
+    await page.locator('#btn-bfull').click();
+    const chosen = full ? expect(body).not : expect(body);
+    await chosen.toHaveClass(/battle-full/);
+    await enter(page);
+    await chosen.toHaveClass(/battle-full/);
+    await page.locator('#btn-bfull').click();
+    await enter(page);
+    await (full ? expect(body) : expect(body).not).toHaveClass(/battle-full/);
+    await context.close();
+  });
+}
+
+test('п81.3: висота вікна посеред бою вигляду не перемикає, поворот — перемикає', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await quiet(page);
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.fullBattleLow', '0')); // боком — звичайний: поворот видно
+  const body = page.locator('body');
+  const resize = async (width: number, height: number): Promise<void> => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  };
+  await enter(page);
+  await expect(body).toHaveClass(/battle-full/);
+  await resize(375, 820); // панелі браузера сховались
+  await expect(body, 'вікно стало вищим за 800 px').toHaveClass(/battle-full/);
+  await resize(375, 667);
+  await resize(667, 375);
+  await expect(body, 'боком — свій вибір').not.toHaveClass(/battle-full/);
+  await resize(375, 667);
+  await expect(body, 'поворот у малий портрет').toHaveClass(/battle-full/);
+  expect((await outside(page)).bad).toEqual([]);
+  await resize(844, 390);
+  await resize(390, 844);
+  await expect(body, 'поворот у портрет високого телефона').not.toHaveClass(/battle-full/);
+  await resize(390, 760);
+  await expect(body, 'вікно стало нижчим за 800 px').not.toHaveClass(/battle-full/);
+  await context.close();
+});
+
+// #1302: панель бою була на висоту вікна під липкою шапкою — сторінка гортала порожній низ (120 px на 834 × 1194)
+for (const [width, height] of [
+  [834, 1194],
+  [768, 1024],
+  [744, 1133],
+] as const) {
+  test(`п81.3: бій на iPad у портреті не гортається — ${width} × ${height}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await quiet(page);
+    for (const lang of ['uk', 'en', 'de']) {
+      await enter(page, lang);
+      await expect(page.locator('body')).not.toHaveClass(/battle-full/);
+      const m = await outside(page);
+      expect({ bad: m.bad, page: m.page }, lang).toEqual({ bad: [], page: 0 });
+      // панель — до низу вікна (поле сторінки 16 px), а не до кінця тексту
+      const low = await page.locator('#battle-panel').evaluate((e) => innerHeight - e.getBoundingClientRect().bottom);
+      expect(low, `${lang}: низ панелі`).toBeCloseTo(16, 0);
+    }
+    await context.close();
+  });
+}
+
+// #1039: вміст вищий за вікно (вкладка браузера iPad) — коротша підказка не вкорочує сторінку, прогорнуте поле стоїть під пальцем
+test('п81.3: iPad у низькому вікні — поле на місці, коли підказка коротшає', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 768, height: 780 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await quiet(page);
+  await enter(page);
+  const at = (): Promise<{ field: number; scroll: number; text: number }> =>
+    page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById('binfo')!);
+      return {
+        field: document.getElementById('battle')!.getBoundingClientRect().top,
+        scroll: scrollY,
+        text: r.getBoundingClientRect().height, // висота самих рядків, а не блока
+      };
+    });
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const before = await at();
+  expect(before.scroll, 'сторінка гортається').toBeGreaterThan(17);
+  await page.locator('#bsquad .sq-card').first().dispatchEvent('click'); // картка — під шапкою
+  await expect.poll(async () => (await at()).text, { message: 'підказка коротша на рядок' }).toBeLessThan(before.text - 10);
+  const after = await at();
+  expect(after.field, 'верх поля').toBeCloseTo(before.field, 0);
+  await context.close();
+});

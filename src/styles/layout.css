@@ -365,6 +365,27 @@ aside#mid {
     min-height: 100svh;
   }
 }
+/* #1302 (ADR-0365 п. 13): планшет стоячи — шапка в бою липне, і панель на висоту вікна під нею гортала порожній низ
+   (120 px на 834 × 1194). Панель — на решту вікна під шапкою; довший вміст (низькі вікна) гортається, як і раніше */
+@media (min-width: 600px) and (max-width: 899px) and (orientation: portrait) {
+  body:has(#layout.in-battle) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+  }
+  main#layout.in-battle {
+    flex: 1 0 auto;
+    align-items: stretch;
+  }
+  #layout.in-battle #battle-panel {
+    flex: 1 0 auto;
+    min-height: 0;
+  }
+  /* вміст вищий за вікно (штурм у вкладці iPad): підказка в один рядок не коротшає — прогорнуте поле не з'їжджає */
+  #layout.in-battle #binfo {
+    min-height: 2.9em;
+  }
+}
 /* п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою: заголовок і рядки в один потік; згорнута — ланцюжок і
    «Бракує», розгорнута тапом — усі рядки (src/ui/goal-strip.ts); у бою схована, як середня колонка */
 #goal-panel {

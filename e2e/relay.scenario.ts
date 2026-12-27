@@ -123,6 +123,7 @@ async function open(page: Page, n: number, settings: Record<string, string> = {}
       localStorage.setItem('rubezh.settings.tutorial', 'off');
       localStorage.setItem('rubezh.settings.story', 'off');
       localStorage.setItem('rubezh.settings.fullBattleLow', '0'); // Т.703 (ADR-0346): тут — гейти звичайного вигляду
+      localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
       for (const [k, v] of Object.entries(extra as Record<string, string>)) localStorage.setItem(k, v);
       localStorage.setItem('rubezh.save.1', data as string);
     },

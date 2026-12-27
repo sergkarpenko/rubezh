@@ -232,6 +232,7 @@ async function openGame(page: Page, lang: Lang, s: string, story = 'off'): Promi
     ([data, st]) => {
       localStorage.clear();
       localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
       localStorage.setItem('rubezh.settings.story', st!);
       localStorage.setItem('rubezh.settings.sound', '0');
       localStorage.setItem('rubezh.save.1', data!);

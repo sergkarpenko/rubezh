@@ -39,6 +39,7 @@ async function openGame(page: Page, save: string, lang: Lang): Promise<void> {
     ([s]) => {
       localStorage.setItem('rubezh.settings.tutorial', 'off');
       localStorage.setItem('rubezh.settings.story', 'off');
+      localStorage.setItem('rubezh.settings.fullBattle', '0'); // ADR-0365 п. 12: малий портрет типово на весь екран, тут — звичайний вигляд
       localStorage.setItem('rubezh.save.1', s!);
     },
     [save]

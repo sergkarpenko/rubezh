@@ -244,9 +244,11 @@ const barks = createBarkView({
     const cell = { left: cv.offsetLeft + r.left, top: cv.offsetTop + r.top, width: r.width, height: r.height };
     // смуга «ХІД ДЕМОНІВ» над полем (п43.2) — хмарка під нею не ховається: смуга зрізає поле згори
     const strip = el('bturn');
+    const b = el<HTMLButtonElement>('bfit');
+    const fit = b.hidden ? undefined : { left: b.offsetLeft, top: b.offsetTop, width: b.offsetWidth, height: b.offsetHeight };
     const below = strip.classList.contains('hidden') ? 0 : strip.offsetTop + strip.offsetHeight - field.top;
-    if (below > 0) return { cell, field: { ...field, top: field.top + below, height: field.height - below } };
-    return { cell, field };
+    if (below > 0) return { cell, fit, field: { ...field, top: field.top + below, height: field.height - below } };
+    return { cell, fit, field };
   },
   calm: () => reducedMotionQuery?.matches === true,
   busy: () => anim.busy, // аудит PR #1033: хмарка — після кадрів своєї дії
