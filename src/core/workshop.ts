@@ -73,6 +73,7 @@ export type ItemId =
   | 'breach-charge'
   | 'light-armor'
   | 'armor-plates'
+  | 'skylark'
   | SystemItemId
   | BrewItemId
   | LootItemId
@@ -144,6 +145,8 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   'long-barrel': { name: WEAPON_MOD_NAMES['long-barrel'], cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
   // п29.9 (ADR-0243, рішення власника «Свій протокол глушнику»): виріб «Кузні» за протоколом `jammer`
   jammer: { name: 'Глушник', cost: 50, ticks: 16 },
+  // ADR-0366 п. 14 (вибір власника «Кузня, без протоколу»): «Жайвір» — з першого дня, ціна й тики гранати
+  skylark: { name: 'Жайвір', cost: 60, ticks: 16, open: true },
   // п22.5 (рішення власника «А. Дія + пасивний щит»; числа — кандидати, probe п22.8)
   stim: { name: 'Стимулятор', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
   shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
@@ -292,6 +295,7 @@ export interface SoldierEquipment {
   light?: boolean;
   smoke?: boolean;
   jammer?: boolean;
+  skylark?: boolean; // ADR-0366 п. 14: «Жайвір» (витратник; поле лише за наявності)
   // п20.4 (ADR-0165 п. 13, ADR-0168): зброя з «Кузні»; без поля — «Гарт» (у кожного, на складі не рахується)
   weapon?: ForgeWeaponId;
   mod?: WeaponModId; // п29.8 (ADR-0242): модуль на зброї з «Кузні» (лише разом із `weapon`; поле — лише за наявності)
@@ -343,6 +347,7 @@ export function emptyStore(): Record<ItemId, number> {
     'light-armor': 0,
     jammer: 0,
     smoke: 0,
+    skylark: 0,
     venom: 0,
     fuse: 0,
     web: 0,
@@ -592,9 +597,9 @@ function unequipLoot(workshop: WorkshopState, soldier: Unit, id: LootItemId): vo
 }
 
 // п29.9 (ADR-0243): необов'язкові слоти запису екіпірування (поле — лише за наявності предмета)
-const OPTIONAL_SLOTS: readonly ItemSlot[] = ['charge', 'stim', 'shield', 'elixir', 'light', 'smoke', 'jammer'];
+const OPTIONAL_SLOTS: readonly ItemSlot[] = ['charge', 'stim', 'shield', 'elixir', 'light', 'smoke', 'jammer', 'skylark'];
 // п29.9: витратники — зникають із загиблим (equipment_lost), невикористані лишаються після бою
-const CONSUMABLE_SLOTS: readonly ItemSlot[] = ['medkit', 'grenade', 'charge', 'stim', 'shield', 'elixir', 'smoke', 'jammer'];
+const CONSUMABLE_SLOTS: readonly ItemSlot[] = ['medkit', 'grenade', 'charge', 'stim', 'shield', 'elixir', 'smoke', 'jammer', 'skylark'];
 
 // п29.9 (ADR-0243): прирости броні в записі юніта ростеру (sign 1 — надіти, −1 — зняти). Легка: +maxHp і +maxAp;
 // важка: броня (поверх «Панцира» сержанта) і −maxAp. Знята броня не «оздоровлює»: hp — не вище нового maxHp.
@@ -922,10 +927,22 @@ export function deployConsumables(workshop: WorkshopState, squad: Unit[]): Recor
   for (const soldier of squad) {
     delete soldier.shells; // п29.8 (ADR-0242): снаряди «Грому» — повні на кожен бій
     const eq = equipmentOf(workshop, soldier.id);
-    if (eq?.medkit || eq?.grenade || eq?.charge || eq?.stim || eq?.shield || eq?.elixir || eq?.smoke || eq?.jammer || eq?.loot) {
+    if (
+      eq?.medkit ||
+      eq?.grenade ||
+      eq?.charge ||
+      eq?.stim ||
+      eq?.shield ||
+      eq?.elixir ||
+      eq?.smoke ||
+      eq?.jammer ||
+      eq?.skylark ||
+      eq?.loot
+    ) {
       items[soldier.id] = { medkit: eq.medkit, grenade: eq.grenade };
       if (eq.smoke) items[soldier.id].smoke = true; // п29.9: поля — лише за наявності
       if (eq.jammer) items[soldier.id].jammer = true;
+      if (eq.skylark) items[soldier.id].skylark = true;
       if (eq.loot) items[soldier.id].loot = eq.loot; // п75.3: постійний — settleConsumables його не чіпає
       if (eq.charge) items[soldier.id].charge = true; // п18.2: поле лише за наявності заряду
       if (eq.stim || eq.elixir) items[soldier.id].stim = true; // п22.5; п22.7: еліксир — і стимулятор
@@ -954,6 +971,8 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
     else delete eq.smoke; // п29.9: витрачена шашка / глушник зникає, як заряд
     if (items?.[soldier.id]?.jammer) eq.jammer = true;
     else delete eq.jammer;
+    if (items?.[soldier.id]?.skylark) eq.skylark = true;
+    else delete eq.skylark; // ADR-0366 п. 14: незапущений лишається при бійці
     // п22.5: використаний стимулятор / щит зникає, невикористаний лишається, як граната
     const it = items?.[soldier.id];
     if (eq.elixir) {
@@ -995,5 +1014,7 @@ export function SoldierItemIdOf(id: SoldierItemId): ItemSlot {
       return 'smoke';
     case 'jammer':
       return 'jammer';
+    case 'skylark':
+      return 'skylark';
   }
 }

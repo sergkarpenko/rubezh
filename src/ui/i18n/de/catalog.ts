@@ -29,6 +29,7 @@ export const CATALOG_DE: Dict<typeof CATALOG_UK> = {
   'item.mag': 'Magazin',
   'item.long-barrel': 'Langer Lauf',
   'item.jammer': 'Störsender',
+  'item.skylark': 'Lerche',
   'item.stim': 'Stimulans',
   'item.shield': 'Schild',
   'item.elixir': 'Elixier des Champions',

@@ -70,6 +70,13 @@ export const RULE_TEXT = {
   'blink.unseen': 'Загін не бачить цієї клітинки',
   'blink.blocked': 'На цю клітинку не стати',
   'blink.occupied': 'Клітинка зайнята',
+  // ADR-0366 п. 10, 23: «Жайвір»
+  'skylark.none': '{name}: «Жайвора» немає (видайте у вікні спорядження перед вильотом).',
+  'skylark.used': '{name}: «Жайвора» вже запущено.',
+  'skylark.ap': 'Недостатньо очок дій для «Жайвора»',
+  'skylark.outside': 'Клітинка за межами мапи',
+  'skylark.range': 'Задалеко: «Жайвір» летить до {n} клітинок.',
+  'skylark.wall': 'Над стіною «Жайвір» не зависає.',
   'shell.none': 'Зброя «{weapon}» не стріляє снарядами',
   'shell.empty': 'Снаряди «{weapon}» скінчились',
   'shell.ap': 'Недостатньо очок дій для пострілу снарядом',
@@ -196,6 +203,7 @@ export const RULE_TEXT = {
 export type RuleCode = keyof typeof RULE_TEXT;
 /** Параметри відмови: назва зброї — рядок стану бою, режим і роль — ідентифікатором, число — як є. */
 export interface RuleParams {
+  readonly name?: string; // ім'я бійця — рядок стану бою, як назва зброї
   readonly weapon?: string;
   readonly mode?: ShotMode;
   readonly action?: BattleRole;
@@ -237,6 +245,7 @@ export function ruleText(r: RuleRef, names: RuleNames = {}): string {
     if (key === 'mode' && p.mode !== undefined) return RULE_MODE_UK[p.mode];
     if (key === 'action' && p.action !== undefined) return RULE_ACTION_UK[p.action];
     if (key === 'roleOf' && p.roleOf !== undefined) return RULE_ROLE_OF_UK[p.roleOf];
+    if (key === 'name' && p.name !== undefined) return p.name;
     if (key === 'weapon' && p.weapon !== undefined) return p.weapon;
     if (key === 'n' && p.n !== undefined) return String(p.n);
     if (key === 'm' && p.m !== undefined) return String(p.m);

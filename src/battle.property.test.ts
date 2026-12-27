@@ -32,11 +32,13 @@ import {
   setOverwatch,
   throwGrenade,
   launchShell,
+  launchSkylark,
   steamJet,
   throwSmoke,
   useJammer,
   smokeCells,
   JAM_KINDS,
+  SKYLARK_TURNS,
   SMOKE_TURNS,
   unitAt,
   useDash,
@@ -164,7 +166,10 @@ function build(a: Arena, roles: readonly BattleRole[] = ROLES): GameState {
     // п22.5 (ADR-0187): «Стимулятор» у кожного, «Щит» — у кожного другого (поглинуте влучання — шкода 0)
     // п29.9 (ADR-0243): «Димова шашка» і «Глушник» — у кожного
     items: Object.fromEntries(
-      units.map((u, i) => [u.id, { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0, smoke: true, jammer: true }])
+      units.map((u, i) => [
+        u.id,
+        { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0, smoke: true, jammer: true, skylark: true },
+      ])
     ),
     evacZone: units.filter((u) => u.side === 'player').map((u) => u.pos),
     roles: Object.fromEntries(
@@ -196,7 +201,8 @@ const actArb = fc.record({
     'launch', // п29.8: снаряд «Грому»
     'jet', // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
     'smoke', // п29.9: «Димова шашка»
-    'jam' // п29.9: «Глушник»
+    'jam', // п29.9: «Глушник»
+    'skylark' // ADR-0366: «Жайвір»
   ),
   u: fc.nat(5),
   v: fc.nat(5),
@@ -233,7 +239,7 @@ function bfs(s: GameState, start: Vec2, goal: Vec2, known: (u: Unit) => boolean 
 
 const all = (s: GameState): Unit[] => [...s.units, ...(s.evacuated ?? [])];
 const snap = (s: GameState): string =>
-  JSON.stringify([s.units, s.evacuated, s.turn, s.activeSide, s.items, s.roles, s.log, (s.rng as StatefulRng).state]);
+  JSON.stringify([s.units, s.evacuated, s.turn, s.activeSide, s.items, s.skylarks, s.roles, s.log, (s.rng as StatefulRng).state]);
 
 // Що в стані бою порушено (порожній список — усе гаразд).
 function broken(s: GameState, ids: string): string[] {
@@ -304,7 +310,7 @@ function broken(s: GameState, ids: string): string[] {
   // витрачено — лише з подією («Стимулятор» — у кожного, «Щит» — у парних; у непарних його немає зі старту)
   const order = [...(startOf.get(s)?.keys() ?? [])]; // порядок юнітів арени: «Щит» — у парних
   for (const u of all(s)) {
-    for (const k of ['stim', 'shield', 'smoke', 'jammer'] as const) {
+    for (const k of ['stim', 'shield', 'smoke', 'jammer', 'skylark'] as const) {
       const ev = k === 'jammer' ? 'jam' : k; // п29.9: шашка й глушник — у кожного, як «Стимулятор»
       const n = s.log.filter((e) => e.type === ev && e.unitId === u.id).length;
       if (
@@ -322,6 +328,13 @@ function broken(s: GameState, ids: string): string[] {
     if (c.left < 1 || c.left > SMOKE_TURNS || c.cells.length > 5 || c.cells.some((p) => !isInside(s.map, p) || s.map.blocked.has(key(p))))
       bad.push('хмара ' + JSON.stringify(c));
   if (s.smoke?.length === 0) bad.push('порожній перелік хмар');
+  // ADR-0366 п. 12: «Жайвори» — запущені й не згаслі; кожен — 1..SKYLARK_TURNS ходів, над клітинкою поля без стіни
+  const up = s.log.filter((e) => e.type === 'skylark').length - s.log.filter((e) => e.type === 'skylark_end').length;
+  if ((s.skylarks?.length ?? 0) !== up) bad.push('«Жайворів» ' + (s.skylarks?.length ?? 0) + ', запущено й не згасло ' + up);
+  for (const k of s.skylarks ?? [])
+    if (k.left < 1 || k.left > SKYLARK_TURNS || !isInside(s.map, k.pos) || s.map.blocked.has(key(k.pos)) || sideOf.get(k.by) !== k.side)
+      bad.push('«Жайвір» ' + JSON.stringify(k));
+  if (s.skylarks?.length === 0) bad.push('порожній перелік «Жайворів»');
   // п29.9: заглушені — лише голем і трутні сторони, що не ходить, і лише ті, кого називала подія jam
   for (const u of all(s)) {
     if (u.jammed && (u.side === s.activeSide || u.kind === undefined || !JAM_KINDS.includes(u.kind)))
@@ -347,7 +360,7 @@ function broken(s: GameState, ids: string): string[] {
     if (e.type === 'boss_shield' && (byIdAll.get(e.unitId)?.kind !== 'warden' || !stagedAt(e.unitId, i) || !nodesAt(i)))
       bad.push(e.unitId + ': щит без другої стадії чи без живого вузла (подія ' + i + ')');
   for (const [i, e] of s.log.entries()) {
-    if (e.type === 'move') pos.set(e.unitId, e.to);
+    if (e.type === 'move' || e.type === 'blink') pos.set(e.unitId, e.to); // стрибок Мерехтуна — теж зміна клітинки
     // п29.8: струмінь — від клітинки «Гейзера» по прямій, не довше дальності зброї; уражені — лише на його клітинках
     if (e.type === 'jet') {
       const from = pos.get(e.unitId)!;
@@ -468,6 +481,7 @@ function act(s: GameState, a: Act, check: boolean): void {
       steamJet(s, (holder((w) => w.jet !== undefined) ?? u).id, { x: (((a.x % 3) + 3) % 3) - 1, y: (((a.y % 3) + 3) % 3) - 1 });
     else if (a.t === 'smoke') throwSmoke(s, u.id, cell);
     else if (a.t === 'jam') useJammer(s, u.id);
+    else if (a.t === 'skylark') launchSkylark(s, u.id, cell);
     else if (a.t === 'heal') useMedkit(s, u.id, a.v % 2 === 0 ? u.id : v.id);
     else if (a.t === 'evac') evacuate(s, u.id);
     else if (a.t === 'dash') useDash(s, u.id);

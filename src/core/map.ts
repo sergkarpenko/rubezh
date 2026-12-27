@@ -10,9 +10,8 @@ import {
   hasLineOfSight,
   hiddenFrom,
   inViewRange,
-  viewRange,
+  viewersOf,
   seenEnemies,
-  sightless,
   isImpassable,
   isInside,
   mulberry32,
@@ -171,16 +170,14 @@ export function computeVisibleCells(state: GameState, pos: Vec2, side: Side, ran
 }
 
 /**
- * Туман сторони (п17.4): клітинки, які бачить хоч один її живий юніт, і клітинки ворогів,
+ * Туман сторони (п17.4): клітинки, які бачить хоч один її глядач (юніт чи «Жайвір»), і клітинки ворогів,
  * яких вона бачить (`seenEnemies`; рідко такого ворога інший видимий ворог ховає від усіх
  * своїх — він лишається видимим, бо закриває огляд, ADR-0151).
  */
 export function sideVisibleCells(state: GameState, side: Side): Set<string> {
   const seen = new Set<string>();
-  for (const u of state.units) {
-    if (u.side !== side || !u.alive || sightless(u)) continue; // #1266: ті самі глядачі, що в `sightOf`
-    for (const kk of computeVisibleCells(state, u.pos, side, viewRange(state, u))) seen.add(kk); // п26.4: огляд мапи й балкона
-  }
+  // п26.4: огляд мапи й балкона; #1266: ті самі глядачі, що в `sightOf`
+  for (const v of viewersOf(state, side)) for (const kk of computeVisibleCells(state, v.pos, side, v.range)) seen.add(kk);
   for (const e of seenEnemies(state, side)) seen.add(key(e.pos));
   return seen;
 }

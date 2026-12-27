@@ -852,6 +852,10 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // 84 335 → 84 355, FNV-1a 1192548332 → 3720440964; версія 7 без `story` — 99 367 → 99 448, FNV-1a 570064081 → 2035727623.
 // п75.3 (ADR-0352 п. 17): шість ключів складу (`venom` … `blink`), траєкторія та сама (без них — еталон п75.2 байт у байт):
 // 84 355 → 84 411, FNV-1a 3720440964 → 1478140930; версія 7 без `story` — 99 448 → 99 504, FNV-1a 2035727623 → 3414322597.
+// п82.2 (Т.781, ADR-0366): у сейві з'явився лічильник складу `"skylark":0,` — 12 знаків в одному місці. Без нього сейв —
+// байт у байт еталон п75.3 (довжина й хеш ті самі), тож партія бота не змінилась.
+const withoutSkylark = (s: string): string => s.replace('"skylark":0,', '');
+
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
   it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п75.3', () => {
     let s = '';
@@ -862,8 +866,9 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    expect(s.length).toBe(84411);
-    expect(textSeed(s)).toBe(1478140930);
+    expect(s.length).toBe(84411 + 12);
+    expect(withoutSkylark(s).length).toBe(84411);
+    expect(textSeed(withoutSkylark(s))).toBe(1478140930);
   });
 
   it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п75.3 (до п29.2 — байт у байт еталон п26.6)', () => {
@@ -878,8 +883,9 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     const d = JSON.parse(s);
     delete d.state.story;
     const v7 = JSON.stringify({ ...d, version: 7 });
-    expect(v7.length).toBe(99504);
-    expect(textSeed(v7)).toBe(3414322597);
+    expect(v7.length).toBe(99504 + 12);
+    expect(withoutSkylark(v7).length).toBe(99504);
+    expect(textSeed(withoutSkylark(v7))).toBe(3414322597);
   }, 30_000);
 });
 

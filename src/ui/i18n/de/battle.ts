@@ -12,6 +12,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'fx.smoke': 'Eine Wolke in Kreuzform nimmt beiden Seiten für {n} Züge die Sicht; eine pro Kampf',
   'fx.jammer': 'Golems und Drohnen im Umkreis {r} setzen einen Zug aus; einer pro Kampf',
   'fx.jammerProject': 'Schaltet den Störsender in der Schmiede frei',
+  'fx.skylark':
+    '{ap} AP, bis {range} Felder: schwebt über einem Feld und lichtet {t} Züge lang den Nebel im Radius {r} (Wände und Rauch verdecken die Sicht); eine pro Kampf',
   'fx.optics': '+{pct} Treffsicherheit',
   'fx.opticsNow': ' ({from} → {to})',
   'fx.opticsCap': ' (Obergrenze {cap})',
