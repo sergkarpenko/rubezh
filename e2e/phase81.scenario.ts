@@ -108,10 +108,10 @@ for (const win of BASE_WINDOWS) {
           expect([m.places, m.cols, m.rows], `${label}: місця, стовпці, поверхи`).toEqual([12, 4, 3]);
           expect(m.bad, `${label}: місця й «Док»`).toEqual([]);
         }
-        // кожне з 12 місць відкриває картку (дія бази) — тапом, як гравець; від мови не залежить
+        // кожне з 12 місць відкриває свою картку (дія бази) — тапом, як гравець; від мови не залежить
         for (let i = 0; i < 12 && lang === 'uk'; i++) {
           await page.locator('#bv-place-' + i).tap();
-          await expect(page.locator('#bv-card'), `${key} ${lang}: місце ${i}`).toBeVisible();
+          await expect(page.locator('#bv-card .bv-card-head .meta'), `${key}: картка місця ${i + 1}`).toContainText(`місце ${i + 1} ·`);
           await page.locator('#bv-close').tap();
           await expect(page.locator('#bv-card')).toBeHidden();
         }
@@ -123,7 +123,17 @@ for (const win of BASE_WINDOWS) {
 
 // --- EARS 3, таблиця 2: сторінка під відкритою карткою приміщення --------------------------------------------------
 
-// Стани таблиці: пізня партія (12s, 7n), нова (сід 42) і «some» — нова з дослідженнями й кількома речами на складі
+// Стани таблиці: пізня партія (12s, 7n), нова (сід 42) і «some» — нова з дослідженнями й кількома речами на складі;
+// ще 12s із приміщеннями, яких у партії бота немає, — щоб картку мав кожен вид (BUILD_KINDS)
+const moreRooms = (): string =>
+  stateSave('12s', (raw) => {
+    for (const [place, kind] of [
+      [2, 'boiler'],
+      [3, 'sensor'],
+      [5, 'generator'],
+    ] as const)
+      raw.state.base.places[place] = { kind, level: 1 };
+  });
 function newSave(edit: boolean): string {
   const raw = JSON.parse(serializeParty(createParty(42), '')) as Raw;
   if (edit) {
@@ -201,7 +211,7 @@ for (const [win, limits] of Object.entries(CARD_LIMITS)) {
 
     test(`п81.5: під карткою кожного приміщення «Ангара» немає, сторінка за таблицею 2 — ${key}`, async ({ page }) => {
       const errors = watchErrors(page);
-      const saves = { '12s': stateSave('12s'), '7n': stateSave('7n'), new: newSave(false), some: newSave(true) };
+      const saves = { '12s': stateSave('12s'), '7n': stateSave('7n'), new: newSave(false), some: newSave(true), rooms: moreRooms() };
       for (const lang of LANGS) {
         await openGame(page, saves['12s'], lang);
         for (const [state, save] of Object.entries(saves)) {
@@ -234,6 +244,7 @@ for (const [win, limits] of Object.entries(CARD_LIMITS)) {
 // --- EARS 5, 6, таблиця 3: бій у портреті --------------------------------------------------------------------------
 
 // Місія зонда зі стану 12s: 5 бійців, 14 плиток дій. null — малий телефон: типово на весь екран, сторінка не гортається.
+// 320 × 568, 375 × 667, 440 × 800 і 834 × 1194 тієї ж таблиці тримає full-battle (сценарій «Нові істоти»).
 // Число — вище вікно: типово звичайний вигляд, плиток за краєм немає, сторінка — не більша
 const BATTLE: readonly { width: number; height: number; page: Cell | null }[] = [
   { width: 390, height: 664, page: null },
@@ -271,6 +282,12 @@ test.describe('п81.5: бій у портреті', () => {
             e.checkVisibility()
           );
           const de = document.documentElement;
+          // не накрита: середина елемента — він сам; вимкнену плитку телефона дотик не ловить — ловить смуга дій під нею
+          const covered = (e: HTMLElement): boolean => {
+            const r = e.getBoundingClientRect();
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return !(e.contains(top) || (e.matches(':disabled') && top?.id === 'btoolbar'));
+          };
           return {
             full: document.body.classList.contains('battle-full'),
             tiles: all.filter((e) => e.matches('#btoolbar button')).length,
@@ -278,9 +295,10 @@ test.describe('п81.5: бій у портреті', () => {
             outside: all
               .filter((e) => {
                 const r = e.getBoundingClientRect();
-                return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight + 0.5;
+                return r.left < 0 || r.top < -0.5 || r.right > innerWidth || r.bottom > innerHeight + 0.5;
               })
               .map((e) => e.id || e.className),
+            covered: all.filter(covered).map((e) => e.id || e.className),
             small: all
               .filter((e) => e.matches('button') && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 43.9)
               .map((e) => e.id),
@@ -290,6 +308,7 @@ test.describe('п81.5: бій у портреті', () => {
         expect([m.squad, m.tiles], `${label}: бійці й плитки дій`).toEqual([5, 14]);
         expect(m.full, `${label}: вигляд на весь екран`).toBe(win.page === null);
         expect(m.outside, `${label}: за вікном`).toEqual([]);
+        expect(m.covered, `${label}: накриті`).toEqual([]);
         expect(m.small, `${label}: цілі менші за 44 px`).toEqual([]);
         expect.soft(m.page, `${label}: сторінка`).toBeLessThanOrEqual(win.page === null ? 0 : at(win.page, lang));
       }
@@ -358,14 +377,21 @@ for (const [win, limits] of Object.entries(FORGE)) {
           const tabs = await page.evaluate(() => {
             const card = document.getElementById('bv-card')!;
             const ids = (sel: string): string[] => [...card.querySelectorAll(sel)].map((e) => e.id);
+            const extra = (e: Element): number => (/auto|scroll/.test(getComputedStyle(e).overflowY) ? e.scrollHeight - e.clientHeight : 0);
+            // картка на екрані планшета не гортається сама — зайва висота гортає колонку чи сторінку (аудит PR #1324)
+            const scroll = (): number => {
+              let over = extra(card);
+              if (getComputedStyle(card).position === 'fixed') return over;
+              for (let e = card.parentElement; e !== null && e !== document.body; e = e.parentElement) over = Math.max(over, extra(e));
+              return Math.max(over, document.documentElement.scrollHeight - document.documentElement.clientHeight);
+            };
             return ids('.rc-ftabs > button').map((tab) => {
               document.getElementById(tab)!.click();
               const tiles = ids('.rc-tile');
               let over = 0;
               for (const tile of tiles) {
                 document.getElementById(tile)!.click();
-                const oy = getComputedStyle(card).overflowY;
-                if (oy === 'auto' || oy === 'scroll') over = Math.max(over, card.scrollHeight - card.clientHeight);
+                over = Math.max(over, scroll());
               }
               return { tab, tiles: tiles.length, over };
             });
@@ -485,6 +511,7 @@ for (const [win, limits] of Object.entries(END_LIMITS)) {
         await click(page, 'settings-close');
         await click(page, 'btn-menu');
         await click(page, 'btn-menu-save');
+        await click(page, 'btn-save-1'); // слот із датою запису — рядок вищий, ніж у сейва, покладеного в сховище
         await check('#save-dialog', '.save-row:nth-child(1)', '.save-row:nth-child(2)');
         await page.reload();
         await page.locator('#btn-start-new').tap();
