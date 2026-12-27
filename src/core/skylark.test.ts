@@ -228,13 +228,26 @@ describe('«Жайвір»: запуск (EARS 1, 2)', () => {
     expect(() => launchSkylark(s, 'p0', at(6, 6))).toThrow('Зараз хід не сторони');
   });
 
-  it('не атака: дозору ворогів не провокує, «Плаща тіні» не знімає', () => {
-    const s = battle([op('p0', at(2, 2)), foe('a0', at(6, 2))]);
-    s.units[0].cloak = true;
-    s.units[1].overwatch = true;
+  it('дозору ворогів не провокує: та сама сцена, де рух бійця пострілом карають', () => {
+    const scene = (): GameState => {
+      const s = battle([op('p0', at(2, 2)), foe('a0', at(6, 2))]);
+      s.units[1].overwatch = true;
+      return s;
+    };
+    const s = scene();
     launchSkylark(s, 'p0', at(6, 6));
     expect(s.log.map((e) => e.type)).toEqual(['skylark']);
-    expect([s.units[0].revealed, s.units[1].overwatch]).toEqual([undefined, true]);
+    expect(s.units[1].overwatch).toBe(true);
+    const moved = scene();
+    moveUnit(moved, 'p0', [at(2, 3)]);
+    expect(moved.log.map((e) => e.type)).toContain('shot');
+  });
+
+  it('не атака: «Плаща тіні» не знімає', () => {
+    const s = battle([op('p0', at(2, 2)), foe('a0', at(6, 2))]);
+    s.units[0].cloak = true;
+    launchSkylark(s, 'p0', at(6, 6));
+    expect(s.units[0].revealed).toBeUndefined();
   });
 });
 
