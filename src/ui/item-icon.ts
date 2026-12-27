@@ -4,9 +4,9 @@
 // Чисті функції: id → HTML з CSS-спрайтом; назва — у title (підказка) і aria-label, або aria-hidden поруч із назвою.
 import { LOOT_IDS, isLootItem, type ItemId, type LootItemId } from '../core/workshop';
 import { itemText } from './core-names';
-import { iconSvgHtml } from './icons';
 import itemIconsUrl from '../../assets/item-icons.png';
 import lootIconsUrl from '../../assets/loot-icons.webp';
+import skylarkIconUrl from '../../assets/skylark-icon.webp';
 
 // Предмети з власною картинкою: 8 спорядження, 3 модулі, 4 рецепти, 2 модулі слота «система» (п67.4, Т.652; конвертер —
 // scripts/assets/convert_p67_t652.py); зброя — weapon-icon.ts.
@@ -29,7 +29,8 @@ export const ITEM_ICON_IDS = [
   'sensor-mast',
   'afterburner',
 ] as const satisfies readonly ItemId[];
-// ADR-0366 п. 18: «Жайвір» до малюнка — значок кодом, клітинки аркуша не має
+// ADR-0366 п. 21: «Жайвір» — свій файл з однієї клітинки (конвертер — scripts/assets/convert_p82_t783.py); менший за 4 КБ,
+// тож Vite вписує його в код як data: — окремого запиту й запису в кеші PWA немає
 export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | 'skylark';
 
 // п75.5 (Т.724, ADR-0355): вироби зі здобичі — окремий аркуш loot-icons.webp зі своєю палітрою, порядок — LOOT_IDS
@@ -47,10 +48,11 @@ export const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g
 export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'itm-icon', decorative: boolean | 'label' = false): string {
   const name = attr(itemText(id));
   const loot = isLootItem(id);
-  const code = id === 'skylark';
   const [url, cells, cell] = loot
     ? [lootIconsUrl, LOOT_IDS.length, LOOT_IDS.indexOf(id)]
-    : [itemIconsUrl, ITEM_ICON_IDS.length, code ? 0 : ITEM_ICON_IDS.indexOf(id)];
+    : id === 'skylark'
+      ? [skylarkIconUrl, 1, 0]
+      : [itemIconsUrl, ITEM_ICON_IDS.length, ITEM_ICON_IDS.indexOf(id)];
   return (
     '<span class="' +
     cls +
@@ -64,18 +66,14 @@ export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'i
     size +
     'px;height:' +
     size +
-    'px' +
-    (code
-      ? '">' + iconSvgHtml(id, 'itm-code')
-      : ';background-image:url(' +
-        url +
-        ');background-size:' +
-        size * cells +
-        'px ' +
-        size +
-        'px;background-position:' +
-        -cell * size +
-        'px 0">') +
-    '</span>'
+    'px;background-image:url(' +
+    url +
+    ');background-size:' +
+    size * cells +
+    'px ' +
+    size +
+    'px;background-position:' +
+    (cell === 0 ? 0 : -cell * size) +
+    'px 0"></span>'
   );
 }

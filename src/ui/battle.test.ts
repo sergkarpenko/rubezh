@@ -25,6 +25,7 @@ import {
   initDistrictTiles,
   initMetroMap,
   initMetroTiles,
+  initSkylark,
   initPixelSprites,
   initUnitAtlas,
 } from '../render';
@@ -444,6 +445,28 @@ describe('battle: флоу місії (запуск/закриття/завер�
     f.battle.finish('перемога');
     expect(f.party.campaign.status).toBe('перемога');
     expect(document.getElementById('bresult')!.textContent).toContain('БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА');
+  });
+
+  it('п82.4 (ADR-0366 п. 20): «Жайвір» у «Брамі» (24 × 24) — над своєю клітинкою й праворуч від двадцятого стовпця', () => {
+    const f = makeFixture();
+    f.party.research.completed.push('gate-key');
+    f.battle.launchGate();
+    const st = f.ui.mission!.state;
+    expect(st.map.width).toBe(24);
+    st.skylarks = [{ pos: { x: 22, y: 5 }, side: 'player', by: st.units[0]!.id, left: 2 }];
+    const img = { width: 96, height: 96 } as unknown as CanvasImageSource;
+    initSkylark((_url, onLoad) => onLoad(img));
+    const drawn = vi.fn();
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => unknown };
+    const prev = proto.getContext;
+    proto.getContext = () => new Proxy(noopCtx, { get: (t, p, r) => (p === 'drawImage' ? drawn : Reflect.get(t, p, r)) });
+    try {
+      f.battle.renderBattle();
+      expect(drawn.mock.calls.filter((a) => a[0] === img)).toEqual([[img, 22 * BCELL - 6, 5 * BCELL - 15, 60, 60]]);
+    } finally {
+      proto.getContext = prev;
+      initSkylark(() => undefined);
+    }
   });
 
   it('п27.4: друга мета — печать району і «Серце Розриву»: банери, наслідки ядра', () => {

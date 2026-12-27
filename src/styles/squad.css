@@ -208,12 +208,6 @@ button.f-pick {
   opacity: 0.8;
 }
 /* значок «Бронеплит» кодом — кольори теми */
-/* предмет зі значком кодом (ADR-0366 п. 18) */
-.itm-code {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 .plates-icon .pl1 {
   fill: rgb(var(--am-78));
 }

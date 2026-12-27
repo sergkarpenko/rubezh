@@ -1199,7 +1199,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const ambUnits = drawUnits(ctx, st, vis, fa);
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
     for (const cloud of shownSmoke(st.smoke ?? [], deps.anim.queued())) drawSmokeCloud(ctx, cloud.cells, BCELL);
-    for (const s of skylarksNow(st)) drawSkylark(ctx, s.pos, BCELL, s.left); // ADR-0366: над усіма
+    for (const s of skylarksNow(st)) drawSkylark(ctx, s.pos, BCELL, s.left, world.width); // ADR-0366: над усіма
 
     drawAnimLayer(ctx, world, st, fa);
 
