@@ -139,6 +139,7 @@ export interface UnitItems {
   elixir?: boolean; // п22.7 (ADR-0189): позначка «Еліксиру чемпіона» — stim і shield узято з нього
   smoke?: boolean; // п29.9 (ADR-0243): «Димова шашка» — дія «Кидок шашки» (throwSmoke)
   jammer?: boolean; // п29.9 (ADR-0243): «Глушник» — дія «Глушник» (useJammer)
+  skylark?: boolean; // ADR-0366: «Жайвір» — дія «Запуск» (launchSkylark)
   loot?: LootItemId; // п75.3 (ADR-0352): виріб зі здобичі — постійний, бій його не витрачає
   lootUsed?: true; // п75.3: одноразову за бій дію виробу («Отрута», «Суміш», «Тенета», «Стрибок») уже вжито
   gift?: true; // п30.3 (ADR-0248): «Регенеративний гель» дала доктрина на цей бій — після бою на складі й при бійці його немає
@@ -229,6 +230,9 @@ export type GameEvent =
   | { type: 'jam'; unitId: string; targets: string[] }
   | { type: 'jammed'; unitId: string }
   | { type: 'smoke_end'; cells: Vec2[] }
+  // ADR-0366 п. 10, 12: «Жайвора» запущено над `pos`; відлік скінчився — апарат зник (на початку ходу своєї сторони)
+  | { type: 'skylark'; unitId: string; pos: Vec2 }
+  | { type: 'skylark_end'; pos: Vec2 }
   // п63.2 (ADR-0323 п. 2, 9): стрибок Мерехтуна — перенесення, не рух клітинками: дозор не стріляє (from — клітинка до)
   | { type: 'blink'; unitId: string; from: Vec2; to: Vec2; own?: true }
   | { type: 'shard_pick'; unitId: string; pos: Vec2 } // п63.2 (ADR-0323 п. 5, 14): боєць підібрав уламок
@@ -253,6 +257,14 @@ export interface SmokeCloud {
   cells: Vec2[];
   left: number;
   side: Side; // хто кинув: хмара рахує початки ходу цієї сторони (аудит PR #618)
+}
+
+// ADR-0366 п. 9, 12: «Жайвір» — не юніт, а поле стану бою: клітинки не займає, ліній і шляху не закриває, HP не має.
+export interface Skylark {
+  pos: Vec2;
+  side: Side; // хто запустив: відлік меншає на початку ходу цієї сторони
+  by: string; // id бійця; його смерть чи евакуація апарата не знімає
+  left: number;
 }
 
 // п29.5 (ADR-0239, рішення власника «Матка в лігві»): матка гнізда кличе зграю — на кожному `every`-му завершеному
@@ -382,6 +394,7 @@ export interface GameState {
   // п29.9 (ADR-0243): хмари «Димової шашки» (огляд — `hasLineOfSight`); без поля — огляд як до п29.9
   smoke?: SmokeCloud[];
   webs?: Web[]; // п70.2 (ADR-0333): тенета на полі (п75.3: і бійців); без поля — бій як до п70.2
+  skylarks?: Skylark[]; // ADR-0366: «Жайвори» над полем; без поля — огляд лише юнітів
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -420,6 +433,12 @@ export const SMOKE_TURNS = 3;
 export const JAM_AP_COST = 4;
 export const JAM_RADIUS = 3;
 export const JAM_KINDS: readonly EnemyKind[] = ['golem', 'swarm'];
+// ADR-0366 п. 10, 12, 13 (вибір власника «Радіус 4 · 2 ходи», решта — перелік картки): запуск за SKYLARK_AP на клітинку
+// не далі SKYLARK_RANGE (Чебишев); апарат бачить на SKYLARK_VISION і світить SKYLARK_TURNS ходи своєї сторони.
+export const SKYLARK_AP = 3;
+export const SKYLARK_RANGE = 10;
+export const SKYLARK_VISION = 4;
+export const SKYLARK_TURNS = 2;
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
@@ -633,11 +652,28 @@ const sightCache = new WeakMap<GameState, SightCache>();
 // генератор «Оборони» (`objective`, ADR-0238). Одне правило для `sightOf`, `sideSees` і `sideVisibleCells` (#1266).
 export const sightless = (u: Unit): boolean => u.anchor === true || u.objective === true;
 
+// Хто дивиться за сторону: клітинка й радіус. ADR-0366 п. 13, 24: «Жайвір» — такий самий глядач, як юніт, лише зі своїм
+// радіусом (балкон йому не додає), тож `sightOf`, `sideSees` і `sideVisibleCells` беруть глядачів звідси. Викривати
+// невидимого (`exposedAt`) може лише юніт.
+export interface Viewer {
+  pos: Vec2;
+  side: Side;
+  range: number;
+}
+export function viewersOf(state: GameState, side: Side): Viewer[] {
+  const units = state.units.filter((u) => u.alive && u.side === side && !sightless(u));
+  return [
+    ...units.map((u) => ({ pos: u.pos, side, range: viewRange(state, u) })),
+    ...(state.skylarks ?? []).filter((s) => s.side === side).map((s) => ({ pos: s.pos, side, range: SKYLARK_VISION })),
+  ];
+}
+
 function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: Unit[]; lined?: Set<string> } {
   // ключ кешу — живі юніти з позиціями і стіни (у тестах стан міняють напряму)
   let sig = state.map.width + 'x' + state.map.height + '#' + state.map.blocked.size + ':';
   for (const u of state.units) if (u.alive) sig += u.id + '@' + u.pos.x + ',' + u.pos.y + (u.revealed ? '!' : '') + ';';
   for (const c of state.smoke ?? []) sig += '~' + c.cells.map(key).join('|'); // п29.9: хмари змінюють огляд
+  for (const s of state.skylarks ?? []) sig += '^' + s.side + key(s.pos); // і «Жайвори»
   let c = sightCache.get(state);
   if (!c || c.sig !== sig || c.blocked !== state.map.blocked) {
     c = { sig, blocked: state.map.blocked, smoke: smokeCells(state), side: {} };
@@ -650,8 +686,8 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
   for (const u of state.units) if (u.alive && !hiddenFrom(state, u, side)) at.set(key(u.pos), u);
   const own = state.units.filter((u) => u.alive && u.side === side);
   const foes = state.units.filter((u) => u.alive && u.side !== side && !hiddenFrom(state, u, side));
-  const viewers = own.filter((u) => !sightless(u));
-  const memo = new Map<Unit, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
+  const viewers = viewersOf(state, side);
+  const memo = new Map<Viewer, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
   const smoke = c.smoke;
   const seen = foes.filter((e) => viewers.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>, smoke)));
   const blockers = new Set<string>([...own, ...seen].map((u) => key(u.pos)));
@@ -663,13 +699,13 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
 
 function firstPassSees(
   state: GameState,
-  v: Unit,
+  v: Viewer,
   c: Vec2,
   at: Map<string, Unit>,
   memo: Map<string, boolean>,
   smoke: ReadonlySet<string> | undefined // п29.9: хмара — стіна для огляду, у хмарі видно лише впритул
 ): boolean {
-  if (!inView(state, v, c)) return false; // п26.4: огляд мапи й балкона, ліхтарі
+  if (!inViewRange(state, v.pos, v.range, c)) return false; // п26.4: огляд мапи й балкона, ліхтарі
   if (smokeSeparates(smoke, v.pos, c)) return false;
   const ck = key(c);
   const m = memo.get(ck);
@@ -679,7 +715,7 @@ function firstPassSees(
     for (let i = 1; i < line.length - 1; i++) {
       if (isBlocked(state.map, line[i]) || smoke?.has(key(line[i]))) return false;
       const u = at.get(key(line[i]));
-      if (u === undefined || u === v) continue;
+      if (u === undefined) continue; // сам глядач — кінець лінії, проміжною клітинкою не буває
       if (u.side === v.side || firstPassSees(state, v, line[i], at, memo, smoke)) return false;
     }
     return true;
@@ -880,6 +916,7 @@ export function endTurn(state: GameState): void {
   if (state.webs) webExpire(state, state.webs, next); // п70.2: кінець ходу загону; п75.3: і ворогів — тенета бійців
   state.activeSide = next;
   if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
+  if (state.skylarks) skylarkTick(state, state.skylarks, next);
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
     if (u.side === next && u.alive) {
@@ -978,6 +1015,16 @@ function smokeTick(state: GameState, next: Side): void {
   const rest = clouds.filter((c) => c.left > 0);
   if (rest.length > 0) state.smoke = rest;
   else delete state.smoke;
+}
+
+// ADR-0366 п. 12: запущений у хід N світить ходи N і N + 1 своєї сторони та обидва ходи ворогів після них і зникає на
+// початку ходу N + 2.
+function skylarkTick(state: GameState, all: readonly Skylark[], next: Side): void {
+  for (const s of all) if (s.side === next) s.left -= 1;
+  for (const s of all) if (s.left <= 0) state.log.push({ type: 'skylark_end', pos: { ...s.pos } });
+  const rest = all.filter((s) => s.left > 0);
+  if (rest.length > 0) state.skylarks = rest;
+  else delete state.skylarks;
 }
 
 // п29.9 (ADR-0243): клітинки під хмарами (undefined — хмар немає, огляд як до п29.9).
@@ -1259,14 +1306,12 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
 }
 
 // п17.3 (рішення власника «А. Лише по видимих»): чи бачить клітинку pos хоч один
-// живий юніт сторони — те саме правило, що `computeVisibleCells` / `visibleEnemies` (map.ts).
+// глядач сторони (`viewersOf`) — те саме правило, що `computeVisibleCells` / `visibleEnemies` (map.ts).
 // п17.4: плюс клітинки ворогів, яких сторона бачить (seenEnemies), — як sideVisibleCells.
 export function sideSees(state: GameState, side: Side, pos: Vec2): boolean {
   if (seenEnemies(state, side).some((e) => e.pos.x === pos.x && e.pos.y === pos.y)) return true;
-  return state.units.some(
-    // п26.4: огляд мапи; #1266: ті самі глядачі, що в `sightOf`
-    (u) => u.alive && u.side === side && !sightless(u) && inView(state, u, pos) && hasLineOfSight(state, u.pos, pos, side)
-  );
+  // п26.4: огляд мапи; #1266: ті самі глядачі, що в `sightOf`
+  return viewersOf(state, side).some((v) => inViewRange(state, v.pos, v.range, pos) && hasLineOfSight(state, v.pos, pos, side));
 }
 
 // Реакційний вогонь по юніту, що рухається: один постріл з кожного дозору.
@@ -1673,6 +1718,24 @@ export function useJammer(state: GameState, unitId: string): string[] {
   items.jammer = false;
   state.log.push({ type: 'jam', unitId: u.id, targets: targets.map((t) => t.id) });
   return targets.map((t) => t.id);
+}
+
+// ADR-0366 п. 10–11: запуск «Жайвора» — клітинка поля не далі SKYLARK_RANGE, не стіна; над водою, над юнітом і в тумані —
+// можна, лінії до клітинки не треба. Не атака: дозору не провокує, «Плаща тіні» не знімає. RNG не витягає. Витратник один
+// на бій. Порушення — throw, стан не змінюється.
+export function launchSkylark(state: GameState, unitId: string, pos: Vec2): void {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const items = unitItems(state, u.id);
+  if (!items?.skylark) throw new RuleError(items?.skylark === false ? 'skylark.used' : 'skylark.none', { name: u.name });
+  if (u.ap < SKYLARK_AP) throw new RuleError('skylark.ap');
+  if (!isInside(state.map, pos)) throw new RuleError('skylark.outside');
+  if (distance(u.pos, pos) > SKYLARK_RANGE) throw new RuleError('skylark.range', { n: SKYLARK_RANGE });
+  if (isBlocked(state.map, pos)) throw new RuleError('skylark.wall');
+  u.ap -= SKYLARK_AP;
+  items.skylark = false;
+  state.skylarks = [...(state.skylarks ?? []), { pos: { ...pos }, side: u.side, by: u.id, left: SKYLARK_TURNS }];
+  state.log.push({ type: 'skylark', unitId: u.id, pos: { ...pos } });
 }
 
 // --- п29.8 (ADR-0242; ADR-0235 п. 19, EARS 11): «Грім» і «Гейзер» ---

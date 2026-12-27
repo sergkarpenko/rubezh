@@ -217,6 +217,7 @@ const NO_ACTOR = [
   'blast',
   'jammed',
   'smoke_end',
+  'skylark_end',
   'web_caught',
   'web_end',
   'relay_link',
@@ -259,6 +260,7 @@ function actorOf(e: GameEvent): string | null {
     case 'voice_wave':
     case 'smoke':
     case 'jam':
+    case 'skylark':
     case 'blink':
     case 'shard_pick':
     case 'web':

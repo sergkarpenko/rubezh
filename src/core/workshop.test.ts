@@ -548,6 +548,7 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       'light-armor': { name: 'Легка броня', cost: 50, ticks: 20, unlockedBy: 'armor' },
       jammer: { name: 'Глушник', cost: 50, ticks: 16 },
       smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
+      skylark: { name: 'Жайвір', cost: 60, ticks: 16, open: true }, // п82.2 (ADR-0366)
       'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
       'armor-plates': { name: 'Бронеплити', cost: 80, ticks: 32, unlockedBy: 'armor' }, // п59.2 (ADR-0314 п. 4)
       'sensor-mast': { name: 'Сенсорна щогла', cost: 80, ticks: 32, open: true }, // п67.2 (ADR-0329 п. 4)

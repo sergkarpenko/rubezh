@@ -173,6 +173,7 @@ const ALL_ITEMS: ItemId[] = [
   'light-armor',
   'jammer',
   'armor-plates', // п59.2 (аудит PR #1010): бронеплити перехоплювача — останніми, номери решти ті самі
+  'skylark', // ADR-0366: «Жайвір»
 ];
 const CHOICES = ['далека', 'середня', 'впритул', 'відступ'] as const;
 
@@ -821,7 +822,7 @@ function broken(p: Party): string[] {
       0
     );
     const kept = workshop.store[id] + worn + lost + raided;
-    const usedUp = ['medkit', 'grenade', 'breach-charge', 'stim', 'shield', 'smoke', 'jammer'].includes(id); // п29.9: шашка, глушник
+    const usedUp = ['medkit', 'grenade', 'breach-charge', 'stim', 'shield', 'smoke', 'jammer', 'skylark'].includes(id); // п29.9: шашка, глушник
     must(workshop.store[id] >= 0 && (usedUp ? kept <= made : kept === made), id + ': виготовлено ' + made + ', на обліку ' + kept);
   }
   // Т.28 (ADR-0091): броня й око із загиблим не гинуть — у подіях втрати лише витратники.
@@ -829,7 +830,7 @@ function broken(p: Party): string[] {
     workshop.log.every(
       (e) =>
         e.type !== 'equipment_lost' ||
-        e.items.every((k) => ['medkit', 'grenade', 'charge', 'stim', 'shield', 'smoke', 'jammer'].includes(k))
+        e.items.every((k) => ['medkit', 'grenade', 'charge', 'stim', 'shield', 'smoke', 'jammer', 'skylark'].includes(k))
     ),
     'броня чи око загинули разом з оперативником'
   );
@@ -851,6 +852,7 @@ function broken(p: Party): string[] {
           eq.shield ||
           eq.smoke ||
           eq.jammer ||
+          eq.skylark ||
           eq.weapon !== undefined)
     ),
     'екіпірування без власника або порожнє'

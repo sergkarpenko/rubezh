@@ -12,6 +12,8 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'fx.smoke': 'A cross-shaped cloud blocks sight for both sides for {n} turns; one per battle',
   'fx.jammer': 'Golems and drones within {r} skip a turn; one per battle',
   'fx.jammerProject': 'Unlocks the Jammer at the Forge',
+  'fx.skylark':
+    '{ap} AP, up to {range} cells: hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it); one per battle',
   'fx.optics': '+{pct} accuracy',
   'fx.opticsNow': ' ({from} → {to})',
   'fx.opticsCap': ' (cap {cap})',

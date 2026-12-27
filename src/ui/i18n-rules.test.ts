@@ -21,8 +21,8 @@ const CYR = /[Ѐ-ӿ]/;
 const params = (s: string): string[] => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
 const CODES = Object.keys(RULE_TEXT) as RuleCode[];
 const SAMPLES: readonly RuleParams[] = [
-  { weapon: WEAPONS.rifle.name, mode: 'snap', action: 'assault', roleOf: 'assault', n: 2 },
-  { weapon: WEAPONS.shotgun.name, mode: 'aimed', action: 'sniper', roleOf: 'sniper', n: 3 },
+  { name: 'Іван', weapon: WEAPONS.rifle.name, mode: 'snap', action: 'assault', roleOf: 'assault', n: 2 },
+  { name: 'Олена', weapon: WEAPONS.shotgun.name, mode: 'aimed', action: 'sniper', roleOf: 'sniper', n: 3 },
   { weapon: 'Саморобка', mode: 'auto', action: 'medic', roleOf: 'medic', n: 0 },
 ];
 
@@ -62,6 +62,7 @@ describe('п55.4в: відмови дій бою', () => {
     expect(ruleUiText({ code: 'watch.weapon', params: { weapon: WEAPONS.jet.name } })).toBe(
       'The ‘Geyser’ steam gun cannot fire from overwatch'
     ); // лапки — лише в назві зброї, без подвійних
+    expect(ruleUiText({ code: 'skylark.used', params: { name: 'Олена' } })).toBe('Olena: the Skylark has already been launched.');
     expect(errorText(new Error('Невідомий юніт: x'))).toBe('Невідомий юніт: x'); // інваріант — як є
   });
 
@@ -103,6 +104,7 @@ describe('п55.7б: відмови поза боєм', () => {
         n: 3,
         m: 50,
         id: '12',
+        name: 'Іван',
         trophies: have,
         cost,
       },
@@ -127,6 +129,7 @@ describe('п55.7б: відмови поза боєм', () => {
         n: 1,
         m: 2,
         id: 'pool',
+        name: 'Олена',
         trophies: have,
         cost: { golem: 1 },
       },

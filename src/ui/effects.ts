@@ -10,6 +10,10 @@ import {
   GRENADE_DAMAGE,
   GRENADE_RANGE,
   JAM_RADIUS,
+  SKYLARK_AP,
+  SKYLARK_RANGE,
+  SKYLARK_TURNS,
+  SKYLARK_VISION,
   SMOKE_TURNS,
   HEAL_AP_COST,
   HEAL_AMOUNT,
@@ -99,6 +103,7 @@ export function bareMaxAp(soldier: Pick<Unit, 'maxAp'>, eq?: Pick<SoldierEquipme
 export const armorProjectEffect = (): string =>
   t('fx.armorProject', { armor: HEAVY_ARMOR, pen: HEAVY_ARMOR_AP_PENALTY, light: lightArmorEffect() });
 const smokeEffect = (): string => t('fx.smoke', { n: SMOKE_TURNS });
+const skylarkEffect = (): string => t('fx.skylark', { ap: SKYLARK_AP, range: SKYLARK_RANGE, t: SKYLARK_TURNS, r: SKYLARK_VISION });
 const jammerEffect = (): string => t('fx.jammer', { r: JAM_RADIUS });
 
 // «Кібернетичне око»: +5% точності з капом; з поточною точністю — «(60% → 65%)».
@@ -256,6 +261,7 @@ export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): s
   if (id === 'elixir') return t('fx.elixir', { n: STIM_AP_BONUS });
   if (id === 'smoke') return smokeEffect(); // п29.9 (ADR-0243)
   if (id === 'jammer') return jammerEffect();
+  if (id === 'skylark') return skylarkEffect(); // ADR-0366 п. 23
   if (id === 'armor') return armorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (id === 'light-armor') return lightArmorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (isWeaponMod(id)) return weaponModEffect(id);

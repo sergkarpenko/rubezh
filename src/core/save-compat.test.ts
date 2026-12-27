@@ -104,6 +104,7 @@ describe('П12.6: сейви ≤0.3.0 вантажаться (критерій 1
       'light-armor': 0, // п29.9 (ADR-0243): легка броня, глушник, шашка
       jammer: 0,
       smoke: 0,
+      skylark: 0, // ADR-0366
     }); // п18.2, п20.4, п22.5, п29.8, п29.9: нові ключі складу — 0
     expect(p.workshop.equipped).toEqual({ s1: { armor: false, optics: false, medkit: true, grenade: false } });
     expect(kinds(p.workshop.log)).toEqual(['order', 'order', 'produced', 'equip', 'order', 'produced']);
@@ -249,6 +250,7 @@ describe('П12.6: продовження сіда 42 — види подій і 
       'light-armor': 0, // п29.9 (ADR-0243)
       jammer: 0,
       smoke: 0,
+      skylark: 0, // ADR-0366
     });
   });
 });

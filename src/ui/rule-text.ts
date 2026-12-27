@@ -4,13 +4,14 @@
 
 import { RuleError, type RuleRef } from '../core/rules';
 import { t } from './i18n';
-import { itemText, projectText, trophyLackText, weaponNameText } from './core-names';
+import { itemText, projectText, trophyLackText, unitNameText, weaponNameText } from './core-names';
 import { fighterWhere } from './fighter-texts';
 
 /** Текст відмови мовою інтерфейсу. */
 export function ruleUiText(r: RuleRef): string {
   const p = r.params;
   return t(`rule.${r.code}`, {
+    ...(p.name !== undefined ? { name: unitNameText(p.name) } : {}),
     ...(p.weapon !== undefined ? { weapon: weaponNameText(p.weapon) } : {}),
     ...(p.mode !== undefined ? { mode: t(`ruleMode.${p.mode}`) } : {}),
     ...(p.action !== undefined ? { action: t(`ruleAction.${p.action}`) } : {}),

@@ -714,7 +714,7 @@ function modDeficit(party: Party, policy: PartyBotPolicy, mod: WeaponModId): num
 // Гарматний модуль на солдатові не носиться — недосяжно за конструкцією
 // (workshopDeficit відсікає його до виклику).
 // п20.4 (ADR-0168): зброя — свій слот (equipWeapon); бот зброю до п20.6 не замовляє — тип її не пускає
-function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit' | 'grenade' | 'charge' | 'jammer' {
+function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit' | 'grenade' | 'charge' | 'jammer' | 'skylark' {
   switch (id) {
     case 'armor':
       return 'armor';
@@ -740,6 +740,8 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit'
       return 'light'; // п29.11 (ADR-0245)
     case 'jammer':
       return 'jammer';
+    case 'skylark': // ADR-0366 п. 16: у політиці його немає до п82.5
+      return 'skylark';
   }
 }
 
