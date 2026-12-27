@@ -1227,13 +1227,26 @@ describe('render.frames: render.p29-10', () => {
 
     it('ADR-0366 п. 20: із завантаженим малюнком — тінь, кадр 60 × 60 над клітинкою й лічильник, без фігури кодом', () => {
       const IMG = { width: 96, height: 96 } as unknown as CanvasImageSource;
-      initSkylark((url, onLoad) => (url.includes('skylark') ? onLoad(IMG) : undefined));
+      initSkylark((url, onLoad) => (/skylark(?!-icon)[^/]*\.webp/.test(url) ? onLoad(IMG) : undefined));
       try {
         const r = ctxRec();
         drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2);
         expect(r.calls.filter((x) => x.m === 'ellipse')).toHaveLength(1);
         expect(r.calls.filter((x) => x.m === 'drawImage').map((x) => x.args)).toEqual([[IMG, 3 * 48 - 6, 4 * 48 - 15, 60, 60]]);
         expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
+        // сяйво — лише малюнкові: до лічильника тінь канви скинуто
+        expect(r.sets.filter((x) => x.p === 'shadowBlur' || x.p === 'shadowColor').map((x) => x.v)).toEqual(['#54e0ff', 8, 0]);
+        // біля країв поля кадр притиснуто до них: гвинти не зрізано, тінь — на своїй клітинці
+        const frameAt = (x: number, y: number): unknown[] => {
+          const e = ctxRec();
+          drawSkylark(e.ctx, { x, y }, 48, 2);
+          expect(e.calls.find((c) => c.m === 'ellipse')!.args[0]).toBe(x * 48 + 24);
+          return e.calls.find((c) => c.m === 'drawImage')!.args.slice(1);
+        };
+        expect([frameAt(0, 0), frameAt(19, 19)]).toEqual([
+          [0, -10, 60, 60],
+          [900, 19 * 48 - 15, 60, 60],
+        ]);
         const f = draw(makeSkylarkAnim({ x: 8, y: 2 }, { by: 's1', from: { x: 2, y: 2 } }), 1);
         expect(f.calls.filter((x) => x.m === 'drawImage').map((x) => x.args)).toEqual([[IMG, 8 * 48 - 6, 2 * 48 - 15, 60, 60]]);
       } finally {

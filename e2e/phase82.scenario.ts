@@ -145,6 +145,17 @@ for (const input of ['миша', 'клавіші', 'палець'] as const) {
 
     test(`п82.3: зведення, другий тап у туман, журнал, раз на бій — ${input}`, async ({ page }) => {
       const errors = watchErrors(page);
+      // п82.4 (ADR-0366 п. 20): чи дійшов малюнок до поля — його кадр 96 × 96 лягає у 60 × 60 (фігура кодом кадру не має)
+      await page.addInitScript(() => {
+        const w = window as unknown as { larks: number };
+        w.larks = 0;
+        const draw = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
+        CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]): void {
+          if (a.length === 5 && a[3] === 60 && a[4] === 60 && (a[0] as HTMLImageElement).naturalWidth === 96) w.larks++;
+          draw.apply(this, a);
+        };
+      });
+      const larks = (): Promise<number> => page.evaluate(() => (window as unknown as { larks: number }).larks);
       const { save, probe, first, mirror } = party(['skylark'], false);
       await openBattle(page, save, probe, false);
       mirror.launch(probe);
@@ -177,9 +188,11 @@ for (const input of ['миша', 'клавіші', 'палець'] as const) {
       await tap();
       await expect(page.locator('#binfo')).toHaveText('Повторний тап у цю клітинку — запуск (3 AP).');
       await expect(card, 'перший тап AP не бере').toHaveAttribute('aria-label', unitLine(u));
+      expect(await larks(), 'до запуску апарата немає').toBe(0);
       await tap();
       launchSkylark(s, first, to);
       await expect(card).toHaveAttribute('aria-label', unitLine(u));
+      await expect.poll(larks, { message: 'малюнок «Жайвора» на полі' }).toBeGreaterThan(0);
       await expect(page.locator('#binfo')).toContainText(`«Жайвора». AP ${u.ap}/${u.maxAp}.`);
       await expect(page.locator('#log')).toContainText(`⌖ ${u.name} запускає «Жайвора» над (${to.x}, ${to.y})`);
       await press('#btn-tactics');

@@ -29,7 +29,7 @@ function watchSheets(page: Page): string[] {
   const bad: string[] = [];
   page.on('response', (r) => {
     if (
-      /(item-icons|project-icons|enemy-portraits|loot-icons|skylark|portraits-ops)[\w.-]*\.(png|webp)/.test(r.url()) &&
+      /(item-icons|project-icons|enemy-portraits|loot-icons|portraits-ops)[\w.-]*\.(png|webp)/.test(r.url()) &&
       (r.status() !== 200 || !(r.headers()['content-type'] ?? '').startsWith('image/'))
     )
       bad.push(`${r.url()} → ${r.status()}`);

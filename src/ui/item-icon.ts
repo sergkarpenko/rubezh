@@ -29,7 +29,8 @@ export const ITEM_ICON_IDS = [
   'sensor-mast',
   'afterburner',
 ] as const satisfies readonly ItemId[];
-// ADR-0366 п. 21: «Жайвір» — свій файл з однієї клітинки (конвертер — scripts/assets/convert_p82_t783.py)
+// ADR-0366 п. 21: «Жайвір» — свій файл з однієї клітинки (конвертер — scripts/assets/convert_p82_t783.py); менший за 4 КБ,
+// тож Vite вписує його в код як data: — окремого запиту й запису в кеші PWA немає
 export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | 'skylark';
 
 // п75.5 (Т.724, ADR-0355): вироби зі здобичі — окремий аркуш loot-icons.webp зі своєю палітрою, порядок — LOOT_IDS

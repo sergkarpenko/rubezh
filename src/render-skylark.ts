@@ -2,6 +2,7 @@
 // ходів і кадри запуску та зникнення. Фігура — малюнок Gemini (п. 20; assets/skylark.webp, 96 × 96, конвертер —
 // scripts/assets/convert_p82_t783.py), а доки його не завантажено — кодом.
 import type { Vec2 } from './core/combat';
+import { MISSION_MAP_W } from './core/mission';
 import type { SkylarkAnim } from './core/render-core';
 import { traceZone } from './render-aim';
 import { strokeOnDay, type LoadMetroAsset } from './render-theme';
@@ -11,6 +12,7 @@ const EYE = '#54e0ff';
 const FRAME = '#9fb2c4';
 const HOVER_PX = 9; // фігура вища за центр своєї клітинки
 const FIGURE_PX = 60; // кадр малюнка на полі, px світу: на 48 губився на денній підлозі телефона
+const FIGURE_TOP_MIN = -10; // над фігурою в кадрі ≈ 13 px порожнього
 const FULL = Math.PI * 2;
 const ROTORS = [
   [-12, -8],
@@ -43,7 +45,7 @@ export function drawSkylarkZone(ctx: CanvasRenderingContext2D, keys: ReadonlySet
 }
 
 // cx, cy — точка підлоги під апаратом, px світу
-function drawFigure(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+function drawFigure(ctx: CanvasRenderingContext2D, cx: number, cy: number, cell: number): void {
   const oval = (x: number, y: number, rx: number, ry: number): void => {
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, FULL);
@@ -57,7 +59,10 @@ function drawFigure(ctx: CanvasRenderingContext2D, cx: number, cy: number): void
     ctx.imageSmoothingQuality = 'high';
     ctx.shadowColor = EYE;
     ctx.shadowBlur = 8;
-    ctx.drawImage(figureImg, cx - FIGURE_PX / 2, y - FIGURE_PX / 2, FIGURE_PX, FIGURE_PX);
+    // кадр ширший за клітинку: біля країв поля його притиснуто до них, щоб гвинти не зрізало
+    const x = Math.min(Math.max(cx - FIGURE_PX / 2, 0), MISSION_MAP_W * cell - FIGURE_PX);
+    const top = Math.max(y - FIGURE_PX / 2, FIGURE_TOP_MIN);
+    ctx.drawImage(figureImg, x, top, FIGURE_PX, FIGURE_PX);
     ctx.shadowBlur = 0;
     return;
   }
@@ -93,7 +98,7 @@ export function drawSkylark(ctx: CanvasRenderingContext2D, at: Vec2, cell: numbe
   const cx = (at.x + 0.5) * cell;
   const cy = (at.y + 0.5) * cell;
   ctx.save();
-  drawFigure(ctx, cx, cy);
+  drawFigure(ctx, cx, cy, cell);
   ctx.fillStyle = 'rgba(10,16,24,0.85)';
   ctx.strokeStyle = EYE;
   ctx.beginPath();
@@ -114,6 +119,6 @@ export function drawSkylarkFrame(ctx: CanvasRenderingContext2D, a: SkylarkAnim, 
   const k = 1 - (1 - t) * (1 - t);
   ctx.save();
   if (a.launch === undefined || a.calm === true) ctx.globalAlpha = a.launch === undefined ? 1 - t : t;
-  drawFigure(ctx, (from.x + (a.at.x - from.x) * k + 0.5) * cell, (from.y + (a.at.y - from.y) * k + 0.5) * cell);
+  drawFigure(ctx, (from.x + (a.at.x - from.x) * k + 0.5) * cell, (from.y + (a.at.y - from.y) * k + 0.5) * cell, cell);
   ctx.restore();
 }
