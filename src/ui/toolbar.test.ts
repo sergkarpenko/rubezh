@@ -828,15 +828,17 @@ describe('toolbar: gear-p29-10', () => {
       };
       expect(skip()).toContain('Демонів у полі зору: 1'); // пропуск — число вже нове
       expect([drawnZones(f), count(2), count(1)]).toEqual([1, false, true]);
-      expect([turn({ x: 16, y: 8 }), st.skylarks, count(1)]).toEqual([1, undefined, true]);
+      st.skylarks!.push({ pos: { x: 17, y: 17 }, side: 'player', by: 's8', left: 2 }); // другий апарат світить далі
+      expect([turn({ x: 16, y: 8 }), st.skylarks!.length, count(1), count(2)]).toEqual([2, 1, true, true]);
       expect(f.pushed.map((a) => a.kind)).toContain('move'); // демон іде зоною згаслого — хід видно
       expect(f.pushed.find((x) => x.kind === 'dnum')).toMatchObject({ miss: true }); // і промах по ньому
       // на полі видно демона, якого показує згаслий; за ним — тінь, як і доти. Стан уже без апарата
       const frame = (): { cells: { x: number; y: number; visible: boolean }[] } => f.paint.mock.lastCall![1];
-      const lit = (x: number): boolean => frame().cells.find((c) => c.x === x && c.y === 8)!.visible;
-      expect([lit(15), lit(16), sideSees(st, 'player', foe.pos)]).toEqual([true, false, false]);
+      const lit = (x: number, y = 8): boolean => frame().cells.find((c) => c.x === x && c.y === y)!.visible;
+      expect([lit(15), lit(16), lit(18, 18), sideSees(st, 'player', foe.pos)]).toEqual([true, false, true, false]);
+      expect(vis(f).has('15,8')).toBe(true); // за цими клітинками рядки пише журнал
       f.queue.splice(0, f.queue.length - 1); // лишився сам кадр кінця: він грає — зони вже немає
-      expect([f.queue[0]!.kind, drawnZones(f), lit(15)]).toEqual(['skylark', 0, false]);
+      expect([f.queue[0]!.kind, drawnZones(f), lit(15)]).toEqual(['skylark', 1, false]);
       expect(skip()).toContain('Демонів у полі зору: 0'); // підсумок — за полем, яке гравець бачить тепер
     });
 

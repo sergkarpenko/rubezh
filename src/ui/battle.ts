@@ -780,7 +780,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const p: TurnPlate = {
       acting: deps.hasRaf(),
       skip: null,
-      summary: alienTurnSummary(mission.state.log.slice(prevLen), mission.state.units, visibleCells()),
+      summary: alienTurnSummary(mission.state.log.slice(prevLen), mission.state.units, visibleCells([])), // уже без згаслих
     };
     plate = p;
     const finishPlate = (): void => {
@@ -830,7 +830,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     plate =
       from === null
         ? { acting: true, skip: null, summary: null }
-        : { acting: false, skip: null, summary: alienTurnSummary(mission.state.log.slice(from), mission.state.units, visibleCells()) };
+        : { acting: false, skip: null, summary: alienTurnSummary(mission.state.log.slice(from), mission.state.units, visibleCells([])) };
   }
 
   function autoStopped(): void {
@@ -939,8 +939,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     return ui.mission.state.units.find((u) => u.id === ui.selectedId && u.alive);
   }
 
-  // ADR-0366 EARS 6: «Жайвір», що згас після ходу ворогів, світив увесь цей хід (ended) — кадри ходу його зону показують
-  function visibleCells(ended: readonly Vec2[] = []): Set<string> {
+  // ADR-0366 EARS 6: «Жайвір», що згас після ходу ворогів, світив увесь цей хід (ended) — поле й журнал його зону показують
+  function visibleCells(ended: readonly Vec2[] = endingSkylarks(deps.anim.queued())): Set<string> {
     // п17.4: туман сторони гравця — ядро (`sideVisibleCells`, закривачі сторони)
     if (!ui.mission) return new Set<string>();
     const lit = ended.map((pos) => ({ pos, side: 'player' as const, by: '', left: 1 }));
@@ -1162,7 +1162,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const st = mission.state;
     noteVeiledStart(st); // п31.6 (аудит PR #677): знімок нерозкритих привидів до першої пачки
 
-    const vis = visibleCells(endingSkylarks(deps.anim.queued()));
+    const vis = visibleCells();
     const fa = frameAnims(st, vis);
     followAction(st, fa.activeAnim, fa.movingId);
 
