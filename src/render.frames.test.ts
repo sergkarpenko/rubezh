@@ -23,6 +23,7 @@ import {
   drawJammedMark,
   drawSkylark,
   drawSkylarkZone,
+  initSkylark,
   drawSmokeCloud,
   drawUnitSprite,
   ATLAS_FRAME,
@@ -1221,6 +1222,22 @@ describe('render.frames: render.p29-10', () => {
         ]);
         expect(z.calls.filter((x) => x.m === 'lineTo')).toHaveLength(6); // контур двох клітинок — без спільного ребра
         expect(z.calls.some((x) => x.m === 'setLineDash')).toBe(true);
+      }
+    });
+
+    it('ADR-0366 п. 20: із завантаженим малюнком — тінь, кадр 60 × 60 над клітинкою й лічильник, без фігури кодом', () => {
+      const IMG = { width: 96, height: 96 } as unknown as CanvasImageSource;
+      initSkylark((url, onLoad) => (url.includes('skylark') ? onLoad(IMG) : undefined));
+      try {
+        const r = ctxRec();
+        drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2);
+        expect(r.calls.filter((x) => x.m === 'ellipse')).toHaveLength(1);
+        expect(r.calls.filter((x) => x.m === 'drawImage').map((x) => x.args)).toEqual([[IMG, 3 * 48 - 6, 4 * 48 - 15, 60, 60]]);
+        expect(r.calls.filter((x) => x.m === 'fillText').map((x) => x.args[0])).toEqual(['2']);
+        const f = draw(makeSkylarkAnim({ x: 8, y: 2 }, { by: 's1', from: { x: 2, y: 2 } }), 1);
+        expect(f.calls.filter((x) => x.m === 'drawImage').map((x) => x.args)).toEqual([[IMG, 8 * 48 - 6, 2 * 48 - 15, 60, 60]]);
+      } finally {
+        initSkylark(() => undefined);
       }
     });
 

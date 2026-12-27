@@ -18,6 +18,7 @@ import {
   initIncidentIcons,
   initMetroMap,
   initMetroTiles,
+  initSkylark,
   initUnitAtlas,
 } from '../render';
 import { initUnitAim } from '../unit-aim';
@@ -78,6 +79,14 @@ export function loadCanvasAssets(): void {
   });
   // п29.6 (ADR-0240): фігури місій (генератор, вузол щита, лігво, техномант) — той самий патерн; без них — кодом.
   initMissionObjects((url, onLoad) => {
+    const probe = new Image();
+    probe.onload = () => {
+      onLoad(probe);
+    };
+    probe.src = url;
+  });
+  // ADR-0366 п. 20: фігура «Жайвора» — той самий патерн; без неї — кодом.
+  initSkylark((url, onLoad) => {
     const probe = new Image();
     probe.onload = () => {
       onLoad(probe);

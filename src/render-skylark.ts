@@ -1,13 +1,16 @@
 // ADR-0366 п. 18: «Жайвір» над полем — фігура з гвинтами й ціановим оком, тінь, пунктир клітинок, які він бачить, лічильник
-// ходів і кадри запуску та зникнення. Фігура — кодом, як на макеті; малюнок Gemini — п. 20.
+// ходів і кадри запуску та зникнення. Фігура — малюнок Gemini (п. 20; assets/skylark.webp, 96 × 96, конвертер —
+// scripts/assets/convert_p82_t783.py), а доки його не завантажено — кодом.
 import type { Vec2 } from './core/combat';
 import type { SkylarkAnim } from './core/render-core';
 import { traceZone } from './render-aim';
-import { strokeOnDay } from './render-theme';
+import { strokeOnDay, type LoadMetroAsset } from './render-theme';
+import skylarkUrl from '../assets/skylark.webp';
 
 const EYE = '#54e0ff';
 const FRAME = '#9fb2c4';
 const HOVER_PX = 9; // фігура вища за центр своєї клітинки
+const FIGURE_PX = 60; // кадр малюнка на полі, px світу: на 48 губився на денній підлозі телефона
 const FULL = Math.PI * 2;
 const ROTORS = [
   [-12, -8],
@@ -15,6 +18,14 @@ const ROTORS = [
   [-12, 8],
   [12, 8],
 ] as const;
+
+let figureImg: CanvasImageSource | null = null;
+export function initSkylark(load: LoadMetroAsset): void {
+  figureImg = null;
+  load(skylarkUrl, (img) => {
+    figureImg = img;
+  });
+}
 
 export function drawSkylarkZone(ctx: CanvasRenderingContext2D, keys: ReadonlySet<string>, cell: number, day: number): void {
   ctx.save();
@@ -41,6 +52,15 @@ function drawFigure(ctx: CanvasRenderingContext2D, cx: number, cy: number): void
   const y = cy - HOVER_PX;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   oval(cx, cy + 14, 12, 4.5);
+  if (figureImg !== null) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.shadowColor = EYE;
+    ctx.shadowBlur = 8;
+    ctx.drawImage(figureImg, cx - FIGURE_PX / 2, y - FIGURE_PX / 2, FIGURE_PX, FIGURE_PX);
+    ctx.shadowBlur = 0;
+    return;
+  }
   ctx.strokeStyle = FRAME;
   ctx.lineWidth = 2.5;
   ctx.beginPath();

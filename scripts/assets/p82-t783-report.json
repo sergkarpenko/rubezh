@@ -1,0 +1,21 @@
+{
+  "skylark.webp": {
+    "source": "figure.png",
+    "quadrant": 0,
+    "size": [
+      92,
+      55
+    ],
+    "bytes": 2822
+  },
+  "skylark-icon.webp": {
+    "source": "icon.png",
+    "quadrant": 0,
+    "size": [
+      94,
+      60
+    ],
+    "bytes": 2738
+  },
+  "iconsBytes": 63920
+}
