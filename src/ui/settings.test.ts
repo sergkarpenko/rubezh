@@ -416,6 +416,26 @@ describe('п28.4: перемикач теми у «Налаштуваннях»'
     ]);
   });
 
+  // ADR-0365 п. 15: сітка боком ставить розділи за data-section; порядок розмітки (і обходу) — той самий
+  it('кожен розділ — свій блок із заголовком, порядок — як у вікні', () => {
+    createSettings({
+      sound: mockSound(true),
+      ambient: mockAmbient(true),
+      theme: { current: () => 'neon', set: vi.fn() },
+      tutorial: mockSound(true),
+      lang: { current: () => 'uk', set: vi.fn() },
+    });
+    const sections = [...document.querySelectorAll<HTMLElement>('#settings-dialog .settings-section')];
+    expect(sections.map((s) => [s.dataset.section, s.querySelectorAll('h3').length])).toEqual([
+      ['lang', 1],
+      ['sound', 1],
+      ['ambient', 1],
+      ['theme', 1],
+      ['tutorial', 1],
+    ]);
+    expect($('settings-motion-note').closest<HTMLElement>('.settings-section')?.dataset.section).toBe('ambient');
+  });
+
   it('обрана тема — aria-pressed; клік — set і нова позначка, вікно лишається відкритим', () => {
     let cur: ThemeId = 'neon';
     const themeDep: SettingsTheme = { current: () => cur, set: vi.fn((id) => (cur = id)) };

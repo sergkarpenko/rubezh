@@ -597,6 +597,12 @@ const STATES = {
     gear(raw);
     addSoldiers(raw, 8);
   },
+  // #1300: ростер від 11 і поранений — рядок бюстів вищий, до ADR-0365 п. 16 картка гортала 57–59 і 42–44 px
+  hurt11: (raw: Raw) => {
+    gear(raw);
+    addSoldiers(raw, 6);
+    raw.state.roster.hospital[raw.state.roster.soldiers[3].id] = 900;
+  },
 } satisfies Record<string, (raw: Raw) => void>;
 type StateName = keyof typeof STATES;
 
@@ -611,6 +617,7 @@ const LIMITS: Record<StateName, Readonly<Record<string, number>>> = {
   hurt: { '956x440': 6, '375x667': 4, '320x568': 95, '568x320': 155 },
   roster11: { '375x667': 50, '320x568': 141, '568x320': 146, '667x375': 50, '844x390': 35 },
   roster14: { '375x667': 55, '320x568': 146, '568x320': 146, '667x375': 50, '844x390': 35 },
+  hurt11: { '667x375': 50, '844x390': 35 },
 };
 
 const WINDOWS = [
@@ -622,8 +629,8 @@ const WINDOWS = [
   { width: 320, height: 568, touch: true },
   { width: 568, height: 320, touch: true },
   { width: 1366, height: 768, touch: false },
-  { width: 667, height: 375, touch: true, only: ['roster11', 'roster14'] },
-  { width: 844, height: 390, touch: true, only: ['roster11', 'roster14'] },
+  { width: 667, height: 375, touch: true, only: ['roster11', 'roster14', 'hurt11'] },
+  { width: 844, height: 390, touch: true, only: ['roster11', 'roster14', 'hurt11'] },
 ] as const;
 
 // Виміри вікна; turns > 0 — ще й після кожного з turns натискань «›». Усе — одним заходом у сторінку: так гейт удвічі
@@ -668,7 +675,7 @@ const measure = async (page: Page) => (await measureAll(page))[0]!;
 
 for (const win of WINDOWS) {
   const key = `${win.width}x${win.height}`;
-  const only: readonly StateName[] = 'only' in win ? win.only : (Object.keys(STATES) as StateName[]);
+  const only: readonly StateName[] = 'only' in win ? win.only : (Object.keys(STATES) as StateName[]).filter((s) => s !== 'hurt11');
   test.describe(`п76.5: вікно ${key}`, () => {
     test.use({ viewport: { width: win.width, height: win.height }, hasTouch: win.touch, isMobile: win.touch });
 

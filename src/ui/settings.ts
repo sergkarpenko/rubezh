@@ -104,49 +104,69 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
   // лишається підказкою заголовка (title), а внизу вікна — один рядок SETTINGS_NOTE
   // note — рядки словника без лапок і «<», тож в атрибут — без екранування
   const h3 = (text: Key, note: Key): string => '<h3 title="' + t(note) + '">' + t(text) + '</h3>';
+  // ADR-0365 п. 15: розділ — свій блок: боком на телефоні стилі ставлять розділи у два стовпчики, порядок розмітки той самий
+  const section = (name: string, inner: string): string => '<div class="settings-section" data-section="' + name + '">' + inner + '</div>';
   return (
     '<div class="panel screen-dialog">' +
     '<h2>' +
     t('start.settings') +
     '</h2>' +
     (langs
-      ? h3('lang.title', 'lang.title') +
-        '<div id="settings-lang" role="group" aria-label="' +
-        t('lang.title') +
-        '">' +
-        // п56.2 (ADR-0303 п. 5): кнопка на кожну мову, назва мови — її власною мовою (однакова в усіх інтерфейсах)
-        LANGS.map(
-          (l) => '<button type="button" id="settings-lang-' + l + '" lang="' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>'
-        ).join('') +
-        '</div>'
+      ? section(
+          'lang',
+          h3('lang.title', 'lang.title') +
+            '<div id="settings-lang" role="group" aria-label="' +
+            t('lang.title') +
+            '">' +
+            // п56.2 (ADR-0303 п. 5): кнопка на кожну мову, назва мови — її власною мовою (однакова в усіх інтерфейсах)
+            LANGS.map(
+              (l) =>
+                '<button type="button" id="settings-lang-' + l + '" lang="' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>'
+            ).join('') +
+            '</div>'
+        )
       : '') +
-    h3('settings.sound', 'settings.soundNote') +
-    switchRow(switchHtml('settings-sound', 'settings.sound') + (music ? switchHtml('settings-music', 'settings.music') : '')) +
-    h3('settings.ambient', 'settings.ambientNote') +
-    // п61.3 (ADR-0318 п. 6): тумблер «Репліки» — у розділі «Анімація», поруч з іншим показом поверх поля (без нового
-    // заголовка: висота вікна — гейт п48.6)
-    switchRow(switchHtml('settings-ambient', 'settings.ambient') + (barks ? switchHtml('settings-barks', 'settings.barks') : '')) +
-    '<p id="settings-motion-note" class="hidden">' +
-    t('settings.motionNote') +
-    '</p>' +
+    section(
+      'sound',
+      h3('settings.sound', 'settings.soundNote') +
+        switchRow(switchHtml('settings-sound', 'settings.sound') + (music ? switchHtml('settings-music', 'settings.music') : ''))
+    ) +
+    section(
+      'ambient',
+      h3('settings.ambient', 'settings.ambientNote') +
+        // п61.3 (ADR-0318 п. 6): тумблер «Репліки» — у розділі «Анімація», поруч з іншим показом поверх поля (без нового
+        // заголовка: висота вікна — гейт п48.6)
+        switchRow(switchHtml('settings-ambient', 'settings.ambient') + (barks ? switchHtml('settings-barks', 'settings.barks') : '')) +
+        '<p id="settings-motion-note" class="hidden">' +
+        t('settings.motionNote') +
+        '</p>'
+    ) +
     (theme
-      ? h3('settings.theme', 'settings.themeNote') +
-        '<div id="settings-theme" role="group" aria-label="' +
-        t('settings.theme') +
-        '">' +
-        THEMES.map(
-          (th) =>
-            '<button type="button" id="settings-theme-' +
-            th.id +
-            '" aria-pressed="false"><span class="theme-swatch" aria-hidden="true" style="' +
-            themeSwatchStyle(th.id) +
-            '"></span>' +
-            t(`settings.theme.${th.id}`) +
-            '</button>'
-        ).join('') +
-        '</div>'
+      ? section(
+          'theme',
+          h3('settings.theme', 'settings.themeNote') +
+            '<div id="settings-theme" role="group" aria-label="' +
+            t('settings.theme') +
+            '">' +
+            THEMES.map(
+              (th) =>
+                '<button type="button" id="settings-theme-' +
+                th.id +
+                '" aria-pressed="false"><span class="theme-swatch" aria-hidden="true" style="' +
+                themeSwatchStyle(th.id) +
+                '"></span>' +
+                t(`settings.theme.${th.id}`) +
+                '</button>'
+            ).join('') +
+            '</div>'
+        )
       : '') +
-    (tutorial ? h3('settings.tutorial', 'settings.tutorialNote') + switchRow(switchHtml('settings-tutorial', 'settings.tutorial')) : '') +
+    (tutorial
+      ? section(
+          'tutorial',
+          h3('settings.tutorial', 'settings.tutorialNote') + switchRow(switchHtml('settings-tutorial', 'settings.tutorial'))
+        )
+      : '') +
     '<p id="settings-note">' +
     t('settings.note') +
     '</p>' +
