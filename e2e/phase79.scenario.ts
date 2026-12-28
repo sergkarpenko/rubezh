@@ -978,7 +978,7 @@ for (const lang of LANGS) {
 }
 
 // Замір картки обраної речі: прокрутка, висота рядка назви, висоти плиток — з числом і бюстами й без них
-// over — прокрутка картки, колонки й сторінки (#1338: на iPad в альбомі сама картка не гортається)
+// over — cardScroll (#1338: static-картка сама не гортається; вужче 700 px — лише своя, сторінку звіряє page)
 async function forgeSizes(page: Page, bare: boolean) {
   const style = await page.addStyleTag({ content: bare ? '.rc-who, .rc-need { display: none !important }' : '/* без змін */' });
   const sizes = await page.evaluate(() => {

@@ -26,6 +26,7 @@ import { squadSize } from '../src/core/research';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
 import { chosenSquad, deployRoles } from '../src/core/squad';
 import { deployConsumables, equipItem, LOOT_IDS, type ItemId, type LootItemId } from '../src/core/workshop';
+import { cardScroll } from './card-scroll';
 import { CoreMirror, unitLine } from './mirror';
 import { watchErrors, type Lang } from './lang-gates';
 import { leaveBattle } from './leave-battle';
@@ -613,8 +614,8 @@ for (const win of WINDOWS) {
         const card = page.locator('#bv-card');
         for (const id of LOOT_IDS) {
           await page.locator('#rc-itm-' + id).click();
-          const m = await card.evaluate((c) => ({ x: c.scrollWidth - c.clientWidth, y: c.scrollHeight - c.clientHeight }));
-          expect([m.x, m.y], `${label}: «Здобич», ${id} — без прокрутки картки`).toEqual([0, 0]);
+          const x = await card.evaluate((c) => c.scrollWidth - c.clientWidth);
+          expect([x, await cardScroll(page)], `${label}: «Здобич», ${id} — без прокрутки`).toEqual([0, 0]);
         }
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/forge-${win.width}x${win.height}-${lang}.png` });
         await page.locator('#bv-close').click();
