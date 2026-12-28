@@ -658,7 +658,7 @@ function fireLine(a: Anim | null): { from: Vec2; to: Vec2 } | null {
   return to === undefined ? null : { from: a.from, to };
 }
 
-// #1297: чий снаряд «Грому» чи струмінь «Гейзера» летить. Кадр не називає стрільця, лише його клітинку: це боєць загону,
+// #1297 (ADR-0369): чий снаряд «Грому» чи струмінь «Гейзера» летить. Кадр не називає стрільця, лише його клітинку: це боєць загону,
 // якого на ній видно (далі в тій самій пачці він міг і піти, і загинути від вибуху бочки)
 function launcherId(st: GameState, a: Anim | null, moves: ReadonlyMap<string, Vec2>, deaths: ReadonlyMap<string, Vec2>): string | null {
   const line = a?.kind === 'tracer' ? null : fireLine(a);

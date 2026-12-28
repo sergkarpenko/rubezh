@@ -28,6 +28,7 @@ import {
   initSkylark,
   initPixelSprites,
   initUnitAtlas,
+  muzzlePoint,
 } from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
 import {
@@ -2269,7 +2270,23 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         play(f, 0.5, shell); // загинув давно — на полі його немає
         expect(fired()).toEqual([]);
         g.units[1]!.pos = at(5, 8);
+        g.units[2]!.pos = at(9, 12); // тепер демона видно
+        expect(cols(f, 1)).toHaveLength(1);
         expect(fired(1)).toEqual([]);
+      });
+      it('снаряд і струмінь на полі починаються з дула бійця, а не з центру клітинки', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        const mid = at(5 * 48 + 24, 8 * 48 + 24);
+        for (const [a, flip, step] of [
+          [makeShellAnim(at(5, 8), at(9, 4)), false, 2],
+          [beam(at(-1, 0)), true, 0],
+        ] as const) {
+          play(f, 0.1, a);
+          const m = muzzlePoint('player', flip, mid.x, mid.y, 3, undefined, step);
+          const ops = withRecCtx(() => f.battle.renderBattle());
+          expect(ops, a.kind).toContain(`moveTo(${m.x},${m.y})`);
+          expect(ops, a.kind).not.toContain(`moveTo(${mid.x},${mid.y})`);
+        }
       });
       it('струмінь без клітинок — напрямку немає: стоїть, як стояв', () => {
         const { f } = field([soldier(5, 8), demon('a1', 8, 5)]);

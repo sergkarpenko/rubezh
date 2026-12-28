@@ -109,6 +109,7 @@ import {
 } from './core/render-core';
 import { makeUnit, type Unit, JAM_RADIUS, type GameEvent, type GameState } from './core/combat';
 import { makeEnemy } from './core/enemies';
+import { aimStep, initUnitAim } from './unit-aim';
 import { battleSounds, shotSound, soundOrder } from './ui/audio';
 import { makeTechnomancer } from './core/mission';
 import { noteVeiledStart, takeVeiledBefore } from './ui/hp-track';
@@ -498,26 +499,44 @@ describe('render.frames: render.frames', () => {
 
   // Т.132 (ADR-0121): спалах дула і іскри влучання
   describe('Т.132: спалах дула, віддача, іскри', () => {
-    it('#1297: снаряд і вісь струменя починаються з дула бійця — і дзеркально; без підказки — з центру клітинки', () => {
+    it('#1297: снаряд і вісь струменя — з дула бійця під кутом до цілі, з віддачею; без підказки — з центру клітинки', () => {
       const from = { x: 5, y: 5 };
-      const start = (a: Anim, flip?: boolean): unknown[] => {
-        const hint = flip === undefined ? undefined : { side: 'player' as const, flip };
+      const mid = 5 * 48 + 24;
+      const line = (a: Anim, t: number, flip?: boolean): unknown[][] => {
         const { ctx, calls } = animCtx();
         a.start = 0;
-        drawAnimFrame(ctx, a, 0.2 * a.dur, 48, 8, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, hint);
-        return calls.filter((x) => x.m === 'moveTo').at(-1)!.args;
+        const hint = flip === undefined ? undefined : { side: 'player' as const, flip };
+        drawAnimFrame(ctx, a, t * a.dur, 48, 8, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, hint);
+        return calls.filter((x) => x.m === 'moveTo' || x.m === 'lineTo').map((x) => x.args);
       };
-      const mid = 5 * 48 + 24;
-      for (const [to, flip] of [
-        [{ x: 8, y: 5 }, false],
-        [{ x: 2, y: 5 }, true],
-      ] as const) {
-        const m = muzzlePoint('player', flip, mid, mid);
-        expect(Math.sign(m.x - mid)).toBe(flip ? -1 : 1);
-        for (const a of [makeShellAnim(from, to), makeJetAnim(from, [to])]) {
-          expect(start(a, flip), a.kind).toEqual([m.x, m.y]);
-          expect(start(a), a.kind).toEqual([mid, mid]);
+      initUnitAim((_url, onLoad) => onLoad({} as CanvasImageSource)); // довернуті кадри — свої дула
+      try {
+        for (const [to, flip] of [
+          [{ x: 8, y: 5 }, false],
+          [{ x: 2, y: 5 }, true],
+          [{ x: 5, y: 2 }, false],
+          [{ x: 2, y: 8 }, true],
+        ] as const) {
+          for (const a of [makeShellAnim(from, to), makeJetAnim(from, [to])]) {
+            const label = `${a.kind} ${to.x},${to.y}`;
+            const step = aimStep(from, to);
+            for (const [t, back] of [
+              [0.2, 3],
+              [0.3, 1],
+            ] as const) {
+              const m = muzzlePoint('player', flip, mid, mid, back, undefined, step);
+              if (a.kind === 'jet' || t < 0.25) expect(line(a, t, flip)[0], label).toEqual([m.x, m.y]); // хвіст снаряда далі відлітає
+            }
+            const calm = muzzlePoint('player', flip, mid, mid, 0, undefined, step);
+            expect(line(calmAnim(a), 0.2, flip)[0], label).toEqual([calm.x, calm.y]);
+            expect(line(a, 0.2)[0], label).toEqual([mid, mid]);
+          }
+          const end = [to.x * 48 + 24, to.y * 48 + 24];
+          expect(line(makeJetAnim(from, [to]), 0.7, false).at(-1)).toEqual([end[0], end[1]! - UNIT_TORSO_DY]);
+          expect(line(makeJetAnim(from, [to]), 0.7).at(-1)).toEqual(end);
         }
+      } finally {
+        initUnitAim(() => undefined);
       }
     });
 

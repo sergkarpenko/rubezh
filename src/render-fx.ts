@@ -102,10 +102,17 @@ export function drawSmokeCloud(ctx: CanvasRenderingContext2D, cells: readonly { 
   ctx.globalAlpha = a0;
 }
 
-// #1297: дуло бійця, що стріляє з «Грому» чи «Гейзера»; без підказки — центр клітинки
-function launchPoint(from: Vec2, to: Vec2, cell: number, hint?: MuzzleHint): { x: number; y: number } {
-  const c = { x: from.x * cell + cell / 2, y: from.y * cell + cell / 2 };
-  return hint === undefined ? c : muzzlePoint(hint.side, hint.flip, c.x, c.y, 0, undefined, aimStep(from, to));
+// #1297: дуло бійця, що стріляє з «Грому» чи «Гейзера», — з віддачею кадру, як у трасера; без підказки — центр клітинки
+function launchPoint(
+  a: Extract<Anim, { kind: 'shell' | 'jet' }>,
+  to: Vec2,
+  t: number,
+  cell: number,
+  hint?: MuzzleHint
+): { x: number; y: number } {
+  const c = { x: a.from.x * cell + cell / 2, y: a.from.y * cell + cell / 2 };
+  const back = a.calm === true ? 0 : recoilPx(t, 1);
+  return hint === undefined ? c : muzzlePoint(hint.side, hint.flip, c.x, c.y, back, undefined, aimStep(a.from, to));
 }
 
 // start — де починається дуга, px (Т.715: граната летить з піднятої руки, #1297: снаряд — з дула)
@@ -192,7 +199,7 @@ function drawJetFrame(
   ctx.strokeStyle = JAM_COLOR;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  const start = launchPoint(a.from, a.cells[n - 1], cell, muzzle); // #1297: з дула
+  const start = launchPoint(a, a.cells[n - 1], t, cell, muzzle); // #1297: з дула
   ctx.moveTo(start.x, start.y);
   ctx.lineTo(l.x * cell + cell / 2, l.y * cell + cell / 2 - (muzzle !== undefined ? UNIT_TORSO_DY : 0)); // як трасер — на висоті корпусу
   ctx.stroke();
@@ -371,10 +378,10 @@ const FLASH_CORE = '#f4fdff'; // світле ядро спалаху
 const SPARK_HOT = '#fff3b0'; // гарячі іскри (через одну — бурштин IMPACT)
 const DUST = 8; // частинок розчинення
 
-// Підказка якоря дула для трасера бою (фідбек власника 2026-10-22): сторона
+// Підказка якоря дула для трасера бою (фідбек власника 2026-10-22), снаряда «Грому» і струменя «Гейзера» (#1297): сторона
 // стрільця і ЧИ ФЛІПНУТИЙ кадр (фактичний напрямок погляду цього кадру —
 // його знає лише викликаючий шар бою, battle.ts). Суто відображення: без
-// підказки трасер малюється від центру клітинки, як раніше (геосцена).
+// підказки постріл малюється від центру клітинки, як раніше (геосцена).
 export interface MuzzleHint {
   side: 'player' | 'alien';
   flip: boolean;
@@ -1109,7 +1116,7 @@ export function drawAnimFrame(
       return;
     // п29.10 (ADR-0244): снаряд «Грому», струмінь «Гейзера», поява хмари шашки, хвиля глушника
     case 'shell':
-      drawShellFrame(ctx, a, t, cell, launchPoint(a.from, a.to, cell, muzzle));
+      drawShellFrame(ctx, a, t, cell, launchPoint(a, a.to, t, cell, muzzle));
       return;
     case 'throw': // Т.715 (ADR-0351)
       drawThrowFrame(ctx, a, t, cell);
