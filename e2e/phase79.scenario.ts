@@ -30,6 +30,7 @@ import { WORLD_H, WORLD_W } from '../src/core/geo';
 import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
 import { isForgeWeapon } from '../src/core/weapons';
 import { equipItem, equipWeapon, type ItemId } from '../src/core/workshop';
+import { cardScroll } from './card-scroll';
 import { showHangar } from './hangar-tab';
 import { CoreMirror } from './mirror';
 import { watchErrors, type Lang } from './lang-gates';
@@ -977,11 +978,10 @@ for (const lang of LANGS) {
 }
 
 // Замір картки обраної речі: прокрутка, висота рядка назви, висоти плиток — з числом і бюстами й без них
-const forgeSizes = (page: Page, bare: boolean) =>
-  page.evaluate((bare) => {
-    const style = document.createElement('style');
-    style.textContent = bare ? '.rc-who, .rc-need { display: none !important }' : '';
-    document.head.appendChild(style);
+// over — прокрутка картки, колонки й сторінки (#1338: на iPad в альбомі сама картка не гортається)
+async function forgeSizes(page: Page, bare: boolean) {
+  const style = await page.addStyleTag({ content: bare ? '.rc-who, .rc-need { display: none !important }' : '/* без змін */' });
+  const sizes = await page.evaluate(() => {
     const card = document.getElementById('bv-card')!;
     // обличчя — нижче за картинку речі й у її стовпчику; null — облич немає
     const under = (): boolean | null => {
@@ -991,16 +991,18 @@ const forgeSizes = (page: Page, bare: boolean) =>
       return who.top >= pic.bottom && who.left >= pic.left - 0.5 && who.right <= pic.right + 0.5;
     };
     const out = {
-      over: card.scrollHeight - card.clientHeight,
       side: card.scrollWidth - card.clientWidth,
       page: document.documentElement.scrollHeight,
       under: under(),
       name: card.querySelector('.rc-name')?.getBoundingClientRect().height ?? 0,
       tiles: [...new Set([...card.querySelectorAll('.rc-tiles > .rc-tile')].map((e) => Math.round(e.getBoundingClientRect().height)))],
     };
-    style.remove();
     return out;
-  }, bare);
+  });
+  const over = await cardScroll(page);
+  await style.evaluate((e) => (e as Element).remove());
+  return { ...sizes, over };
+}
 
 // Вікна п. 12: настільні й ширини #1240, два стани: усе відкрито й склад порожній (найбільше бюстів) та стан із запасом
 // на складі (плашка «є N» довша — тоді бюсти й тиснуть на назву). Вікна #1290 — нижче (п80.6)
