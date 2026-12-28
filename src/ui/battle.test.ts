@@ -2274,6 +2274,19 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(cols(f, 1)).toHaveLength(1);
         expect(fired(1)).toEqual([]);
       });
+      it('стоїть там, де давно загинув товариш, — стріляє живий; без ворогів лишається повернутим у бік пострілу', () => {
+        const { f } = field([{ ...soldier(5, 8), id: 's0', alive: false, hp: 0 }, soldier(5, 8), demon('a1', 10, 8)]);
+        play(f, 0.5, makeShellAnim(at(5, 8), at(9, 4)));
+        expect(cols(f)).toEqual([fire(2)]);
+        const alone = field([soldier(5, 8), demon('a1', 19, 19)]).f; // ворог у тумані
+        const jet = beam(at(-1, 0));
+        const mirrored = (): boolean => withRecCtx(() => alone.battle.renderBattle()).includes('scale(-1,1)');
+        expect(mirrored()).toBe(false);
+        play(alone, 0.5, jet);
+        expect(mirrored()).toBe(true);
+        quiet(alone, jet.dur);
+        expect(mirrored()).toBe(true);
+      });
       it('снаряд і струмінь на полі починаються з дула бійця, а не з центру клітинки', () => {
         const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
         const mid = at(5 * 48 + 24, 8 * 48 + 24);
