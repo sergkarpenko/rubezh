@@ -1,0 +1,30 @@
+{
+  "mole.webp": {
+    "source": "figure.png",
+    "quadrant": 1,
+    "size": [
+      92,
+      70
+    ],
+    "bytes": 3164
+  },
+  "mole-icon.webp": {
+    "source": "icon.png",
+    "quadrant": 1,
+    "size": [
+      94,
+      79
+    ],
+    "bytes": 3582
+  },
+  "rift-trap.webp": {
+    "source": "rift.png",
+    "quadrant": 1,
+    "size": [
+      84,
+      84
+    ],
+    "bytes": 4080
+  },
+  "iconsBytes": 67502
+}

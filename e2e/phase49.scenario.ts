@@ -71,8 +71,7 @@ async function checkPics(page: Page, tab: string, pics: Pic[]): Promise<void> {
           }),
           hidden: els.every((e) => e.closest('[aria-hidden="true"]') !== null || e.getAttribute('aria-hidden') === 'true'),
           titled: els.every((e) => (e.getAttribute('title') ?? e.closest('[title]')?.getAttribute('title') ?? '').length > 0),
-          loaded:
-            each.length > 0 && each.every((u, k) => u !== null || els[k]!.querySelector('svg.itm-code') !== null) && loaded.every(Boolean),
+          loaded: each.length > 0 && each.every((u) => u !== null) && loaded.every(Boolean),
         });
       }
       return out;
@@ -118,7 +117,7 @@ for (const w of WINDOWS) {
           { sel: '.help-district', count: 4 },
           { sel: '.help-scene', count: 2 },
         ],
-        // 7 сцен місій (п51.4 — «Кур'єр Розриву», п63.3 — «Уламок Розриву», п70.3 — «Ретранслятор»); значки: «Грім», «Гейзер» (42 px) + 8 предметів (16 px; «Жайвір» до малюнка — svg)
+        // 7 сцен місій (п51.4 — «Кур'єр Розриву», п63.3 — «Уламок Розриву», п70.3 — «Ретранслятор»); значки: «Грім», «Гейзер» (42 px) + 8 предметів (16 px)
         foes: [
           { sel: '.help-scene', count: 7 },
           { sel: '.help-gear', count: 2 + 3 + 2 + 4 },

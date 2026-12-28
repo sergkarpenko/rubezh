@@ -169,4 +169,4 @@ export {
   drawChanceLabel,
 } from './render-aim';
 export { drawSkylark, drawSkylarkZone, initSkylark } from './render-skylark';
-export { drawTrap } from './render-traps';
+export { drawTrap, initTraps } from './render-traps';

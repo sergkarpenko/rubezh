@@ -19,6 +19,7 @@ import {
   initMetroMap,
   initMetroTiles,
   initSkylark,
+  initTraps,
   initUnitAtlas,
 } from '../render';
 import { initUnitAim } from '../unit-aim';
@@ -87,6 +88,14 @@ export function loadCanvasAssets(): void {
   });
   // ADR-0366 п. 20: фігура «Жайвора» — той самий патерн; без неї — кодом.
   initSkylark((url, onLoad) => {
+    const probe = new Image();
+    probe.onload = () => {
+      onLoad(probe);
+    };
+    probe.src = url;
+  });
+  // ADR-0368 п. 44: «Кріт» і знак «Пастки Розриву» — той самий патерн; без них — кодом.
+  initTraps((url, onLoad) => {
     const probe = new Image();
     probe.onload = () => {
       onLoad(probe);
