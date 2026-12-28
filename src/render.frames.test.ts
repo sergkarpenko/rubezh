@@ -1270,10 +1270,15 @@ describe('render.frames: render.p29-10', () => {
         draw(a, 1)
           .sets.filter((x) => x.p === 'shadowColor')
           .map((x) => x.v);
-      expect([colors(go), colors(mark)]).toEqual([['#ffb454'], ['#ff2e88']]); // бурштин загону, пурпур Розриву
+      expect(colors(mark)).toEqual(['#ff2e88']); // пурпур Розриву
+      // Т.796: у дорозі — апарат із бурштиновою лампою; доїхав, з'являється без руху чи зникає — закопаний, лампа червона
+      const lamp = (a: Anim, t: number): boolean => draw(a, t).sets.some((x) => x.p === 'fillStyle' && x.v === '#ff4a2a');
+      const lost = makeTrapAnim('mole', goal, { gone: true });
+      expect([lamp(go, 0), lamp(go, 0.99), lamp(go, 1)]).toEqual([false, false, true]);
+      expect([lamp(calmAnim(go), 0.25), lamp(lost, 0.25), lamp(mark, 1)]).toEqual([true, true, false]);
     });
 
-    it('ADR-0368 п. 44: із завантаженими малюнками — кадр 50 × 50 у клітинці й сяйво свого кольору, без фігури кодом', () => {
+    it('ADR-0368 п. 44, Т.796: із завантаженими малюнками — апарат у дорозі цілий, на місці — сама кришка корпуса в ямі', () => {
       const MOLE = { width: 96, height: 96, pic: 'mole' } as unknown as CanvasImageSource;
       const RIFT = { width: 96, height: 96, pic: 'rift' } as unknown as CanvasImageSource;
       initTraps((url, onLoad) => {
@@ -1281,20 +1286,36 @@ describe('render.frames: render.p29-10', () => {
         else if (/\/rift-trap[^/]*\.webp/.test(url)) onLoad(RIFT);
       });
       try {
-        const drawn = (kind: 'mole' | 'rift', back = false) => {
-          const r = ctxRec();
-          drawTrap(r.ctx, kind, { x: 3, y: 4 }, 48, back);
+        const seen = (r: ReturnType<typeof ctxRec>) => {
           const args = (m: string): unknown[][] => r.calls.filter((x) => x.m === m).map((x) => x.args);
-          expect(args('translate')).toEqual([[3 * 48 + 24, 4 * 48 + 24]]);
-          expect([args('roundRect'), args('arc'), args('lineTo')]).toEqual([[], [], []]);
           expect(args('restore')).toHaveLength(args('save').length); // сяйво й поворот не дістаються наступним шарам
           const glow = r.sets.filter((x) => x.p === 'shadowColor').map((x) => x.v);
-          return { pic: args('drawImage'), glow, flip: args('scale'), shade: args('ellipse').length };
+          return {
+            at: args('translate'),
+            pic: args('drawImage'),
+            glow,
+            flip: args('scale'),
+            code: args('roundRect').length + args('fillRect').length,
+          };
         };
+        const set = (kind: 'mole' | 'rift') => {
+          const r = ctxRec();
+          drawTrap(r.ctx, kind, { x: 3, y: 4 }, 48);
+          return seen(r);
+        };
+        const road = (from: number, to: number) => seen(draw(makeTrapAnim('mole', { x: to, y: 4 }, { from: { x: from, y: 4 } }), 0.5));
         const frame = [-25, -25, 50, 50];
-        expect(drawn('mole')).toEqual({ pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [], shade: 1 });
-        expect(drawn('mole', true)).toEqual({ pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [[-1, 1]], shade: 1 });
-        expect(drawn('rift')).toEqual({ pic: [[RIFT, ...frame]], glow: ['#ff2e88'], flip: [], shade: 0 });
+        const spot = [[3 * 48 + 24, 4 * 48 + 24]];
+        expect(road(2, 4)).toEqual({ at: spot, pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [], code: 0 });
+        expect(road(4, 2)).toEqual({ at: spot, pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [[-1, 1]], code: 0 });
+        expect(set('mole')).toEqual({
+          at: spot,
+          pic: [[MOLE, 7, 23, 46, 37, -11.5, -9.2, 23, 18.5]],
+          glow: ['#ffb454', '#ff4a2a'],
+          flip: [],
+          code: 0,
+        });
+        expect(set('rift')).toEqual({ at: spot, pic: [[RIFT, ...frame]], glow: ['#ff2e88'], flip: [], code: 0 });
       } finally {
         initTraps(() => undefined);
       }

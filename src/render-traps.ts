@@ -1,6 +1,7 @@
 // ADR-0368 п. 41 (Т.792): міна загону — апарат «Кріт» — і знак поміченої «Пастки Розриву» на клітинці поля та кадри їхньої
 // появи й зникнення. Обидва — малюнки Gemini (п. 44; assets/mole.webp і assets/rift-trap.webp, 96 × 96, конвертер —
-// scripts/assets/convert_p83_t794.py), а доки їх не завантажено — кодом.
+// scripts/assets/convert_p83_t794.py), а доки їх не завантажено — кодом. Доїхавши, «Кріт» закопується (Т.796, вибір
+// власника «А. Закопався»): з ями видно лише кришку корпуса з червоною лампою.
 import type { Trap, Vec2 } from './core/combat';
 import type { TrapAnim } from './core/render-core';
 import type { LoadMetroAsset } from './render-theme';
@@ -9,6 +10,7 @@ import riftUrl from '../assets/rift-trap.webp';
 
 const AMBER = '#ffb454';
 const RIFT = '#ff2e88';
+const ARMED = '#ff4a2a';
 const FULL = Math.PI * 2;
 // кадр малюнка на полі, px світу; самі фігури вужчі (поля кадру) і не виходять за клітинку: край поля їх не зріже
 const FRAME_PX = 50;
@@ -35,7 +37,76 @@ function drawPic(ctx: CanvasRenderingContext2D, img: CanvasImageSource, glow: st
   ctx.drawImage(img, -FRAME_PX / 2, -FRAME_PX / 2, FRAME_PX, FRAME_PX);
 }
 
-// cx, cy — центр клітинки, px світу; back — буром ліворуч
+// край валу навколо ями: відстані від центра, px світу
+const MOUND = [20, 22, 18.5, 21, 19, 22.5, 20, 18, 21.5, 19.5, 22, 18.5, 20.5, 22, 19, 21, 18.5];
+// каміння на валу: x, y, радіус
+const STONES = [
+  [-17, -7, 2.6],
+  [-10, -16, 2],
+  [4, -17.5, 2.8],
+  [15.5, -9, 2.2],
+  [17.5, 5, 2.8],
+  [9, 15.5, 2.2],
+  [-5, 17, 2.8],
+  [-16, 9, 2.1],
+] as const;
+// корпус без бура й гусениць у малюнку «Крота» (96 × 96): x, y, ширина, висота
+const HULL = [7, 23, 46, 37] as const;
+const LID = [-11.5, -9.2, 23, 18.5] as const;
+
+// «Кріт» на місці: вал ґрунту, яма, кришка корпуса, лампа; cx, cy — центр клітинки, px світу
+function drawDugMole(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const mound = (k: number, fill: string): void => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    MOUND.forEach((r, i) => {
+      const a = (i / MOUND.length) * FULL;
+      ctx.lineTo(Math.cos(a) * r * k, Math.sin(a) * r * k * 0.94);
+    });
+    ctx.closePath();
+    ctx.fill();
+  };
+  const dot = (x: number, y: number, r: number, fill: string): void => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, FULL);
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.shadowColor = AMBER;
+  ctx.shadowBlur = 8;
+  mound(1, '#4a3a2b');
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#1d1610';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  mound(0.88, '#75604a');
+  for (const [x, y, r] of STONES) {
+    dot(x + 0.6, y + 0.8, r, '#2c2219');
+    dot(x, y, r * 0.85, '#a08a6c');
+  }
+  ctx.fillStyle = '#15100c';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 15, 13.8, 0, 0, FULL);
+  ctx.fill();
+  if (pics.mole !== null) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(pics.mole, ...HULL, ...LID);
+  } else {
+    ctx.fillStyle = '#b08d57';
+    ctx.fillRect(...LID);
+  }
+  ctx.shadowColor = ARMED;
+  ctx.shadowBlur = 10;
+  dot(3.3, -0.3, 4.2, ARMED);
+  ctx.shadowBlur = 0;
+  dot(2.25, -1.35, 1.7, '#ffe3c2');
+  ctx.restore();
+}
+
+// Апарат у дорозі; cx, cy — центр клітинки, px світу; back — буром ліворуч
 function drawMole(ctx: CanvasRenderingContext2D, cx: number, cy: number, back: boolean): void {
   const box = (x: number, y: number, w: number, h: number, r: number): void => {
     ctx.beginPath();
@@ -109,20 +180,22 @@ function drawRiftSign(ctx: CanvasRenderingContext2D, cx: number, cy: number): vo
   ctx.restore();
 }
 
-/** Міна чи знак пастки на клітинці; back — апарат приїхав справа наліво. */
-export function drawTrap(ctx: CanvasRenderingContext2D, kind: Trap['kind'], at: Vec2, cell: number, back = false): void {
-  const cx = (at.x + 0.5) * cell;
-  const cy = (at.y + 0.5) * cell;
-  if (kind === 'mole') drawMole(ctx, cx, cy, back);
-  else drawRiftSign(ctx, cx, cy);
+/** Встановлена міна чи знак пастки на клітинці. */
+export function drawTrap(ctx: CanvasRenderingContext2D, kind: Trap['kind'], at: Vec2, cell: number): void {
+  (kind === 'mole' ? drawDugMole : drawRiftSign)(ctx, (at.x + 0.5) * cell, (at.y + 0.5) * cell);
 }
 
-// Пуск — їде від бійця; решта — проступає чи гасне на місці. «Менше руху» — і пуск лише проступає
+// Пуск — апарат їде від бійця й закопується, доїхавши; решта — проступає чи гасне на місці. «Менше руху» — і пуск лише
+// проступає, одразу встановленим
 export function drawTrapFrame(ctx: CanvasRenderingContext2D, a: TrapAnim, t: number, cell: number): void {
   const from = a.calm === true ? undefined : a.from;
+  if (from !== undefined && t < 1) {
+    const at = (p: number, q: number): number => (p + (q - p) * t + 0.5) * cell;
+    drawMole(ctx, at(from.x, a.at.x), at(from.y, a.at.y), a.at.x < from.x);
+    return;
+  }
   ctx.save();
   if (from === undefined) ctx.globalAlpha = a.gone === true ? 1 - t : t;
-  const at = from === undefined ? a.at : { x: from.x + (a.at.x - from.x) * t, y: from.y + (a.at.y - from.y) * t };
-  drawTrap(ctx, a.trap, at, cell, a.from !== undefined && a.at.x < a.from.x);
+  drawTrap(ctx, a.trap, a.at, cell);
   ctx.restore();
 }

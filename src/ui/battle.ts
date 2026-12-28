@@ -1290,14 +1290,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (plate?.acting !== true) larksLeft = new Map((st.skylarks ?? []).map((s) => [s.by, s.left]));
     return shownSkylarks(st.skylarks ?? [], deps.anim.queued(), larksLeft);
   }
-  // ADR-0368 п. 23, 41: міни загону й помічені пастки — видно й у тумані; куди дивиться бур — за дорогою пуску
+  // ADR-0368 п. 23, 41: міни загону й помічені пастки — видно й у тумані
   let trapsShown: ReturnType<typeof shownTraps> = [];
-  const moleBack = new Set<string>();
   function drawTraps(ctx: CanvasRenderingContext2D, st: GameState): void {
-    const a = deps.anim.active();
-    if (a?.kind === 'trap' && a.from !== undefined) moleBack[a.at.x < a.from.x ? 'add' : 'delete'](a.at.x + ',' + a.at.y);
     trapsShown = shownTraps(st.traps ?? [], deps.anim.queued(), trapsShown);
-    for (const x of trapsShown) drawTrap(ctx, x.kind, x.pos, BCELL, moleBack.has(x.pos.x + ',' + x.pos.y));
+    for (const x of trapsShown) drawTrap(ctx, x.kind, x.pos, BCELL);
   }
   function renderRelayChip(st: GameState): void {
     const chip = el('bctx-relay');
