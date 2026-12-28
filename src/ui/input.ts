@@ -54,6 +54,12 @@ import {
   SKYLARK_AP,
   SKYLARK_RANGE,
   launchSkylark,
+  MOLE_AP,
+  MOLE_RANGE,
+  launchMole,
+  knownTrapAt,
+  shootTrap,
+  GRENADE_DAMAGE,
   WEB_AP,
   WEB_TURNS,
   useDash,
@@ -78,7 +84,7 @@ import { t } from './i18n';
 import { broodEffectText, broodText, itemText, unitNameText, weaponNameText } from './core-names';
 import { sniperDesc } from './roles';
 import { errorText, ruleUiText } from './rule-text';
-import { blinkBlock, lootNote, skylarkBlock } from './loot-battle';
+import { blinkBlock, lootNote, moleBlock, skylarkBlock } from './loot-battle';
 import { byGender } from './text';
 import { aimsOwn, evacBlockReason, jetDir, roleArmed, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
@@ -107,6 +113,13 @@ export function samePath(a: Vec2[] | null, b: Vec2[] | null): boolean {
   if (a === null || b === null) return false;
   return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
 }
+
+// Апарати загону, які запускають на клітинку: «Жайвір» (ADR-0366) і «Кріт» (ADR-0368)
+type Device = 'skylark' | 'mole';
+const DEVICE = {
+  skylark: { ap: SKYLARK_AP, range: SKYLARK_RANGE, launch: launchSkylark, block: skylarkBlock },
+  mole: { ap: MOLE_AP, range: MOLE_RANGE, launch: launchMole, block: moleBlock },
+} as const;
 
 // П6.14: та сама клітинка? (порівняння nullable-клітинок без перерисовок)
 export function sameCell(a: Vec2 | null, b: Vec2 | null): boolean {
@@ -140,7 +153,7 @@ export interface InputUI {
   armSmoke(): void; // п29.10: «Димова шашка» (кнопка картки, клавіша D)
   armLoot(id: 'web' | 'blink'): void; // п75.4 (ADR-0352): «Тенета» (T) чи «Стрибок» (B) вибраного
   useJammerSelected(): void; // п29.10: «Глушник» вибраного (кнопка картки, клавіша J)
-  armSkylark(): void; // ADR-0366: «Жайвір» вибраного (кнопка картки, клавіша F)
+  armDevice(item: Device): void; // «Жайвір» (ADR-0366, клавіша F) чи «Кріт» (ADR-0368, клавіша X) вибраного
   useRole(): void; // п16.4 (ADR-0147): дія ролі вибраного (плитка «Роль», клавіша R)
   evacuateSelected(): void; // Т.71 (ADR-0075): евакуація вибраного (клавіша V)
   plantSelected(): void; // п33.5 (Т.347): «Заряд» вибраного в «Диверсії» (плитка «Заряд», клавіша C)
@@ -329,7 +342,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       clickGrenade(st, sel, cell, u);
       return;
     }
-    if (ui.itemMode === 'blink' || ui.itemMode === 'skylark') {
+    if (ui.itemMode === 'blink' || ui.itemMode === 'skylark' || ui.itemMode === 'mole') {
       clickCellItem(st, sel, cell, ui.itemMode);
       return;
     }
@@ -348,6 +361,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     if (u && u.side === 'alien' && battle.visibleCells().has(ck)) {
       clickAlien(st, sel, cell, u);
+      return;
+    }
+    // ADR-0368 п. 41: видимий ворог на пастці — вище; без режиму пострілу тап — підказка й шлях на неї (clickMove)
+    if (ui.fireMode !== null && ui.itemMode !== 'precise' && knownTrapAt(st, sel.side, cell) !== undefined) {
+      clickCellTarget(st, sel, cell, ui.fireMode, 'trap');
       return;
     }
     clickMove(st, sel, cell);
@@ -570,18 +588,17 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   }
 
   // п75.4 (ADR-0352 п. 22): «Стрибок» — тап-тап у клітинку; відмова за видимим гравцеві, режим лишається. ADR-0366 п. 18:
-  // так само «Жайвір»
-  function clickCellItem(st: GameState, sel: Unit, cell: Vec2, item: 'blink' | 'skylark'): void {
+  // так само «Жайвір» і (ADR-0368 п. 41) «Кріт»
+  function clickCellItem(st: GameState, sel: Unit, cell: Vec2, item: 'blink' | Device): void {
     if (battle.animating()) return;
-    const lark = item === 'skylark';
-    const block = lark ? skylarkBlock(st, sel, cell) : blinkBlock(st, sel, cell, battle.visibleCells());
+    const block = item === 'blink' ? blinkBlock(st, sel, cell, battle.visibleCells()) : DEVICE[item].block(st, sel, cell);
     if (block !== null) {
       battle.binfo('✗ ' + block);
       return;
     }
     if (!sameCell(ui.tapCell, cell)) {
       ui.tapCell = cell;
-      battle.binfo(lark ? t('in.skylark.confirm', { ap: SKYLARK_AP }) : t('in.blink.confirm', { ap: BLINK_AP }));
+      battle.binfo(t(`in.${item}.confirm`, { ap: item === 'blink' ? BLINK_AP : DEVICE[item].ap }));
       battle.renderBattle();
       return;
     }
@@ -590,10 +607,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.aimCell = null;
     try {
       const prevLen = st.log.length;
-      (lark ? launchSkylark : useBlink)(st, sel.id, cell);
+      (item === 'blink' ? useBlink : DEVICE[item].launch)(st, sel.id, cell);
       battle.enqueueAnims(prevLen);
+      if (item === 'mole' && battle.checkOutcome()) return; // «Кріт» під останнім ворогом у тумані вибухає одразу
       battle.binfo(
-        t(lark ? `in.skylark.done.${g(sel.name)}` : 'in.blink.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp })
+        t(item === 'blink' ? 'in.blink.done' : `in.${item}.done.${g(sel.name)}`, {
+          name: unitNameText(sel.name),
+          ap: sel.ap,
+          maxAp: sel.maxAp,
+        })
       );
     } catch (e) {
       battle.binfo('✗ ' + errorText(e));
@@ -642,12 +664,18 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.binfo(t('in.barrel.pick'));
       return;
     }
+    clickCellTarget(st, sel, cell, ui.fireMode, 'barrel');
+  }
+
+  // Бочка чи помічена «Пастка Розриву» (ADR-0368 п. 33) у режимі пострілу: дальність, лінія, далі — підтвердження й постріл
+  function clickCellTarget(st: GameState, sel: Unit, cell: Vec2, mode: ShotMode, at: 'barrel' | 'trap'): void {
+    if (battle.animating()) return;
     if (distance(sel.pos, cell) > sel.weapon.range) {
-      battle.binfo(t('in.barrel.far', { n: sel.weapon.range }));
+      battle.binfo(t(`in.${at}.far`, { n: sel.weapon.range }));
       return;
     }
     if (!hasLineOfSight(st, sel.pos, cell, sel.side)) {
-      battle.binfo(t('in.barrel.line'));
+      battle.binfo(t(`in.${at}.line`));
       return;
     }
     if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
@@ -655,16 +683,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.aimCell = cell;
       ui.hoverPath = null;
       battle.binfo(
-        t('in.barrel.confirm', {
-          p: Math.round(calculateHitChance(sel, ui.fireMode, undefined, undefined, shotBonus(st, sel)) * 100),
-          mode: modeText(ui.fireMode),
+        t(`in.${at}.confirm`, {
+          p: Math.round(calculateHitChance(sel, mode, undefined, undefined, shotBonus(st, sel)) * 100),
+          mode: modeText(mode),
         })
       );
       battle.renderBattle();
       return;
     }
-    fireAtBarrel(sel, cell, ui.fireMode);
-    return;
+    fireAtCell(sel, cell, mode, at);
   }
 
   // ADR-0081: демон у тумані для вводу не існує — невидима клітинка поводиться
@@ -701,6 +728,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return;
   }
 
+  // ADR-0368 п. 41: підказка поміченої «Пастки Розриву»; '' — на клітинці її немає
+  function trapHint(st: GameState, sel: Unit, cell: Vec2): string {
+    if (knownTrapAt(st, sel.side, cell) === undefined) return '';
+    return t('in.trap.hint', { min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1] });
+  }
+
   function clickMove(st: GameState, sel: Unit, cell: Vec2): void {
     // порожня клітинка — тач-патерн (ADR-0027, П6.4): перший тап/клік — прев'ю
     // шляху (зелена лінія з ціною, AP вистачає; червона — ні), повторний тап/клік у ту
@@ -721,7 +754,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const path = findPath(st, sel.pos, cell, undefined, battle.visibleCells());
       if (path === null) {
         ui.tapCell = null;
-        battle.binfo(t('in.move.unreachable'));
+        battle.binfo(trapHint(st, sel, cell) || t('in.move.unreachable'));
         deps.renderAll();
         return;
       }
@@ -732,7 +765,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         // П6.14: той самий тап-тап
         // перший тап — лише прев'ю (Esc скасовує)
         ui.tapCell = cell;
-        battle.binfo(ap > sel.ap ? t('in.move.noApPreview', { n: ap, ap: sel.ap }) : t('in.move.preview', { n: ap }));
+        battle.binfo(
+          trapHint(st, sel, cell) || (ap > sel.ap ? t('in.move.noApPreview', { n: ap, ap: sel.ap }) : t('in.move.preview', { n: ap }))
+        );
         battle.renderBattle();
         return;
       }
@@ -791,22 +826,22 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
   }
 
-  // п26.5 (ADR-0217): постріл по бочці — як fireAt: зведений режим знято, анімації з подій логу
-  function fireAtBarrel(sel: Unit, cell: Vec2, mode: ShotMode): void {
+  // п26.5 (ADR-0217): постріл по бочці чи пастці — як fireAt: зведений режим знято, анімації з подій логу
+  function fireAtCell(sel: Unit, cell: Vec2, mode: ShotMode, at: 'barrel' | 'trap'): void {
     const st = ui.mission!.state;
     ui.fireMode = null;
     ui.tapCell = null;
     ui.aimCell = null;
     try {
       const prevLen = st.log.length;
-      const res = shootBarrel(st, sel.id, cell, mode);
+      const res = (at === 'trap' ? shootTrap : shootBarrel)(st, sel.id, cell, mode);
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
         battle.binfo(
-          t('in.barrel.done', {
+          t(`in.${at}.done`, {
             name: unitNameText(sel.name),
             mode: modeText(mode),
-            res: res.hit ? t('in.barrel.boom') : t('in.barrel.miss'),
+            res: res.hit ? t(at === 'trap' ? 'in.trap.cleared' : 'in.barrel.boom') : t(`in.${at}.miss`),
             ap: sel.ap,
             maxAp: sel.maxAp,
           })
@@ -835,9 +870,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       );
       // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
       const barrel = foe === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
+      const trap = foe === undefined && ui.itemMode !== 'precise' && knownTrapAt(st0, sel.side, cell) !== undefined; // ADR-0368
       const valid =
-        (foe !== undefined || barrel) &&
-        battle.visibleCells().has(cell.x + ',' + cell.y) &&
+        (trap || ((foe !== undefined || barrel) && battle.visibleCells().has(cell.x + ',' + cell.y))) &&
         distance(sel.pos, cell) <= sel.weapon.range &&
         hasLineOfSight(ui.mission.state, sel.pos, cell, sel.side);
       const next: Vec2 | null = valid ? cell : null;
@@ -847,9 +882,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         battle.renderBattle();
       }
     }
-    // ADR-0366 п. 18: зона огляду «Жайвора» йде за вказівником
-    if (ui.itemMode === 'skylark') {
-      const next = skylarkBlock(ui.mission.state, sel, cell) === null ? cell : null;
+    // ADR-0366 п. 18: зона огляду «Жайвора» йде за вказівником; ADR-0368 п. 41: і хрест вибуху «Крота»
+    if (ui.itemMode === 'skylark' || ui.itemMode === 'mole') {
+      const next = DEVICE[ui.itemMode].block(ui.mission.state, sel, cell) === null ? cell : null;
       if (!sameCell(next, ui.aimCell)) {
         ui.aimCell = next;
         battle.renderBattle();
@@ -875,11 +910,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
     const path = sel.turret ? null : findPath(ui.mission.state, sel.pos, cell, undefined, battle.visibleCells()); // ADR-0081; п18.4: турель — без прев'ю
+    const hint = deps.autoBusy() || battle.displayedAlienAt(cell) !== undefined ? '' : trapHint(ui.mission.state, sel, cell);
+    if (hint !== '') battle.binfo(hint);
     if (samePath(path, ui.hoverPath)) return; // без перемальовки на кожен піксель
     ui.hoverPath = path;
     ui.hoverAp = path ? pathApCost(path) : 0;
     // Т.45: в авто-бої прев'ю малюється, але рядок #binfo лишається за авто-боєм
-    if (path && !deps.autoBusy()) {
+    if (path && !deps.autoBusy() && hint === '') {
       if (ui.hoverAp > sel.ap) battle.binfo(t('in.hover.noAp', { n: ui.hoverAp, ap: sel.ap }));
       else battle.binfo(t('in.hover.path', { n: ui.hoverAp }));
     }
@@ -1113,7 +1150,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       setOverwatch(ui.mission.state, sel.id);
       ui.itemMode = null; // аудит PR #1237: зведений виріб (граната, «Стрибок») — AP на нього вже може бракувати
       ui.tapCell = null;
-      ui.aimCell = null; // аудит PR #1333: клітинка наведення «Жайвора» — теж
+      ui.aimCell = null; // аудит PR #1333: клітинка наведення «Жайвора» чи «Крота» — теж
       battle.enqueueAnims(prevLen); // П6.8: спалах дозору
       battle.binfo(t('in.ow.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
     } catch (e) {
@@ -1239,7 +1276,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return sel;
   }
 
-  function armMode(mode: 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | 'skylark', text: string): void {
+  function armMode(mode: 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | Device, text: string): void {
     ui.fireMode = null;
     ui.itemMode = mode;
     ui.tapCell = null;
@@ -1297,15 +1334,16 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     armMode(id, id === 'web' ? t('in.web.arm', { n: GRENADE_RANGE, ap: cost }) : t('in.blink.arm', { n: BLINK_RANGE, ap: cost }));
   }
 
-  // ADR-0366 п. 10, 18: «Жайвір» — відмови словами ядра
-  function armSkylark(): void {
+  // ADR-0366 п. 10, 18; ADR-0368 п. 17, 41: «Жайвір» і «Кріт» — відмови словами ядра
+  function armDevice(item: Device): void {
     const sel = armable();
     if (sel === null) return;
-    const has = ui.mission?.state.items?.[sel.id]?.skylark;
+    const has = ui.mission?.state.items?.[sel.id]?.[item];
     if (has !== true)
-      return battle.binfo('✗ ' + ruleUiText({ code: has === false ? 'skylark.used' : 'skylark.none', params: { name: sel.name } }));
-    if (sel.ap < SKYLARK_AP) return battle.binfo('✗ ' + ruleUiText({ code: 'skylark.ap', params: {} }));
-    armMode('skylark', t('in.skylark.arm', { range: SKYLARK_RANGE, ap: SKYLARK_AP }));
+      return battle.binfo('✗ ' + ruleUiText({ code: has === false ? `${item}.used` : `${item}.none`, params: { name: sel.name } }));
+    const { ap, range } = DEVICE[item];
+    if (sel.ap < ap) return battle.binfo('✗ ' + ruleUiText({ code: `${item}.ap`, params: {} }));
+    armMode(item, t(`in.${item}.arm`, { range, ap }));
   }
 
   function useJammerSelected(): void {
@@ -1447,8 +1485,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     } else if (ev.code === 'KeyT' || ev.code === 'KeyB') {
       // п75.4: Ctrl/Alt/Meta+T / B (нова вкладка, закладки) дії не зводять
       if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) armLoot(ev.code === 'KeyT' ? 'web' : 'blink');
-    } else if (ev.code === 'KeyF') {
-      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) armSkylark(); // Ctrl/Meta+F — пошук на сторінці
+    } else if (ev.code === 'KeyF' || ev.code === 'KeyX') {
+      // Ctrl/Meta+F — пошук на сторінці, Ctrl/Meta+X — вирізати
+      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) armDevice(ev.code === 'KeyF' ? 'skylark' : 'mole');
     } else if (ev.code === 'KeyJ') {
       // п29.10: утримана J і Ctrl/Alt/Meta+J «Глушник» не вмикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useJammerSelected();
@@ -1485,7 +1524,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     armSmoke,
     armLoot,
     useJammerSelected,
-    armSkylark,
+    armDevice,
     useRole,
     useStimSelected,
     evacuateSelected,

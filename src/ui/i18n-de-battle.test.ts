@@ -198,6 +198,7 @@ describe('п56.4: бій німецькою — без кирилиці', () => 
       briefing: { region: 'west', reinforce: 2, sky: 'rain' },
       state: {
         units: [shadow],
+        traps: [{ kind: 'rift', pos: { x: 3, y: 3 }, side: 'alien', by: 'rift-trap' }],
         map: { barrels: new Set(['1,1']), vision: 4, balconies: new Set(['1,1']) },
         objective: { kind: 'courier', zone: [], id: 'x' },
       },

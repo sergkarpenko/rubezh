@@ -1467,6 +1467,25 @@ describe('journal: journal', () => {
       expect(battleEventText(evBattle({ type: 'skylark_end', pos }), nm)?.text).toBe('⌖ «Жайвір» згас');
     });
 
+    it('ADR-0368 п. 47: «Кріт» і «Пастка Розриву» — свої рядки; вибух і постріл не звуться гранатою й бочкою', () => {
+      const pos = { x: 5, y: 6 };
+      const hits = [{ unitId: 's1', damage: 4 }];
+      const say = (e: Partial<GameEvent> & { type: GameEvent['type'] }) => battleEventText(evBattle(e as never), nm);
+      expect(say({ type: 'mole', unitId: 's1', pos })?.text).toBe('⊛ Олена пускає «Крота» в (5, 6)');
+      expect(say({ type: 'mole_lost', pos })?.text).toBe('⊛ «Крота» знищено вибухом у (5, 6)');
+      expect(say({ type: 'grenade', unitId: 's1', center: pos, hits, mine: true })?.text).toBe('⊛ «Кріт» вибухає в (5, 6): −4 Олена');
+      expect(say({ type: 'trap_seen', unitId: 's1', pos })?.text).toBe('◬ Олена помічає Пастку Розриву в (5, 6)');
+      expect(say({ type: 'trap_seen', pos })?.text).toBe('◬ «Жайвір» помічає Пастку Розриву в (5, 6)');
+      expect(say({ type: 'grenade', unitId: 'rift-trap', center: pos, hits, trap: true })).toEqual({
+        text: '◬ Пастка Розриву спрацювала в (5, 6): −4 Олена',
+        cls: 'lose',
+      });
+      expect(say({ type: 'barrel_shot', shooterId: 's1', pos, mode: 'snap', hit: true, trap: true })?.text).toBe(
+        'Олена → Пастка Розриву (швидкий): влучання'
+      );
+      expect(say({ type: 'trap_cleared', pos })).toEqual({ text: '◬ Пастку Розриву знято', cls: 'win' });
+    });
+
     it('спорядження загиблого: легка броня — на склад, шашка й глушник — втрачено', () => {
       expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['light-armor'] }, crew)?.text).toBe(
         '⚑ Кузня: Олена — спорядження повернуто на склад (Легка броня)'

@@ -56,6 +56,13 @@ describe('словник journal', () => {
       { type: 'smoke_end' },
       { type: 'skylark', unitId: 'a', pos: { x: 1, y: 2 } },
       { type: 'skylark_end', pos: { x: 1, y: 2 } },
+      { type: 'mole', unitId: 'a', pos: { x: 1, y: 2 } },
+      { type: 'mole_lost', pos: { x: 1, y: 2 } },
+      { type: 'grenade', unitId: 'a', center: { x: 1, y: 2 }, hits: [], mine: true },
+      { type: 'trap_seen', unitId: 'a', pos: { x: 1, y: 2 } },
+      { type: 'trap_seen', pos: { x: 1, y: 2 } },
+      { type: 'grenade', unitId: 'rift-trap', center: { x: 1, y: 2 }, hits: [], trap: true },
+      { type: 'trap_cleared', pos: { x: 1, y: 2 } },
     ] as unknown as GameEvent[];
     const texts = events.map((e) => battleEventText(e, (id) => (id === 'a' ? 'Olena' : 'Hound'))?.text);
     expect(texts).toEqual([
@@ -65,6 +72,13 @@ describe('словник journal', () => {
       '☁ The cloud has cleared',
       '⌖ Olena launches the Skylark over (1, 2)',
       '⌖ The Skylark is gone',
+      '⊛ Olena deploys the Mole at (1, 2)',
+      '⊛ The Mole is destroyed by a blast at (1, 2)',
+      '⊛ The Mole explodes at (1, 2): nobody in the area',
+      '◬ Olena spots a Rift Trap at (1, 2)',
+      '◬ The Skylark spots a Rift Trap at (1, 2)',
+      '◬ A Rift Trap goes off at (1, 2): nobody in the area',
+      '◬ The Rift Trap is cleared',
     ]);
     const brood = broodLines([makeUnit({ id: 'x', side: 'alien', pos: { x: 0, y: 0 }, brood: 'ash', champion: true, maxHp: 12 })]);
     for (const l of brood) expect(l).not.toMatch(CYR);

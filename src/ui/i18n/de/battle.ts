@@ -139,7 +139,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'tb.heavy': 'Geschoss',
   'tb.heavyHint': 'Schwere Waffe des gewählten Kämpfers: Flächengeschoss des „Donner“ oder Dampfstrahl des „Geysir“ · Taste H',
   'tb.tactics': 'Taktik',
-  'tb.tacticsHint': 'Taktische Ausrüstung: Rauchbombe, Störsender, Netz, Sprung, Lerche',
+  'tb.tacticsHint': 'Taktische Ausrüstung: Rauchbombe, Störsender, Netz, Sprung, Lerche, Maulwurf',
   'tb.key': ' · Taste {key}', // п75.4: хвіст підказки плитки
   'tb.plantLabel': 'Ladung',
   'tb.evac': 'Evakuieren',
@@ -160,6 +160,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
     '{ap} AP · Störsender: Golems und Schwarmdrohnen im Umkreis {r} setzen den nächsten Zug aus und verlieren die Lauerstellung · Taste J',
   'tb.skylarkHint':
     '{ap} AP · Lerche: schwebt über einem Feld und lichtet {t} Züge lang den Nebel im Radius {r} (Wände und Rauch verdecken die Sicht)', // ADR-0366 п. 23
+  'tb.moleHint':
+    '{ap} AP · Maulwurf: eine Mine auf ein Feld (≤{range}); Kreuzexplosion {min}–{max} unter dem Feind, der es betritt; trifft auch Verbündete', // ADR-0368 п. 47
   'em.block.mode': 'kein Modus',
   'em.block.ap': 'zu wenig AP',
   'em.block.range': 'zu weit',

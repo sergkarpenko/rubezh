@@ -82,6 +82,15 @@ export const JOURNAL_EN: Dict<typeof JOURNAL_UK> = {
   'jl.smokeEnd': '☁ The cloud has cleared',
   'jl.skylark': '⌖ {name} launches the Skylark over ({x}, {y})', // ADR-0366 п. 23
   'jl.skylarkEnd': '⌖ The Skylark is gone',
+  // ADR-0368 п. 47
+  'jl.mole': '⊛ {name} deploys the Mole at ({x}, {y})',
+  'jl.moleBlast': '⊛ The Mole explodes at ({x}, {y}): {hits}',
+  'jl.moleLost': '⊛ The Mole is destroyed by a blast at ({x}, {y})',
+  'jl.trapSeen': '◬ {name} spots a Rift Trap at ({x}, {y})',
+  'jl.trapSeenLark': '◬ The Skylark spots a Rift Trap at ({x}, {y})',
+  'jl.trapBlast': '◬ A Rift Trap goes off at ({x}, {y}): {hits}',
+  'jl.trapShot': '{name} → Rift Trap ({mode}): {res}',
+  'jl.trapCleared': '◬ The Rift Trap is cleared',
   'jl.jamNone': 'no visible targets',
   'jl.jam': '⌁ {name} switches on the jammer: {who}',
   'jl.jammed': '⌁ {name} jammed — skips a turn',

@@ -82,6 +82,15 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.smokeEnd': '☁ Die Wolke hat sich verzogen',
   'jl.skylark': '⌖ {name} startet die Lerche über ({x}, {y})', // ADR-0366 п. 23
   'jl.skylarkEnd': '⌖ Die Lerche ist fort',
+  // ADR-0368 п. 47
+  'jl.mole': '⊛ {name} schickt den Maulwurf nach ({x}, {y})',
+  'jl.moleBlast': '⊛ Der Maulwurf explodiert bei ({x}, {y}): {hits}',
+  'jl.moleLost': '⊛ Der Maulwurf wird bei ({x}, {y}) von einer Explosion zerstört',
+  'jl.trapSeen': '◬ {name} entdeckt eine Rissfalle bei ({x}, {y})',
+  'jl.trapSeenLark': '◬ Die Lerche entdeckt eine Rissfalle bei ({x}, {y})',
+  'jl.trapBlast': '◬ Eine Rissfalle löst bei ({x}, {y}) aus: {hits}',
+  'jl.trapShot': '{name} → Rissfalle ({mode}): {res}',
+  'jl.trapCleared': '◬ Die Rissfalle ist entschärft',
   'jl.jamNone': 'keine sichtbaren Ziele',
   'jl.jam': '⌁ {name} schaltet den Störsender ein: {who}',
   'jl.jammed': '⌁ {name} gestört — setzt einen Zug aus',

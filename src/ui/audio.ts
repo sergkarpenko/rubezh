@@ -60,7 +60,10 @@ export type SoundName =
   | 'ghost'
   | 'ward'
   | 'skylark' // ADR-0366 п. 18: запуск і зникнення «Жайвора»
-  | 'skylark-end';
+  | 'skylark-end'
+  | 'mole' // ADR-0368 п. 41: пуск «Крота»; «Пастку Розриву» помічено чи знято
+  | 'trap'
+  | 'trap-off';
 
 // п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595);
 // Т.503 (п53.2): значення — функція рецепта (base — playRecipeBase, p27 — playRecipe27, p29 — playRecipe29).
@@ -103,6 +106,9 @@ const SOUND_GROUP = {
   ward: 'p29',
   skylark: 'p29',
   'skylark-end': 'p29',
+  mole: 'p29',
+  trap: 'p29',
+  'trap-off': 'p29',
   built: 'p27',
   protocol: 'p27',
   incident: 'p27',
@@ -293,6 +299,9 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'jam') return ['jam'];
   if (e.type === 'skylark') return ['skylark'];
   if (e.type === 'skylark_end') return ['skylark-end'];
+  if (e.type === 'mole') return ['mole'];
+  if (e.type === 'trap_seen') return ['trap'];
+  if (e.type === 'trap_cleared') return ['trap-off'];
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
@@ -616,6 +625,19 @@ function playRecipe29(c: SoundContext, name: SoundOf<'p29'>, t: number): void {
     case 'skylark-end': // зникнення: та сама трель униз, гвинти спиняються
       note(c, t, 'sine', 2093, 1175, 0.12, 0.06);
       note(c, t + 0.08, 'triangle', 420, 110, 0.35, 0.06);
+      break;
+    case 'mole': // пуск: гусениці торохтять, наприкінці бур входить у підлогу
+      note(c, t, 'sawtooth', 70, 95, 0.55, 0.08);
+      noise(c, t, 0.5, 0.05);
+      note(c, t + 0.45, 'square', 260, 520, 0.2, 0.05);
+      break;
+    case 'trap': // помічено: тихий тривожний дзвін Розриву
+      note(c, t, 'triangle', 622, 587, 0.3, 0.08);
+      note(c, t + 0.1, 'sine', 311, 220, 0.35, 0.08);
+      break;
+    case 'trap-off': // знято: той самий дзвін розсипається вниз
+      note(c, t, 'triangle', 587, 196, 0.3, 0.08);
+      noise(c, t + 0.05, 0.12, 0.05);
       break;
   }
 }

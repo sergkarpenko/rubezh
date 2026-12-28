@@ -24,6 +24,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'tile.civ': 'civilian',
   'tile.noItem.medkit': ' — the operative carries no gel',
   'tile.noItem.grenade': ' — the operative carries no grenade',
+  'tile.noItem.mole': ' — the operative carries no Mole', // ADR-0368 п. 47
   'tile.noGel': 'no gel',
   'tile.none': 'none',
   'tile.circle': 'Circle',
@@ -145,6 +146,8 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'sky.downpour': 'downpour',
   'brief.reinforce': '⚑ Reinforcements: {n} — a rift at the map edge opens after demons’ turn {after}',
   'brief.barrels': '✹ Barrels: a shot or a grenade sets one off like a grenade, neighboring barrels chain',
+  'brief.traps':
+    '◬ Rift Traps guard the approaches: a grenade-like blast under a fighter who steps on the cell; seen within {n} cells and by the Skylark', // ADR-0368 п. 35
   'brief.dark': '☾ Darkness: sight {n} cells, lamps light around themselves',
   'brief.balcony': '▲ Balconies: on a balcony +{v} sight and +{a}% accuracy',
   'brief.shadow':
