@@ -38,6 +38,7 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, regionOf } from '../src/core/
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { deserializeParty } from '../src/core/save';
 import { expectFogReads } from './fog';
+import { cardScroll } from './card-scroll';
 import { leaveBattle } from './leave-battle';
 import { closeZone, pickInZone } from './loadout';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
@@ -2871,7 +2872,6 @@ async function expectRoomCards(page: Page, label: string, touch = false, require
       const st = document.getElementById('geo-stage')!.getBoundingClientRect();
       const inner = [...c.querySelectorAll<HTMLElement>('button, .rc-row, .rc-lbl')].map((e) => e.getBoundingClientRect().right);
       return {
-        over: c.scrollHeight - c.clientHeight,
         static: getComputedStyle(c).position === 'static',
         fixed: getComputedStyle(c).position === 'fixed',
         top: r.top,
@@ -2883,7 +2883,8 @@ async function expectRoomCards(page: Page, label: string, touch = false, require
       };
     });
     // п45.3 (Т.444, 236 (з)): і в альбомі 568 × 320 — без прокрутки (до п38.4 тут була відома прокрутка ≈ 100 px)
-    expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
+    // #1325: і прокрутка колонки та сторінки — на iPad в альбомі картка static і сама не гортається
+    expect(await cardScroll(page), `${label}, картка ${room}: прокрутка картки чи під нею`).toBeLessThanOrEqual(1);
     expect(m.right, `${label}, картка ${room}: вміст за правим краєм картки`).toBeLessThanOrEqual(0.5);
     // Т.268 (248 (а)): альбом телефона — картка на весь екран поверх шапки й смуги вкладок
     if (requireFixed) expect(m.fixed, `${label}, картка ${room}: на весь екран (position: fixed)`).toBe(true);
@@ -4642,12 +4643,12 @@ for (const win of [
         const m = await page.evaluate(() => {
           const c = document.getElementById('bv-card')!;
           return {
-            over: c.scrollHeight - c.clientHeight,
             static: getComputedStyle(c).position === 'static',
             bottom: c.getBoundingClientRect().bottom - document.getElementById('geo-stage')!.getBoundingClientRect().bottom,
           };
         });
-        expect(m.over, `${win.width} × ${win.height}, ${room}: прокрутка в наповненій картці`).toBeLessThanOrEqual(1);
+        // #1325: картка static на iPad в альбомі — гортає колонка чи сторінка
+        expect(await cardScroll(page), `${win.width} × ${win.height}, ${room}: прокрутка в наповненій картці`).toBeLessThanOrEqual(1);
         if (!m.static) expect(m.bottom, `${win.width} × ${win.height}, ${room}: картка нижче за сцену`).toBeLessThanOrEqual(0.5);
         if (room === 'forge') {
           // п81.2 (#1298, ADR-0365, таблиця 5): кожна вкладка з кожною обраною плиткою, зокрема «Перехоплювач»
