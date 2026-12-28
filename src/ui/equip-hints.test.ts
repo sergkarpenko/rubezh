@@ -97,12 +97,13 @@ describe('смужка (ADR-0362 п. 8)', () => {
     expect(strip(s.id)).toBe('-----o');
   });
 
-  // ADR-0368 п. 43: риску пояса «Кріт» запалює; сам «Спорядити» його роздає з п83.5
-  it('«Кріт» на поясі — видано', () => {
-    const s = party.roster.soldiers[0]!;
-    stock({ mole: 1 });
-    equipItem(party.workshop, s, 'mole');
-    expect(strip(s.id)).toBe('-----o');
+  it('«Кріт»: на складі — кнопка дасть (п83.5, ADR-0368 п. 39, 43), на поясі — видано; другому, хоч на складі є ще, — ні', () => {
+    const [s, next] = party.roster.soldiers;
+    stock({ mole: 2 });
+    expect([strip(s!.id), strip(next!.id)]).toEqual(['-----u', '------']);
+    tapGear(party, GEAR_ALL_ID, () => rosterPlan(party));
+    expect(party.workshop.equipped[s!.id]!.mole).toBe(true);
+    expect([strip(s!.id), strip(next!.id)]).toEqual(['-----o', '------']);
   });
 
   it('важка броня — видано; «Гарт» — порожньо; модуль зі зброєю зі складу — обидві риски', () => {

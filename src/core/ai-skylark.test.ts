@@ -82,8 +82,8 @@ describe('«Жайвір» бота: коли', () => {
     expect(spot((st) => delete st.items)).toBeNull();
   });
 
-  it('бій з метою: «Порятунок», гніздо й «Голос» — запускає; «Оборона», «Ескорт» та інші й штурм бази — ні', () => {
-    const allowed: ObjectiveKind[] = ['rescue', 'nest', 'voice'];
+  it('бій з метою: «Порятунок» і «Голос» — над дорогою ворога, «Якір», гніздо й «Диверсія» — над дорогою до мети; решта й штурм бази — ні', () => {
+    const allowed: ObjectiveKind[] = ['rescue', 'nest', 'voice', 'anchor', 'sabotage']; // п83.5 — ai-trap.test.ts
     const kinds: Record<ObjectiveKind, true> = {
       rescue: true,
       escort: true,
@@ -100,7 +100,7 @@ describe('«Жайвір» бота: коли', () => {
     for (const kind of Object.keys(kinds) as ObjectiveKind[]) {
       const st = scene();
       st.turn = 4;
-      st.objective = { kind } as GameState['objective'];
+      st.objective = { kind, charges: [ENEMY], planted: [false] } as unknown as GameState['objective'];
       expect(larkSpot(st) !== null, kind).toBe(allowed.includes(kind));
     }
     const base = scene({ s1: lark() }, { homeZone: [HOME] });

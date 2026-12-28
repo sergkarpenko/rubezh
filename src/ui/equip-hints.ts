@@ -12,7 +12,8 @@ import { t } from './i18n';
 import { iconSvgHtml } from './icons';
 import { attr } from './item-icon';
 
-/** План кнопки «Загону»: усі боєготові в порядку ростера; вироби, зілля, дим і глушник — першим за розміром загону. */
+/** План кнопки «Загону»: усі боєготові в порядку ростера; вироби, зілля, дим і «Жайвір» — першим за розміром загону, глушник
+ *  і «Кріт» — один на них. */
 export function rosterPlan(party: Party): EquipStep[] {
   return equipPlan(party, readySoldiers(party.roster), { rule: EQUIP_BUTTON_RULE, squad: squadSize(party.research) });
 }

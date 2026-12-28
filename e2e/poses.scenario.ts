@@ -1,5 +1,5 @@
 // Т.712 (п74.5, ADR-0349): нові пози зі спини й обличчям у зібраній грі. Юніт-тести (`src/render.aim.test.ts`) звіряють
-// вибір кадру на підмінених аркушах; тут — справжні: аркуш `units-poses.webp` зі збірки і два бої через інтерфейс.
+// вибір кадру на підмінених аркушах; тут — справжні: аркуш `units-poses.webp` зі збірки і бої через інтерфейс.
 // Дзеркало ядра (`CoreMirror`, ADR-0080) веде ту саму партію в Node, а сторінка записує кадри аркуша поз і лінії
 // трасерів на канві бою. Який кадр і звідки промінь — рахує тест з позицій дзеркала й кутів ADR-0349 п. 3, а не
 // `src/unit-aim.ts`; з ядра відображення — лише геометрія клітинки (`unitFrameOrigin`, `UNIT_TORSO_DY`, `nearestFoe`).
@@ -532,20 +532,32 @@ const EDGE: readonly Act[] = [
 ];
 
 const FINALE: readonly Act[] = [
-  { t: 'move', u: 's25', x: 7, y: 6 },
+  { t: 'move', u: 's28', x: 8, y: 2 },
+  { t: 'move', u: 's29', x: 2, y: 11 },
+  { t: 'move', u: 's23', x: 3, y: 8 },
   { t: 'end' },
+  { t: 'move', u: 's28', x: 16, y: 5 },
+  { t: 'move', u: 's28', x: 15, y: 5 },
+  { t: 'move', u: 's29', x: 13, y: 10 },
+  { t: 'move', u: 's30', x: 6, y: 5 },
+  { t: 'shot', u: 's23', f: 'a9', mode: 'snap' },
   { t: 'end' },
-  { t: 'move', u: 's24', x: 4, y: 6 },
-  { t: 'move', u: 's23', x: 10, y: 5 },
-  { t: 'move', u: 's22', x: 11, y: 6 },
-  { t: 'move', u: 's21', x: 4, y: 8 },
-  { t: 'shot', u: 's24', f: 'a8', mode: 'snap' },
+  { t: 'move', u: 's31', x: 4, y: 7 },
+  { t: 'shot', u: 's31', f: 'a7', mode: 'snap' },
+  { t: 'move', u: 's30', x: 15, y: 5 },
   { t: 'end' },
-  { t: 'shot', u: 's23', f: 'a4', mode: 'snap' },
-  { t: 'shot', u: 's23', f: 'a3', mode: 'snap' },
-  { t: 'move', u: 's23', x: 14, y: 6 },
+  { t: 'shot', u: 's30', f: 'a5', mode: 'snap' },
+  { t: 'move', u: 's30', x: 13, y: 0 },
   { t: 'end' },
-  { t: 'shot', u: 's22', f: 'a8', mode: 'aimed' },
+  { t: 'move', u: 's30', x: 16, y: 5 },
+];
+// Т.793: з новим загоном сценарію усіх поз одним боєм перебір не знайшов — решта в другому, короткому
+const FINALE_UP: readonly Act[] = [
+  { t: 'move', u: 's28', x: 7, y: 2 },
+  { t: 'move', u: 's23', x: 7, y: 10 },
+  { t: 'end' },
+  { t: 'move', u: 's23', x: 11, y: 13 },
+  { t: 'shot', u: 's23', f: 'a1', mode: 'snap' },
 ];
 
 test('Т.712: бій — оперативник і демон: стійка й постріл вгору та вниз, збоку — чинні кадри', async ({ page }) => {
@@ -574,34 +586,43 @@ test('Т.712: бій — оперативник і демон: стійка й �
   expect(errors).toEqual([]);
 });
 
-test('Т.712: фінал — Аватар стоїть і стріляє спиною; ворог у тумані вигляду не міняє', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await openScenario(page, 'source');
-  const mirror = new CoreMirror(0, 'норма', scenarioParty('source'));
-  await page.locator('#btn-finale').click();
-  await page.locator('#btn-deploy').click();
-  mirror.launchFinale();
-  const covered = await play(page, mirror, FINALE);
-  expect([...covered].sort(), 'що трапилось у бою (stand — стійка, crouch — навприсядки, fire — постріл із дулом)').toEqual([
-    'aside',
-    'crouch back',
-    'crouch side',
-    'fire alien avatar back',
-    'fire alien golem back',
-    'fire player player back',
-    'fire player player front',
-    'fog',
-    'stand alien avatar back',
-    'stand alien demon back',
-    'stand alien demon front',
-    'stand alien golem back',
-    'stand player player back',
-    'stand player player front',
-    'turned',
-  ]);
-  expect(errors).toEqual([]);
-});
+for (const [name, acts, poses] of [
+  [
+    'Аватар стоїть і стріляє спиною; ворог у тумані вигляду не міняє',
+    FINALE,
+    [
+      'aside',
+      'crouch back',
+      'crouch side',
+      'fire alien avatar back',
+      'fire alien golem back',
+      'fire player player front',
+      'fog',
+      'stand alien avatar back',
+      'stand alien demon back',
+      'stand alien golem back',
+      'stand player player front',
+      'turned',
+    ],
+  ],
+  [
+    'оперативник стоїть і стріляє спиною, демон — обличчям до нього',
+    FINALE_UP,
+    ['crouch side', 'fire player player back', 'stand alien demon front', 'stand player player back'],
+  ],
+] as const)
+  test(`Т.712: фінал — ${name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await openScenario(page, 'source');
+    const mirror = new CoreMirror(0, 'норма', scenarioParty('source'));
+    await page.locator('#btn-finale').click();
+    await page.locator('#btn-deploy').click();
+    mirror.launchFinale();
+    const covered = await play(page, mirror, acts);
+    expect([...covered].sort(), 'що трапилось у бою (stand — стійка, crouch — навприсядки, fire — постріл із дулом)').toEqual(poses);
+    expect(errors).toEqual([]);
+  });
 
 // Т.715 (ADR-0351): гранати й шашка — у спорядженні сейва; кидки з місця висадки, ворогів поруч немає
 test('Т.715, ADR-0363: кидок гранати, «Димової шашки» й «Тенет» — граната в руці ще в прицілюванні, замах і «кинув» боком, спиною й обличчям', async ({

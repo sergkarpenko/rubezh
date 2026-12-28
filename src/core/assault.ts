@@ -39,6 +39,7 @@ import {
   connectedMap,
   extraEnemies,
   flankCoverFor,
+  layRiftTraps,
   placeSquad,
   reachable,
   squadZone,
@@ -339,6 +340,7 @@ export function createGateMission(party: Party, opts: CampaignBattleOptions): Mi
     cover: true, // п20.2 (ADR-0165 п. 10)
     flankCover: flankCoverFor(party.campaign.preset), // п26.6 (ADR-0218)
   });
+  layRiftTraps(state, seed);
   return { briefing: { probeId: 'брама', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'брама' }, state };
 }
 
@@ -399,5 +401,6 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
     cover: true,
     flankCover: flankCoverFor(party.campaign.preset),
   });
+  layRiftTraps(state, seed);
   return { briefing: { probeId: 'серце', kind: 'збирач', aliens: aliens.length + 1, minute: party.geo.minute, op: 'серце' }, state };
 }

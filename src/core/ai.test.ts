@@ -464,6 +464,7 @@ describe('Еталон боїв ворожого ШІ: відбитки журн
     p.campaign.threat = (i * 29) % 100;
     const sq = squad(3 + (i % 3));
     const st = createSortieMission(p, { squad: sq }).state;
+    delete st.traps; // п83.5: поведінку ворогів пастки не міняють, а загін «упритул» помітив би їх подією журналу
     if (v.only) {
       st.units = st.units.filter((u) => u.side === 'player' || v.only!.includes((u.kind ?? 'demon') as EnemyKind));
       // типу немає в складі за цим сідом — по одному на вільних клітинках зони ворогів

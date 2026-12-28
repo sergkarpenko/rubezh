@@ -1106,15 +1106,31 @@ describe('Еталон боїв бота: відбитки журналу', () =
   ];
   const MAX_HALF_TURNS = 80;
 
-  function fight(make: Make, [full, evac, hold, scout, tactics]: (typeof RUNS)[number]): string {
-    const m = make(loadout(full));
+  // п83.5 (ADR-0368): місії наступу розкладають пастки. GOLDEN і VETERAN_GOLDEN — ті самі бої без них (рядки до п83.5 не
+  // змінились: решту поведінки бота міна й пастки не чіпають), TRAP_GOLDEN — з ними.
+  const TRAPPED = ['якір', 'гніздо', 'диверсія', 'печать', 'ритуал', 'Брама', 'Серце', 'вилазка', 'фінал'];
+  function noTraps(m: Mission): Mission {
+    delete m.state.traps;
+    return m;
+  }
+
+  function fight(make: Make, [full, evac, hold, scout, tactics]: (typeof RUNS)[number], traps = false): string {
+    const m = traps ? make(loadout(full)) : noTraps(make(loadout(full)));
     const r = autoBattle(m.state, MAX_HALF_TURNS, evac, hold, scout, tactics);
     return `${r.outcome} ${r.halfTurns} ${fnv(JSON.stringify(m.state.log))}`;
   }
 
   describe('Т.451: бот загону — еталон журналу авто-боїв', () => {
     it.each(SOURCES.map(([name, make]) => [name, make] as const))('%s', (name, make) => {
+      expect(make(loadout(false)).state.traps !== undefined).toBe(TRAPPED.includes(name));
       expect(RUNS.map((run) => fight(make, run))).toEqual(GOLDEN[name]);
+    });
+  });
+
+  describe('п83.5: бот загону — еталон журналу авто-боїв з «Пастками Розриву»', () => {
+    it.each(TRAPPED)('%s', (name) => {
+      const make = SOURCES.find(([n]) => n === name)![1];
+      expect(RUNS.map((run) => fight(make, run, true))).toEqual(TRAP_GOLDEN[name]);
     });
   });
 
@@ -1179,7 +1195,7 @@ describe('Еталон боїв бота: відбитки журналу', () =
           [false, {}],
         ] as const
       ).map(([hold, tactics]) => {
-        const m = make(veterans());
+        const m = noTraps(make(veterans()));
         const r = autoBattle(m.state, MAX_HALF_TURNS, undefined, hold, true, tactics);
         return `${r.outcome} ${r.halfTurns} ${fnv(JSON.stringify(m.state.log))}`;
       });
@@ -1249,6 +1265,19 @@ describe('Еталон боїв бота: відбитки журналу', () =
     Серце: ['поразка 10 92f10833', 'евакуйовано 15 d7c26e52', 'поразка 26 41b9d281', 'евакуйовано 5 ba5cb55d'],
     вилазка: ['поразка 6 ed7de853', 'перемога 32 58868c71', 'перемога 20 f393490e', 'поразка 6 859e2f42'],
     фінал: ['поразка 4 c394105c', 'поразка 10 5fd253df', 'поразка 15 5341feb5', 'поразка 10 9549d379'],
+  };
+
+  // «печать», третя політика — дозор без `anchorPush` (Т.618): «триває 80»; з ним, як у бота партії, — перемога на 45-му
+  const TRAP_GOLDEN: Record<string, string[]> = {
+    якір: ['поразка 6 a4e29611', 'евакуйовано 13 b3ea9b2a', 'поразка 20 a625dd24', 'евакуйовано 6 afef86e4'],
+    гніздо: ['поразка 12 f314e7bd', 'триває 80 affa4922', 'триває 80 f7efe2d2', 'евакуйовано 8 be4331e0'],
+    диверсія: ['перемога 21 9cd13375', 'евакуйовано 12 b035038a', 'поразка 9 8bf925de', 'евакуйовано 5 4d328095'],
+    печать: ['поразка 10 63964370', 'евакуйовано 12 174d426e', 'триває 80 4bf27ed7', 'перемога 21 7925afb8'],
+    ритуал: ['поразка 12 5b9d8f2b', 'поразка 12 b07d9ef0', 'поразка 12 5456a3a9', 'поразка 12 4b8a3fd1'],
+    Брама: ['поразка 8 253af509', 'евакуйовано 12 b83938dd', 'поразка 18 f1db63d3', 'евакуйовано 6 e5a5f7dd'],
+    Серце: ['поразка 8 47abb82f', 'евакуйовано 15 d7c26e52', 'поразка 26 41b9d281', 'евакуйовано 5 d515c578'],
+    вилазка: ['поразка 6 80910de4', 'перемога 32 58868c71', 'перемога 20 f393490e', 'поразка 6 e4551825'],
+    фінал: ['поразка 6 c0180c32', 'поразка 10 5fd253df', 'поразка 15 5341feb5', 'поразка 8 aa767992'],
   };
 });
 
@@ -1507,7 +1536,8 @@ describe('Бот зі спорядженням: глушник, шашка, сн
         weapons: false,
         brew: undefined,
         base: undefined,
-        skylarks: undefined, // п82.5: інакше порожню чергу займає «Жайвір»
+        skylarks: undefined, // п82.5, п83.5: інакше порожню чергу займає «Жайвір» чи «Кріт»
+        moles: undefined,
       };
       const party = ready();
       party.research.completed.push('jammer');

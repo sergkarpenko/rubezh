@@ -31,10 +31,10 @@ import {
   type Vec2,
 } from './combat';
 import { aiStep } from './ai';
-import { completeGate, createGateMission, createHeartMission } from './assault';
+import { completeGate, createAssault, createGateMission, createHeartMission } from './assault';
 import { createFinaleMission, createSortieMission } from './beyond';
 import { makeEnemy } from './enemies';
-import { createIncidents, type IncidentType } from './incidents';
+import { INCIDENT_TYPES, createIncidents, type IncidentType } from './incidents';
 import { useBlink } from './loot';
 import { findPath, reachableCells } from './map';
 import {
@@ -43,9 +43,11 @@ import {
   RIFT_TRAP_SQUAD_GAP,
   SPAWN_CELLS,
   createIncidentMission,
+  createMission,
   createRiteMission,
   createRitualMission,
   createSealMission,
+  createStormMission,
   layRiftTraps,
   makeCivilian,
   makeGenerator,
@@ -555,15 +557,34 @@ const ATTACKS: Record<string, (k: number, n: number) => GameState> = {
 };
 
 describe('розкладка для десяти видів наступу (EARS 15)', () => {
+  it('решта місій пасток не має: оборона, супровід, порятунок, кур’єр, «Уламок», «Ретранслятор», зонди, штурми', () => {
+    const none: IncidentType[] = INCIDENT_TYPES.filter((t) => !['якір', 'гніздо', 'диверсія'].includes(t));
+    expect(none).toHaveLength(6);
+    for (let k = 0; k < 6; k++) {
+      for (const type of none) expect(incident(type)(k, 4).traps, type).toBeUndefined();
+      const p = createParty(k);
+      p.campaign.assaultPending = true;
+      expect(createAssault(p, { squad: crew(4) }).state.traps).toBeUndefined();
+      expect(createStormMission(geoAt(k), region(k), { squad: crew(4) }).state.traps).toBeUndefined();
+      const geo = geoAt(k);
+      const zone = { pos: at(3, 3), target: at(3, 3) };
+      geo.probes.push({ id: 'u1', kind: 'збирач', ...zone, detected: true, status: 'приземлився', landedTicksLeft: 16 });
+      expect(createMission(geo, 'u1', { squad: crew(4) }).state.traps).toBeUndefined();
+    }
+  });
+
   it.each(Object.keys(ATTACKS))('%s: три пастки в межах п. 30; мапа, склад і RNG — як були', (name) => {
     const spread = new Set<string>();
     for (let k = 0; k < 40; k++) {
       const n = 3 + (k % 3);
       const s = ATTACKS[name](k, n);
-      expect(s.traps, 'до п83.5 місія пасток не розкладає').toBeUndefined();
+      const laid = s.traps; // п83.5: розклала сама місія, після складу, мапи й мети
+      delete s.traps;
       const before = JSON.stringify([s.units, [...s.map.blocked], [...(s.map.low ?? [])], s.log, rngOf(s)]);
       layRiftTraps(s, 1000 + k);
       expect(JSON.stringify([s.units, [...s.map.blocked], [...(s.map.low ?? [])], s.log, rngOf(s)])).toBe(before);
+      expect(s.traps).toHaveLength(RIFT_TRAPS);
+      s.traps = laid;
       const cells = (s.traps ?? []).map((t) => t.pos);
       const why = name + ' ' + k + ' ' + JSON.stringify(cells);
       expect(s.traps, why).toEqual(cells.map((c) => trap(c)));
@@ -588,9 +609,7 @@ describe('розкладка для десяти видів наступу (EARS
         expect(Math.min(...[...goals, ...cells.slice(0, i)].map((p) => distance(p, c))), why).toBeGreaterThanOrEqual(RIFT_TRAP_GAP);
         expect(reachable(s.map, squad[0].pos, [c]), why).toBe(true);
       });
-      const again = ATTACKS[name](k, n);
-      layRiftTraps(again, 1000 + k);
-      expect(again.traps).toEqual(s.traps);
+      expect(ATTACKS[name](k, n).traps, 'той самий сід — ті самі пастки').toEqual(laid);
     }
     expect(spread.size, 'різні сіди — різні клітинки').toBeGreaterThan(30);
     expect([RIFT_TRAPS, RIFT_TRAP_SQUAD_GAP, RIFT_TRAP_GAP]).toEqual([3, 5, 2]);
@@ -601,7 +620,7 @@ describe('розкладка для десяти видів наступу (EARS
       for (let k = 0; k < 10; k++) {
         const s = ATTACKS[name](k, 3);
         const mole: Trap = { kind: 'mole', pos: at(3, 3), side: 'player', by: 's1' };
-        s.traps = [mole];
+        s.traps = [mole]; // без розкладених місією
         layRiftTraps(s, k);
         const o = s.objective;
         const goals = o?.kind === 'sabotage' ? o.charges : [];
