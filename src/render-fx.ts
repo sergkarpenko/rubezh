@@ -41,7 +41,7 @@ import {
 } from './core/render-core';
 // П14.5: розмір світу для замикання скан-зони по X (куля; як RADAR_RANGE у geo.ts).
 import { WORLD_W } from './core/geo';
-import { grenadeZone } from './core/combat';
+import { grenadeZone, type Vec2 } from './core/combat';
 import type { EnemyKind } from './core/enemies';
 import { pal } from './render-theme';
 import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
@@ -102,16 +102,21 @@ export function drawSmokeCloud(ctx: CanvasRenderingContext2D, cells: readonly { 
   ctx.globalAlpha = a0;
 }
 
-// lift0 — на скільки px вище центру клітинки починається дуга (Т.715: граната летить з піднятої руки)
+// #1297: дуло бійця, що стріляє з «Грому» чи «Гейзера»; без підказки — центр клітинки
+function launchPoint(from: Vec2, to: Vec2, cell: number, hint?: MuzzleHint): { x: number; y: number } {
+  const c = { x: from.x * cell + cell / 2, y: from.y * cell + cell / 2 };
+  return hint === undefined ? c : muzzlePoint(hint.side, hint.flip, c.x, c.y, 0, undefined, aimStep(from, to));
+}
+
+// start — де починається дуга, px (Т.715: граната летить з піднятої руки, #1297: снаряд — з дула)
 function drawShellFrame(
   ctx: CanvasRenderingContext2D,
   a: Extract<Anim, { kind: 'shell' | 'throw' }>,
   t: number,
   cell: number,
-  lift0 = 0
+  start: { x: number; y: number }
 ): void {
-  const x0 = a.from.x * cell + cell / 2;
-  const y0 = a.from.y * cell + cell / 2 - lift0;
+  const { x: x0, y: y0 } = start;
   const x1 = a.to.x * cell + cell / 2;
   const y1 = a.to.y * cell + cell / 2;
   if (a.calm === true) {
@@ -159,10 +164,17 @@ function drawShellFrame(
 const THROW_HAND_DY = 22; // рука над центром клітинки в кадрі «кинув», px
 function drawThrowFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'throw' }>, t: number, cell: number): void {
   const k = a.calm === true ? t : throwFlight(t);
-  if (k !== undefined) drawShellFrame(ctx, a, k, cell, THROW_HAND_DY);
+  const hand = { x: a.from.x * cell + cell / 2, y: a.from.y * cell + cell / 2 - THROW_HAND_DY };
+  if (k !== undefined) drawShellFrame(ctx, a, k, cell, hand);
 }
 
-function drawJetFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'jet' }>, t: number, cell: number): void {
+function drawJetFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'jet' }>,
+  t: number,
+  cell: number,
+  muzzle?: MuzzleHint
+): void {
   const n = a.cells.length;
   if (n === 0) return;
   const head = a.calm === true ? n : Math.min(n, t * 1.6 * n); // голова струменя пробігає клітинки за ~60 % кадру
@@ -180,8 +192,9 @@ function drawJetFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'j
   ctx.strokeStyle = JAM_COLOR;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(a.from.x * cell + cell / 2, a.from.y * cell + cell / 2);
-  ctx.lineTo(l.x * cell + cell / 2, l.y * cell + cell / 2);
+  const start = launchPoint(a.from, a.cells[n - 1], cell, muzzle); // #1297: з дула
+  ctx.moveTo(start.x, start.y);
+  ctx.lineTo(l.x * cell + cell / 2, l.y * cell + cell / 2 - (muzzle !== undefined ? UNIT_TORSO_DY : 0)); // як трасер — на висоті корпусу
   ctx.stroke();
   ctx.lineWidth = 1;
   ctx.globalAlpha = 1;
@@ -1096,13 +1109,13 @@ export function drawAnimFrame(
       return;
     // п29.10 (ADR-0244): снаряд «Грому», струмінь «Гейзера», поява хмари шашки, хвиля глушника
     case 'shell':
-      drawShellFrame(ctx, a, t, cell);
+      drawShellFrame(ctx, a, t, cell, launchPoint(a.from, a.to, cell, muzzle));
       return;
     case 'throw': // Т.715 (ADR-0351)
       drawThrowFrame(ctx, a, t, cell);
       return;
     case 'jet':
-      drawJetFrame(ctx, a, t, cell);
+      drawJetFrame(ctx, a, t, cell, muzzle);
       return;
     case 'smoke':
       drawSmokePuffFrame(ctx, a, t, cell);

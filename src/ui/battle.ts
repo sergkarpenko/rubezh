@@ -1880,13 +1880,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // статичним проходом за активним трасером; вертикальний постріл — facing
     // попередній, як і намальована поза fire). Лише трасер бою: перехоплення
     // на геосцені малюється без підказки, від центру, як раніше.
+    // #1297: снаряд «Грому» і струмінь «Гейзера» — теж з дула (стріляє лише загін)
+    const side = activeAnim?.kind === 'tracer' ? activeAnim.side : 'player';
+    const native = side === 'player' ? 1 : -1;
     const muzzleHint =
-      activeAnim !== null && activeAnim.kind === 'tracer' && firingId !== null
+      firingId !== null
         ? {
-            side: activeAnim.side,
-            kind: activeAnim.enemyKind, // п17.5: якір дула свого типу
+            side,
+            kind: activeAnim?.kind === 'tracer' ? activeAnim.enemyKind : undefined, // п17.5: якір дула свого типу
             turret: st.units.find((u) => u.id === firingId)?.turret === true, // п18.5: дуло турелі — кінчик ствола
-            flip: (facing.get(firingId) ?? (activeAnim.side === 'player' ? 1 : -1)) !== (activeAnim.side === 'player' ? 1 : -1),
+            flip: (facing.get(firingId) ?? native) !== native,
           }
         : undefined;
     if (activeAnim !== null && (activeAnim.kind !== 'move' || movingId !== null)) {

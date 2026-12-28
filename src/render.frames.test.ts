@@ -498,6 +498,29 @@ describe('render.frames: render.frames', () => {
 
   // Т.132 (ADR-0121): спалах дула і іскри влучання
   describe('Т.132: спалах дула, віддача, іскри', () => {
+    it('#1297: снаряд і вісь струменя починаються з дула бійця — і дзеркально; без підказки — з центру клітинки', () => {
+      const from = { x: 5, y: 5 };
+      const start = (a: Anim, flip?: boolean): unknown[] => {
+        const hint = flip === undefined ? undefined : { side: 'player' as const, flip };
+        const { ctx, calls } = animCtx();
+        a.start = 0;
+        drawAnimFrame(ctx, a, 0.2 * a.dur, 48, 8, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, hint);
+        return calls.filter((x) => x.m === 'moveTo').at(-1)!.args;
+      };
+      const mid = 5 * 48 + 24;
+      for (const [to, flip] of [
+        [{ x: 8, y: 5 }, false],
+        [{ x: 2, y: 5 }, true],
+      ] as const) {
+        const m = muzzlePoint('player', flip, mid, mid);
+        expect(Math.sign(m.x - mid)).toBe(flip ? -1 : 1);
+        for (const a of [makeShellAnim(from, to), makeJetAnim(from, [to])]) {
+          expect(start(a, flip), a.kind).toEqual([m.x, m.y]);
+          expect(start(a), a.kind).toEqual([mid, mid]);
+        }
+      }
+    });
+
     it('спалах дула — у першій третині польоту кулі і лише з підказкою бойовища', () => {
       const a = makeTracerAnim('player', { x: 5, y: 5 }, { x: 9, y: 5 }, true);
       a.start = 0;
