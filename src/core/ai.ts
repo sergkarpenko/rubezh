@@ -69,6 +69,7 @@ import {
   setOverwatch,
   shootBarrel,
   shotBonus,
+  springTrap,
   weaponHasMode,
   type GameState,
   type ShotMode,
@@ -502,6 +503,7 @@ function blinkStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
   u.ap -= BLINK_AP;
   u.overwatch = false;
   state.log.push({ type: 'blink', unitId: u.id, from, to: { ...best } });
+  springTrap(state, u); // ADR-0368 п. 20
   return true;
 }
 

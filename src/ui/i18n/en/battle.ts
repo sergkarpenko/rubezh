@@ -14,6 +14,8 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'fx.jammerProject': 'Unlocks the Jammer at the Forge',
   'fx.skylark':
     '{ap} AP, up to {range} cells: hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it); one per battle',
+  'fx.mole':
+    '{ap} AP, up to {range} cells: a mine on a cell; a cross-shaped blast, damage {min}–{max}, under an enemy that steps on it; hits allies too; one per battle',
   'fx.optics': '+{pct} accuracy',
   'fx.opticsNow': ' ({from} → {to})',
   'fx.opticsCap': ' (cap {cap})',

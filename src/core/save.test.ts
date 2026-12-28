@@ -856,6 +856,12 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // байт у байт еталон п75.3 (довжина й хеш ті самі), тож партія бота не змінилась.
 // п82.5 (Т.784, ADR-0366): бот кампанії замовляє й видає «Жайвора» — інша траєкторія, полів сейва не додано: 84 423 → 87 036,
 // FNV-1a → 2120174525; версія 7 без `story` — 99 516 → 84 527, FNV-1a → 98038919.
+// п83.2 (Т.790, ADR-0368): лічильник складу `"mole":0,` — 9 знаків в одному місці; без нього — еталон п82.5 байт у байт.
+const noMole = (s: string): string => {
+  const old = s.replace('"mole":0,', '');
+  expect(s.length - old.length).toBe(9);
+  return old;
+};
 
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
   it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п82.5', () => {
@@ -867,8 +873,9 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    expect(s.length).toBe(87036);
-    expect(textSeed(s)).toBe(2120174525);
+    const old = noMole(s);
+    expect(old.length).toBe(87036);
+    expect(textSeed(old)).toBe(2120174525);
   });
 
   // Аудит Т.784: бот без «Жайвора» веде партію, як до п82.5, — у сейві лиш порожній лічильник складу п82.2.
@@ -881,8 +888,9 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    const old = s.replace('"skylark":0,', '');
-    expect([s.length, old.length, textSeed(old)]).toEqual([84411 + 12, 84411, 1478140930]);
+    const now = noMole(s);
+    const old = now.replace('"skylark":0,', '');
+    expect([now.length, old.length, textSeed(old)]).toEqual([84411 + 12, 84411, 1478140930]);
   });
 
   it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п82.5 (до п29.2 — байт у байт еталон п26.6)', () => {
@@ -896,7 +904,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     });
     const d = JSON.parse(s);
     delete d.state.story;
-    const v7 = JSON.stringify({ ...d, version: 7 });
+    const v7 = noMole(JSON.stringify({ ...d, version: 7 }));
     expect(v7.length).toBe(84527);
     expect(textSeed(v7)).toBe(98038919);
   }, 30_000);

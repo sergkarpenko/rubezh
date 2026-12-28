@@ -14,6 +14,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'fx.jammerProject': 'Schaltet den Störsender in der Schmiede frei',
   'fx.skylark':
     '{ap} AP, bis {range} Felder: schwebt über einem Feld und lichtet {t} Züge lang den Nebel im Radius {r} (Wände und Rauch verdecken die Sicht); eine pro Kampf',
+  'fx.mole':
+    '{ap} AP, bis {range} Felder: eine Mine auf einem Feld; Kreuzexplosion, Schaden {min}–{max}, unter dem Feind, der es betritt; trifft auch Verbündete; einer pro Kampf',
   'fx.optics': '+{pct} Treffsicherheit',
   'fx.opticsNow': ' ({from} → {to})',
   'fx.opticsCap': ' (Obergrenze {cap})',

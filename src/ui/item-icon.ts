@@ -2,7 +2,7 @@
 // (Gemini через Chrome власника, стиль С1 — 3/4, прозоре тло; аркуш assets/item-icons.png, клітинка 96 × 96,
 // порядок — ITEM_ICON_IDS; конвертер — scripts/assets/convert_items_t436.py).
 // Чисті функції: id → HTML з CSS-спрайтом; назва — у title (підказка) і aria-label, або aria-hidden поруч із назвою.
-import { LOOT_IDS, isLootItem, type ItemId, type LootItemId } from '../core/workshop';
+import { LOOT_IDS, isLootItem, type ItemId, type LootItemId, type SoldierItemId } from '../core/workshop';
 import { itemText } from './core-names';
 import itemIconsUrl from '../../assets/item-icons.png';
 import lootIconsUrl from '../../assets/loot-icons.webp';
@@ -32,6 +32,8 @@ export const ITEM_ICON_IDS = [
 // ADR-0366 п. 21: «Жайвір» — свій файл з однієї клітинки (конвертер — scripts/assets/convert_p82_t783.py); менший за 4 КБ,
 // тож Vite вписує його в код як data: — окремого запиту й запису в кеші PWA немає
 export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | 'skylark';
+// Витратники й спорядження вікон: «Крота» (ADR-0368) в них немає, доки крок інтерфейсу (п83.4) не дасть йому значка
+export type EquipIconId = Exclude<SoldierItemId, 'mole'>;
 
 // п75.5 (Т.724, ADR-0355): вироби зі здобичі — окремий аркуш loot-icons.webp зі своєю палітрою, порядок — LOOT_IDS
 // (конвертер — scripts/assets/convert_p75_t724.py)
