@@ -147,6 +147,9 @@ for (const win of SIZES) {
                     l.scrollWidth > l.clientWidth + 1 || l.getBoundingClientRect().right > l.parentElement!.getBoundingClientRect().right
                 )
                 .map((l) => l.textContent),
+              price: [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile .rc-s')]
+                .filter((s) => s.scrollWidth > s.clientWidth)
+                .map((s) => s.textContent),
               maxRight: Math.max(...boxes.map((b) => b.right)),
               xOver: c.scrollWidth - c.clientWidth,
               docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -164,6 +167,7 @@ for (const win of SIZES) {
           if (kind !== 'forge') expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
           else if (win.width === 568) expect(m.rows, `${what}: плитки «Кузні» в альбомі`).toBeLessThanOrEqual(2);
           if (kind === 'forge' && win.width > 320 && win.width !== 568) expect(m.cut, `${what}: підпис вкладки обрізано`).toEqual([]);
+          if (kind === 'forge' && g === 0) expect(m.price, `${what}: ціну й число на складі обрізано`).toEqual([]);
           expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
           expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
           expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);

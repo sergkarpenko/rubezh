@@ -1779,7 +1779,7 @@ button:is(.r-pick, .f-pick) {
   border-radius: 10px;
   background: rgb(var(--lift) / 0.04);
 }
-/* ADR-0368 п. 42: дев'ять цілей по 44 px — 396 px: на телефоні 412–459 px картка обраного — від краю до краю панелі, її
+/* ADR-0368 п. 42: дев'ять цілей по 44 px — 396 px: на телефоні 412–460 px картка обраного — від краю до краю панелі, її
    плитки впритул; вужче — два ряди, 5 + 4 */
 @media (pointer: coarse) and (max-width: 411px) {
   #roster-card > .eq-row {
@@ -1787,7 +1787,7 @@ button:is(.r-pick, .f-pick) {
     margin-inline: auto;
   }
 }
-@media (pointer: coarse) and (min-width: 412px) and (max-width: 459px) {
+@media (pointer: coarse) and (min-width: 412px) and (max-width: 460px) {
   #roster-card {
     margin-inline: -20px;
     padding-inline: 0;

@@ -1810,13 +1810,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   function drawFallen(ctx: CanvasRenderingContext2D, u: Unit, vis: ReadonlySet<string>, fa: FrameAnims): void {
-    const { movingId, firingId, pendingMove, pendingDeath, shownHp, shownWard, appearing, flashOf } = fa;
+    const { movingId, firingId, pendingMove, pendingDeath, shownHp, shownWard, flashOf } = fa;
     // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
     // силует стоїть до свого кадру згасання (анімаційний шар далі
     // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
     // #638: загиблий посеред свого ходу (реакційний вогонь) — під час кадру руху його малює анімаційний шар,
     // а не ще й клітинка смерті (подвійний силует); хід демона ще в черзі — стоїть на початку шляху, як живий
-    if (u.id === movingId || appearing.has(u.id)) return;
+    if (u.id === movingId) return;
     if (fa.activeAnim?.kind === 'move' && fa.activeAnim.unitId === u.id) return; // Т.716: іде в тумані — не на початку шляху
     const death = pendingDeath.get(u.id);
     if (death === undefined) return;

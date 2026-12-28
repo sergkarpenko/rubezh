@@ -1712,16 +1712,31 @@ body.geo-tabbed #base-view .bv-card {
     margin-block: 0;
   }
 }
-/* ADR-0368 п. 42: дев'ять плиток «Спорядження» — 5 + 4 в кожному вікні: по три чи чотири в ряд дев'ята давала третій ряд
-   і прокрутку картки */
+/* ADR-0368 п. 42: дев'ять плиток «Спорядження» — 5 + 4: по три чи чотири в ряд дев'ята давала третій ряд і прокрутку
+   картки; у найширшій картці (iPad 1024 × 768) — один ряд, як досі вісім */
 body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-child(9)) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-/* вузька плитка (56 px на 320) — ціна й число на складі цілком */
-@media (max-width: 374px) {
-  body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-child(9)) .rc-s {
+@container (min-width: 900px) {
+  body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-child(9)) {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+/* ціна й число на складі («48 кр. · ×12») цілком — за шириною самої плитки: її дає і вікно, і розкладка картки */
+body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-child(9)) > .rc-tile {
+  container: rc-tile / inline-size;
+}
+@container rc-tile (max-width: 68px) {
+  #base-view .rc-forge .rc-tile .rc-s {
+    letter-spacing: -0.3px;
+    word-spacing: -1px;
+  }
+}
+@container rc-tile (max-width: 61px) {
+  #base-view .rc-forge .rc-tile .rc-s {
     font-size: 10px;
     letter-spacing: -0.6px;
+    word-spacing: -2px;
   }
 }
 /* ADR-0366 п. 19: ще один значок складу — без зайвого ряду на планшеті */
@@ -1751,7 +1766,10 @@ body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-chil
       margin: 0;
       vertical-align: top;
     }
-    body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > :is(.itm-icon, .wpn-icon) {
+    body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > .wpn-icon {
+      zoom: 0.8;
+    }
+    body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > .itm-icon {
       zoom: 0.7; /* п83.4: сім у ряд — і з «Кротом» п'ять рядків, не шість */
     }
     body #base-view .bv-card.wide > .rc-forge .rc-dtx > :is(.sci-eff, #forge-hangar-lbl) {

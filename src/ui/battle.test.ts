@@ -2805,6 +2805,34 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(queue.map((a) => a.kind)).toEqual(['tracer', 'dnum', 'death', 'appear']);
         expect(drawn(at(0), 3)).toEqual(inShot);
         expect(drawn(at(3, 1, 200), 3), 'кадр появи — без сліду на старому місці').toEqual([]);
+        const calm = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ pos: to })],
+          [shot, death, { type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to }],
+          undefined,
+          new Set(['19,15', '3,5'])
+        );
+        expect(at(0), 'дозор стрільця в тумані — не знак над ним').toEqual(calm.at(0));
+      });
+
+      it('#1287: стрибнув із туману на міну й загинув — у кадрі свого пострілу все одно стоїть там, звідки стріляв', () => {
+        const to = { x: 19, y: 15 };
+        const { queue, at } = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ pos: to, alive: false, hp: 0 })],
+          [
+            shot,
+            death,
+            { type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to },
+            { type: 'death', unitId: 'a1', killerId: 's2' },
+            { type: 'grenade', unitId: 's2', center: to, hits: [{ unitId: 'a1', damage: 10 }], mine: true },
+          ],
+          undefined,
+          new Set(['19,15', '3,5'])
+        );
+        const appear = queue.findIndex((a) => a.kind === 'appear');
+        expect(appear).toBeGreaterThan(0);
+        expect(drawn(at(0), 3)).toEqual(inShot);
+        expect(drawn(at(appear, 1, 200), 3), 'кадр появи').toEqual([]);
+        expect(drawn(at(appear - 1, 0, 60_000), 3), 'відстріляв, ще не з’явився').toEqual([]);
       });
     });
   });

@@ -1481,7 +1481,8 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
 }
 
 // ADR-0368 п. 20: ядро пише виклик зграї однією подією, а трутень, що з'явився на міні «Кріт», підривається до появи
-// наступного — на кадрах виклик поділено там само: спершу він і вибух, далі решта
+// наступного — на кадрах виклик поділено там само: спершу він, вибух міни з ланцюгом бочок і підривників, далі решта
+// (кожна поява — зі своїм звуком)
 function swarmSteps(events: readonly GameEvent[], byId: ReadonlyMap<string, Unit>): readonly GameEvent[] {
   const sprung = new Set<string>();
   for (const e of events)
@@ -1499,13 +1500,18 @@ function swarmSteps(events: readonly GameEvent[], byId: ReadonlyMap<string, Unit
     const spawned = rest.splice(0, k < 0 ? rest.length : k + 1);
     if (call !== undefined && spawned.length > 0) out.push({ ...call, spawned });
   };
-  for (const e of events) {
+  events.forEach((e, i) => {
     if (e.type === 'nest_call') {
       call = e;
       rest = [...e.spawned];
-    } else out.push(e);
-    if (e.type === 'nest_call' || (e.type === 'grenade' && e.mine === true)) callNext();
-  }
+      callNext();
+      return;
+    }
+    out.push(e);
+    if (e.type !== 'grenade' || rest.length === 0) return;
+    const next = events.slice(i + 1).find((x) => x.type === 'grenade' || x.type === 'turn');
+    if (next?.type !== 'grenade' || (next.barrel !== true && next.bomb !== true)) callNext(); // інакше ланцюг ще триває
+  });
   return out;
 }
 

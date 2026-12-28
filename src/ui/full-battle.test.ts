@@ -114,6 +114,10 @@ describe('Т.703: чи бій на весь екран', () => {
     expect(shown()).toBe(true);
   });
 
+  it('поріг: телефон у портреті до 830 px заввишки (ADR-0368 п. 53)', () => {
+    expect(SMALL_QUERY).toMatch(/portrait.*max-width: 479px.*max-height: 830px/);
+  });
+
   it('висота вікна, що перейшла 830 px посеред бою, вигляду не перемикає — лише наступний бій', () => {
     small = true;
     const full = createFullBattle({ onChange: () => {}, say });

@@ -667,6 +667,30 @@ describe('render-core: render-core', () => {
         'd3',
       ]);
       expect(kinds([call, mine(['d1'], 4), mine(['d3'], 6)])).toEqual(['d1', 'boom', 'dnum', 'd2', 'd3', 'boom', 'dnum']);
+      // бочка чи підривник поруч із міною рвуться тим самим ланцюгом — третього ще немає
+      const chain = (tag: 'barrel' | 'bomb'): GameEvent => ({
+        type: 'grenade',
+        unitId: 's1',
+        center: { x: 4, y: 4 },
+        hits: [],
+        [tag]: true,
+      });
+      const dead: GameEvent = { type: 'death', unitId: 'd1', killerId: 's1' };
+      for (const tag of ['barrel', 'bomb'] as const)
+        expect(kinds([call, mine(['d2']), dead, chain(tag), chain(tag)]), tag).toEqual([
+          'd1',
+          'd2',
+          'boom',
+          'dnum',
+          'boom',
+          'death',
+          'boom',
+          'd3',
+        ]);
+      expect(
+        kinds([call, mine(['d2']), { type: 'turn', turn: 2, side: 'player' }, chain('barrel')]),
+        'бочка вже в наступному ході'
+      ).toEqual(['d1', 'd2', 'boom', 'dnum', 'd3', 'boom']);
       expect(call.spawned, 'журнал не змінено').toEqual(['d1', 'd2', 'd3']);
       // міна не під трутнем (ворог ступив на неї раніше) — зграя як була
       expect(kinds([mine([], 9), call])).toEqual(['boom', 'd1', 'd2', 'd3']);
