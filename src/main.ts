@@ -1336,6 +1336,7 @@ if (typeof document !== 'undefined') {
     onChange: () => {
       app.baseView?.place(app.geoTabs?.on() ?? false);
       app.logBadge?.sync(); // п28.3: смуга вкладок — розгорнутий журнал на весь екран, поза нею — на місці «Операцій»
+      tutorial.place(); // #1307: поворот iPad — `resize` приходить раніше, ніж смуга вкладок з'явиться чи зникне
     },
     onTab: () => {
       if (app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false); // п28.3: вкладка закриває журнал

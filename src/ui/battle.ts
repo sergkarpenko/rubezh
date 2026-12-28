@@ -612,7 +612,7 @@ export function evacBlockReason(state: GameState, u: Unit): 'cell' | 'ap' | 'esc
 interface FrameAnims {
   activeAnim: Anim | null;
   movingId: string | null; // юніт, якого малює анімаційний шар (статичний прохід пропускає)
-  firingId: string | null; // стрілець активного трасера — поза «вогонь»
+  firingId: string | null; // стрілець активного трасера, снаряда «Грому» чи струменя «Гейзера» — поза «вогонь»
   heldFire: (id: string) => boolean;
   tossOf: (id: string) => Toss | undefined; // Т.715 (ADR-0351): кадр кидка — замах чи «кинув»
   swayOf: (id: string) => { lean?: number; shift?: { dx: number; dy: number } }; // ADR-0363: рух фігури в кидку
@@ -649,6 +649,33 @@ const atCell = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 // Т.749: трасер, що летить у цього юніта. Край туману — його ж клітинка: звідки стріляли, не видно, напрямку немає
 const shotAtUnit = (a: Anim | null, u: Unit): Extract<Anim, { kind: 'tracer' }> | null =>
   a !== null && a.kind === 'tracer' && a.targetId === u.id && !atCell(a.from, a.to) ? a : null;
+
+// Постріл, що саме летить, — звідки й куди: за ним стрілець стоїть у позі «вогонь»; #1297: і снаряд «Грому» чи струмінь
+// «Гейзера»
+function fireLine(a: Anim | null): { from: Vec2; to: Vec2 } | null {
+  if (a?.kind !== 'tracer' && a?.kind !== 'shell' && a?.kind !== 'jet') return null;
+  const to = a.kind === 'jet' ? a.cells.at(-1) : a.to;
+  return to === undefined ? null : { from: a.from, to };
+}
+
+// #1297: чий снаряд «Грому» чи струмінь «Гейзера» летить. Кадр не називає стрільця, лише його клітинку: це боєць загону,
+// якого на ній видно (далі в тій самій пачці він міг і піти, і загинути від вибуху бочки)
+function launcherId(st: GameState, a: Anim | null, moves: ReadonlyMap<string, Vec2>, deaths: ReadonlyMap<string, Vec2>): string | null {
+  const line = a?.kind === 'tracer' ? null : fireLine(a);
+  if (line === null) return null;
+  const shooter = st.units.find((u) => {
+    const at = u.alive || deaths.has(u.id) ? (moves.get(u.id) ?? deaths.get(u.id) ?? u.pos) : undefined;
+    return u.side === 'player' && at !== undefined && atCell(at, line.from);
+  });
+  return shooter?.id ?? null;
+}
+
+// Т.132 (ADR-0121): віддача стрільця — перші кадри польоту кулі; Т.144 (ADR-0125): «менше руху» — без віддачі; п17.5: удар
+// кігтями — теж; #1297: снаряд і струмінь — як куля
+function shotRecoil(a: Anim | null, now: number): number {
+  if (fireLine(a) === null || a === null || a.calm === true || (a.kind === 'tracer' && a.melee === true)) return 0;
+  return recoilPx(animT(a, now), a.kind === 'tracer' ? tracerShare(a) : 1);
+}
 
 // ADR-0346 п. 5: клітинка дії, до якої їде поле на весь екран; хід веде свій кадр, решта кадрів поля не рухає
 function actionCell(a: Anim): Vec2 | undefined {
@@ -1337,6 +1364,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const shooter = st.units.find((u) => u.id === activeAnim.shooterId && (u.alive || pendingDeath.has(u.id)));
       if (shooter !== undefined) firingId = shooter.id;
     }
+    const pendingMove = pendingMoveStarts(deps.anim.queued());
+    firingId ??= launcherId(st, activeAnim, pendingMove, pendingDeath);
     // Т.432 (фідбек власника 10.12.2026): після трасера кадр «вогонь» ще FIRE_HOLD_MS — стрілець «досиджує» постріл,
     // поки грають смерть цілі, число чи «промах»; хід цього юніта чи його новий постріл тримання знімають
     const frameNow = clock();
@@ -1382,11 +1411,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(tossSide(aimStep(from, to)) === 'side' ? { lean: THROW_LEAN * k } : {}),
       };
     };
-    // Т.132 (ADR-0121): віддача стрільця — перші кадри польоту кулі; Т.144 (ADR-0125): «менше руху» — без віддачі
-    const recoil =
-      activeAnim !== null && activeAnim.kind === 'tracer' && activeAnim.calm !== true && activeAnim.melee !== true // п17.5: удар кігтями — без віддачі
-        ? recoilPx(animT(activeAnim, deps.anim.now), tracerShare(activeAnim))
-        : 0;
+    const recoil = shotRecoil(activeAnim, deps.anim.now);
 
     // П14.4 (фідбек прев'ю): ходи демонів у черзі ще не відтворені —
     // статичний прохід не малює їх у фінальних клітинках до початку їхньої
@@ -1394,8 +1419,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // «з'являється» одразу у цілі і хід не анімується). До відтворення
     // свого ходу демон стоїть на початку шляху; туманна ділянка не
     // показується (туман не розкривається, ADR-0006).
-    // вада «боєць смикається»: і бійці загону — їхній хід, поділений реакційним вогнем, теж чекає в черзі
-    const pendingMove = pendingMoveStarts(deps.anim.queued());
+    // вада «боєць смикається»: і бійці загону — їхній хід, поділений реакційним вогнем, теж чекає в черзі (pendingMove)
     // п31.6 (284 (а)): привид, чий перший хід у черзі ще невидимий, на початку шляху не стоїть (видно лише впритул)
     const veiledStart = new Set(
       deps.anim
@@ -1650,11 +1674,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   // Т.714 (ADR-0350): чи сидить боєць навприсядки в цьому кадрі. Стоїть вибраний зі зведеним пострілом — також «Громом» і
-  // «Гейзером» — чи кидком гранати, шашки або «Тенет» (Т.715, ADR-0351, ADR-0363), і той, чий снаряд чи струмінь саме летить; решту часу в укритті сидить. foes — вороги там, де їх видно
-  function crouchUnit(st: GameState, u: Unit, at: Vec2, a: FrameAnims['activeAnim'], foes: () => Unit[]): void {
+  // «Гейзером» — чи кидком гранати, шашки або «Тенет» (Т.715, ADR-0351, ADR-0363); решту часу в укритті сидить (у пострілі поза «вогонь» важить більше). foes — вороги там, де їх видно
+  function crouchUnit(st: GameState, u: Unit, at: Vec2, foes: () => Unit[]): void {
     const aiming = u.id === ui.selectedId && (ui.fireMode !== null || (ui.itemMode !== null && RAISED_ITEMS.has(ui.itemMode)));
-    const launching = (a?.kind === 'shell' || a?.kind === 'jet') && atCell(a.from, at);
-    if (u.side === 'player' && st.cover && !aiming && !launching && takesCover(st, u, at, foes())) crouching.set(u.id, { ...at });
+    if (u.side === 'player' && st.cover && !aiming && takesCover(st, u, at, foes())) crouching.set(u.id, { ...at });
     else crouching.delete(u.id);
   }
 
@@ -1691,7 +1714,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         continue;
       }
       faceUnit(st, u, fa, foesOf, shownAt);
-      crouchUnit(coverSt, u, shownAt(u), activeAnim, () => foesOf(u).map((f) => ({ ...f, pos: shownAt(f) })));
+      crouchUnit(coverSt, u, shownAt(u), () => foesOf(u).map((f) => ({ ...f, pos: shownAt(f) })));
       if (u.id === movingId) {
         continue; // П6.8: його малює анімаційний шар у проміжній позиції
       }
@@ -1807,7 +1830,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       return;
     }
     // свій постріл — з клітинки трасера: стрибок у туман після нього кадру не має, і shownAt дала б уже кінцеву (#1227)
-    const from = activeAnim?.kind === 'tracer' && u.id === firingId ? activeAnim.from : shownAt(u);
+    const own = u.id === firingId ? fireLine(activeAnim) : null;
+    const from = own?.from ?? shownAt(u);
     if (shot !== null) {
       watched.delete(u.id);
       shotFrom.delete(u.id);
@@ -1817,10 +1841,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     }
     const picked = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
     let to: Vec2 | undefined;
-    if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
-      to = activeAnim.to;
+    if (own !== null && activeAnim?.kind !== 'tracer') {
+      to = own.to; // #1297: снаряд і струмінь — у клітинку, а не у ворога: за ким стежив, за тим стежить і далі
+      fireHold.delete(u.id); // щойно стріляв чи кидав — далі не повертається досиджувати те
+    } else if (own !== null) {
+      to = own.to;
       shotFrom.delete(u.id);
-      const hit = foesOf(u).find((f) => atCell(shownAt(f), activeAnim.to));
+      const hit = foesOf(u).find((f) => atCell(shownAt(f), own.to));
       if (hit !== undefined) watched.set(u.id, hit.id);
       else watched.delete(u.id);
     } else if (picked !== null && !atCell(picked, from)) to = picked;
