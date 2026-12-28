@@ -28,6 +28,7 @@ import {
   initSkylark,
   initPixelSprites,
   initUnitAtlas,
+  muzzlePoint,
 } from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
 import {
@@ -35,6 +36,7 @@ import {
   RING_DY,
   RING_RX,
   animsFromEvents,
+  calmAnim,
   fighterLook,
   makeAppearAnim,
   makeDeathAnim,
@@ -2127,7 +2129,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         f.ui.fireMode = 'snap';
         expect(pose(f)).toEqual(['ATLAS:0', 'LOW:0']);
       });
-      it('«Грім» і «Гейзер»: зведено чи снаряд летить — стоїть; інший витратник позу не міняє', () => {
+      it('«Грім» і «Гейзер»: зведено — стоїть, снаряд летить — поза «вогонь» (#1297); інший витратник позу не міняє', () => {
         const { f } = scene(demon('a1', 10, 8));
         f.ui.selectedId = 's1';
         for (const mode of ['shell', 'jet'] as const) {
@@ -2138,7 +2140,7 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(pose(f)).toEqual(['LOW:0']);
         f.ui.itemMode = null;
         for (const [from, want] of [
-          [at(5, 8), 'ATLAS:0'],
+          [at(5, 8), 'ATLAS:3'],
           [at(5, 3), 'LOW:0'],
         ] as const)
           for (const a of [makeShellAnim(from, at(10, 8)), makeJetAnim(from, [at(6, 8)])]) {
@@ -2171,6 +2173,138 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         me.hp = 0;
         f.deps.anim.queued = () => [makeTracerAnim('alien', at(10, 8), at(5, 8), true, 'a1'), makeDeathAnim(me)];
         expect(pose(f)).toEqual(['LOW:0', 'ATLAS:0']);
+      });
+    });
+    // #1297: снаряд «Грому» й струмінь «Гейзера» — кадр «постріл», як у звичайного пострілу: довернуті пози — стовпці крок + 4
+    describe('#1297: боєць стріляє з «Грому» й «Гейзера»', () => {
+      const play = (f: Fixture, t: number, ...queue: [Anim, ...Anim[]]): void => {
+        const a = queue[0];
+        a.start = 0;
+        (f.deps.anim as { now: number }).now = t * a.dur;
+        f.deps.anim.active = () => a;
+        f.deps.anim.queued = () => queue;
+      };
+      const quiet = (f: Fixture, now: number): void => {
+        (f.deps.anim as { now: number }).now = now;
+        f.deps.anim.active = () => null;
+        f.deps.anim.queued = () => [];
+      };
+      const fire = (step: number): number => step + 4;
+      // промінь — на `n` клітинок у напрямку d
+      const beam = (d: { x: number; y: number }, n = 3): Anim =>
+        makeJetAnim(
+          at(5, 8),
+          Array.from({ length: n }, (_, i) => at(5 + d.x * (i + 1), 8 + d.y * (i + 1)))
+        );
+      // зсув кадру бійця, px: перше drawImage його аркуша
+      const shiftOf = (f: Fixture): number[] =>
+        /^drawImage\((?:ATLAS|AIM),(.*)\)$/
+          .exec(withRecCtx(() => f.battle.renderBattle()).find((o) => /^drawImage\((ATLAS|AIM),\d+,0,/.test(o))!)![1]!
+          .split(',')
+          .map(Number)
+          .slice(4, 6);
+
+      it('кут — до цілі, а не до ворога, за яким стежить; далі знову стежить', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 8, 11)]);
+        expect(cols(f)).toEqual([idle(-2)]);
+        for (const [a, step] of [
+          [makeShellAnim(at(5, 8), at(9, 4)), 2],
+          [makeShellAnim(at(5, 8), at(6, 2)), 4],
+          [makeShellAnim(at(5, 8), at(9, 10)), -1],
+          [beam(at(1, -1)), 2],
+          [beam(at(0, 1), 1), -4],
+        ] as const) {
+          for (const t of [0, 0.5, 0.99]) {
+            play(f, t, a);
+            expect(cols(f), `${a.kind} ${step}, ${t}`).toEqual([fire(step)]);
+          }
+          quiet(f, a.dur);
+          expect(cols(f), `${a.kind} ${step}: після`).toEqual([idle(-2)]);
+        }
+      });
+      it('ліворуч — дзеркально; товариш поруч стоїть, як стояв', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(5, 12), id: 's2' }]);
+        const mirrored = (): number => withRecCtx(() => f.battle.renderBattle()).filter((o) => o === 'scale(-1,1)').length;
+        const before = mirrored();
+        play(f, 0.5, beam(at(-1, 0)));
+        expect(mirrored()).toBe(before + 1);
+        play(f, 0.5, makeShellAnim(at(5, 8), at(1, 4)));
+        expect(cols(f).filter((c) => c < 9)).toEqual([fire(2)]); // постріл — один
+      });
+      it('віддача — перша половина польоту: 3 px, далі 1; «менше руху» — без неї', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        for (const make of [() => makeShellAnim(at(5, 8), at(10, 8)), () => beam(at(1, 0))]) {
+          const x = (t: number, a = make()): number => {
+            play(f, t, a);
+            return shiftOf(f)[0]!;
+          };
+          const rest = x(0.9);
+          expect([0.1, 0.4, 0.6].map((t) => x(t) - rest)).toEqual([-3, -1, 0]);
+          expect(x(0.1, calmAnim(make()))).toBe(rest);
+        }
+      });
+      it('щойно стріляв — снаряд не дає досидіти той постріл; зведене й тап кадру не міняють', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 5, 3), demon('a2', 8, 5)]);
+        play(f, 0.9, makeTracerAnim('player', at(5, 8), at(5, 3), false, 's1'));
+        expect(cols(f)).toEqual([fire(4)]);
+        const shell = makeShellAnim(at(5, 8), at(8, 5));
+        f.ui.selectedId = 's1';
+        f.ui.tapCell = at(5, 9);
+        play(f, 0.5, shell);
+        expect(cols(f)).toEqual([fire(2)]);
+        f.ui.tapCell = f.ui.selectedId = null;
+        quiet(f, shell.dur);
+        expect(cols(f)).toEqual([idle(4)]); // не «постріл»: стоїть і стежить за тим, у кого стріляв
+      });
+      it('стрілець далі в пачці пішов чи загинув — поза «вогонь» на клітинці пострілу; чужий на ній не стріляє', () => {
+        const { f, g } = field([soldier(5, 8), demon('a1', 10, 8), { ...soldier(19, 12), id: 's2' }]);
+        const fired = (row = 0): number[] => cols(f, row).filter((c) => c < 9); // без товариша, що стоїть збоку
+        const me = g.units[0]!;
+        const shell = makeShellAnim(at(5, 8), at(9, 4));
+        me.pos = at(5, 9);
+        play(f, 0.5, shell, makeMoveAnim(me, [at(5, 8), at(5, 9)], false));
+        expect(fired()).toEqual([fire(2)]);
+        Object.assign(me, { alive: false, hp: 0, pos: at(5, 8) });
+        play(f, 0.5, shell, makeDeathAnim(me));
+        expect(fired()).toEqual([fire(2)]);
+        play(f, 0.5, shell); // загинув давно — на полі його немає
+        expect(fired()).toEqual([]);
+        g.units[1]!.pos = at(5, 8);
+        g.units[2]!.pos = at(9, 12); // тепер демона видно
+        expect(cols(f, 1)).toHaveLength(1);
+        expect(fired(1)).toEqual([]);
+      });
+      it('стоїть там, де давно загинув товариш, — стріляє живий; без ворогів лишається повернутим у бік пострілу', () => {
+        const { f } = field([{ ...soldier(5, 8), id: 's0', alive: false, hp: 0 }, soldier(5, 8), demon('a1', 10, 8)]);
+        play(f, 0.5, makeShellAnim(at(5, 8), at(9, 4)));
+        expect(cols(f)).toEqual([fire(2)]);
+        const alone = field([soldier(5, 8), demon('a1', 19, 19)]).f; // ворог у тумані
+        const jet = beam(at(-1, 0));
+        const mirrored = (): boolean => withRecCtx(() => alone.battle.renderBattle()).includes('scale(-1,1)');
+        expect(mirrored()).toBe(false);
+        play(alone, 0.5, jet);
+        expect(mirrored()).toBe(true);
+        quiet(alone, jet.dur);
+        expect(mirrored()).toBe(true);
+      });
+      it('снаряд і струмінь на полі починаються з дула бійця, а не з центру клітинки', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 10, 8)]);
+        const mid = at(5 * 48 + 24, 8 * 48 + 24);
+        for (const [a, flip, step] of [
+          [makeShellAnim(at(5, 8), at(9, 4)), false, 2],
+          [beam(at(-1, 0)), true, 0],
+        ] as const) {
+          play(f, 0.1, a);
+          const m = muzzlePoint('player', flip, mid.x, mid.y, 3, undefined, step);
+          const ops = withRecCtx(() => f.battle.renderBattle());
+          expect(ops, a.kind).toContain(`moveTo(${m.x},${m.y})`);
+          expect(ops, a.kind).not.toContain(`moveTo(${mid.x},${mid.y})`);
+        }
+      });
+      it('струмінь без клітинок — напрямку немає: стоїть, як стояв', () => {
+        const { f } = field([soldier(5, 8), demon('a1', 8, 5)]);
+        play(f, 0.5, makeJetAnim(at(5, 8), []));
+        expect(cols(f)).toEqual([idle(2)]);
       });
     });
     // Т.715 (ADR-0351): кидок гранати чи шашки — той самий аркуш, ряди 1 («замах») і 2 («кинув»)
