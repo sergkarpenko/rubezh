@@ -1332,6 +1332,11 @@ describe('render.frames: render.p29-10', () => {
         expect(fills).toEqual(['#4a3a2b', '#75604a', ...stones, '#15100c', '#ff4a2a', '#ffe3c2']);
         const order = dug.calls.map((x) => x.m).filter((m) => ['fill', 'ellipse', 'drawImage'].includes(m));
         expect(order).toEqual([...Array<string>(18).fill('fill'), 'ellipse', 'fill', 'drawImage', 'fill', 'fill']);
+        const lamp = dug.calls.filter((x) => x.m === 'arc').slice(-2);
+        expect(lamp.map((x) => x.args.slice(0, 3))).toEqual([
+          [3.3, -0.3, 4.2],
+          [2.25, -1.35, 1.7],
+        ]); // лампа — на кришці
         expect(dug.calls.filter((x) => x.m === 'lineTo')).toHaveLength(34); // край валу — двічі по 17 точок
         expect(set('rift')).toEqual({ at: spot, pic: [[RIFT, ...frame]], glow: ['#ff2e88'], flip: [], code: 0, shade: [] });
       } finally {
