@@ -12,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { openZone, pickInZone } from './loadout';
+import { cardScroll } from './card-scroll';
 
 type Raw = { state: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -149,7 +150,6 @@ for (const win of SIZES) {
               maxRight: Math.max(...boxes.map((b) => b.right)),
               xOver: c.scrollWidth - c.clientWidth,
               docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-              over: c.scrollHeight - c.clientHeight,
               vw: document.documentElement.clientWidth,
             };
           });
@@ -168,7 +168,7 @@ for (const win of SIZES) {
           expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
           expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
           // висота: без прокрутки всередині картки (п45.3)
-          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+          expect(await cardScroll(page), `${what}: прокрутка картки, колонки й сторінки`).toBeLessThanOrEqual(0);
         }
         await tap('#bv-close');
         await expect(card).toBeHidden();

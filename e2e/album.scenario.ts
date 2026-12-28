@@ -13,6 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { closeZone, pickInZone } from './loadout';
+import { cardScroll } from './card-scroll';
 
 const ALBUMS = [
   { width: 568, height: 320 },
@@ -273,7 +274,6 @@ for (const win of ALBUMS) {
                 .filter((b) => b.getClientRects().length > 0)
                 .map((b) => b.getBoundingClientRect());
               return {
-                over: c.scrollHeight - c.clientHeight,
                 top: c.getBoundingClientRect().top,
                 cols: tiles.filter((t) => t === tiles[0]).length,
                 maxBottom: Math.max(...inner.map((b) => b.bottom)),
@@ -289,7 +289,7 @@ for (const win of ALBUMS) {
             // з обраним техномантом без кредитів «Покращити» — праворуч від вкладок; прокрутки немає (було 16 px).
             // п47.2 (ADR-0287, 236 (з)): і з протоколом у роботі (стан аудиту PR #841) — рядок обраного під «У роботі»
             // нижчий («Звільнити» — 32 px), прокрутки немає (було 21 px)
-            expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+            expect(await cardScroll(page), `${what}: прокрутка картки, колонки й сторінки`).toBeLessThanOrEqual(0);
             // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії»; Т.636 (варіант А власника):
             // «Кузня» — плитки по чотири праворуч від черги й обраного, у «Перехоплювачі» новий перехоплювач — на дві клітинки
             if (place === 0) expect(m.cols, `${what}: протоколи в один ряд`).toBe(6);
