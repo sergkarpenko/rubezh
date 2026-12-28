@@ -758,7 +758,7 @@ const LARK_NEAR = 2; // клітинки довкола останньої ві�
 // когось показував.
 const LARK_KINDS: readonly ObjectiveKind[] = ['rescue', 'voice'];
 // п83.5 (ADR-0368 п. 31): а де загін іде до мети дорогою з «Пастками Розриву» (`RIFT_TRAP_KINDS`; про них каже брифінг), апарат
-// показує пастки цієї дороги — на ній загін зводив удвічі менше пасток (docs/steps/T.793.md).
+// показує пастки цієї дороги — на ній загін зводив у середньому вдвічі менше пасток (docs/steps/T.793.md).
 
 // Невидимі клітинки, де може бути ворог, з вагою; порядок сталий (дорога, далі останній контакт) — детермінізм без RNG.
 function larkCells(state: GameState): { pos: Vec2; weight: number }[] {
@@ -862,35 +862,56 @@ function beside(cells: readonly Vec2[]): Vec2[] {
   return cells.flatMap(neighbors4);
 }
 
+// Мапа без помічених пасток, а з own = false — і без решти загону: свій у вузькому проході відійде, а стріляти повз нього можна.
+function bareOf(state: GameState, u: Unit, own: boolean): GameState {
+  const bare: GameState = { ...state, units: own ? state.units : state.units.filter((x) => x === u || x.side !== u.side) };
+  delete bare.traps;
+  return bare;
+}
+
+// Вільна частина дороги до пастки pos: до неї самої чи до свого, що стоїть на дорозі.
+function freeRoad(state: GameState, u: Unit, road: readonly Vec2[], pos: Vec2): Vec2[] {
+  const stop = road.findIndex(
+    (c) => distance(c, pos) === 0 || state.units.some((x) => x.alive && x.side === u.side && distance(x.pos, c) === 0)
+  );
+  return road.slice(0, stop < 0 ? road.length : stop);
+}
+
+// За скільки кроків вільної дороги u має по пастці pos лінію й дальність: 0 — уже звідси; −1 — ніде.
+function trapAim(state: GameState, u: Unit, pos: Vec2, free: readonly Vec2[]): number {
+  return [u.pos, ...free].findIndex((c) => distance(c, pos) <= u.weapon.range && hasLineOfSight(state, c, pos, u.side, u.pos));
+}
+
 // п. 32, EARS 13: до клітинок goals немає шляху лише через помічену пастку — перша на найкоротшому шляху без пасток. Боєць
 // стріляє по ній; пострілу звідси немає — підходить вільною частиною шляху, поки не буде; бракує лише AP — чекає в дозорі до
-// свого ходу. Зброя без пострілу («Гейзер») — чекає на того, хто вистрілить, а коли в загоні такого вже немає — іде на
-// пастку: інакше бій стояв би до ліміту півходів. null — шлях є або закрито його не пасткою.
+// свого ходу. Зброя без пострілу («Гейзер») — чекає на того зі своїх, хто дістане пострілом звідки стоїть чи підійшовши; немає
+// такого (і коли сам закрив йому вузький прохід) — іде на пастку: інакше бій стояв би до ліміту півходів. null — шлях є або
+// закрито його не пасткою.
 function trapStep(state: GameState, u: Unit, goals: readonly Vec2[], seen: SeenCells): boolean | null {
   const trapped = (c: Vec2): boolean => knownTrapAt(state, u.side, c) !== undefined;
   if (!state.traps?.some((t) => trapped(t.pos))) return null;
   const ways = goals.filter((g) => !trapped(g));
   if (ways.some((g) => findPath(state, u.pos, g, undefined, seen))) return null;
-  const bare: GameState = { ...state };
-  delete bare.traps;
-  const road = shortest(ways.map((g) => findPath(bare, u.pos, g, undefined, seen))) ?? [];
-  const at = road.findIndex(trapped);
-  if (at < 0) return null;
-  const pos = road[at];
+  const to = (own: boolean): Vec2[] | null => shortest(ways.map((g) => findPath(bareOf(state, u, own), u.pos, g, undefined, seen)));
+  const road = to(true) ?? to(false) ?? [];
+  const pos = road.find(trapped);
+  if (!pos) return null;
   const mode = bestShootMode(state, u, { pos });
   if (mode) {
     shootTrap(state, u.id, pos, mode);
     return true;
   }
+  const free = freeRoad(state, u, road, pos);
   const armed = (x: Unit): boolean => cheapestShotAp(x.weapon) < Infinity;
-  if (!armed(u)) {
-    const mate = state.units.some((x) => x.alive && x.side === u.side && armed(x));
-    return mate ? holdStep(state, u) : botMove(state, u, road.slice(0, at + 1).slice(0, u.ap));
+  if (armed(u)) {
+    const near = trapAim(state, u, pos, free);
+    return botMove(state, u, free.slice(0, near < 0 ? undefined : near).slice(0, u.ap)) || holdStep(state, u);
   }
-  const clear = (c: Vec2): boolean => distance(c, pos) <= u.weapon.range && hasLineOfSight(state, c, pos, u.side, u.pos);
-  if (clear(u.pos)) return holdStep(state, u);
-  const near = road.slice(0, at).findIndex(clear);
-  return botMove(state, u, road.slice(0, near < 0 ? at : near + 1).slice(0, u.ap)) || holdStep(state, u);
+  const helps = (x: Unit): boolean =>
+    trapAim(state, x, pos, freeRoad(state, x, findPath(bareOf(state, x, false), x.pos, pos, undefined, seen) ?? [], pos)) >= 0;
+  if (state.units.some((x) => x.alive && x.side === u.side && armed(x) && helps(x))) return false;
+  if (free.length === road.indexOf(pos)) free.push(pos);
+  return botMove(state, u, free.slice(0, u.ap));
 }
 
 // Те саме на дорозі до видимої цілі — коли боєць цього ходу ще не ходив (`coverStep`: далі він однаково не йде).

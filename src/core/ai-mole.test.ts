@@ -1,4 +1,4 @@
-// п83.5 (ADR-0368 п. 39, EARS 23): бот загону й «Авто» пускають «Крота» — коли й куди. Пастки Розриву — ai-trap.test.ts.
+// п83.5 (ADR-0368 п. 39, EARS 24): бот загону й «Авто» пускають «Крота» — коли й куди. Пастки Розриву — ai-trap.test.ts.
 import { describe, expect, it } from 'vitest';
 import {
   MOLE_AP,
@@ -8,6 +8,7 @@ import {
   hasTerrainLine,
   makeUnit,
   mulberry32,
+  sideSees,
   type GameMap,
   type GameState,
   type ReinforceRule,
@@ -17,7 +18,7 @@ import {
 } from './combat';
 import { DemoSteps, LARK_PACE, MOLE_SPREAD, autoBattle, botTurn, moleSpot } from './ai-bot';
 import { createGeoGame } from './geo';
-import { createMission, makeGenerator, makeSoldier } from './mission';
+import { createMission, makeCivilian, makeGenerator, makeSoldier } from './mission';
 import type { ObjectiveKind } from './objective';
 import { WEAPONS } from './weapons';
 
@@ -94,7 +95,7 @@ describe('«Кріт» бота: коли', () => {
     }
   });
 
-  it('нікого не видно — на дорогу із зони ворогів лише там, де загін не йде до мети: бій без мети, «Оборона», «Ретранслятор» ⚑, Аватар', () => {
+  it('нікого не видно — на дорогу із зони ворогів лише там, де загін не йде до мети: бій без мети, «Оборона», «Остання оборона», Аватар', () => {
     const allowed: ObjectiveKind[] = ['defense', 'hold', 'voice'];
     const kinds: Record<ObjectiveKind, true> = {
       rescue: true,
@@ -183,6 +184,13 @@ describe('«Кріт» бота: куди', () => {
     expect(chain('8,3', '8,5')).toEqual(at(8, 2));
     expect(chain('8,3', '8,4', '8,5')).toEqual(at(7, 2));
 
+    // цивільний і генератор — теж свої
+    for (const guest of [makeCivilian(0), makeGenerator(at(0, 0))]) {
+      const s = battle([op('s1', at(2, 2)), foe('a1', at(9, 2))]);
+      s.units.push(Object.assign(guest, { pos: at(8, 1) }));
+      expect(spot(s), guest.id).toBeNull();
+    }
+
     const mined = battle([op('s1', at(2, 2)), foe('a1', at(9, 2))]);
     mined.traps = [{ kind: 'mole', pos: at(8, 2), side: 'player', by: 's2' }];
     expect(spot(mined)).toEqual(at(6, 2));
@@ -196,6 +204,18 @@ describe('«Кріт» бота: куди', () => {
     expect(hasTerrainLine(wall, at(2, 2), open)).toBe(true);
   });
 
+  it('туман: невидимого ворога на ⚑ бот не знає — міна на саму ⚑, як і без нього', () => {
+    const s = battle([op('s1', at(5, 5)), foe('g', at(5, 0))], { map: field({ vision: 4 }) });
+    s.reinforce = rift(at(5, 0));
+    expect(sideSees(s, 'player', at(5, 0))).toBe(false);
+    expect(moleSpot(s, s.units[0], [])).toEqual(at(5, 0));
+  });
+
+  it('штурм бази: нікого не видно — теж на дорогу із зони ворогів', () => {
+    const s = battle([op('s1', at(2, 2))], { enemyZone: [at(9, 2)], homeZone: [at(2, 2)] });
+    expect(spot(s)).toEqual(at(8, 2));
+  });
+
   it('дороги немає — нічого й без помилки', () => {
     const wall = [...Array(20).keys()].map((y) => '6,' + y);
     const s = battle([op('s1', at(2, 2)), foe('a1', at(12, 2))], { map: field({}, wall) });
@@ -204,7 +224,7 @@ describe('«Кріт» бота: куди', () => {
   });
 });
 
-describe('«Кріт» в «Авто» (EARS 23)', () => {
+describe('«Кріт» в «Авто» (EARS 24)', () => {
   const fight = (seed: number): GameState => {
     const geo = createGeoGame({ seed, spawnChance: 0 });
     geo.minute = seed * 30;
