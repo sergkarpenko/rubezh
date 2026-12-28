@@ -71,8 +71,7 @@ async function checkPics(page: Page, tab: string, pics: Pic[]): Promise<void> {
           }),
           hidden: els.every((e) => e.closest('[aria-hidden="true"]') !== null || e.getAttribute('aria-hidden') === 'true'),
           titled: els.every((e) => (e.getAttribute('title') ?? e.closest('[title]')?.getAttribute('title') ?? '').length > 0),
-          loaded:
-            each.length > 0 && each.every((u, k) => u !== null || els[k]!.querySelector('svg.itm-code') !== null) && loaded.every(Boolean),
+          loaded: each.length > 0 && each.every((u) => u !== null) && loaded.every(Boolean),
         });
       }
       return out;

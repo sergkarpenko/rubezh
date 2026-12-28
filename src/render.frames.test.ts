@@ -24,6 +24,8 @@ import {
   drawSkylark,
   drawSkylarkZone,
   initSkylark,
+  initTraps,
+  drawTrap,
   drawSmokeCloud,
   drawUnitSprite,
   ATLAS_FRAME,
@@ -1269,6 +1271,30 @@ describe('render.frames: render.p29-10', () => {
           .sets.filter((x) => x.p === 'shadowColor')
           .map((x) => x.v);
       expect([colors(go), colors(mark)]).toEqual([['#ffb454'], ['#ff2e88']]); // бурштин загону, пурпур Розриву
+    });
+
+    it('ADR-0368 п. 44: із завантаженими малюнками — кадр 50 × 50 у клітинці й сяйво свого кольору, без фігури кодом', () => {
+      const MOLE = { width: 96, height: 96 } as unknown as CanvasImageSource;
+      const RIFT = { width: 96, height: 96 } as unknown as CanvasImageSource;
+      initTraps((url, onLoad) => onLoad(/mole(?!-icon)[^/]*\.webp/.test(url) ? MOLE : RIFT));
+      try {
+        const drawn = (kind: 'mole' | 'rift', back = false) => {
+          const r = ctxRec();
+          drawTrap(r.ctx, kind, { x: 3, y: 4 }, 48, back);
+          const args = (m: string): unknown[][] => r.calls.filter((x) => x.m === m).map((x) => x.args);
+          expect(args('translate')).toEqual([[3 * 48 + 24, 4 * 48 + 24]]);
+          expect([args('roundRect'), args('arc'), args('lineTo')]).toEqual([[], [], []]);
+          expect(args('restore')).toHaveLength(args('save').length); // сяйво й поворот не дістаються наступним шарам
+          const glow = r.sets.filter((x) => x.p === 'shadowColor').map((x) => x.v);
+          return { pic: args('drawImage'), glow, flip: args('scale'), shade: args('ellipse').length };
+        };
+        const frame = [-25, -25, 50, 50];
+        expect(drawn('mole')).toEqual({ pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [], shade: 1 });
+        expect(drawn('mole', true)).toEqual({ pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [[-1, 1]], shade: 1 });
+        expect(drawn('rift')).toEqual({ pic: [[RIFT, ...frame]], glow: ['#ff2e88'], flip: [], shade: 0 });
+      } finally {
+        initTraps(() => undefined);
+      }
     });
 
     it('ADR-0366: над клітинкою — фігура з чотирма гвинтами й лічильник; зона — пунктиром', () => {

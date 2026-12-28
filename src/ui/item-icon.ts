@@ -4,9 +4,9 @@
 // Чисті функції: id → HTML з CSS-спрайтом; назва — у title (підказка) і aria-label, або aria-hidden поруч із назвою.
 import { LOOT_IDS, isLootItem, type ItemId, type LootItemId } from '../core/workshop';
 import { itemText } from './core-names';
-import { iconSvgHtml } from './icons';
 import itemIconsUrl from '../../assets/item-icons.png';
 import lootIconsUrl from '../../assets/loot-icons.webp';
+import moleIconUrl from '../../assets/mole-icon.webp';
 import skylarkIconUrl from '../../assets/skylark-icon.webp';
 
 // Предмети з власною картинкою: 8 спорядження, 3 модулі, 4 рецепти, 2 модулі слота «система» (п67.4, Т.652; конвертер —
@@ -30,10 +30,11 @@ export const ITEM_ICON_IDS = [
   'sensor-mast',
   'afterburner',
 ] as const satisfies readonly ItemId[];
-// ADR-0366 п. 21: «Жайвір» — свій файл з однієї клітинки (конвертер — scripts/assets/convert_p82_t783.py); менший за 4 КБ,
-// тож Vite вписує його в код як data: — окремого запиту й запису в кеші PWA немає
-// ADR-0368 п. 41: «Кріт» до малюнка п83.6 — значок кодом (icons.ts)
-export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | 'skylark' | 'mole';
+// ADR-0366 п. 21, ADR-0368 п. 45: «Жайвір» і «Кріт» — свої файли з однієї клітинки (конвертери — scripts/assets/
+// convert_p82_t783.py і convert_p83_t794.py); менші за 4 КБ, тож Vite вписує їх у код як data: — окремого запиту й запису
+// в кеші PWA немає
+const OWN_FILE = { skylark: skylarkIconUrl, mole: moleIconUrl } as const;
+export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | keyof typeof OWN_FILE;
 
 // п75.5 (Т.724, ADR-0355): вироби зі здобичі — окремий аркуш loot-icons.webp зі своєю палітрою, порядок — LOOT_IDS
 // (конвертер — scripts/assets/convert_p75_t724.py)
@@ -50,11 +51,10 @@ export const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g
 export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'itm-icon', decorative: boolean | 'label' = false): string {
   const name = attr(itemText(id));
   const loot = isLootItem(id);
-  const code = id === 'mole';
   const [url, cells, cell] = loot
     ? [lootIconsUrl, LOOT_IDS.length, LOOT_IDS.indexOf(id)]
-    : id === 'skylark' || code
-      ? [skylarkIconUrl, 1, 0]
+    : id === 'skylark' || id === 'mole'
+      ? [OWN_FILE[id], 1, 0]
       : [itemIconsUrl, ITEM_ICON_IDS.length, ITEM_ICON_IDS.indexOf(id)];
   return (
     '<span class="' +
@@ -69,18 +69,14 @@ export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'i
     size +
     'px;height:' +
     size +
-    'px' +
-    (code
-      ? '">' + iconSvgHtml(id, 'itm-code')
-      : ';background-image:url(' +
-        url +
-        ');background-size:' +
-        size * cells +
-        'px ' +
-        size +
-        'px;background-position:' +
-        (cell === 0 ? 0 : -cell * size) +
-        'px 0">') +
-    '</span>'
+    'px;background-image:url(' +
+    url +
+    ');background-size:' +
+    size * cells +
+    'px ' +
+    size +
+    'px;background-position:' +
+    (cell === 0 ? 0 : -cell * size) +
+    'px 0"></span>'
   );
 }

@@ -136,7 +136,7 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'));
+                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
               }).length,
               big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
@@ -156,7 +156,7 @@ for (const win of SIZES) {
               vw: document.documentElement.clientWidth,
             };
           });
-          // Т.636: у «Кузні» — спорядження 9 (п83.4: + «Кріт», значок кодом до п83.6), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
+          // Т.636: у «Кузні» — спорядження 9 (п83.4: + «Кріт»), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
           const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [9, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
@@ -206,10 +206,7 @@ for (const win of SIZES) {
           return {
             rows: rows.length,
             pics: pics.length,
-            empty: pics.filter(
-              (p) =>
-                p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'))
-            ).length,
+            empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
             docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» — розміри й ряди
             tiles: rows
@@ -252,10 +249,7 @@ for (const win of SIZES) {
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
           pics: pics.length,
-          empty: pics.filter(
-            (p) =>
-              p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'))
-          ).length,
+          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: document.documentElement.clientWidth,
@@ -480,10 +474,10 @@ test('п77.3: нові обличчя в ростері — аркуш 1152 × 1
 
 test('п44.5: вага assets — аркуші предметів і вся тека не ростуть непомітно', () => {
   const size = (f: string): number => statSync(new URL('../assets/' + f, import.meta.url)).size;
-  // ADR-0366 п. 22: межа 64 КБ (було 60) — спільна на всі файли значків предметів; EARS 15
-  const icons = ['item-icons.png', 'loot-icons.webp', 'skylark-icon.webp'];
+  // ADR-0368 п. 46: межа 68 КБ (було 64) — спільна на всі файли значків предметів; EARS 25
+  const icons = ['item-icons.png', 'loot-icons.webp', 'skylark-icon.webp', 'mole-icon.webp'];
   const weigh = icons.reduce((sum, f) => sum + size(f), 0);
-  expect(weigh, `${icons.join(' + ')} ≤ 64 КБ`).toBeLessThanOrEqual(65_536);
+  expect(weigh, `${icons.join(' + ')} ≤ 68 КБ`).toBeLessThanOrEqual(69_632);
   expect(size('project-icons.png'), 'project-icons.png ≤ 30 КБ (на п44.5 — 22 КБ)').toBeLessThanOrEqual(30 * 1024);
   const dir = new URL('../assets/', import.meta.url);
   let total = 0;
