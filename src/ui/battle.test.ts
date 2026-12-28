@@ -2675,14 +2675,15 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const field = (
       units: Unit[],
       events: GameEvent[],
-      skip?: Anim['kind']
+      skip?: Anim['kind'],
+      vis?: ReadonlySet<string>
     ): { f: Fixture; queue: Anim[]; at: (i: number, t?: number, start?: number) => string[] } => {
       const f = makeFixture();
       f.battle.launch(firstTarget(f));
       const g = createGame({ map: { width: 20, height: 20, blocked: new Set<string>() }, units });
       f.ui.mission!.state = g;
       f.ui.selectedId = null;
-      const queue = animsFromEvents(events, g.units).filter((a) => a.kind !== skip);
+      const queue = animsFromEvents(events, g.units, vis).filter((a) => a.kind !== skip);
       const at = (i: number, t = 0, start = 0): string[] => {
         const a = queue[i]!;
         a.start = start;
@@ -2791,6 +2792,47 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
         expect(lines(jumped), 'промінь — від того самого дула').toEqual(lines(stay));
         expect(drawn(jumped, 3)).toEqual(inShot);
         expect(run({ overwatch: true }), 'дозор стрільця в тумані — не знак над ним').toEqual(stay);
+      });
+
+      it('#1287: вистрілив і стрибнув з туману у видиму клітинку — до появи стоїть там, звідки стріляв, і лише там', () => {
+        const to = { x: 19, y: 15 };
+        const { queue, at } = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ pos: to, overwatch: true })],
+          [shot, death, { type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to }],
+          undefined,
+          new Set(['19,15', '3,5'])
+        );
+        expect(queue.map((a) => a.kind)).toEqual(['tracer', 'dnum', 'death', 'appear']);
+        expect(drawn(at(0), 3)).toEqual(inShot);
+        expect(drawn(at(3, 1, 200), 3), 'кадр появи — без сліду на старому місці').toEqual([]);
+        const calm = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ pos: to })],
+          [shot, death, { type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to }],
+          undefined,
+          new Set(['19,15', '3,5'])
+        );
+        expect(at(0), 'дозор стрільця в тумані — не знак над ним').toEqual(calm.at(0));
+      });
+
+      it('#1287: стрибнув із туману на міну й загинув — у кадрі свого пострілу все одно стоїть там, звідки стріляв', () => {
+        const to = { x: 19, y: 15 };
+        const { queue, at } = field(
+          [hero({ alive: false, hp: 0 }), far(), golem({ pos: to, alive: false, hp: 0 })],
+          [
+            shot,
+            death,
+            { type: 'blink', unitId: 'a1', from: { x: 5, y: 5 }, to },
+            { type: 'death', unitId: 'a1', killerId: 's2' },
+            { type: 'grenade', unitId: 's2', center: to, hits: [{ unitId: 'a1', damage: 10 }], mine: true },
+          ],
+          undefined,
+          new Set(['19,15', '3,5'])
+        );
+        const appear = queue.findIndex((a) => a.kind === 'appear');
+        expect(appear).toBeGreaterThan(0);
+        expect(drawn(at(0), 3)).toEqual(inShot);
+        expect(drawn(at(appear, 1, 200), 3), 'кадр появи').toEqual([]);
+        expect(drawn(at(appear - 1, 0, 60_000), 3), 'відстріляв, ще не з’явився').toEqual([]);
       });
     });
   });

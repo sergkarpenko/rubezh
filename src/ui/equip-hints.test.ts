@@ -97,6 +97,14 @@ describe('смужка (ADR-0362 п. 8)', () => {
     expect(strip(s.id)).toBe('-----o');
   });
 
+  // ADR-0368 п. 43: риску пояса «Кріт» запалює; сам «Спорядити» його роздає з п83.5
+  it('«Кріт» на поясі — видано', () => {
+    const s = party.roster.soldiers[0]!;
+    stock({ mole: 1 });
+    equipItem(party.workshop, s, 'mole');
+    expect(strip(s.id)).toBe('-----o');
+  });
+
   it('важка броня — видано; «Гарт» — порожньо; модуль зі зброєю зі складу — обидві риски', () => {
     const s = party.roster.soldiers[0]!;
     party.research.completed.push('launcher');

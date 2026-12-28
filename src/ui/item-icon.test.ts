@@ -13,10 +13,10 @@ const el = (html: string): HTMLElement => {
 };
 
 describe('п44.2: картинки предметів', () => {
-  it('кожен виріб «Кузні», крім зброї, «Бронеплит» і «Жайвора» (свій файл), і кожен рецепт казана має свою клітинку — 17, без повторів', () => {
+  it('кожен виріб «Кузні», крім зброї, «Бронеплит», «Жайвора» (свій файл) і «Крота» (кодом), і кожен рецепт казана має свою клітинку — 17, без повторів', () => {
     // п59.3: «Бронеплити» — значок кодом (`platesIconHtml`, pilot.ts), клітинки в аркуші немає; п67.4 (Т.652): модулі слота
     // «система» — клітинки 15–16 (Gemini); «Жайвір» — свій файл (ADR-0366 п. 21)
-    const apart = ['armor-plates', 'skylark'];
+    const apart = ['armor-plates', 'skylark', 'mole'];
     const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !apart.includes(id) && !isLootItem(id)), ...ALL_BREW_IDS];
     expect([...ITEM_ICON_IDS].sort()).toEqual([...need].sort());
     expect(ITEM_ICON_IDS).toHaveLength(17);
@@ -51,6 +51,15 @@ describe('п44.2: картинки предметів', () => {
     expect([e.style.backgroundSize, e.style.backgroundPosition]).toEqual(['52px 52px', '0px 0px']);
     expect(e.childElementCount).toBe(0);
     expect(hasItemIcon('skylark')).toBe(true);
+  });
+
+  // ADR-0368 п. 47: до малюнка (п83.6) — значок дії кодом
+  it('«Кріт» — значок кодом: розмір, назва й aria — ті самі, що в решти предметів', () => {
+    const e = el(itemIconHtml('mole', 52));
+    expect([e.style.width, e.style.height, e.title, e.getAttribute('aria-label')]).toEqual(['52px', '52px', 'Кріт', 'Кріт']);
+    expect(e.style.backgroundImage).toBe('');
+    expect(e.querySelectorAll('svg')).toHaveLength(1);
+    expect(hasItemIcon('mole')).toBe(true);
   });
 
   it('спрайт: розмір, зсув клітинки, назва в підказці й aria-label; декоративна — aria-hidden без назви', () => {

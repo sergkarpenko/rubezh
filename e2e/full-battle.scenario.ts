@@ -287,7 +287,8 @@ for (const [width, height, touch, full] of [
   [320, 568, true, true],
   [375, 667, true, true],
   [440, 800, true, true],
-  [440, 801, true, false],
+  [440, 830, true, true], // ADR-0368 п. 53 (#1318): поріг 830 px
+  [440, 831, true, false],
   [375, 667, false, false], // з мишею — звичайний, як до ADR-0365
 ] as const) {
   test(`п81.3: типовий вигляд бою в портреті — ${width} × ${height}${touch ? '' : ', миша'}`, async ({ browser }) => {
@@ -331,8 +332,8 @@ test('п81.3: висота вікна посеред бою вигляду не 
   };
   await enter(page);
   await expect(body).toHaveClass(/battle-full/);
-  await resize(375, 820); // панелі браузера сховались
-  await expect(body, 'вікно стало вищим за 800 px').toHaveClass(/battle-full/);
+  await resize(375, 844); // панелі браузера сховались
+  await expect(body, 'вікно стало вищим за 830 px').toHaveClass(/battle-full/);
   await resize(375, 667);
   await resize(667, 375);
   await expect(body, 'боком — свій вибір').not.toHaveClass(/battle-full/);
@@ -343,7 +344,7 @@ test('п81.3: висота вікна посеред бою вигляду не 
   await resize(390, 844);
   await expect(body, 'поворот у портрет високого телефона').not.toHaveClass(/battle-full/);
   await resize(390, 760);
-  await expect(body, 'вікно стало нижчим за 800 px').not.toHaveClass(/battle-full/);
+  await expect(body, 'вікно стало нижчим за 830 px').not.toHaveClass(/battle-full/);
   await context.close();
 });
 

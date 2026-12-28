@@ -63,8 +63,8 @@ beforeEach(() => {
 });
 
 describe('п25.4: картка «Кузні» — вкладки, плитки, обраний виріб', () => {
-  // п29.10 (ADR-0244): «Спорядження» — вісім виробів (і легка броня та глушник), «Зброя» — п'ять, «Модулі» — три
-  it('широка картка; «Спорядження» — вісім виробів (з зарядом і «Жайвором»), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
+  // п29.10 (ADR-0244): «Спорядження» — дев'ять виробів (і легка броня та глушник), «Зброя» — п'ять, «Модулі» — три
+  it('широка картка; «Спорядження» — дев’ять виробів (з «Жайвором» і «Кротом»), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
     openForge();
     expect(q('#bv-card').dataset.room).toBe('forge');
     // Т.636 (варіант А власника): один ряд вкладок з картинками, «Перехоплювач» — четверта, за рискою
@@ -78,7 +78,17 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(document.querySelectorAll('.rc-ftabs [role="tab"] .rc-tab-ic > *')).toHaveLength(5);
     expect(document.querySelectorAll('.rc-ftabs .rc-tab-sep + #rc-fgrp-3')).toHaveLength(1);
     expect(document.querySelectorAll('[role="tablist"]')).toHaveLength(1);
-    expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'light-armor', 'breach-charge', 'jammer', 'skylark']);
+    expect(FORGE_GROUPS[0].ids).toEqual([
+      'medkit',
+      'grenade',
+      'optics',
+      'armor',
+      'light-armor',
+      'breach-charge',
+      'jammer',
+      'skylark',
+      'mole',
+    ]);
     expect(document.getElementById('interceptor-order')).toBeNull(); // одна «Замовити» — обраного виробу загону
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
     // п44.2 (ADR-0284, плитка Б): картинка й рядок стану — замок; назва й «не досліджено» — у підказці й aria-label

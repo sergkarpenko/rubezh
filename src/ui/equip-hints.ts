@@ -30,7 +30,7 @@ export const readyToIssue = (party: Party): number => rosterPlan(party).length;
 // Слоти смужки зліва направо; `eye`, `armor`, `loot`, `weapon`, `mod` — і зони фігури у вікні висадки
 const SLOTS = ['armor', 'eye', 'weapon', 'mod', 'loot', 'belt'] as const;
 export type GearSlot = (typeof SLOTS)[number];
-const BELT = ['medkit', 'grenade', 'charge', 'stim', 'shield', 'elixir', 'smoke', 'jammer', 'skylark'] as const;
+const BELT = ['medkit', 'grenade', 'charge', 'stim', 'shield', 'elixir', 'smoke', 'jammer', 'skylark', 'mole'] as const;
 
 function slotOf(id: EquipStep['id']): GearSlot {
   if (id === 'armor' || id === 'light-armor') return 'armor';
