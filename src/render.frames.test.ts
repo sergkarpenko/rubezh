@@ -1274,9 +1274,12 @@ describe('render.frames: render.p29-10', () => {
     });
 
     it('ADR-0368 п. 44: із завантаженими малюнками — кадр 50 × 50 у клітинці й сяйво свого кольору, без фігури кодом', () => {
-      const MOLE = { width: 96, height: 96 } as unknown as CanvasImageSource;
-      const RIFT = { width: 96, height: 96 } as unknown as CanvasImageSource;
-      initTraps((url, onLoad) => onLoad(/mole(?!-icon)[^/]*\.webp/.test(url) ? MOLE : RIFT));
+      const MOLE = { width: 96, height: 96, pic: 'mole' } as unknown as CanvasImageSource;
+      const RIFT = { width: 96, height: 96, pic: 'rift' } as unknown as CanvasImageSource;
+      initTraps((url, onLoad) => {
+        if (/\/mole(?!-icon)[^/]*\.webp/.test(url)) onLoad(MOLE);
+        else if (/\/rift-trap[^/]*\.webp/.test(url)) onLoad(RIFT);
+      });
       try {
         const drawn = (kind: 'mole' | 'rift', back = false) => {
           const r = ctxRec();

@@ -1,4 +1,5 @@
 // e2e/phase83.scenario.ts — гейти Фази 83 (ADR-0368). п83.6 (Т.794): малюнок «Крота» доходить до поля. Решту — п83.7.
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { isImpassable, launchMole, MOLE_AP, type Vec2 } from '../src/core/combat';
 import { MISSION_MAP_H, MISSION_MAP_W } from '../src/core/mission';
@@ -12,16 +13,17 @@ test.use({ viewport: { width: 1366, height: 768 }, contextOptions: { reducedMoti
 
 test('п83.6: пуск «Крота» — на клітинці малюнок, а не фігура кодом', async ({ page }) => {
   const errors = watchErrors(page);
-  // кадр 96 × 96 лягає у 50 × 50 — таке на полі малює лише src/render-traps.ts (фігура кодом кадру не має)
-  await page.addInitScript(() => {
+  // саме mole.webp (менший за 4 КБ — у збірці data:), кадром 50 × 50; знак пастки того самого розміру не рахується
+  const pic = readFileSync(new URL('../assets/mole.webp', import.meta.url)).toString('base64');
+  await page.addInitScript((mole) => {
     const w = window as unknown as { moles: number };
     w.moles = 0;
     const draw = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
     CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]): void {
-      if (a.length === 5 && a[3] === 50 && a[4] === 50 && (a[0] as HTMLImageElement).naturalWidth === 96) w.moles++;
+      if (a.length === 5 && a[3] === 50 && a[4] === 50 && (a[0] as HTMLImageElement).src.endsWith(mole)) w.moles++;
       draw.apply(this, a);
     };
-  });
+  }, pic);
   const moles = (): Promise<number> => page.evaluate(() => (window as unknown as { moles: number }).moles);
 
   const p = createParty(4, 'норма');
