@@ -140,6 +140,7 @@ export interface UnitItems {
   smoke?: boolean; // п29.9 (ADR-0243): «Димова шашка» — дія «Кидок шашки» (throwSmoke)
   jammer?: boolean; // п29.9 (ADR-0243): «Глушник» — дія «Глушник» (useJammer)
   skylark?: boolean; // ADR-0366: «Жайвір» — дія «Запуск» (launchSkylark)
+  mole?: boolean; // ADR-0368: «Кріт» — дія «Пуск» (launchMole)
   loot?: LootItemId; // п75.3 (ADR-0352): виріб зі здобичі — постійний, бій його не витрачає
   lootUsed?: true; // п75.3: одноразову за бій дію виробу («Отрута», «Суміш», «Тенета», «Стрибок») уже вжито
   gift?: true; // п30.3 (ADR-0248): «Регенеративний гель» дала доктрина на цей бій — після бою на складі й при бійці його немає
@@ -186,6 +187,7 @@ export type GameEvent =
       barrel?: true;
       bomb?: true;
       shell?: true; // п29.8 (ADR-0242): снаряд «Грому»
+      mine?: true; // ADR-0368 п. 21: міна «Кріт» (unitId — хто пустив; його може вже не бути в `units`)
     }
   // п29.8 (ADR-0242): струмінь «Гейзера» — клітинки від бійця (без його клітинки) і шкода всім на них
   | { type: 'jet'; unitId: string; cells: Vec2[]; hits: { unitId: string; damage: number }[] }
@@ -233,6 +235,9 @@ export type GameEvent =
   // ADR-0366 п. 10, 12: «Жайвора» запущено над `pos`; відлік скінчився — апарат зник (на початку ходу своєї сторони)
   | { type: 'skylark'; unitId: string; pos: Vec2 }
   | { type: 'skylark_end'; pos: Vec2 }
+  // ADR-0368 п. 17, 19: «Крота» пущено на клітинку; чужий вибух знищив його без вибуху (свій вибух — подія grenade з mine)
+  | { type: 'mole'; unitId: string; pos: Vec2 }
+  | { type: 'mole_lost'; pos: Vec2 }
   // п63.2 (ADR-0323 п. 2, 9): стрибок Мерехтуна — перенесення, не рух клітинками: дозор не стріляє (from — клітинка до)
   | { type: 'blink'; unitId: string; from: Vec2; to: Vec2; own?: true }
   | { type: 'shard_pick'; unitId: string; pos: Vec2 } // п63.2 (ADR-0323 п. 5, 14): боєць підібрав уламок
@@ -265,6 +270,15 @@ export interface Skylark {
   side: Side; // хто запустив: відлік меншає на початку ходу цієї сторони
   by: string; // id бійця; його смерть чи евакуація апарата не знімає
   left: number;
+}
+
+// ADR-0368 п. 16, 48: міна на клітинці — не юніт, а поле стану бою: клітинки не займає, ліній і шляху не закриває, HP не
+// має. Вибухає під юнітом іншої сторони (`springTrap`). «Кріт» — перший вид; «Пастка Розриву» (п83.3) — такий самий запис.
+export interface Trap {
+  pos: Vec2;
+  side: Side; // чия: свої на ній не зводять її
+  by: string; // id бійця, що пустив; його смерть чи евакуація міни не знімає
+  seen?: true; // інша сторона її помітила; «Крота» демони не бачать ніколи (п. 16)
 }
 
 // п29.5 (ADR-0239, рішення власника «Матка в лігві»): матка гнізда кличе зграю — на кожному `every`-му завершеному
@@ -395,6 +409,7 @@ export interface GameState {
   smoke?: SmokeCloud[];
   webs?: Web[]; // п70.2 (ADR-0333): тенета на полі (п75.3: і бійців); без поля — бій як до п70.2
   skylarks?: Skylark[]; // ADR-0366: «Жайвори» над полем; без поля — огляд лише юнітів
+  traps?: Trap[]; // ADR-0368: міни на полі; без поля — бій як до п83.2
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -439,6 +454,10 @@ export const SKYLARK_AP = 3;
 export const SKYLARK_RANGE = 10;
 export const SKYLARK_VISION = 4;
 export const SKYLARK_TURNS = 2;
+// ADR-0368 п. 17 (вибір власника «4 AP · до 6 · одна»; числа — кандидати п83.5): пуск «Крота» за MOLE_AP на клітинку не
+// далі MOLE_RANGE (Чебишев); вибух — гранати (GRENADE_DAMAGE, хрест).
+export const MOLE_AP = 4;
+export const MOLE_RANGE = 6;
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
@@ -1064,6 +1083,7 @@ function anchorCall(state: GameState, rule: AnchorRule): void {
   rule.called += 1;
   state.units.push(u);
   state.log.push({ type: 'anchor_call', anchorId: a.id, unitId: u.id, pos: { ...pos } });
+  springTrap(state, u);
 }
 
 // п29.5 (ADR-0239): виклик зграї маткою (кінець ходу ворогів). Матка мертва — нічого; клітинок менше — менше трутнів.
@@ -1075,14 +1095,15 @@ function nestCall(state: GameState, rule: NestRule): void {
   const live = state.units.filter((u) => u.alive && u.side === q.side && u.kind === 'swarm').length;
   const count = Math.min(rule.size, rule.cap - live);
   if (count <= 0) return;
-  const spawned: string[] = [];
+  const spawned: Unit[] = [];
   for (const pos of rule.pick(state, count)) {
     const u = rule.make(rule.called, pos);
     rule.called += 1;
     state.units.push(u);
-    spawned.push(u.id);
+    spawned.push(u);
   }
-  if (spawned.length > 0) state.log.push({ type: 'nest_call', unitId: q.id, spawned });
+  if (spawned.length > 0) state.log.push({ type: 'nest_call', unitId: q.id, spawned: spawned.map((u) => u.id) });
+  for (const u of spawned) springTrap(state, u); // зграя з'являється разом — вибух б'є всіх, хто в хресті
 }
 
 // п30.8 (ADR-0253): «Хвиля Голосу» (кінець ходу ворогів). Аватар мертвий чи нікого не бачить — нічого (лічильник іде).
@@ -1135,13 +1156,16 @@ function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void 
   }
   if (rule.done || rule.cells === undefined) return;
   rule.done = true;
+  const came: Unit[] = [];
   reinforceSpots(state, rule.cells).forEach((pos, k) => {
     if (pos === null) return;
     const u = rule.make(k, pos);
     state.units.push(u);
     // Т.319 (#642): чи бачить загін появу — у мить появи, а не в мить читання журналу
     state.log.push({ type: 'reinforce', unitId: u.id, pos: { ...pos }, seen: sideSees(state, 'player', pos) });
+    came.push(u);
   });
+  for (const u of came) springTrap(state, u); // хвиля з'являється разом, як зграя
 }
 
 // Т.319 (#642): де з'являться юніти хвилі з клітинок розриву cells — по черзі, кожен на найближчу вільну
@@ -1240,8 +1264,9 @@ export function moveUnit(state: GameState, unitId: string, path: Vec2[], stopAtU
     u.ap -= MOVE_AP_PER_CELL;
     u.pos = { ...step };
     state.log.push({ type: 'move', unitId: u.id, from, to: { ...step } });
-    triggerOverwatch(state, u);
-    if (!u.alive) break; // реакційний вогонь перервав рух
+    springTrap(state, u); // ADR-0368 п. 20: вибух міни — до реакційного вогню
+    if (u.alive) triggerOverwatch(state, u);
+    if (!u.alive) break; // міна чи реакційний вогонь перервали рух
   }
   return undefined;
 }
@@ -1738,6 +1763,51 @@ export function launchSkylark(state: GameState, unitId: string, pos: Vec2): void
   state.log.push({ type: 'skylark', unitId: u.id, pos: { ...pos } });
 }
 
+// --- ADR-0368 (Фаза 83): міна «Кріт» ---
+
+// п. 17–18: пуск «Крота» — прохідна клітинка поля не далі MOLE_RANGE з лінією кидка гранати, без видимого стороні юніта,
+// своєї міни й поміченої чужої. Ворога, якого сторона не бачить, туман не видає (ADR-0081): пуск відбувається, і міна
+// вибухає під ним одразу. Не атака: дозору не провокує, «Плаща тіні» не знімає, сам RNG не витягає. Витратник один на бій.
+// Порушення — throw, стан не змінюється.
+export function launchMole(state: GameState, unitId: string, pos: Vec2): void {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const items = unitItems(state, u.id);
+  if (!items?.mole) throw new RuleError(items?.mole === false ? 'mole.used' : 'mole.none', { name: u.name });
+  if (u.ap < MOLE_AP) throw new RuleError('mole.ap');
+  if (!isInside(state.map, pos)) throw new RuleError('mole.outside');
+  if (distance(u.pos, pos) > MOLE_RANGE) throw new RuleError('mole.range', { n: MOLE_RANGE });
+  if (!hasTerrainLine(state, u.pos, pos)) throw new RuleError('mole.los');
+  const on = unitAt(state, pos);
+  const known = on !== undefined && (on.side === u.side || seenEnemies(state, u.side).includes(on));
+  const mined = state.traps?.some((t) => inCells(t.pos, [pos]) && (t.side === u.side || t.seen));
+  if (known || mined || isImpassable(state.map, pos)) throw new RuleError('mole.cell');
+  u.ap -= MOLE_AP;
+  items.mole = false;
+  state.traps = [...(state.traps ?? []), { pos: { ...pos }, side: u.side, by: u.id }];
+  state.log.push({ type: 'mole', unitId: u.id, pos: { ...pos } });
+  if (on) springTrap(state, on);
+}
+
+// п. 20–22, 48 (б): юніт опинився на клітинці — кроком, появою чи стрибком: міна іншої сторони під ним зникає й вибухає,
+// як граната, з ланцюгом бочок і підривників. Кличе кожне місце, де змінюється клітинка юніта; «Стрибок» бійця — з п83.3
+// (під загоном вибухає лише «Пастка Розриву»). Убивство — тому, хто пустив, і загиблому; хто евакуювався — у `units`
+// його немає, тож нікому (п. 24).
+export function springTrap(state: GameState, u: Unit): void {
+  const trap = u.alive ? state.traps?.find((t) => t.side !== u.side && inCells(u.pos, [t.pos])) : undefined;
+  if (trap === undefined) return;
+  dropTraps(state, [trap]);
+  const by: BlastSource = state.units.find((x) => x.id === trap.by) ?? { id: trap.by, side: trap.side };
+  blast(state, by, trap.pos, 'mine');
+  explodeChain(state, by, grenadeZone(trap.pos));
+}
+
+function dropTraps(state: GameState, gone: readonly Trap[]): void {
+  const rest = (state.traps ?? []).filter((t) => !gone.includes(t));
+  if (rest.length > 0) state.traps = rest;
+  else delete state.traps;
+}
+
 // --- п29.8 (ADR-0242; ADR-0235 п. 19, EARS 11): «Грім» і «Гейзер» ---
 
 // Снарядів «Грому» лишилось у юніта в цьому бою (0 — зброя без снарядів).
@@ -1829,8 +1899,11 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
 // Вибух у хресті навколо center (граната чи бочка): один кидок RNG на вибух — споживання rng не
 // залежить від зони (детермінізм); подія grenade (barrel — вибух бочки) — після смертей, як досі.
 // tag — чий вибух: бочка, підривник чи снаряд «Грому» (п29.8); без нього — граната. bonus — «Вибухова суміш» (п75.3).
-type BlastTag = 'barrel' | 'bomb' | 'shell';
-function blast(state: GameState, u: Unit, center: Vec2, tag?: BlastTag, bonus = 0): { damage: number; affected: Unit[] } {
+type BlastTag = 'barrel' | 'bomb' | 'shell' | 'mine';
+// ADR-0368 п. 48 (б): джерело вибуху — юніт або лише id і сторона: пастка чи міна бійця, якого вже немає в `units`. Без
+// `kills` убивство не зараховується нікому; id — у подіях `grenade` і `death` (рендер збирає за ним серію вибуху).
+type BlastSource = Pick<Unit, 'id' | 'side'> & Partial<Pick<Unit, 'kills' | 'dmgBonus'>>;
+function blast(state: GameState, u: BlastSource, center: Vec2, tag?: BlastTag, bonus = 0): { damage: number; affected: Unit[] } {
   const zone = grenadeZone(center);
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, zone));
   const dmin = GRENADE_DAMAGE[0];
@@ -1849,7 +1922,7 @@ function blast(state: GameState, u: Unit, center: Vec2, tag?: BlastTag, bonus = 
     if (t.hp <= 0) {
       t.hp = 0;
       t.alive = false;
-      if (t.side !== u.side) u.kills += 1; // friendly fire у kills не зараховується
+      if (t.side !== u.side && u.kills !== undefined) u.kills += 1; // friendly fire у kills не зараховується
       state.log.push({ type: 'death', unitId: t.id, killerId: u.id });
     }
     hits.push({ unitId: t.id, damage: taken });
@@ -1859,6 +1932,10 @@ function blast(state: GameState, u: Unit, center: Vec2, tag?: BlastTag, bonus = 
       ? { type: 'grenade', unitId: u.id, center: { ...center }, hits }
       : { type: 'grenade', unitId: u.id, center: { ...center }, hits, [tag]: true as const }
   );
+  // ADR-0368 п. 19: міну в зоні вибух знищує без вибуху
+  const mines = (state.traps ?? []).filter((t) => inCells(t.pos, zone));
+  for (const t of mines) state.log.push({ type: 'mole_lost', pos: { ...t.pos } });
+  if (mines.length > 0) dropTraps(state, mines);
   bossStages(state); // п29.5: друга стадія — після події шкоди
   bomberBlasts(state); // п29.2: підривник, убитий вибухом, вибухає слідом (ланцюг)
   return { damage, affected };
@@ -1901,7 +1978,7 @@ function isBarrel(map: GameMap, c: Vec2): boolean {
 
 // Вибух бочок у клітинках cells і ланцюг: бочка в хресті вибуху вибухає слідом (черга — порядок клітинок
 // хреста); кожен вибух — свій кидок шкоди. Бочка зникає з мапи (клітинка стає вільною). by — хто спричинив.
-function explodeChain(state: GameState, by: Unit, cells: Vec2[]): void {
+function explodeChain(state: GameState, by: BlastSource, cells: Vec2[]): void {
   const queue = cells.filter((c) => isBarrel(state.map, c));
   while (queue.length > 0) {
     const c = queue.shift() as Vec2;

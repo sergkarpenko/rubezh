@@ -74,6 +74,7 @@ export type ItemId =
   | 'light-armor'
   | 'armor-plates'
   | 'skylark'
+  | 'mole'
   | SystemItemId
   | BrewItemId
   | LootItemId
@@ -147,6 +148,8 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   jammer: { name: 'Глушник', cost: 50, ticks: 16 },
   // ADR-0366 п. 14 (вибір власника «Кузня, без протоколу»): «Жайвір» — з першого дня, ціна й тики гранати
   skylark: { name: 'Жайвір', cost: 60, ticks: 16, open: true },
+  // ADR-0368 п. 37 (вибір власника «Кузня, з першого дня»): «Кріт» — так само
+  mole: { name: 'Кріт', cost: 60, ticks: 16, open: true },
   // п22.5 (рішення власника «А. Дія + пасивний щит»; числа — кандидати, probe п22.8)
   stim: { name: 'Стимулятор', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
   shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
@@ -296,6 +299,7 @@ export interface SoldierEquipment {
   smoke?: boolean;
   jammer?: boolean;
   skylark?: boolean; // ADR-0366 п. 14: «Жайвір» (витратник; поле лише за наявності)
+  mole?: boolean; // ADR-0368 п. 37: «Кріт» (так само)
   // п20.4 (ADR-0165 п. 13, ADR-0168): зброя з «Кузні»; без поля — «Гарт» (у кожного, на складі не рахується)
   weapon?: ForgeWeaponId;
   mod?: WeaponModId; // п29.8 (ADR-0242): модуль на зброї з «Кузні» (лише разом із `weapon`; поле — лише за наявності)
@@ -348,6 +352,7 @@ export function emptyStore(): Record<ItemId, number> {
     jammer: 0,
     smoke: 0,
     skylark: 0,
+    mole: 0,
     venom: 0,
     fuse: 0,
     web: 0,
@@ -597,9 +602,20 @@ function unequipLoot(workshop: WorkshopState, soldier: Unit, id: LootItemId): vo
 }
 
 // п29.9 (ADR-0243): необов'язкові слоти запису екіпірування (поле — лише за наявності предмета)
-const OPTIONAL_SLOTS: readonly ItemSlot[] = ['charge', 'stim', 'shield', 'elixir', 'light', 'smoke', 'jammer', 'skylark'];
+const OPTIONAL_SLOTS: readonly ItemSlot[] = ['charge', 'stim', 'shield', 'elixir', 'light', 'smoke', 'jammer', 'skylark', 'mole'];
 // п29.9: витратники — зникають із загиблим (equipment_lost), невикористані лишаються після бою
-const CONSUMABLE_SLOTS: readonly ItemSlot[] = ['medkit', 'grenade', 'charge', 'stim', 'shield', 'elixir', 'smoke', 'jammer', 'skylark'];
+const CONSUMABLE_SLOTS: readonly ItemSlot[] = [
+  'medkit',
+  'grenade',
+  'charge',
+  'stim',
+  'shield',
+  'elixir',
+  'smoke',
+  'jammer',
+  'skylark',
+  'mole',
+];
 
 // п29.9 (ADR-0243): прирости броні в записі юніта ростеру (sign 1 — надіти, −1 — зняти). Легка: +maxHp і +maxAp;
 // важка: броня (поверх «Панцира» сержанта) і −maxAp. Знята броня не «оздоровлює»: hp — не вище нового maxHp.
@@ -937,12 +953,14 @@ export function deployConsumables(workshop: WorkshopState, squad: Unit[]): Recor
       eq?.smoke ||
       eq?.jammer ||
       eq?.skylark ||
+      eq?.mole ||
       eq?.loot
     ) {
       items[soldier.id] = { medkit: eq.medkit, grenade: eq.grenade };
       if (eq.smoke) items[soldier.id].smoke = true; // п29.9: поля — лише за наявності
       if (eq.jammer) items[soldier.id].jammer = true;
       if (eq.skylark) items[soldier.id].skylark = true;
+      if (eq.mole) items[soldier.id].mole = true;
       if (eq.loot) items[soldier.id].loot = eq.loot; // п75.3: постійний — settleConsumables його не чіпає
       if (eq.charge) items[soldier.id].charge = true; // п18.2: поле лише за наявності заряду
       if (eq.stim || eq.elixir) items[soldier.id].stim = true; // п22.5; п22.7: еліксир — і стимулятор
@@ -973,6 +991,8 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
     else delete eq.jammer;
     if (items?.[soldier.id]?.skylark) eq.skylark = true;
     else delete eq.skylark; // ADR-0366 п. 14: незапущений лишається при бійці
+    if (items?.[soldier.id]?.mole) eq.mole = true;
+    else delete eq.mole; // ADR-0368 п. 25: непущений лишається
     // п22.5: використаний стимулятор / щит зникає, невикористаний лишається, як граната
     const it = items?.[soldier.id];
     if (eq.elixir) {
@@ -1016,5 +1036,7 @@ export function SoldierItemIdOf(id: SoldierItemId): ItemSlot {
       return 'jammer';
     case 'skylark':
       return 'skylark';
+    case 'mole':
+      return 'mole';
   }
 }

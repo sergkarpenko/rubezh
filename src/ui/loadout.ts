@@ -40,7 +40,7 @@ import { t } from './i18n';
 import { errorText } from './rule-text';
 import { callsignText, itemText, soldierNameText, weaponText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
-import { itemIconHtml } from './item-icon';
+import { itemIconHtml, type EquipIconId } from './item-icon';
 import { itemTileHtml, itemTileLabel } from './item-toggle';
 import { portraitHtml } from './portrait';
 import { faceButtonHtml } from './roles';
@@ -208,7 +208,7 @@ export const LOADOUT_TILE_PX = 36;
 
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): витратники казана — лише у вікні перед вильотом
 // (картка ростера їх не показує — висота картки без змін). Еліксир уже містить стимулятор і щит.
-export const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
+export const BREW_EQUIP: [EquipIconId, ItemSlot][] = [
   ['stim', 'stim'],
   ['shield', 'shield'],
   ['elixir', 'elixir'],
@@ -306,7 +306,7 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
   const fill = slotsToFill(plan, s.id);
   const eq = equipmentOf(party.workshop, s.id);
   const air = activeFighter(party) !== null;
-  const icon = (id: SoldierItemId | WeaponModId | LootItemId): string => itemIconHtml(id, ZONE_PX, 'itm-icon', true);
+  const icon = (id: EquipIconId | WeaponModId | LootItemId): string => itemIconHtml(id, ZONE_PX, 'itm-icon', true);
   const zone = (kind: PickZone, held: { label: string; title: string } | undefined, stock: number, pic: string): Zone => {
     const state = held !== undefined ? 'held' : stock > 0 ? 'none' : 'empty';
     const label = held?.label ?? (kind === 'weapon' ? '' : t(`loadout.${kind}.${state === 'none' ? 'none' : 'empty'}`, { n: stock }));

@@ -32,6 +32,7 @@ import {
   setOverwatch,
   throwGrenade,
   launchShell,
+  launchMole,
   launchSkylark,
   steamJet,
   throwSmoke,
@@ -48,6 +49,7 @@ import {
   distance,
   PRECISE_DAMAGE_MULT,
   type BattleRole,
+  type GameEvent,
   type GameState,
   type ShotMode,
   type StatefulRng,
@@ -78,6 +80,9 @@ const JETS_MIN = 100;
 const SHIELDS_MIN = 60;
 const WARDS_MIN = 130; // п73.2: виміряно 265
 const WARD_HITS_MIN = 13; // виміряно 27
+const MOLES_MIN = 80; // ADR-0368: виміряно 167
+const MINES_MIN = 34; // виміряно 68
+const MOLES_LOST_MIN = 6; // виміряно 12
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
   { x: -1, y: 0 },
@@ -168,7 +173,17 @@ function build(a: Arena, roles: readonly BattleRole[] = ROLES): GameState {
     items: Object.fromEntries(
       units.map((u, i) => [
         u.id,
-        { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0, smoke: true, jammer: true, skylark: true },
+        {
+          medkit: true,
+          grenade: true,
+          charge: true,
+          stim: true,
+          shield: i % 2 === 0,
+          smoke: true,
+          jammer: true,
+          skylark: true,
+          mole: true,
+        },
       ])
     ),
     evacZone: units.filter((u) => u.side === 'player').map((u) => u.pos),
@@ -202,7 +217,8 @@ const actArb = fc.record({
     'jet', // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
     'smoke', // п29.9: «Димова шашка»
     'jam', // п29.9: «Глушник»
-    'skylark' // ADR-0366: «Жайвір»
+    'skylark', // ADR-0366: «Жайвір»
+    'mole' // ADR-0368: «Кріт»
   ),
   u: fc.nat(5),
   v: fc.nat(5),
@@ -239,7 +255,7 @@ function bfs(s: GameState, start: Vec2, goal: Vec2, known: (u: Unit) => boolean 
 
 const all = (s: GameState): Unit[] => [...s.units, ...(s.evacuated ?? [])];
 const snap = (s: GameState): string =>
-  JSON.stringify([s.units, s.evacuated, s.turn, s.activeSide, s.items, s.skylarks, s.roles, s.log, (s.rng as StatefulRng).state]);
+  JSON.stringify([s.units, s.evacuated, s.turn, s.activeSide, s.items, s.skylarks, s.traps, s.roles, s.log, (s.rng as StatefulRng).state]);
 
 // Що в стані бою порушено (порожній список — усе гаразд).
 function broken(s: GameState, ids: string): string[] {
@@ -269,7 +285,10 @@ function broken(s: GameState, ids: string): string[] {
     bad.push('журнал смертей не збігається з полем');
   for (const side of ['player', 'alien']) {
     const kills = all(s).reduce((sum, u) => sum + (u.side === side ? u.kills : 0), 0);
-    const scored = deaths.filter((e) => sideOf.get(e.killerId) === side && sideOf.get(e.unitId) !== side).length;
+    // ADR-0368 п. 24: міна евакуйованого вбиває, а вбивство не зараховується нікому
+    const left = (e: GameEvent): boolean =>
+      e.type === 'death' && s.log.slice(0, s.log.indexOf(e)).some((x) => x.type === 'evac_unit' && x.unitId === e.killerId);
+    const scored = deaths.filter((e) => sideOf.get(e.killerId) === side && sideOf.get(e.unitId) !== side && !left(e)).length;
     if (kills !== scored) bad.push('лічильник убивств ' + side + ': ' + kills + ', у журналі ' + scored);
   }
   // п16.3: дія ролі — раз за бій: прапорець «використано» ⇔ рівно одна подія ролі юніта
@@ -310,7 +329,7 @@ function broken(s: GameState, ids: string): string[] {
   // витрачено — лише з подією («Стимулятор» — у кожного, «Щит» — у парних; у непарних його немає зі старту)
   const order = [...(startOf.get(s)?.keys() ?? [])]; // порядок юнітів арени: «Щит» — у парних
   for (const u of all(s)) {
-    for (const k of ['stim', 'shield', 'smoke', 'jammer', 'skylark'] as const) {
+    for (const k of ['stim', 'shield', 'smoke', 'jammer', 'skylark', 'mole'] as const) {
       const ev = k === 'jammer' ? 'jam' : k; // п29.9: шашка й глушник — у кожного, як «Стимулятор»
       const n = s.log.filter((e) => e.type === ev && e.unitId === u.id).length;
       if (
@@ -335,6 +354,18 @@ function broken(s: GameState, ids: string): string[] {
     if (k.left < 1 || k.left > SKYLARK_TURNS || !isInside(s.map, k.pos) || s.map.blocked.has(key(k.pos)) || sideOf.get(k.by) !== k.side)
       bad.push('«Жайвір» ' + JSON.stringify(k));
   if (s.skylarks?.length === 0) bad.push('порожній перелік «Жайворів»');
+  // ADR-0368 п. 16–21: міни — пущені, що не вибухнули й не знищені; кожна — на прохідній клітинці, не під живим ворогом
+  // того, хто пустив (там вона вже вибухнула б), і не дві своєї сторони на клітинці
+  const count = (hit: (e: GameEvent) => boolean): number => s.log.filter(hit).length;
+  const laid = count((e) => e.type === 'mole') - count((e) => e.type === 'mole_lost' || (e.type === 'grenade' && e.mine === true));
+  if ((s.traps?.length ?? 0) !== laid) bad.push('мін ' + (s.traps?.length ?? 0) + ', за журналом ' + laid);
+  if (new Set(s.traps?.map((m) => m.side + key(m.pos))).size !== (s.traps?.length ?? 0)) bad.push('дві міни сторони на клітинці');
+  for (const m of s.traps ?? []) {
+    const on = unitAt(s, m.pos);
+    if (!isInside(s.map, m.pos) || isImpassable(s.map, m.pos) || sideOf.get(m.by) !== m.side || (on !== undefined && on.side !== m.side))
+      bad.push('міна ' + JSON.stringify(m));
+  }
+  if (s.traps?.length === 0) bad.push('порожній перелік мін');
   // п29.9: заглушені — лише голем і трутні сторони, що не ходить, і лише ті, кого називала подія jam
   for (const u of all(s)) {
     if (u.jammed && (u.side === s.activeSide || u.kind === undefined || !JAM_KINDS.includes(u.kind)))
@@ -482,6 +513,7 @@ function act(s: GameState, a: Act, check: boolean): void {
     else if (a.t === 'smoke') throwSmoke(s, u.id, cell);
     else if (a.t === 'jam') useJammer(s, u.id);
     else if (a.t === 'skylark') launchSkylark(s, u.id, cell);
+    else if (a.t === 'mole') launchMole(s, u.id, cell);
     else if (a.t === 'heal') useMedkit(s, u.id, a.v % 2 === 0 ? u.id : v.id);
     else if (a.t === 'evac') evacuate(s, u.id);
     else if (a.t === 'dash') useDash(s, u.id);
@@ -513,17 +545,34 @@ function act(s: GameState, a: Act, check: boolean): void {
   }
 }
 
-function play(arena: Arena, acts: Act[], check: boolean, roles?: readonly BattleRole[]): GameState {
+function play(
+  arena: Arena,
+  acts: Act[],
+  check: boolean,
+  roles?: readonly BattleRole[],
+  aim: (s: GameState, a: Act) => Act = (_, a) => a
+): GameState {
   const s = build(arena, roles);
   const ids = all(s)
     .map((u) => u.id)
     .sort()
     .join();
-  for (const a of acts) {
+  for (const raw of acts) {
+    const a = aim(s, raw);
     act(s, a, check);
     if (check) expect(broken(s, ids), 'після дії ' + JSON.stringify(a)).toEqual([]);
   }
   return s;
+}
+
+// ADR-0368: дії арени з мінами — «Кріт» летить на клітинку поруч із ворогом, «go» — на чужу міну (коли вони є)
+function towardMines(s: GameState, a: Act): Act {
+  const cells: Vec2[] = [];
+  if (a.t === 'go') cells.push(...(s.traps ?? []).filter((m) => m.side !== s.activeSide).map((m) => m.pos));
+  if (a.t === 'mole')
+    for (const f of s.units)
+      if (f.alive && f.side !== s.activeSide) for (const d of DIRS) cells.push({ x: f.pos.x + d.x, y: f.pos.y + d.y });
+  return cells.length === 0 ? a : { ...a, ...cells[(a.x * 9 + a.y) % cells.length] };
 }
 
 describe('property: бій на випадковому бойовищі', () => {
@@ -767,6 +816,31 @@ describe('property: бій на випадковому бойовищі', () => 
     );
     expect(wards, '«Оберегів» рунників на 150 боях').toBeGreaterThanOrEqual(WARDS_MIN);
     expect(absorbed, 'влучань в «Оберіг» рунника на 150 боях').toBeGreaterThanOrEqual(WARD_HITS_MIN);
+  });
+
+  // ADR-0368: у загальному property міна трапляється рідко — тут її пускають і ходять часто (з повтором: той самий бій двічі)
+  it('арена з мінами: міни вибухають, гинуть від чужих вибухів і лежать; інваріанти не порушено; той самий бій — двічі', async () => {
+    const n = { mole: 0, mine: 0, mole_lost: 0 };
+    const mineAct = fc.record({
+      t: fc.constantFrom<Act['t']>('mole', 'mole', 'go', 'go', 'go', 'bot', 'end', 'grenade', 'evac'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.integer({ min: 0, max: 8 }),
+      y: fc.integer({ min: 0, max: 8 }),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    await fc.assert(
+      fc.property(arenaArb, fc.array(mineAct, { minLength: 10, maxLength: 50, size: 'max' }), (arena, acts) => {
+        const s = play(arena, acts, true, ROLES, towardMines);
+        expect(snap(play(arena, acts, false, ROLES, towardMines))).toBe(snap(s));
+        for (const e of s.log) {
+          if (e.type === 'mole' || e.type === 'mole_lost') n[e.type]++;
+          if (e.type === 'grenade' && e.mine) n.mine++;
+        }
+      }),
+      RUN
+    );
+    expect([n.mole >= MOLES_MIN, n.mine >= MINES_MIN, n.mole_lost >= MOLES_LOST_MIN], JSON.stringify(n)).toEqual([true, true, true]);
   });
 
   // Т.18 (ADR-0087): найменший приклад знахідки Т.15. Лінія (2,0)→(0,1) проходить

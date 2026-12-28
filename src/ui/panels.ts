@@ -58,7 +58,6 @@ import {
   removeSystem,
   isSystemItem,
   type FighterItemId,
-  type SoldierItemId,
   type SystemItemId,
   interceptorCount,
   type SoldierEquipment,
@@ -86,7 +85,7 @@ import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
-import { attr } from './item-icon';
+import { attr, type EquipIconId } from './item-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
 import { guardDoubleTap } from './double-tap';
 import { GEAR_ALL_ID, gearButtonHtml, gearStripHtml, gearStripText, rosterPlan, shareOf, tapGear } from './equip-hints';
@@ -137,7 +136,7 @@ export function hpColor(hp: number, maxHp: number): string {
 // П11.6 (ADR-0058): предмети спорядження у картці оперативника — предмет каталогу «Кузні»
 // і ключ екіпірування (п44.4: коротку мітку замінила картинка). Порядок фіксований (детермінізм).
 // П12.6 (ADR-0064): ключі каталогу англійські; назви — з каталогу (WORKSHOP_CATALOG).
-export const EQUIP_ITEMS: [SoldierItemId, keyof SoldierEquipment][] = [
+export const EQUIP_ITEMS: [EquipIconId, keyof SoldierEquipment][] = [
   // п29.10 (ADR-0244): два види броні (одна на бійця, equipItem ядра) і «Глушник» «Кузні»
   ['armor', 'armor'],
   ['light-armor', 'light'],
