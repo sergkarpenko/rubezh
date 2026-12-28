@@ -55,8 +55,9 @@ describe('п30.10: бот партії в третій меті', () => {
     // п37.4 (промінь, підривник, дозор в інцидентах, ADR-0273): сід 2 бере «Серце» в добу Брами (42-га) — сід 1 (44-та, 55-та)
     // п75.6 (вироби зі здобичі, ADR-0352): сід 1 бере «Серце» в добу Брами (41-ша); скан 1–12 — сід 5 (41-ша, 44-та)
     // п82.5 («Жайвір» у бота, ADR-0366): сід 5 бере «Серце» в добу Брами (37-ма); скан 1–24 — сід 6 (40-ва, 41-ша, кінець — 43-тя)
+    // п83.5 (бот і помічені пастки, ADR-0368): сід 6 бере «Серце» в добу Брами (40-ва); скан 1–16 — сід 12 (47-ма, 49-та, кінець — 54-та)
     const run = () =>
-      simulateParty(6, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
+      simulateParty(12, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
     const a = run();
     expect(a.outcome).toBe('перемога');
     expect(a.secondVictoryDay).toBeGreaterThan(a.firstVictoryDay as number);
@@ -73,12 +74,12 @@ describe('п30.10: бот партії в третій меті', () => {
     expect(a.sortiesOver).toBe(over);
     expect(run()).toEqual(a);
     // без third — партія кінчається перемогою над «Серцем», як до п30.10
-    const plain = simulateParty(6, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
+    const plain = simulateParty(12, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
     expect(plain.secondVictoryDay).toBeUndefined();
     expect(plain.sortiesFought).toBe(0);
     expect(plain.endDay).toBe(a.secondVictoryDay);
     // third без second — партія кінчається на Брамі, як без обох опцій (аудит PR #631)
-    const only = simulateParty(6, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
+    const only = simulateParty(12, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
     expect(only.firstVictoryDay).toBeUndefined();
     expect(only.secondVictoryDay).toBeUndefined();
     expect(only.endDay).toBe(a.firstVictoryDay);
