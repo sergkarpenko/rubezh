@@ -2,8 +2,9 @@
 // (Gemini через Chrome власника, стиль С1 — 3/4, прозоре тло; аркуш assets/item-icons.png, клітинка 96 × 96,
 // порядок — ITEM_ICON_IDS; конвертер — scripts/assets/convert_items_t436.py).
 // Чисті функції: id → HTML з CSS-спрайтом; назва — у title (підказка) і aria-label, або aria-hidden поруч із назвою.
-import { LOOT_IDS, isLootItem, type ItemId, type LootItemId, type SoldierItemId } from '../core/workshop';
+import { LOOT_IDS, isLootItem, type ItemId, type LootItemId } from '../core/workshop';
 import { itemText } from './core-names';
+import { iconSvgHtml } from './icons';
 import itemIconsUrl from '../../assets/item-icons.png';
 import lootIconsUrl from '../../assets/loot-icons.webp';
 import skylarkIconUrl from '../../assets/skylark-icon.webp';
@@ -31,14 +32,13 @@ export const ITEM_ICON_IDS = [
 ] as const satisfies readonly ItemId[];
 // ADR-0366 п. 21: «Жайвір» — свій файл з однієї клітинки (конвертер — scripts/assets/convert_p82_t783.py); менший за 4 КБ,
 // тож Vite вписує його в код як data: — окремого запиту й запису в кеші PWA немає
-export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | 'skylark';
-// Витратники й спорядження вікон: «Крота» (ADR-0368) в них немає, доки крок інтерфейсу (п83.4) не дасть йому значка
-export type EquipIconId = Exclude<SoldierItemId, 'mole'>;
+// ADR-0368 п. 41: «Кріт» до малюнка п83.6 — значок кодом (icons.ts)
+export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | 'skylark' | 'mole';
 
 // п75.5 (Т.724, ADR-0355): вироби зі здобичі — окремий аркуш loot-icons.webp зі своєю палітрою, порядок — LOOT_IDS
 // (конвертер — scripts/assets/convert_p75_t724.py)
 export function hasItemIcon(id: string): id is ItemIconId | LootItemId {
-  return isLootItem(id) || id === 'skylark' || (ITEM_ICON_IDS as readonly string[]).includes(id);
+  return isLootItem(id) || id === 'skylark' || id === 'mole' || (ITEM_ICON_IDS as readonly string[]).includes(id);
 }
 
 // п45.2 (аудит PR #831): спільне екранування атрибута — і для плитки «видати/зняти» (item-toggle.ts)
@@ -50,9 +50,10 @@ export const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g
 export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'itm-icon', decorative: boolean | 'label' = false): string {
   const name = attr(itemText(id));
   const loot = isLootItem(id);
+  const code = id === 'mole';
   const [url, cells, cell] = loot
     ? [lootIconsUrl, LOOT_IDS.length, LOOT_IDS.indexOf(id)]
-    : id === 'skylark'
+    : id === 'skylark' || code
       ? [skylarkIconUrl, 1, 0]
       : [itemIconsUrl, ITEM_ICON_IDS.length, ITEM_ICON_IDS.indexOf(id)];
   return (
@@ -68,14 +69,18 @@ export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'i
     size +
     'px;height:' +
     size +
-    'px;background-image:url(' +
-    url +
-    ');background-size:' +
-    size * cells +
-    'px ' +
-    size +
-    'px;background-position:' +
-    (cell === 0 ? 0 : -cell * size) +
-    'px 0"></span>'
+    'px' +
+    (code
+      ? '">' + iconSvgHtml(id, 'itm-code')
+      : ';background-image:url(' +
+        url +
+        ');background-size:' +
+        size * cells +
+        'px ' +
+        size +
+        'px;background-position:' +
+        (cell === 0 ? 0 : -cell * size) +
+        'px 0">') +
+    '</span>'
   );
 }

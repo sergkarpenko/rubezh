@@ -279,6 +279,12 @@
 #btoolbar .tb-card[hidden] {
   display: none;
 }
+/* п83.4: шоста кнопка — другий ряд; на 320 px сторінка від нього не довшає */
+@media (max-width: 359px) {
+  #btoolbar .tb-card {
+    padding-block: 4px;
+  }
+}
 /* Т.123 (ADR-0114): векторна іконка в коробці 36 px колишньої канви — плитка
    тих самих розмірів; малюнок 28 px зсунуто вниз, під ціну в AP і клавішу */
 #btoolbar button svg.tb-icon {

@@ -107,12 +107,13 @@ describe('profileHtml', () => {
       charge: true,
       jammer: true,
       skylark: true,
+      mole: true,
       stim: true,
       shield: true,
       smoke: true,
     };
     show(s.id);
-    expect(ids()).toEqual('sniper scope armor optics medkit grenade breach-charge jammer skylark cloak stim shield smoke'.split(' '));
+    expect(ids()).toEqual('sniper scope armor optics medkit grenade breach-charge jammer skylark mole cloak stim shield smoke'.split(' '));
     expect(all('.pf-gear > *').every((e) => e.title !== '' && e.getAttribute('aria-label') === e.title)).toBe(true);
     expect($('.pf-gear').classList.contains('many')).toBe(true);
   });

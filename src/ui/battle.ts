@@ -715,6 +715,8 @@ const marksOf = (u: Unit, seen: boolean): { overwatch: boolean; intent?: ('watch
 // Клітинка, у якій видно юніта, що за чергою стоїть в own: ворога — лише поза туманом; #1227: стрільця, чия клітинка
 // після всього ходу вже в тумані, на час пострілу видно там, звідки стріляв. null — не малювати
 function seenCell(u: Unit, own: Vec2, vis: ReadonlySet<string>, fa: FrameAnims): Vec2 | null {
+  // п43.4: поява ще в черзі — фігуру малює кадр появи; #1287: вистрілив і стрибнув з туману — до того кадру він, де стріляв
+  if (fa.appearing.has(u.id)) return fa.activeAnim?.kind === 'appear' ? null : (fa.shotCell(u.id) ?? null);
   if (u.side !== 'alien' || vis.has(own.x + ',' + own.y)) return own;
   return fa.shotCell(u.id) ?? null;
 }
@@ -1756,7 +1758,6 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       if (u.id === movingId) {
         continue; // П6.8: його малює анімаційний шар у проміжній позиції
       }
-      if (appearing.has(u.id)) continue; // п43.4: поява ще в черзі — фігуру малює кадр появи
       // П14.4 (фідбек прев'ю): хід демона ще не відтворено (чергу/туманна
       // ділянка активного ходу) — стоїть на початку свого шляху, не у цілі;
       // початок у тумані — не малюється зовсім (до ходу з туману).
@@ -1780,7 +1781,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         hp,
         maxHp: u.maxHp, // П14.4: смуга HP + число
         selected: u.id === ui.selectedId,
-        ...marksOf(u, vis.has(own.x + ',' + own.y)), // п26.5 (ADR-0217): дозор, око / стрілка над видимим ворогом
+        ...marksOf(u, vis.has(at.x + ',' + at.y)), // п26.5 (ADR-0217): дозор, око / стрілка над видимим ворогом
         ward: shownWard.has(u.id) ? shownWard.get(u.id) : u.ward, // п29.3: «Оберіг»; п31.6: за чергою анімацій
         cloak: fa.cloaked(u), // п75.4
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара

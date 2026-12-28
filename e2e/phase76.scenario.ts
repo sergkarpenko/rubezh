@@ -184,6 +184,7 @@ const BELT: readonly [ItemId, keyof SoldierEquipment][] = [
   ['breach-charge', 'charge'],
   ['jammer', 'jammer'],
   ['skylark', 'skylark'],
+  ['mole', 'mole'],
   ['stim', 'stim'],
   ['shield', 'shield'],
   ['smoke', 'smoke'],
@@ -518,7 +519,9 @@ test('п76.5: порядок Tab «око, броня, здобич, зброя,
     `btn-lo-loot-${unit}`,
     `btn-lo-weapon-${unit}`,
     `btn-lo-mod-${unit}`,
-    ...['medkit', 'grenade', 'breach-charge', 'jammer', 'skylark', 'stim', 'shield', 'elixir', 'smoke'].map((i) => `btn-lo-i-${unit}-${i}`),
+    ...['medkit', 'grenade', 'breach-charge', 'jammer', 'skylark', 'mole', 'stim', 'shield', 'elixir', 'smoke'].map(
+      (i) => `btn-lo-i-${unit}-${i}`
+    ),
   ];
   await tabTo(page, order[0]!);
   const seen: string[] = [];
@@ -553,6 +556,7 @@ const ALL12: SoldierEquipment = {
   smoke: true,
   jammer: true,
   skylark: true,
+  mole: true,
   weapon: 'sniper',
   mod: 'scope',
   loot: 'cloak',
@@ -616,9 +620,9 @@ const LIMITS: Record<StateName, Readonly<Record<string, number>>> = {
   five: { '320x568': 88, '568x320': 148 },
   // межа більшої з двох карток — `all12` (перший) чи `empty` (решта)
   solo: { '320x568': 88, '568x320': 148 },
-  hurt: { '956x440': 6, '375x667': 4, '320x568': 95, '568x320': 155 },
-  roster11: { '375x667': 50, '320x568': 141, '568x320': 146, '667x375': 50, '844x390': 35 },
-  roster14: { '375x667': 55, '320x568': 146, '568x320': 146, '667x375': 50, '844x390': 35 },
+  hurt: { '956x440': 6, '375x667': 4, '360x640': 4, '320x568': 95, '568x320': 155 },
+  roster11: { '375x667': 50, '360x640': 31, '320x568': 141, '568x320': 146, '667x375': 50, '844x390': 35 },
+  roster14: { '375x667': 55, '360x640': 36, '320x568': 146, '568x320': 146, '667x375': 50, '844x390': 35 },
   hurt11: { '667x375': 50, '844x390': 35 },
 };
 
@@ -628,6 +632,7 @@ const WINDOWS = [
   { width: 440, height: 956, touch: true },
   { width: 956, height: 440, touch: true },
   { width: 375, height: 667, touch: true },
+  { width: 360, height: 640, touch: true }, // #1334: п'ять плиток пояса в ряд, як на 375 px
   { width: 320, height: 568, touch: true },
   { width: 568, height: 320, touch: true },
   { width: 1366, height: 768, touch: false },

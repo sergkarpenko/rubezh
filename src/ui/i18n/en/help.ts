@@ -95,7 +95,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Squad out</b> (no living fighters on the field and none evacuated) — a defeat, even if the civilians are already rescued.',
   'help.h.maps': 'District maps',
   'help.maps':
-    '<b>Industrial Zone</b>: a barrel (shot 1–3 or grenade) explodes like a grenade. <b>Slums</b>: vision {dark}, a lantern — 3 × 3. <b>Spires</b>: balcony +{vision} vision, +{accuracy}% accuracy.',
+    '<b>Industrial Zone</b>: a barrel (shot 1–3 or grenade) explodes like a grenade. <b>Slums</b>: vision {dark}, a lantern — 3 × 3. <b>Spires</b>: balcony +{vision} vision, +{accuracy}% accuracy. <b>Rift Traps</b> guard demon objectives: seen within {traps} cells.',
   // Growth
   'help.h.squad': 'Squad',
   'help.path':
@@ -274,7 +274,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.armor':
     '<b>Armor</b> — one per fighter: light +{hp} HP and +{ap} AP, heavy −{heavy} per hit and −{penalty} AP. Squad card portraits show a shield with the armor value.',
   'help.tactics':
-    '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn; the Forge’s Skylark (F) — hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it).',
+    '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn; the Forge’s Skylark (F) — hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it); the Forge’s Mole (X) — a mine: a cross-shaped blast under an enemy that steps on its cell.',
 
   // schemes (`help-schemes.ts`)
   'hs.probe.label':

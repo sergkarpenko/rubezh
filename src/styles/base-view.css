@@ -1712,11 +1712,20 @@ body.geo-tabbed #base-view .bv-card {
     margin-block: 0;
   }
 }
-/* ADR-0366 п. 19: восьма плитка «Спорядження» й ще один значок складу — без зайвого ряду на планшеті */
-@container (min-width: 700px) {
-  body #base-view .bv-card .rc-forge .rc-tiles.pics:has(> :nth-child(8)) {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+/* ADR-0368 п. 42: дев'ять плиток «Спорядження» — 5 + 4 в кожному вікні: по три чи чотири в ряд дев'ята давала третій ряд
+   і прокрутку картки */
+body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-child(9)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+/* вузька плитка (56 px на 320) — ціна й число на складі цілком */
+@media (max-width: 374px) {
+  body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-child(9)) .rc-s {
+    font-size: 10px;
+    letter-spacing: -0.6px;
   }
+}
+/* ADR-0366 п. 19: ще один значок складу — без зайвого ряду на планшеті */
+@container (min-width: 700px) {
   body #base-view .bv-card.wide > .rc-forge .rc-store.sm {
     column-gap: 2px;
   }
@@ -1739,11 +1748,11 @@ body.geo-tabbed #base-view .bv-card {
     }
     body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip {
       height: 16px;
-      margin: 0 1px 0 0;
+      margin: 0;
       vertical-align: top;
     }
     body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > :is(.itm-icon, .wpn-icon) {
-      zoom: 0.8;
+      zoom: 0.7; /* п83.4: сім у ряд — і з «Кротом» п'ять рядків, не шість */
     }
     body #base-view .bv-card.wide > .rc-forge .rc-dtx > :is(.sci-eff, #forge-hangar-lbl) {
       line-height: 13px;

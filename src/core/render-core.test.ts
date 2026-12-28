@@ -642,6 +642,36 @@ describe('render-core: render-core', () => {
       for (const a of [calmAnim(go!), quietFx(go!)]) expect(a).toMatchObject({ calm: true, at: pos });
     });
 
+    // подія `nest_call` — одна, з першим трутнем; решту ядро дописує в її `spawned` (ADR-0368 п. 20)
+    it('ADR-0368: зграя Матки — поява по одному: міна під другим трутнем рветься, коли третього ще немає', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const [d1, d2, d3] = [unit('d1', 'alien', 4, 4), unit('d2', 'alien', 5, 4), unit('d3', 'alien', 6, 4)];
+      const all = [s1, d1, d2, d3];
+      const call: GameEvent = { type: 'nest_call', unitId: 'q', spawned: ['d1', 'd2', 'd3'] };
+      const mine = (ids: string[], x = 5): GameEvent => ({
+        type: 'grenade',
+        unitId: 's1',
+        center: { x, y: 4 },
+        hits: ids.map((unitId) => ({ unitId, damage: 4 })),
+        mine: true,
+      });
+      const kinds = (events: GameEvent[]): string[] => animsFromEvents(events, all).map((a) => (a.kind === 'appear' ? a.unitId : a.kind));
+      expect(kinds([call])).toEqual(['d1', 'd2', 'd3']);
+      expect(kinds([call, mine(['d1', 'd2'])])).toEqual(['d1', 'd2', 'boom', 'dnum', 'dnum', 'd3']);
+      expect(kinds([call, { type: 'death', unitId: 'd2', killerId: 's1' }, mine(['d2'])])).toEqual([
+        'd1',
+        'd2',
+        'boom',
+        'death',
+        'dnum',
+        'd3',
+      ]);
+      expect(kinds([call, mine(['d1'], 4), mine(['d3'], 6)])).toEqual(['d1', 'boom', 'dnum', 'd2', 'd3', 'boom', 'dnum']);
+      expect(call.spawned, 'журнал не змінено').toEqual(['d1', 'd2', 'd3']);
+      // міна не під трутнем (ворог ступив на неї раніше) — зграя як була
+      expect(kinds([mine([], 9), call])).toEqual(['boom', 'd1', 'd2', 'd3']);
+    });
+
     it('ADR-0368: на полі — міни загону й помічені пастки; поява ще в черзі — ні, спрацювання чекає — ще так', () => {
       const mole: Trap = { kind: 'mole', pos: { x: 3, y: 3 }, side: 'player', by: 's1' };
       const seen: Trap = { kind: 'rift', pos: { x: 5, y: 5 }, side: 'alien', by: 'rift-trap', seen: true };
@@ -1945,6 +1975,18 @@ describe('render-core: render-core', () => {
     it('стрілець у тумані: from — перша видима клітинка лінії, позначка fog', () => {
       const [tr] = animsFromEvents([shot(false)], [eye, s1], vis);
       expect(tr).toMatchObject({ kind: 'tracer', side: 'alien', from: { x: 3, y: 0 }, to: { x: 15, y: 0 }, fog: true });
+    });
+
+    it('#1287: генератор і «Якір» стрільця не бачать — навіть зблизька трасер іде від краю туману', () => {
+      const near = new Set(['4,0', '5,0']);
+      for (const blind of [{ objective: true }, { anchor: true }, {}]) {
+        const gen = { ...unit('s1', 'player', 5, 0), ...blind };
+        const [tr] = animsFromEvents([shot(false)], [eye, gen], near);
+        if ('objective' in blind || 'anchor' in blind) expect(tr).toMatchObject({ from: { x: 4, y: 0 }, fog: true });
+        else expect(tr, 'боєць його бачить').toMatchObject({ from: { x: 0, y: 0 } });
+        const [last] = animsFromEvents([{ type: 'death', unitId: 's1', killerId: 'a1' }, shot(true)], [eye, gen], near);
+        expect('fog' in last!, 'фатальний').toBe('objective' in blind || 'anchor' in blind);
+      }
     });
 
     it('стрілець видимий або набору немає — від стрільця, без позначки', () => {
