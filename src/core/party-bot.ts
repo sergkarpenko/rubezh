@@ -252,6 +252,10 @@ export interface PartyBotPolicy {
   // п75.6 (ADR-0352 п. 5–10): вироби зі здобичі за пріоритетом — один на бійця загону (`partyBotLootStep`): замовлення в
   // «Кузні» за трофеї, коли черга порожня (після броні, зброї й модулів), видача — зі складу. Немає — бот їх не робить.
   loot?: readonly LootItemId[];
+  // п82.5 (ADR-0366 п. 16): «Жайворів» на загін — виданих і на складі разом (`partyBotSkylarkStep`): замовлення останнім
+  // у черзі «Кузні» — після предметів, зброї, модулів, виробів і перехоплювача, гроші — з резервом найму повного загону.
+  // Немає — бот їх не кує, і бій без них — байт у байт як до п82.5.
+  skylarks?: number;
   // п23.8 (ADR-0199; ADR-0192 п. 20): місії інцидентів районів — коли в тіку не було місії зонда, загін
   // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
   // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
@@ -383,6 +387,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   brew: ['elixir', 'stim', 'shield', 'smoke'], // п29.11: і «Димова шашка»
   // п75.6 (ADR-0352): рідкісна здобич — першою; «Стрибка» немає: «Авто» й бот бою ним не користуються (рішення власника п75.3)
   loot: ['cloak', 'rune', 'web', 'fuse', 'venom'],
+  skylarks: 1, // п82.5 (ADR-0366 п. 16)
   incidents: true, // п23.8 (ADR-0199)
   story: 'rule', // п27.2 (ADR-0221)
   // п29.11 (ADR-0245): легка броня всім (важка −2 AP коштувала боту ≈ 5–12 п. п. перемог), «Грім» медикам і бійцям
@@ -740,7 +745,7 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit'
       return 'light'; // п29.11 (ADR-0245)
     case 'jammer':
       return 'jammer';
-    case 'skylark': // ADR-0366 п. 16: у політиці його немає до п82.5
+    case 'skylark': // замовляє partyBotSkylarkStep, не workshopOrders
       return 'skylark';
   }
 }
@@ -765,7 +770,8 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     !policy.modules &&
     !policy.base &&
     !policy.brew &&
-    !policy.loot
+    !policy.loot &&
+    !policy.skylarks
   )
     return;
   const preset = party.campaign.preset;
@@ -831,6 +837,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   partyBotLootStep(party, policy); // 3.4) п75.6 (ADR-0352): вироби зі здобичі — видача і замовлення, коли черга й далі порожня
   // 3.5) п19.6 (ADR-0159 п. 17): перехоплювач — коли черга й далі порожня (предмети цеху першими).
   partyBotFleetStep(party, policy);
+  partyBotSkylarkStep(party, policy); // 3.55) п82.5: «Жайвір» — останнім у черзі «Кузні»
   // 3.6) п22.8 (ADR-0190): модулі бази і варіння казана.
   partyBotModuleStep(party, policy);
   partyBotBaseStep(party, policy); // п25.6 (ADR-0212): план бази
@@ -912,6 +919,18 @@ export function partyBotFleetStep(party: Party, policy: PartyBotPolicy): void {
     party.base,
     party.campaign.regions
   );
+}
+
+// п82.5 (ADR-0366 п. 16): «Жайвори» загону до `policy.skylarks` — по одному на бійця, одне замовлення за раз, лише з
+// порожньою чергою «Кузні»; видача — планом спорядження (equip-plan.ts, `gear`).
+export function partyBotSkylarkStep(party: Party, policy: PartyBotPolicy): void {
+  const { workshop, econ } = party;
+  if (!policy.skylarks || workshop.queue.length > 0) return;
+  const squad = squadOf(party, policy);
+  const have = workshop.store.skylark + squad.filter((s) => equipmentOf(workshop, s.id)?.skylark).length;
+  if (have >= Math.min(policy.skylarks, squad.length)) return;
+  if (econ.money - forgeCost(party, WORKSHOP_CATALOG.skylark.cost) < buildReserve(party, policy)) return;
+  orderItem(econ, workshop, party.research, 'skylark', party.campaign.preset, party.base, party.campaign.regions);
 }
 
 // п22.8 (ADR-0190): спеціалізація наступного найму — перша з `scientistSpecs`, якої в штаті менше, ніж

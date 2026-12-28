@@ -164,5 +164,15 @@ it('п75.6: партія кампанії — виріб замовлено, в�
   let last: Readonly<Party> | null = null;
   simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, incidents: true, onTick: (p) => (last = p) });
   const log = (last as unknown as Party).workshop.log.flatMap((e) => ('id' in e && isLootItem(e.id) ? [e.type + ' ' + e.id] : []));
-  expect(log).toEqual(['order venom', 'produced venom', 'equip venom', 'order fuse', 'produced fuse', 'equip fuse']);
+  // п82.5 («Жайвір» у бота, ADR-0366): інша траєкторія — суміш раніше за отруту, і її двічі видано наново (до п82.5 — отрута, тоді суміш)
+  expect(log).toEqual([
+    'order fuse',
+    'produced fuse',
+    'equip fuse',
+    'order venom',
+    'produced venom',
+    'equip venom',
+    'equip fuse',
+    'equip fuse',
+  ]);
 }, 30_000);

@@ -140,23 +140,26 @@ describe('«Жайвір»: виріб «Кузні» і пояс бійця (EA
     expect(deserializeParty(JSON.stringify(old)).workshop.store.skylark).toBe(0);
   });
 
-  it('кнопка «Спорядити» його не видає й виданого не знімає', () => {
+  it('EARS 17: кнопка «Спорядити» видає його загонові місії, доки є на складі, й виданого не знімає', () => {
     const p = createParty(42);
-    p.workshop.store.skylark = 9;
-    const [first] = p.roster.soldiers;
+    p.workshop.store.skylark = 3;
+    const [first, second, third] = p.roster.soldiers;
     equipItem(p.workshop, first, 'skylark');
     const plan = equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: 6 });
-    expect(plan).toEqual([]);
+    expect(plan).toEqual([
+      { soldierId: second.id, id: 'skylark' },
+      { soldierId: third.id, id: 'skylark' },
+    ]);
   });
 
-  it('«Авто» його не запускає: авто-бій із «Жайворами» і без них — той самий журнал', () => {
+  it('EARS 17: «Авто» його запускає — апарат витрачено, у журналі подія; без «Жайворів» — жодної', () => {
     const fight = (skylark: boolean): GameState => {
       const g = createGeoGame({ seed: 5, spawnChance: 0 });
       g.probes.push({
         id: 'u1',
         kind: 'збирач',
-        pos: at(3, 3),
-        target: at(3, 3),
+        pos: at(6, 3), // мапа, на якій дорогу ворога видно не одразу: у клітинці (3, 3) бій до запуску не доходить
+        target: at(6, 3),
         detected: true,
         status: 'приземлився',
         landedTicksLeft: 16,
@@ -167,10 +170,13 @@ describe('«Жайвір»: виріб «Кузні» і пояс бійця (EA
       autoBattle(s, 240, undefined, true, true);
       return s;
     };
+    const launched = (s: GameState): number => s.log.filter((e) => e.type === 'skylark').length;
+    const left = (s: GameState): number => Object.values(s.items ?? {}).filter((have) => have.skylark === true).length;
     const s = fight(true);
-    expect(s.log.length).toBeGreaterThan(20);
-    expect(s.log).toEqual(fight(false).log);
-    expect(Object.values(s.items ?? {}).every((have) => have.skylark === true)).toBe(true);
+    expect(launched(s)).toBeGreaterThan(0);
+    expect(left(s)).toBe(4 - launched(s));
+    expect(fight(true).log).toEqual(s.log); // детермінізм: той самий бій — той самий журнал
+    expect(launched(fight(false))).toBe(0);
   });
 });
 

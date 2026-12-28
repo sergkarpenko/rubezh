@@ -854,10 +854,11 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // 84 355 → 84 411, FNV-1a 3720440964 → 1478140930; версія 7 без `story` — 99 448 → 99 504, FNV-1a 2035727623 → 3414322597.
 // п82.2 (Т.781, ADR-0366): у сейві з'явився лічильник складу `"skylark":0,` — 12 знаків в одному місці. Без нього сейв —
 // байт у байт еталон п75.3 (довжина й хеш ті самі), тож партія бота не змінилась.
-const withoutSkylark = (s: string): string => s.replace('"skylark":0,', '');
+// п82.5 (Т.784, ADR-0366): бот кампанії замовляє й видає «Жайвора» — інша траєкторія, полів сейва не додано: 84 423 → 87 036,
+// FNV-1a → 2120174525; версія 7 без `story` — 99 516 → 84 527, FNV-1a → 98038919.
 
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
-  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п75.3', () => {
+  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п82.5', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
@@ -866,12 +867,25 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    expect(s.length).toBe(84411 + 12);
-    expect(withoutSkylark(s).length).toBe(84411);
-    expect(textSeed(withoutSkylark(s))).toBe(1478140930);
+    expect(s.length).toBe(87036);
+    expect(textSeed(s)).toBe(2120174525);
   });
 
-  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п75.3 (до п29.2 — байт у байт еталон п26.6)', () => {
+  // Аудит Т.784: бот без «Жайвора» веде партію, як до п82.5, — у сейві лиш порожній лічильник складу п82.2.
+  it('сід 7 без «Жайвора» (`skylarks` немає): сейв без лічильника — байт у байт еталон п75.3', () => {
+    let s = '';
+    simulateParty(7, 'норма', {
+      policy: { ...CAMPAIGN_POLICY, skylarks: undefined },
+      maxDays: 20,
+      onTick: (p) => {
+        s = serializeParty(p as Party);
+      },
+    });
+    const old = s.replace('"skylark":0,', '');
+    expect([s.length, old.length, textSeed(old)]).toEqual([84411 + 12, 84411, 1478140930]);
+  });
+
+  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п82.5 (до п29.2 — байт у байт еталон п26.6)', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: { ...CAMPAIGN_POLICY, story: undefined },
@@ -883,9 +897,8 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     const d = JSON.parse(s);
     delete d.state.story;
     const v7 = JSON.stringify({ ...d, version: 7 });
-    expect(v7.length).toBe(99504 + 12);
-    expect(withoutSkylark(v7).length).toBe(99504);
-    expect(textSeed(withoutSkylark(v7))).toBe(3414322597);
+    expect(v7.length).toBe(84527);
+    expect(textSeed(v7)).toBe(98038919);
   }, 30_000);
 });
 
