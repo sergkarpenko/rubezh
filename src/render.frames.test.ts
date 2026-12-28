@@ -1296,6 +1296,7 @@ describe('render.frames: render.p29-10', () => {
             glow,
             flip: args('scale'),
             code: args('roundRect').length + args('fillRect').length,
+            shade: args('ellipse').map((x) => x.slice(0, 4)), // тінь під апаратом чи яма
           };
         };
         const set = (kind: 'mole' | 'rift') => {
@@ -1303,19 +1304,36 @@ describe('render.frames: render.p29-10', () => {
           drawTrap(r.ctx, kind, { x: 3, y: 4 }, 48);
           return seen(r);
         };
-        const road = (from: number, to: number) => seen(draw(makeTrapAnim('mole', { x: to, y: 4 }, { from: { x: from, y: 4 } }), 0.5));
+        const road = (from: number, to: number) => seen(draw(makeTrapAnim('mole', { x: to, y: 5 }, { from: { x: from, y: 3 } }), 0.5));
         const frame = [-25, -25, 50, 50];
         const spot = [[3 * 48 + 24, 4 * 48 + 24]];
-        expect(road(2, 4)).toEqual({ at: spot, pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [], code: 0 });
-        expect(road(4, 2)).toEqual({ at: spot, pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [[-1, 1]], code: 0 });
+        expect(road(2, 4)).toEqual({ at: spot, pic: [[MOLE, ...frame]], glow: ['#ffb454'], flip: [], code: 0, shade: [[0, 9, 15, 5]] });
+        expect(road(4, 2)).toEqual({
+          at: spot,
+          pic: [[MOLE, ...frame]],
+          glow: ['#ffb454'],
+          flip: [[-1, 1]],
+          code: 0,
+          shade: [[0, 9, 15, 5]],
+        });
         expect(set('mole')).toEqual({
           at: spot,
           pic: [[MOLE, 7, 23, 46, 37, -11.5, -9.2, 23, 18.5]],
           glow: ['#ffb454', '#ff4a2a'],
           flip: [],
           code: 0,
+          shade: [[0, 0, 15, 13.8]],
         });
-        expect(set('rift')).toEqual({ at: spot, pic: [[RIFT, ...frame]], glow: ['#ff2e88'], flip: [], code: 0 });
+        // знизу вгору: край валу, вал, вісім каменів із тінню, яма, поверх неї — кришка, лампа з відблиском
+        const dug = ctxRec();
+        drawTrap(dug.ctx, 'mole', { x: 3, y: 4 }, 48);
+        const fills = dug.sets.filter((x) => x.p === 'fillStyle').map((x) => x.v);
+        const stones = Array.from({ length: 8 }, () => ['#2c2219', '#a08a6c']).flat();
+        expect(fills).toEqual(['#4a3a2b', '#75604a', ...stones, '#15100c', '#ff4a2a', '#ffe3c2']);
+        const order = dug.calls.map((x) => x.m).filter((m) => ['fill', 'ellipse', 'drawImage'].includes(m));
+        expect(order).toEqual([...Array<string>(18).fill('fill'), 'ellipse', 'fill', 'drawImage', 'fill', 'fill']);
+        expect(dug.calls.filter((x) => x.m === 'lineTo')).toHaveLength(34); // край валу — двічі по 17 точок
+        expect(set('rift')).toEqual({ at: spot, pic: [[RIFT, ...frame]], glow: ['#ff2e88'], flip: [], code: 0, shade: [] });
       } finally {
         initTraps(() => undefined);
       }
