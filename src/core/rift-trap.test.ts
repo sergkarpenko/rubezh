@@ -18,6 +18,7 @@ import {
   mulberry32,
   shootBarrel,
   shootTrap,
+  shotBonus,
   throwGrenade,
   type GameEvent,
   type GameMap,
@@ -127,6 +128,9 @@ describe('«Пастка Розриву»: спрацювання (EARS 8, 10, 1
     useBlink(s, 'p0', at(5, 2));
     expect(types(s)).toEqual(['blink', 'grenade', 'trap_seen']);
     expect(s.traps).toEqual([trap(at(5, 4), true)]);
+    const near = battle([op('p0', at(2, 2)), op('p1', at(9, 9)), foe('z', at(18, 18))], [trap(at(9, 11))], field(), { loot: 'blink' });
+    useBlink(near, 'p0', at(5, 2)); // помічає лише той, хто стрибнув
+    expect([types(near), near.traps]).toEqual([['blink'], [trap(at(9, 11))]]);
   });
 
   it('вибух — до дозору демонів по цьому кроку; загиблого дозор не чіпає', () => {
@@ -296,6 +300,7 @@ describe('«Пастка Розриву»: хто й коли її поміча�
     expect(seenAt(s)).toEqual(['Жайвір', at(14, 8)]);
     expect(s.log[1]).toEqual({ type: 'trap_seen', pos: at(14, 8) });
     s.map = { ...s.map, blocked: new Set() };
+    moveUnit(s, 'p0', [at(2, 9)]); // рух бійця апаратові огляду не оновлює
     endTurn(s);
     expect(seenAt(s)).toHaveLength(2);
     endTurn(s);
@@ -306,6 +311,17 @@ describe('«Пастка Розриву»: хто й коли її поміча�
     endTurn(s); // апарат згас на початку цього ходу
     expect(types(s).slice(-2)).toEqual(['skylark_end', 'turn']);
     expect(s.traps?.at(-1)?.seen).toBeUndefined();
+  });
+
+  it('невидимий демон на лінії огляду «Жайвора» не заступає пастки, видимий — заступає', () => {
+    const launch = (init: Partial<Unit>): (Vec2 | string)[] => {
+      const g = Object.assign(makeEnemy('shadow', 'g', 0, at(10, 2)), init);
+      const s = battle([op('p0', at(2, 2)), g], [trap(at(12, 2))], field(), { skylark: true });
+      launchSkylark(s, 'p0', at(8, 2));
+      return seenAt(s);
+    };
+    expect(launch({})).toEqual(['Жайвір', at(12, 2)]);
+    expect(launch({ revealed: true })).toEqual([]);
   });
 
   it('у мить запуску дивиться лише новий апарат; помітили й боєць, і апарат — подія з іменем бійця', () => {
@@ -437,6 +453,28 @@ describe('постріл по пастці й чужий вибух (EARS 6, 14)
     const civ = makeCivilian(0);
     on.units.push(civ);
     refuse(on, at(6, 2), 'Цивільний', 'snap', civ.id);
+    const gen = makeGenerator(at(9, 9));
+    on.units.push(gen);
+    refuse(on, at(6, 2), new RuleError('fire.generator').message, 'snap', gen.id);
+  });
+
+  it('балкон, «Приціл» і доктрина додають до шансу, як у пострілі по бочці', () => {
+    const hits = (bonus: (s: GameState) => void): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 200; seed++) {
+        const s = scene(seed, { firingAccuracy: 0.2 });
+        bonus(s);
+        const chance = calculateHitChance(unit(s, 'p0'), 'snap', undefined, undefined, shotBonus(s, unit(s, 'p0')));
+        const want = mulberry32(seed)() < chance;
+        expect(shootTrap(s, 'p0', at(6, 2), 'snap').hit).toBe(want);
+        if (want) n++;
+      }
+      return n;
+    };
+    const plain = hits(() => {});
+    expect(hits((s) => void (s.map = { ...s.map, balconies: new Set(['2,2']) }))).toBeGreaterThan(plain);
+    expect(hits((s) => void (unit(s, 'p0').weapon = { ...RIFLE, accBonus: 0.3 }))).toBeGreaterThan(plain);
+    expect(hits((s) => void (s.doctrine = { acc: { p0: 0.3 } } as GameState['doctrine']))).toBeGreaterThan(plain);
   });
 
   it('рівно на дальності зброї й рівно за свої AP — можна', () => {
@@ -581,7 +619,7 @@ describe('розкладка для десяти видів наступу (EARS
       const seen = new Set<string>();
       for (let seed = 0; seed < 500; seed++) {
         const s = createGame({
-          map: { ...field(), width },
+          map: { ...field(), width, height: 5 }, // рядки 0 і 4 — поза смугою; менша мапа — швидший тест
           units: [op('p0', at(2, 2))],
           rng: mulberry32(1),
           enemyZone: [at(goalX, 2)],

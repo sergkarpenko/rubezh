@@ -74,11 +74,14 @@ describe('п61.3: дії в журналі бою', () => {
       move('s1'),
       { type: 'death', unitId: 's2', killerId: RIFT_TRAP_ID },
       { type: 'grenade', unitId: RIFT_TRAP_ID, center: { x: 1, y: 0 }, hits: [{ unitId: 's2', damage: 4 }], trap: true },
+      { type: 'grenade', unitId: RIFT_TRAP_ID, center: { x: 1, y: 1 }, hits: [], barrel: true }, // бочка від її вибуху
       { type: 'trap_cleared', pos: { x: 1, y: 1 } },
       { type: 'trap_seen', unitId: 's1', pos: { x: 2, y: 1 } },
       move('s1'),
     ];
-    expect(actionSpans(rift, 0, 6, side)).toEqual([[0, 6]]);
+    expect(actionSpans(rift, 0, 7, side)).toEqual([[0, 7]]);
+    // сторона юніта, якого в бою немає, невідома — межі дії це не міняє
+    expect(actionSpans(rift, 0, 7, (id) => (id === RIFT_TRAP_ID ? undefined : side(id)))).toEqual([[0, 7]]);
   });
 
   it('номер ходу — останній `turn` перед місцем; до першого — 1', () => {
