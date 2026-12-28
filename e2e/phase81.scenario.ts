@@ -143,6 +143,7 @@ function newSave(edit: boolean): string {
     for (const id of ['launcher', 'medkit', 'optics', 'grenade']) s.workshop.store[id] = 2;
     for (const id of ['armor', 'scope', 'cloak', 'sniper']) s.workshop.store[id] = 1;
     s.workshop.store.skylark = 2; // ADR-0366 EARS 16
+    s.workshop.store.mole = 2; // ADR-0368 EARS 26
     for (const [i, u] of (s.roster.soldiers as { id: string }[]).entries())
       if (i > 1) s.workshop.equipped[u.id] = { ...(s.workshop.equipped[u.id] ?? {}), weapon: i % 2 ? 'mg' : 'sniper' };
   }
@@ -245,7 +246,7 @@ for (const [win, limits] of Object.entries(CARD_LIMITS)) {
 // --- EARS 5, 6, таблиця 3: бій у портреті --------------------------------------------------------------------------
 
 // Місія зонда зі стану 12s: 5 бійців, 14 плиток дій. null — малий телефон: типово на весь екран, сторінка не гортається.
-// 320 × 568, 375 × 667, 440 × 800 і 834 × 1194 тієї ж таблиці тримає full-battle (сценарій «Нові істоти»).
+// 320 × 568, 375 × 667, 440 × 800, 440 × 830 і 834 × 1194 тієї ж таблиці тримає full-battle (сценарій «Нові істоти»).
 // Число — вище вікно: типово звичайний вигляд, плиток за краєм немає, сторінка — не більша
 const BATTLE: readonly { width: number; height: number; page: Cell | null }[] = [
   { width: 390, height: 664, page: null },
@@ -253,10 +254,11 @@ const BATTLE: readonly { width: number; height: number; page: Cell | null }[] = 
   { width: 360, height: 800, page: null },
   { width: 390, height: 800, page: null },
   { width: 412, height: 800, page: null },
-  { width: 375, height: 812, page: [46, 46, 63] },
-  { width: 360, height: 820, page: [87, 87, 104] },
-  { width: 390, height: 820, page: 53 },
-  { width: 440, height: 830, page: [93, 76, 93] },
+  // ADR-0368 п. 53 (#1318): поріг 830 px — і ці вікна на весь екран
+  { width: 375, height: 812, page: null },
+  { width: 360, height: 820, page: null },
+  { width: 390, height: 820, page: null },
+  { width: 440, height: 830, page: null },
   { width: 390, height: 844, page: 29 },
   { width: 393, height: 852, page: 24 },
   { width: 412, height: 915, page: 16 },

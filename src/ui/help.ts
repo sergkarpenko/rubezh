@@ -16,6 +16,7 @@ import {
   OVERWATCH_ACC_PENALTY,
   STIM_AP_BONUS,
   JAM_RADIUS,
+  RIFT_TRAP_SIGHT,
   SKYLARK_TURNS,
   SKYLARK_VISION,
   SMOKE_TURNS,
@@ -491,7 +492,9 @@ function battleMapsHtml(): string {
     '<h3>' +
     t('help.h.maps') +
     '</h3><ul>' +
-    li(t('help.maps', { dark: DARK_VISION, vision: BALCONY_VISION, accuracy: Math.round(BALCONY_ACCURACY * 100) })) +
+    li(
+      t('help.maps', { dark: DARK_VISION, vision: BALCONY_VISION, accuracy: Math.round(BALCONY_ACCURACY * 100), traps: RIFT_TRAP_SIGHT })
+    ) +
     '</ul>'
   );
 }
@@ -1165,7 +1168,7 @@ function gearHtml(): string {
         })
     ) +
     li(
-      gearItems('smoke', 'jammer', 'skylark') +
+      gearItems('smoke', 'jammer', 'skylark', 'mole') +
         t('help.tactics', { turns: SMOKE_TURNS, radius: JAM_RADIUS, t: SKYLARK_TURNS, r: SKYLARK_VISION })
     ) +
     '</ul></div>'

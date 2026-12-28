@@ -95,7 +95,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Trupp ausgefallen</b> (kein lebender Kämpfer auf dem Feld, keiner evakuiert) — Niederlage, auch wenn Zivilisten gerettet sind.',
   'help.h.maps': 'Karten der Bezirke',
   'help.maps':
-    '<b>Industriegebiet</b>: Ein Fass (Schuss 1–3 oder Granate) explodiert wie eine Granate. <b>Elendsviertel</b>: Sicht {dark}, Laterne — 3 × 3. <b>Türme</b>: Balkon +{vision} Sicht, +{accuracy}\u00A0% Treffsicherheit.',
+    '<b>Industriegebiet</b>: Ein Fass (Schuss 1–3 oder Granate) explodiert wie eine Granate. <b>Elendsviertel</b>: Sicht {dark}, Laterne — 3 × 3. <b>Türme</b>: Balkon +{vision} Sicht, +{accuracy}\u00A0% Treffsicherheit. <b>Rissfallen</b> vor Dämonenzielen: sichtbar auf {traps} Felder.',
   // Entwicklung
   'help.h.squad': 'Trupp',
   'help.path':
@@ -276,7 +276,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.armor':
     '<b>Panzerung</b> — eine pro Kämpfer: leicht +{hp} HP und +{ap} AP, schwer −{heavy} pro Treffer und −{penalty} AP. Porträt auf der Truppkarte: Schild mit dem Wert.',
   'help.tactics':
-    '<b>Taktik</b>: Rauchbombe (D) — Kreuzwolke für {turns} Züge, blickdicht; Störsender (J) — Golems und Drohnen im Radius {radius} setzen einen Zug aus; Lerche (F) — {t} Züge Sicht im Radius {r}, nicht durch Wände und Rauch.',
+    '<b>Taktik</b>: Rauchbombe (D) — Kreuzwolke für {turns} Züge, blickdicht; Störsender (J) — Golems und Drohnen im Radius {radius} setzen aus; Lerche (F) — {t} Züge Sicht im Radius {r}; Maulwurf (X) — Mine unter dem Feind.',
 
   // Schemata (`help-schemes.ts`)
   'hs.probe.label':

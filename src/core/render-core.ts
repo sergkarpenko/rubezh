@@ -15,6 +15,7 @@ import {
   distance,
   exposedAt,
   lineCells,
+  sightless,
   type GameEvent,
   type Side,
   type Trap,
@@ -1479,6 +1480,41 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
   return out;
 }
 
+// ADR-0368 п. 20: ядро пише виклик зграї однією подією, а трутень, що з'явився на міні «Кріт», підривається до появи
+// наступного — на кадрах виклик поділено там само: спершу він, вибух міни з ланцюгом бочок і підривників, далі решта
+// (кожна поява — зі своїм звуком)
+function swarmSteps(events: readonly GameEvent[], byId: ReadonlyMap<string, Unit>): readonly GameEvent[] {
+  const sprung = new Set<string>();
+  for (const e of events)
+    if (e.type === 'grenade' && e.mine === true)
+      for (const h of e.hits) {
+        const at = byId.get(h.unitId)?.pos;
+        if (at?.x === e.center.x && at.y === e.center.y) sprung.add(h.unitId);
+      }
+  if (sprung.size === 0) return events;
+  const out: GameEvent[] = [];
+  let call: Extract<GameEvent, { type: 'nest_call' }> | undefined;
+  let rest: string[] = [];
+  const callNext = (): void => {
+    const k = rest.findIndex((id) => sprung.has(id));
+    const spawned = rest.splice(0, k < 0 ? rest.length : k + 1);
+    if (call !== undefined && spawned.length > 0) out.push({ ...call, spawned });
+  };
+  events.forEach((e, i) => {
+    if (e.type === 'nest_call') {
+      call = e;
+      rest = [...e.spawned];
+      callNext();
+      return;
+    }
+    out.push(e);
+    if (e.type !== 'grenade' || rest.length === 0) return;
+    const next = events.slice(i + 1).find((x) => x.type === 'grenade' || x.type === 'turn');
+    if (next?.type !== 'grenade' || (next.barrel !== true && next.bomb !== true)) callNext(); // інакше ланцюг ще триває
+  });
+  return out;
+}
+
 // Чистий перетворювач подій логу бою в анімації (П6.8, ADR-0029: анімація —
 // відображення, лог — джерело істини). Лог і юніти тільки ЧИТАЮТЬСЯ:
 // state.log/стан байт-у-байт не змінюються.
@@ -1495,7 +1531,7 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
 // нього (перша пачка бою) — відновлення назад від стану після пачки, межа — maxHp.
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function animsFromEvents(
-  events: readonly GameEvent[],
+  log: readonly GameEvent[],
   units: readonly Unit[],
   vis?: ReadonlySet<string>,
   hpBefore?: ReadonlyMap<string, number>,
@@ -1506,6 +1542,7 @@ export function animsFromEvents(
   relayZone: readonly Vec2[] = [] // п70.3 (Т.668): клітинки зони «Ретранслятора» — для спалаху рахунку
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
+  const events = swarmSteps(log, byId);
   // п31.6 (284 (а)): привид розкривається першим своїм пострілом (unveil — перед ним); до цієї події пачки його ходи — veiled
   const revealAt = new Map<string, number>();
   events.forEach((e, k) => {
@@ -1589,8 +1626,8 @@ export function animsFromEvents(
     if (shooter.kind === 'hound') a.melee = true;
     return a;
   };
-  // п26.5 (аудит PR #585): targetSees — ціль бачить стрільця сама (боєць у межах огляду); бочка не бачить —
-  // трасер ворога по бочці з туману обрізається за видимістю клітинки стрільця, без перевірки відстані
+  // п26.5 (аудит PR #585): targetSees — ціль бачить стрільця сама (боєць у межах огляду); бочка,
+  // генератор і «Якір» (`sightless`, #1287) не бачать — трасер ворога по них з туману обрізається за видимістю клітинки стрільця, без перевірки відстані
   const tracer = (shooter: Unit, to: Vec2, hit: boolean, at: number, targetSees = true): void => {
     const p = posAt(shooter, at);
     if (shooter.side === 'player' || (targetSees && distance(p, to) <= view) || seen(p)) {
@@ -1709,7 +1746,7 @@ export function animsFromEvents(
         const shooter = byId.get(next.shooterId);
         if (shooter !== undefined && victim !== undefined) {
           const ti = anims.length;
-          tracer(shooter, victim.pos, next.hit, i + 1);
+          tracer(shooter, victim.pos, next.hit, i + 1, !sightless(victim));
           if (next.hit) fx(ti, victim.id, -next.damage);
           sfxAt.set(i + 1, ti); // #816: постріл — на трасер, смерть — на згасання силуета
           sfxAt.set(i, anims.length);
@@ -1767,7 +1804,7 @@ export function animsFromEvents(
         const ti = anims.length;
         // п43.4 (аудит PR #810): клітинка цілі в мить пострілу (реакційний вогонь посеред ходу) — фінальна не споїлиться
         const tp = posAt(target, i);
-        tracer(shooter, tp, e.hit, i);
+        tracer(shooter, tp, e.hit, i, !sightless(target));
         const ta = itemAt(anims, ti);
         if (ta !== undefined && ta.kind === 'tracer') ta.targetId = target.id; // п43.4: підсвічування силуета цілі
         if (e.hit) fx(ti, target.id, -e.damage);

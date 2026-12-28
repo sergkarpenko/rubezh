@@ -211,6 +211,7 @@ const SLOTS = [
   ['charge', 'breach-charge'],
   ['jammer', 'jammer'],
   ['skylark', 'skylark'],
+  ['mole', 'mole'],
 ] as const;
 
 // Боєць із вибраним бюстом: натиснутий лише він, видно лише його рядок

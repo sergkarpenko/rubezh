@@ -13,7 +13,7 @@ import { t } from './i18n';
 // телефон боком і низькі вікна — той самий медіазапит, що блок альбому в battle-phone.css (міняти разом)
 export const LOW_QUERY = '(max-height: 480px) and (orientation: landscape)';
 // ADR-0365 п. 12: малий портрет телефона — плитки дій у звичайному вигляді за краєм вікна
-export const SMALL_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 479px) and (max-height: 800px)';
+export const SMALL_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 479px) and (max-height: 830px)';
 export const PORTRAIT_QUERY = '(orientation: portrait)';
 const KEY = 'rubezh.settings.fullBattle'; // '1' / '0' поза сейвом; у низькому альбомі — свій ключ із «Low»
 const GAP = 6; // px між панелями і краєм мапи

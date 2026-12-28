@@ -136,7 +136,7 @@ for (const win of SIZES) {
               pics: pics.length,
               empty: pics.filter((p) => {
                 const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
+                return r.width < 8 || r.height < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'));
               }).length,
               big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
@@ -147,14 +147,17 @@ for (const win of SIZES) {
                     l.scrollWidth > l.clientWidth + 1 || l.getBoundingClientRect().right > l.parentElement!.getBoundingClientRect().right
                 )
                 .map((l) => l.textContent),
+              price: [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile .rc-s')]
+                .filter((s) => s.scrollWidth > s.clientWidth)
+                .map((s) => s.textContent),
               maxRight: Math.max(...boxes.map((b) => b.right)),
               xOver: c.scrollWidth - c.clientWidth,
               docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
               vw: document.documentElement.clientWidth,
             };
           });
-          // Т.636: у «Кузні» — спорядження 8 (п82.3: + «Жайвір»), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
-          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [8, 5, 3, 2, 6][g];
+          // Т.636: у «Кузні» — спорядження 9 (п83.4: + «Кріт», значок кодом до п83.6), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [9, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
           // п75.4: на найвужчому телефоні опис виробу зі здобичі — без великої картинки (`[data-loot]` у base-view.css)
@@ -164,6 +167,7 @@ for (const win of SIZES) {
           if (kind !== 'forge') expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
           else if (win.width === 568) expect(m.rows, `${what}: плитки «Кузні» в альбомі`).toBeLessThanOrEqual(2);
           if (kind === 'forge' && win.width > 320 && win.width !== 568) expect(m.cut, `${what}: підпис вкладки обрізано`).toEqual([]);
+          if (kind === 'forge' && g === 0) expect(m.price, `${what}: ціну й число на складі обрізано`).toEqual([]);
           expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
           expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
           expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
@@ -202,7 +206,10 @@ for (const win of SIZES) {
           return {
             rows: rows.length,
             pics: pics.length,
-            empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+            empty: pics.filter(
+              (p) =>
+                p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'))
+            ).length,
             docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» — розміри й ряди
             tiles: rows
@@ -214,16 +221,18 @@ for (const win of SIZES) {
           };
         });
         expect(roster.rows, `${what}: плитки лише обраного`).toBe(1);
-        expect(roster.tiles.length, `${what}: вісім плиток у ростері`).toBe(8);
+        expect(roster.tiles.length, `${what}: дев'ять плиток у ростері`).toBe(9);
         for (const t of roster.tiles) {
           expect(t.width, `${what}: плитка ростера не ширша за 56 px`).toBeLessThanOrEqual(56);
           expect(Math.abs(t.width - t.height), `${what}: плитка ростера квадратна`).toBeLessThanOrEqual(1);
           if (win.touch) expect(Math.min(t.width, t.height), `${what}: ціль дотику плитки ростера`).toBeGreaterThanOrEqual(44);
         }
-        // один ряд — скрізь, крім 320 px завширшки (вісім плиток по 44 px не вміщаються)
-        if (win.width !== 320)
-          expect(new Set(roster.tiles.map((t) => Math.round(t.top))).size, `${what}: плитки ростера в один ряд`).toBe(1);
-        expect(roster.pics, `${what}: картинки в ростері`).toBe(8);
+        // ADR-0368 п. 42, вибір власника «Телефон 5 + 4, ноутбук ряд»: до 411 px — два ряди, ширше — один
+        const lines = [...new Set(roster.tiles.map((t) => Math.round(t.top)))].map(
+          (y) => roster.tiles.filter((t) => Math.round(t.top) === y).length
+        );
+        expect(lines, `${what}: ряди плиток ростера`).toEqual(win.width <= 411 ? [5, 4] : [9]);
+        expect(roster.pics, `${what}: картинки в ростері`).toBe(9);
         expect(roster.empty, `${what}: порожні картинки в ростері`).toBe(0);
         expect(roster.docX, `${what}: прокрутка вбік у ростері`).toBeLessThanOrEqual(0);
       }
@@ -243,7 +252,10 @@ for (const win of SIZES) {
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return {
           pics: pics.length,
-          empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
+          empty: pics.filter(
+            (p) =>
+              p.getBoundingClientRect().width < 8 || (getComputedStyle(p).backgroundImage === 'none' && !p.querySelector('svg.itm-code'))
+          ).length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: document.documentElement.clientWidth,
