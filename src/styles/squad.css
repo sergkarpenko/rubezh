@@ -207,12 +207,6 @@ button.f-pick {
   font-size: 12px;
   opacity: 0.8;
 }
-/* предмет зі значком кодом (ADR-0368 п. 41) */
-.itm-code {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 /* значок «Бронеплит» кодом — кольори теми */
 .plates-icon .pl1 {
   fill: rgb(var(--am-78));

@@ -1,11 +1,39 @@
 // ADR-0368 п. 41 (Т.792): міна загону — апарат «Кріт» — і знак поміченої «Пастки Розриву» на клітинці поля та кадри їхньої
-// появи й зникнення. Обидва — кодом, як на макеті п83.1, до малюнків п83.6.
+// появи й зникнення. Обидва — малюнки Gemini (п. 44; assets/mole.webp і assets/rift-trap.webp, 96 × 96, конвертер —
+// scripts/assets/convert_p83_t794.py), а доки їх не завантажено — кодом.
 import type { Trap, Vec2 } from './core/combat';
 import type { TrapAnim } from './core/render-core';
+import type { LoadMetroAsset } from './render-theme';
+import moleUrl from '../assets/mole.webp';
+import riftUrl from '../assets/rift-trap.webp';
 
 const AMBER = '#ffb454';
 const RIFT = '#ff2e88';
 const FULL = Math.PI * 2;
+// кадр малюнка на полі, px світу; самі фігури вужчі (поля кадру) і не виходять за клітинку: край поля їх не зріже
+const FRAME_PX = 50;
+
+const pics: Record<Trap['kind'], CanvasImageSource | null> = { mole: null, rift: null };
+export function initTraps(load: LoadMetroAsset): void {
+  for (const [kind, url] of [
+    ['mole', moleUrl],
+    ['rift', riftUrl],
+  ] as const) {
+    pics[kind] = null;
+    load(url, (img) => {
+      pics[kind] = img;
+    });
+  }
+}
+
+// Малюнок у клітинці; сяйво — щоб не губився на денній підлозі
+function drawPic(ctx: CanvasRenderingContext2D, img: CanvasImageSource, glow: string): void {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 8;
+  ctx.drawImage(img, -FRAME_PX / 2, -FRAME_PX / 2, FRAME_PX, FRAME_PX);
+}
 
 // cx, cy — центр клітинки, px світу; back — буром ліворуч
 function drawMole(ctx: CanvasRenderingContext2D, cx: number, cy: number, back: boolean): void {
@@ -22,6 +50,11 @@ function drawMole(ctx: CanvasRenderingContext2D, cx: number, cy: number, back: b
   ctx.beginPath();
   ctx.ellipse(0, 9, 15, 5, 0, 0, FULL);
   ctx.fill();
+  if (pics.mole !== null) {
+    drawPic(ctx, pics.mole, AMBER);
+    ctx.restore();
+    return;
+  }
   ctx.lineWidth = 1.5;
   ctx.fillStyle = '#1b232c';
   ctx.strokeStyle = '#6f8193';
@@ -50,6 +83,11 @@ function drawMole(ctx: CanvasRenderingContext2D, cx: number, cy: number, back: b
 function drawRiftSign(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
   ctx.save();
   ctx.translate(cx, cy);
+  if (pics.rift !== null) {
+    drawPic(ctx, pics.rift, RIFT);
+    ctx.restore();
+    return;
+  }
   ctx.strokeStyle = RIFT;
   ctx.shadowColor = RIFT;
   ctx.shadowBlur = 10;
