@@ -39,7 +39,15 @@ import { advanceTime, detectedProbes, geoClock, missionTargets, type Probe } fro
 import { hangarSensors } from '../src/core/intercept';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
 import { completeIncident, rewardTrophyMult } from '../src/core/incidents';
-import { completeMission, createMission, missionOutcome, textSeed, type Mission, type MissionOutcome } from '../src/core/mission';
+import {
+  completeMission,
+  createIncidentMission,
+  createMission,
+  missionOutcome,
+  textSeed,
+  type Mission,
+  type MissionOutcome,
+} from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
 import { createParty, type Party } from '../src/core/save';
 import {
@@ -281,6 +289,16 @@ export class CoreMirror {
   // #1281: штурм бази — як launchAssault у src/ui/battle.ts; «Спорядження» сторінка не питає, загін типовий (missionSquad)
   launchAssault(): Mission {
     this.mission = createAssault(this.party, this.deploy(false));
+    return this.mission;
+  }
+
+  // п83.7 (Т.797): місія інциденту — як launchIncident у src/ui/battle.ts (без нагород і пари інцидентів)
+  launchIncident(incidentId: string): Mission {
+    this.mission = createIncidentMission(this.party.geo, this.party.campaign.incidents, incidentId, {
+      ...this.deploy(),
+      threat: this.party.campaign.threat,
+      preset: this.party.campaign.preset,
+    });
     return this.mission;
   }
 
