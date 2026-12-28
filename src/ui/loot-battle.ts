@@ -2,14 +2,18 @@
 // прев'ю бонусу шкоди й місце самої картки. Правила — у ядрі (src/core/loot.ts); тут — лише те, що бачить гравець.
 import {
   FUSE_DAMAGE,
+  MOLE_RANGE,
   SKYLARK_RANGE,
   SKYLARK_VISION,
   VENOM_DAMAGE,
   distance,
+  hasTerrainLine,
   hiddenFrom,
   isBlocked,
   isImpassable,
   isInside,
+  knownTrapAt,
+  seenEnemies,
   type GameState,
   type Unit,
   type Vec2,
@@ -46,12 +50,29 @@ export function skylarkBlock(st: GameState, sel: Unit, to: Vec2): string | null 
   return isBlocked(st.map, to) ? ruleUiText({ code: 'skylark.wall', params: {} }) : null;
 }
 
-export function skylarkCells(st: GameState, sel: Unit): Set<string> {
+// Чому «Крота» туди не пустити (ADR-0368 п. 17) — порядок відмов `launchMole` ядра; ворога, якого загін не бачить, ні відмова,
+// ні підсвітка не видають. null — можна.
+export function moleBlock(st: GameState, sel: Unit, to: Vec2): string | null {
+  const on = (p: { pos: Vec2 }): boolean => p.pos.x === to.x && p.pos.y === to.y;
+  if (!isInside(st.map, to)) return ruleUiText({ code: 'mole.outside', params: {} });
+  if (distance(sel.pos, to) > MOLE_RANGE) return ruleUiText({ code: 'mole.range', params: { n: MOLE_RANGE } });
+  if (!hasTerrainLine(st, sel.pos, to)) return ruleUiText({ code: 'mole.los', params: {} });
+  const taken =
+    isImpassable(st.map, to) ||
+    st.units.some((u) => u.alive && u.side === sel.side && on(u)) ||
+    seenEnemies(st, sel.side).some(on) ||
+    knownTrapAt(st, sel.side, to) !== undefined ||
+    (st.traps ?? []).some((x) => x.side === sel.side && on(x));
+  return taken ? ruleUiText({ code: 'mole.cell', params: {} }) : null;
+}
+
+function cellsWhere(st: GameState, block: (to: Vec2) => string | null): Set<string> {
   const out = new Set<string>();
-  for (let y = 0; y < st.map.height; y++)
-    for (let x = 0; x < st.map.width; x++) if (skylarkBlock(st, sel, { x, y }) === null) out.add(x + ',' + y);
+  for (let y = 0; y < st.map.height; y++) for (let x = 0; x < st.map.width; x++) if (block({ x, y }) === null) out.add(x + ',' + y);
   return out;
 }
+export const skylarkCells = (st: GameState, sel: Unit): Set<string> => cellsWhere(st, (to) => skylarkBlock(st, sel, to));
+export const moleCells = (st: GameState, sel: Unit): Set<string> => cellsWhere(st, (to) => moleBlock(st, sel, to));
 
 // Клітинки, які «Жайвір» бачить (чи побачить) над pos, — тим самим правилом, що й туман сторони
 export const skylarkZone = (st: GameState, pos: Vec2): Set<string> => computeVisibleCells(st, pos, 'player', SKYLARK_VISION);

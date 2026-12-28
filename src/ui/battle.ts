@@ -118,6 +118,9 @@ import {
   shellsLeft,
   JAM_AP_COST,
   SKYLARK_AP,
+  MOLE_AP,
+  knownTrapAt,
+  RIFT_TRAP_SIGHT,
   SMOKE_AP_COST,
   hasLineOfSight,
   hiddenFrom,
@@ -135,7 +138,7 @@ import {
   type Unit,
   type Vec2,
 } from '../core/combat';
-import { blinkCells, placeTactics, skylarkCells, skylarkZone } from './loot-battle';
+import { blinkCells, moleCells, placeTactics, skylarkCells, skylarkZone } from './loot-battle';
 import { TILE_KEY, fireModeHint, plantHint } from './toolbar';
 import { reachableCells, sideVisibleCells } from '../core/map';
 import { geoDay } from '../core/geo';
@@ -153,6 +156,7 @@ import {
   drawReachZone,
   drawSkylark,
   drawSkylarkZone,
+  drawTrap,
   drawRiftMarker,
   drawEscortZone,
   drawCourierRift,
@@ -188,6 +192,7 @@ import {
   pendingCloak,
   endingSkylarks,
   shownSkylarks,
+  shownTraps,
   shownWebs,
   veiledSeen,
   recoilPx,
@@ -257,8 +262,8 @@ export interface BattleUIState {
   // п73.3 (ADR-0340 п. 18): 'ward' («Оберіг» рунника, ціль — себе чи свого в радіусі)
   // п29.10 (ADR-0244): 'shell' — епіцентр снаряда «Грому», 'jet' — напрямок струменя «Гейзера», 'smoke' — епіцентр шашки
   // п75.4 (ADR-0352): 'web' — епіцентр «Тенет», 'blink' — клітинка «Стрибка»
-  // ADR-0366: 'skylark' — клітинка, над якою зависне «Жайвір»
-  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'ward' | 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | 'skylark' | null;
+  // ADR-0366: 'skylark' — клітинка, над якою зависне «Жайвір»; ADR-0368: 'mole' — клітинка міни «Кріт»
+  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'ward' | 'shell' | 'jet' | 'smoke' | 'web' | 'blink' | 'skylark' | 'mole' | null;
   tacticsOpen?: boolean; // п29.10: картка «Тактика» біля тулбара відкрита
   hoverPath: Vec2[] | null; // прев'ю шляху під курсором
   hoverAp: number;
@@ -320,12 +325,12 @@ export function heavyTileView(sel: Unit | undefined): HeavyTileView {
 // Причина, з якої витратник «Тактики» зараз не взяти (null — можна): немає, витрачено, мало AP.
 // п75.4: і вироби зі здобичі — «Тенета», «Стрибок» (раз на бій)
 const LOOT_AP = { web: GRENADE_AP_COST, blink: BLINK_AP } as const;
-const BELT_AP = { smoke: SMOKE_AP_COST, jammer: JAM_AP_COST, skylark: SKYLARK_AP } as const;
-const BELT_NONE = { smoke: 'tac.noSmoke', jammer: 'tac.noJammer', skylark: 'tac.noLoot' } as const;
-export type TacticItem = 'smoke' | 'jammer' | 'web' | 'blink' | 'skylark';
-const TACTIC_ITEMS: readonly TacticItem[] = ['smoke', 'jammer', 'web', 'blink', 'skylark'];
+const BELT_AP = { smoke: SMOKE_AP_COST, jammer: JAM_AP_COST, skylark: SKYLARK_AP, mole: MOLE_AP } as const;
+const BELT_NONE = { smoke: 'tac.noSmoke', jammer: 'tac.noJammer', skylark: 'tac.noLoot', mole: 'tac.noLoot' } as const;
+export type TacticItem = 'smoke' | 'jammer' | 'web' | 'blink' | 'skylark' | 'mole';
+const TACTIC_ITEMS: readonly TacticItem[] = ['smoke', 'jammer', 'web', 'blink', 'skylark', 'mole'];
 // Кнопки, яких у картці немає, доки виробу не взяв у бій ніхто, — щоб картка не росла даремно
-const TACTIC_IF_TAKEN: readonly TacticItem[] = ['web', 'blink', 'skylark'];
+const TACTIC_IF_TAKEN: readonly TacticItem[] = ['web', 'blink', 'skylark', 'mole'];
 export function tacticReason(st: GameState, sel: Unit | undefined, item: TacticItem): string | null {
   if (sel === undefined) return null;
   if (item === 'web' || item === 'blink') {
@@ -500,6 +505,7 @@ export function briefingLines(mission: Mission): string[] {
   if (n !== undefined && n > 0) out.push(t('brief.reinforce', { n, after: REINFORCE_WARN_AFTER }));
   const map = mission.state.map;
   if ((map.barrels?.size ?? 0) > 0) out.push(t('brief.barrels'));
+  if (mission.state.traps?.some((x) => x.kind === 'rift') === true) out.push(t('brief.traps', { n: RIFT_TRAP_SIGHT })); // ADR-0368 п. 35
   if (map.vision !== undefined) out.push(t('brief.dark', { n: DARK_VISION }));
   if ((map.balconies?.size ?? 0) > 0) out.push(t('brief.balcony', { v: BALCONY_VISION, a: Math.round(BALCONY_ACCURACY * 100) }));
   // п29.3 (ADR-0237 п. 4, рішення власника «Видна до кінця + брифінг»): привид у складі — попередження
@@ -580,6 +586,20 @@ export function validBarrelTargets(state: GameState, shooter: Unit, vis: Readonl
     if (distance(shooter.pos, c) <= shooter.weapon.range && hasLineOfSight(state, shooter.pos, c, shooter.side)) out.push(c);
   }
   return out;
+}
+
+// ADR-0368 п. 33, 41: клітинки, по яких стріляють самих, — видимі бочки й помічені «Пастки Розриву»; видимий ворог на пастці має
+// перевагу: постріл — по ньому
+export function validCellTargets(state: GameState, shooter: Unit, vis: ReadonlySet<string>): Vec2[] {
+  const traps = (state.traps ?? []).filter(
+    ({ kind, pos }) =>
+      kind === 'rift' &&
+      knownTrapAt(state, shooter.side, pos) !== undefined &&
+      distance(shooter.pos, pos) <= shooter.weapon.range &&
+      hasLineOfSight(state, shooter.pos, pos, shooter.side) &&
+      !validFireTargets(state, shooter, vis).some((u) => atCell(u.pos, pos))
+  );
+  return [...validBarrelTargets(state, shooter, vis), ...traps.map((x) => x.pos)];
 }
 
 // п73.3 (ADR-0340 п. 18): режими, де тап по своєму — ціль, а не вибір бійця (ADR-0366 п. 10: «Жайвір» зависає й над ним); режими дії ролі — світять плитку «Роль»
@@ -682,6 +702,7 @@ function actionCell(a: Anim): Vec2 | undefined {
   if (a.kind === 'tracer' || a.kind === 'shell') return a.to; // #1209: снаряд — одразу туди, де буде вибух
   if (a.kind === 'throw') return a.from; // Т.715: спершу кидач, далі — вибух
   if (a.kind === 'boom' || a.kind === 'appear' || (a.kind === 'skylark' && a.launch !== undefined)) return a.at;
+  if (a.kind === 'trap') return a.at;
   if (a.kind === 'jet') return a.cells.at(-1);
   if (a.kind === 'voice') return a.fog === true ? a.targets[0] : a.at; // бос у тумані — лише вражені: де він, вид не каже (ADR-0006)
   return undefined;
@@ -1267,6 +1288,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (plate?.acting !== true) larksLeft = new Map((st.skylarks ?? []).map((s) => [s.by, s.left]));
     return shownSkylarks(st.skylarks ?? [], deps.anim.queued(), larksLeft);
   }
+  // ADR-0368 п. 23, 41: міни загону й помічені пастки — видно й у тумані; куди дивиться бур — за дорогою пуску
+  let trapsShown: ReturnType<typeof shownTraps> = [];
+  const moleBack = new Set<string>();
+  function drawTraps(ctx: CanvasRenderingContext2D, st: GameState): void {
+    const a = deps.anim.active();
+    if (a?.kind === 'trap' && a.from !== undefined) moleBack[a.at.x < a.from.x ? 'add' : 'delete'](a.at.x + ',' + a.at.y);
+    trapsShown = shownTraps(st.traps ?? [], deps.anim.queued(), trapsShown);
+    for (const x of trapsShown) drawTrap(ctx, x.kind, x.pos, BCELL, moleBack.has(x.pos.x + ',' + x.pos.y));
+  }
   function renderRelayChip(st: GameState): void {
     const chip = el('bctx-relay');
     const relay = objectiveOf(st, 'relay');
@@ -1551,6 +1581,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     else if (obj?.kind === 'sabotage')
       obj.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, obj.planted[i] === true, blast, pathLabelScale(px)));
 
+    drawTraps(ctx, st);
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = canvasPalette().zone; // п31.2 (ADR-0261 п. 2): рамки висадки й евакуації — колір теми
     // п22.4 (ADR-0186): рамки — зона висадки цього бою (загін 4–5 — більше клітинок); штурм без евакуації —
@@ -1612,10 +1643,21 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (ui.fireMode !== null && sel && playerTurnActive()) targets = validFireTargets(st, sel, vis);
     for (const tg of targets) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL, day });
     if (ui.fireMode !== null && ui.itemMode !== 'precise' && sel && playerTurnActive())
-      for (const c of validBarrelTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL, day }); // п26.5: бочки
+      for (const c of validCellTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL, day }); // п26.5: бочки
 
     drawItemZones(ctx, st, sel, day);
     return targets;
+  }
+
+  // ADR-0366 п. 18: «Жайвір» — куди долетить, зона огляду під вказівником чи обраною клітинкою, обрана — рамкою; ADR-0368
+  // п. 41: «Кріт» — так само, а замість огляду — хрест вибуху (його малює drawItemZones разом з рештою вибухів)
+  function drawDeviceZones(ctx: CanvasRenderingContext2D, st: GameState, sel: Unit | undefined, day: number): void {
+    const item = ui.itemMode;
+    if ((item !== 'skylark' && item !== 'mole') || !sel || !playerTurnActive() || deps.anim.active() !== null) return;
+    drawReachZone(ctx, item === 'mole' ? moleCells(st, sel) : skylarkCells(st, sel), sel.pos, BCELL, day);
+    const focus = ui.aimCell ?? ui.tapCell;
+    if (focus && item === 'skylark') drawSkylarkZone(ctx, skylarkZone(st, focus), BCELL, day);
+    if (ui.tapCell) drawTargetFrame(ctx, { gx: ui.tapCell.x, gy: ui.tapCell.y, cell: BCELL, day });
   }
 
   // П11.6 (ADR-0058): зони й цілі зведеного витратника вибраного
@@ -1636,18 +1678,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       drawReachZone(ctx, blinkCells(st, sel, visibleCells()), sel.pos, BCELL, day);
       if (ui.tapCell) drawTargetFrame(ctx, { gx: ui.tapCell.x, gy: ui.tapCell.y, cell: BCELL, day });
     }
-    // ADR-0366 п. 18: «Жайвір» — куди долетить, зона огляду під вказівником чи обраною клітинкою, обрана — рамкою
-    if (ui.itemMode === 'skylark' && sel && playerTurnActive() && deps.anim.active() === null) {
-      const focus = ui.aimCell ?? ui.tapCell;
-      drawReachZone(ctx, skylarkCells(st, sel), sel.pos, BCELL, day);
-      if (focus) drawSkylarkZone(ctx, skylarkZone(st, focus), BCELL, day);
-      if (ui.tapCell) drawTargetFrame(ctx, { gx: ui.tapCell.x, gy: ui.tapCell.y, cell: BCELL, day });
-    }
-    if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke' || ui.itemMode === 'web') && ui.tapCell) {
+    drawDeviceZones(ctx, st, sel, day);
+    const mole = ui.itemMode === 'mole';
+    const blast = mole ? (ui.aimCell ?? ui.tapCell) : ui.tapCell; // хрест «Крота» — і під вказівником
+    if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke' || ui.itemMode === 'web' || mole) && blast) {
       const web = ui.itemMode === 'web';
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = web ? OWN_WEB_COLOR : ui.itemMode === 'smoke' ? 'rgba(190,200,214,0.9)' : 'rgba(255,159,64,0.8)';
-      for (const c of web ? webCells(st.map, ui.tapCell) : grenadeZone(ui.tapCell)) {
+      for (const c of web ? webCells(st.map, blast) : grenadeZone(blast)) {
         strokeOnDay(ctx, day, () => ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5));
       }
       ctx.setLineDash([]);
@@ -1918,7 +1956,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // першому тапі (tapCell у зведеному режимі — тап-тап, дзеркало руху П6.4).
     if (ui.fireMode !== null && sel && playerTurnActive()) {
       // п26.5 (аудит PR #585): бочка в дальності на лінії — теж ціль для мітки шансу (без укриття)
-      const barrels = ui.itemMode === 'precise' ? [] : validBarrelTargets(st, sel, vis);
+      const barrels = ui.itemMode === 'precise' ? [] : validCellTargets(st, sel, vis);
       const focus = [ui.aimCell, ui.tapCell].find(
         (c) => c !== null && (targets.some((tg) => tg.pos.x === c.x && tg.pos.y === c.y) || barrels.some((b) => b.x === c.x && b.y === c.y))
       );
@@ -2142,7 +2180,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       b.disabled = busy || sel === undefined || why !== null;
       const hint = b.dataset.hint || b.title;
       b.dataset.hint = hint;
-      b.title = why === null ? hint : hint + ' — ' + why;
+      const none = item === 'mole' && why === t('tac.noLoot') ? t('tile.noItem.mole') : ' — ' + why; // ADR-0368 п. 47
+      b.title = why === null ? hint : hint + none;
       tileReason(b, why);
       b.classList.toggle('armed', ui.itemMode === item);
     }

@@ -71,6 +71,8 @@ describe('п24.5: tutorialSignals — правила дев’яти карто�
     expect(tutorialSignals(battle({ battleEvents: [shot('d1')] })).done).not.toContain('tut-shot');
     const nade: GameEvent = { type: 'grenade', unitId: 'p2', center: { x: 0, y: 0 }, hits: [] };
     expect(tutorialSignals(battle({ battleEvents: [nade] })).done).toContain('tut-shot');
+    const mine: GameEvent = { type: 'grenade', unitId: 'p1', center: { x: 1, y: 1 }, hits: [], mine: true }; // ADR-0368: «Кріт» — не постріл
+    expect(tutorialSignals(battle({ battleEvents: [mine] })).done).not.toContain('tut-shot');
   });
 
   it('«Евакуація»: поранення чи загибель оперативника в бою з клітинками висадки; евакуація закриває', () => {

@@ -97,6 +97,7 @@ import {
   makeMissAnim,
   pendingAppear,
   makeWebAnim,
+  makeTrapAnim,
   makeSkylarkAnim,
   THROW_MS,
   quietFx,
@@ -1250,6 +1251,26 @@ describe('render.frames: render.p29-10', () => {
       expect([shadowX(calmAnim(up), 0.25), alpha(calmAnim(up), 0.25), alpha(calmAnim(down), 0.25)]).toEqual([px(8), 0.25, 0.75]);
     });
 
+    it('ADR-0368: «Кріт» їде від бійця буром уперед; знак пастки проступає й гасне; «менше руху» — без дороги', () => {
+      const goal = { x: 8, y: 2 };
+      const px = (x: number): number => x * 48 + 24;
+      const go = makeTrapAnim('mole', goal, { from: { x: 2, y: 2 } });
+      const spot = (a: Anim, t: number): unknown => draw(a, t).calls.find((x) => x.m === 'translate')!.args[0];
+      const alpha = (a: Anim, t: number): unknown => draw(a, t).sets.find((x) => x.p === 'globalAlpha')?.v;
+      const flipped = (a: Anim): boolean => draw(a, 0.5).calls.some((x) => x.m === 'scale');
+      expect([spot(go, 0), spot(go, 0.5), spot(go, 1)]).toEqual([px(2), px(5), px(8)]);
+      expect([flipped(go), flipped(makeTrapAnim('mole', { x: 1, y: 2 }, { from: { x: 2, y: 2 } }))]).toEqual([false, true]);
+      const mark = makeTrapAnim('rift', goal);
+      const off = makeTrapAnim('rift', goal, { gone: true });
+      expect([alpha(go, 0.25), alpha(mark, 0.25), alpha(off, 0.25)]).toEqual([undefined, 0.25, 0.75]);
+      expect([spot(calmAnim(go), 0.25), alpha(calmAnim(go), 0.25), spot(mark, 0)]).toEqual([px(8), 0.25, px(8)]);
+      const colors = (a: Anim): unknown[] =>
+        draw(a, 1)
+          .sets.filter((x) => x.p === 'shadowColor')
+          .map((x) => x.v);
+      expect([colors(go), colors(mark)]).toEqual([['#ffb454'], ['#ff2e88']]); // бурштин загону, пурпур Розриву
+    });
+
     it('ADR-0366: над клітинкою — фігура з чотирма гвинтами й лічильник; зона — пунктиром', () => {
       const r = ctxRec();
       drawSkylark(r.ctx, { x: 3, y: 4 }, 48, 2, 960);
@@ -1382,6 +1403,8 @@ describe('render.frames: render.p29-10', () => {
       expect(battleSounds(ev({ type: 'jam' }))).toEqual(['jam']);
       expect(battleSounds(ev({ type: 'skylark' }))).toEqual(['skylark']); // ADR-0366 п. 18
       expect(battleSounds(ev({ type: 'skylark_end' }))).toEqual(['skylark-end']);
+      const mine = ['mole', 'trap_seen', 'trap_cleared', 'mole_lost'] as const; // ADR-0368: знищену міну чути самим вибухом
+      expect(mine.map((type) => battleSounds(ev({ type })))).toEqual([['mole'], ['trap'], ['trap-off'], []]);
       expect(battleSounds(ev({ type: 'ward' }))).toEqual(['ward']);
       expect(battleSounds(ev({ type: 'boss_shield' }))).toEqual(['shield']);
       expect(shotSound('snap', makeEnemy('swarm', 'w1', 0, { x: 0, y: 0 }))).toBe('drone');

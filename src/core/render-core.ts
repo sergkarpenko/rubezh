@@ -9,7 +9,18 @@
 import { itemAt } from './lookup';
 import type { BroodId } from './broods';
 import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
-import { JAM_RADIUS, VISION_RANGE, distance, exposedAt, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
+import {
+  JAM_RADIUS,
+  VISION_RANGE,
+  distance,
+  exposedAt,
+  lineCells,
+  type GameEvent,
+  type Side,
+  type Trap,
+  type Unit,
+  type Vec2,
+} from './combat';
 import type { EnemyKind } from './enemies';
 import { TECH_ID } from './mission';
 // П14.5: розкладка геосцени 16×8 і хвіст перехоплення читають розміри світу та
@@ -469,7 +480,7 @@ export function quietFx(a: Anim): Anim {
   if (a.kind === 'move' || a.kind === 'death' || a.kind === 'throw') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   if (a.kind === 'gtrail' && a.fly !== undefined) return { ...a, still: true }; // п59.4: без польоту — значок у кінці
-  if (a.kind === 'web' || a.kind === 'skylark') return calmAnim(a); // п70.3: тенета — без нитки й росту; «Жайвір» — без польоту
+  if (a.kind === 'web' || a.kind === 'skylark' || a.kind === 'trap') return calmAnim(a); // п70.3: тенета — без нитки й росту; «Жайвір» і «Кріт» — без дороги
   if (a.kind === 'gfx') return calmAnim(a); // п59.4: спалах і кільця на місці, без розльоту
   return a;
 }
@@ -552,6 +563,7 @@ export type Anim = (
   | WebAnim // п70.3 (Т.668, ADR-0333)
   | RelayAnim
   | SkylarkAnim // ADR-0366
+  | TrapAnim // ADR-0368
 ) &
   SfxFlag;
 
@@ -747,6 +759,35 @@ export function shownSkylarks(
 export const endingSkylarks = (queue: readonly Anim[]): Vec2[] =>
   queue.flatMap((a) => (a.start === null && a.kind === 'skylark' && !a.launch ? [a.at] : []));
 
+// ADR-0368 п. 41: «Кріт» їде від бійця на клітинку (from) чи зникає під чужим вибухом; помічена «Пастка Розриву» проступає
+// чи гасне, коли її знято. Спрацювання — кадр вибуху (BoomAnim.trap)
+export interface TrapAnim extends CalmFlag {
+  kind: 'trap';
+  trap: Trap['kind'];
+  at: Vec2;
+  from?: Vec2;
+  gone?: true; // зникає; без поля — з'являється
+  dur: number;
+  start: number | null;
+}
+export const MOLE_MS = 700;
+export const TRAP_MS = 350;
+export function makeTrapAnim(trap: Trap['kind'], at: Vec2, how: Pick<TrapAnim, 'from' | 'gone'> = {}): TrapAnim {
+  return { kind: 'trap', trap, at: { ...at }, ...how, dur: how.from === undefined ? TRAP_MS : MOLE_MS, start: null };
+}
+// Міни загону й помічені пастки, які поле малює статично (патерн shownWebs): без тих, чий кадр появи ще в черзі, і з тими,
+// що в стані вже спрацювали чи зникли, а їхній кадр ще чекає. was — намальовані досі: непоміченої пастки вибух, що чекає,
+// не видає (EARS 11)
+type TrapSpot = Pick<Trap, 'kind' | 'pos'>;
+export function shownTraps(all: readonly Trap[], queue: readonly Anim[], was: readonly TrapSpot[] = []): TrapSpot[] {
+  const same = (t: TrapSpot, kind: Trap['kind'] | undefined, at: Vec2): boolean => t.kind === kind && t.pos.x === at.x && t.pos.y === at.y;
+  const coming = (t: TrapSpot): boolean => queue.some((a) => a.kind === 'trap' && a.gone !== true && same(t, a.trap, a.at));
+  const going = (t: TrapSpot): boolean =>
+    queue.some((a, i) => i > 0 && (a.kind === 'boom' || (a.kind === 'trap' && a.gone === true)) && same(t, a.trap, a.at));
+  const up = all.filter((t) => (t.side === 'player' || t.seen === true) && !coming(t));
+  return [...up, ...was.filter((t) => !all.some((x) => same(x, t.kind, t.pos)) && going(t))];
+}
+
 // Т.715 (ADR-0351): хмари шашок, які поле малює статично, — крім тих, чий кадр появи ще чекає (граната летить)
 export function shownSmoke<T extends { cells: readonly Vec2[] }>(clouds: readonly T[], queue: readonly Anim[]): T[] {
   const key = (cells: readonly Vec2[]): string => cells.map((c) => c.x + ',' + c.y).join(' ');
@@ -810,6 +851,7 @@ export interface BoomAnim extends CalmFlag, HpFxFlag {
   kind: 'boom';
   at: Vec2; // епіцентр вибуху
   barrel?: true; // вибухає бочка: доки кадр чекає, поле її малює (waitingBarrels)
+  trap?: Trap['kind']; // ADR-0368: спрацювала міна чи пастка — так само (shownTraps)
   dur: number;
   start: number | null;
 }
@@ -893,9 +935,21 @@ export function makeGeoPulseAnim(cx: number, cy: number, maxR: number): GeoPulse
 }
 // П14.4: фабрики подієвих ефектів 2.0 — вибух за епіцентром кидка і число
 // над ціллю (знімок позиції ПІСЛЯ застосування дії ядром, патерн П6.8).
-export function makeBoomAnim(at: Vec2, barrel?: true): BoomAnim {
-  return { kind: 'boom', at: { ...at }, ...(barrel === true ? { barrel } : {}), dur: BOOM_MS, start: null };
+export function makeBoomAnim(at: Vec2, barrel?: true, trap?: Trap['kind']): BoomAnim {
+  return {
+    kind: 'boom',
+    at: { ...at },
+    ...(barrel === true ? { barrel } : {}),
+    ...(trap !== undefined ? { trap } : {}),
+    dur: BOOM_MS,
+    start: null,
+  };
 }
+// Чий вибух, крім кинутої гранати: міна «Кріт» чи «Пастка Розриву» (ADR-0368)
+type GrenadeEvent = Extract<GameEvent, { type: 'grenade' }>;
+const trapOf = (e: GrenadeEvent): Trap['kind'] | undefined => (e.mine === true ? 'mole' : e.trap === true ? 'rift' : undefined);
+// Гранату кинуто рукою — перед вибухом кадр кидка; бочку, підривника, міну й пастку — ні
+const isTossed = (e: GrenadeEvent): boolean => e.barrel !== true && e.bomb !== true && e.shell !== true && trapOf(e) === undefined;
 export function makeMissAnim(at: Vec2): DNumAnim {
   return { kind: 'dnum', at: { ...at }, amount: 0, heal: false, miss: true, dur: DNUM_MS, start: null };
 }
@@ -1520,6 +1574,14 @@ export function animsFromEvents(
     const u = byId.get(unitId);
     if (u?.side === 'player') anims.push(makeThrowAnim(u.id, posAt(u, at), to));
   };
+  // Числа вибуху — там, де вражений стояв у мить вибуху: ворог, що пережив міну, у тій самій пачці йде далі (ADR-0368 п. 20)
+  const hitNums = (hits: readonly { unitId: string; damage: number }[], at: number): void => {
+    for (const h of hits) {
+      const u = byId.get(h.unitId);
+      const p = u === undefined ? undefined : posAt(u, at);
+      if (u !== undefined && p !== undefined && seenUnit(u, p)) anims.push(dmgNum(p, u.id, h.damage, at));
+    }
+  };
   // п17.5: тип стрільця — у трасер (ряд атласа і якір дула); удар гончака (зброя лише впритул) —
   // `melee`: риски кігтів на цілі замість кулі (рішення власника «А. Удар без трасера»).
   const typed = (a: TracerAnim, shooter: Unit): TracerAnim => {
@@ -1678,9 +1740,9 @@ export function animsFromEvents(
           // п29.2: і підривник
           if (gr.shell === true) {
             anims.push(makeShellAnim(jetFrom(gr.unitId, g), gr.center));
-          } else if (gr.barrel !== true && gr.bomb !== true) tossed(gr.unitId, g, gr.center);
+          } else if (isTossed(gr)) tossed(gr.unitId, g, gr.center);
           bi = anims.length;
-          anims.push(makeBoomAnim(gr.center, gr.barrel));
+          anims.push(makeBoomAnim(gr.center, gr.barrel, trapOf(gr)));
         }
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
         // #816: смерть серії — на згасання свого силуета (вибух — на перший кадр пари, як без смертей)
@@ -1690,10 +1752,7 @@ export function animsFromEvents(
           sfxAt.set(k, anims.length);
           anims.push(makeDeathAnim(v));
         }
-        for (const h of gr.hits) {
-          const t = byId.get(h.unitId);
-          if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, g));
-        }
+        hitNums(gr.hits, g);
         i = g + 1; // events[g] — подія grenade, її вже відтворено
         continue;
       }
@@ -1776,14 +1835,11 @@ export function animsFromEvents(
       let si = bi;
       if (e.shell === true) {
         anims.push(makeShellAnim(jetFrom(e.unitId, i), e.center)); // п29.10: дуга снаряда «Грому» перед вибухом
-      } else if (e.barrel !== true && e.bomb !== true) tossed(e.unitId, i, e.center);
+      } else if (isTossed(e)) tossed(e.unitId, i, e.center);
       si = anims.length;
-      anims.push(makeBoomAnim(e.center, e.barrel));
+      anims.push(makeBoomAnim(e.center, e.barrel, trapOf(e)));
       for (const h of e.hits) fx(si, h.unitId, -h.damage);
-      for (const h of e.hits) {
-        const t = byId.get(h.unitId);
-        if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, i));
-      }
+      hitNums(e.hits, i);
       i++;
       continue;
     }
@@ -1832,6 +1888,18 @@ export function animsFromEvents(
     if (e.type === 'skylark' || e.type === 'skylark_end') {
       const by = e.type === 'skylark' ? byId.get(e.unitId) : undefined;
       anims.push(makeSkylarkAnim(e.pos, by && { by: by.id, from: posAt(by, i) }));
+      i++;
+      continue;
+    }
+    if (e.type === 'mole') {
+      const u = byId.get(e.unitId);
+      anims.push(makeTrapAnim('mole', e.pos, u && { from: { ...posAt(u, i) } }));
+      i++;
+      continue;
+    }
+    if (e.type === 'mole_lost' || e.type === 'trap_seen' || e.type === 'trap_cleared') {
+      const gone = e.type === 'trap_seen' ? {} : { gone: true as const };
+      anims.push(makeTrapAnim(e.type === 'mole_lost' ? 'mole' : 'rift', e.pos, gone));
       i++;
       continue;
     }

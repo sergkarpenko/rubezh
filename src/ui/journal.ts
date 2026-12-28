@@ -744,6 +744,9 @@ export function battleEventText(
       const where = seen(e.center) ? tr('jl.bombAt', { name: name(e.unitId), x: e.center.x, y: e.center.y }) : tr('jl.bombFog');
       return { text: '✹ ' + where + ': ' + hits, cls: '' };
     }
+    // ADR-0368 п. 47: міна «Кріт» і «Пастка Розриву» — свої рядки
+    if (e.mine) return { text: tr('jl.moleBlast', at), cls: '' };
+    if (e.trap) return { text: tr('jl.trapBlast', at), cls: 'lose' };
     // п29.8 (ADR-0242): снаряд «Грому» — свій рядок
     if (e.shell) return { text: tr('jl.shell', { ...at, name: name(e.unitId) }), cls: '' };
     return { text: tr('jl.grenade', { ...at, name: name(e.unitId) }), cls: '' };
@@ -757,7 +760,11 @@ export function battleEventText(
   // п26.4 (ADR-0216): постріл по бочці, ⚑ підкріплення і поява з розриву
   if (e.type === 'barrel_shot')
     return {
-      text: tr('jl.barrelShot', { name: name(e.shooterId), mode: modeText(e.mode), res: e.hit ? tr('jl.hit') : tr('jl.miss') }),
+      text: tr(e.trap ? 'jl.trapShot' : 'jl.barrelShot', {
+        name: name(e.shooterId),
+        mode: modeText(e.mode),
+        res: e.hit ? tr('jl.hit') : tr('jl.miss'),
+      }),
       cls: '',
     };
   if (e.type === 'reinforce_warn') return { text: tr('jl.reinforceWarn'), cls: 'lose' };
@@ -829,6 +836,14 @@ export function battleEventText(
   // ADR-0366 п. 23: запускає лише боєць загону
   if (e.type === 'skylark') return { text: tr('jl.skylark', { name: name(e.unitId), x: e.pos.x, y: e.pos.y }), cls: '' };
   if (e.type === 'skylark_end') return { text: tr('jl.skylarkEnd'), cls: '' };
+  // ADR-0368 п. 31, 47: свої міни гравець знає й у тумані; непоміченої пастки події не називають
+  if (e.type === 'mole') return { text: tr('jl.mole', { name: name(e.unitId), x: e.pos.x, y: e.pos.y }), cls: '' };
+  if (e.type === 'mole_lost') return { text: tr('jl.moleLost', { x: e.pos.x, y: e.pos.y }), cls: '' };
+  if (e.type === 'trap_seen') {
+    const at = { x: e.pos.x, y: e.pos.y };
+    return { text: e.unitId === undefined ? tr('jl.trapSeenLark', at) : tr('jl.trapSeen', { ...at, name: name(e.unitId) }), cls: '' };
+  }
+  if (e.type === 'trap_cleared') return { text: tr('jl.trapCleared'), cls: 'win' };
   if (e.type === 'jam') {
     const seenTargets = e.targets.filter(unitSeen);
     const who = seenTargets.length > 0 ? seenTargets.map(name).join(', ') : tr('jl.jamNone');

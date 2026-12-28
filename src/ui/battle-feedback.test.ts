@@ -47,6 +47,15 @@ describe('summarizeAlienTurn: підсумок ходу демонів Розр�
     ]);
   });
 
+  it('ADR-0368: своя міна вразила бійця в ході демонів — у втратах, але не вибух підривника', () => {
+    const hits = [
+      { unitId: 'a1', damage: 4 },
+      { unitId: 'p1', damage: 3 },
+    ];
+    const events: GameEvent[] = [{ type: 'grenade', unitId: 'p2', center: { x: 2, y: 1 }, hits, mine: true }];
+    expect(summarizeAlienTurn(events, units, new Set(['5,1']))).toEqual(['Демони не атакували.', 'Іван: −3 HP', 'Демонів у полі зору: 1']);
+  });
+
   it('постріли, втрати HP поіменно, загиблі за родом, дозор із результатом', () => {
     const events: GameEvent[] = [
       shot('p1', 'a3', true, 5), // дозор: влучання і знищення

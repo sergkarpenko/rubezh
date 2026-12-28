@@ -24,6 +24,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'tile.civ': 'Zivilist',
   'tile.noItem.medkit': ' — der Agent hat kein Gel dabei',
   'tile.noItem.grenade': ' — der Agent hat keine Granate dabei',
+  'tile.noItem.mole': ' — der Agent hat keinen Maulwurf dabei', // ADR-0368 п. 47
   'tile.noGel': 'kein Gel',
   'tile.none': 'keine',
   'tile.circle': 'Kreis',
@@ -145,6 +146,8 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'sky.downpour': 'Wolkenbruch',
   'brief.reinforce': '⚑ Verstärkung: {n} — ein Riss am Kartenrand öffnet sich nach dem {after}. Zug der Dämonen',
   'brief.barrels': '✹ Fässer: Ein Schuss oder eine Granate lässt eines wie eine Granate explodieren, benachbarte Fässer folgen in Kette',
+  'brief.traps':
+    '◬ Rissfallen sichern die Zugänge: Explosion wie eine Granate unter dem Kämpfer, der das Feld betritt; sichtbar auf {n} Felder und für die Lerche', // ADR-0368 п. 35
   'brief.dark': '☾ Dunkelheit: Sicht {n} Felder, Lampen erhellen ihre Umgebung',
   'brief.balcony': '▲ Balkone: auf einem Balkon +{v} Sicht und +{a}\u00A0% Treffsicherheit',
   'brief.shadow':

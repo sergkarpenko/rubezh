@@ -1420,7 +1420,7 @@ if (typeof document !== 'undefined') {
       else if (id === 'tactics') input.toggleTactics();
       else if (id === 'smoke') input.armSmoke();
       else if (id === 'jammer') input.useJammerSelected();
-      else if (id === 'skylark') input.armSkylark();
+      else if (id === 'skylark' || id === 'mole') input.armDevice(id);
       else if (id === 'web' || id === 'blink')
         input.armLoot(id); // п75.4 (ADR-0352)
       else if (id === 'stim')
