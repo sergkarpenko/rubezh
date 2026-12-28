@@ -30,6 +30,7 @@
 
 import {
   RIFLE,
+  RIFT_TRAP_ID,
   VISION_RANGE,
   coverOf,
   createGame,
@@ -55,7 +56,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, makeTestMap } from './map';
+import { findPath, makeTestMap, reachableCells } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
 import {
   GOLEM_LIMIT,
@@ -1038,6 +1039,48 @@ function districtBattle(
     if (landing.ambush) placeAmbush(state, aliens, landing, toSquad(squadZone(squad.length)));
   }
   return { state, aliens: aliens.length }; // п29.2: юнітів, а не місць складу — id підкріплення й якоря далі
+}
+
+// ADR-0368 п. 29–30 (числа — кандидати п83.5): «Пастки Розриву» наступального бою — на підходах від загону до мети: заряди
+// «Диверсії» й кола ритуалу (по черзі), в інших боях — зона ворогів. Клітинка — у смузі в RIFT_TRAP_LANE обабіч дороги, між
+// частками RIFT_TRAP_STRETCH її довжини: прохідна, досяжна, без юніта, не в зоні висадки, не ближче RIFT_TRAP_SQUAD_GAP
+// до юнітів загону й RIFT_TRAP_GAP до мети та іншої пастки. Генератор — свій, від сіду місії: мапи, складу й бойового RNG
+// розкладка не чіпає. До п83.5 її не кличе жодна місія (п. 39).
+export const RIFT_TRAPS = 3;
+export const RIFT_TRAP_SQUAD_GAP = 5;
+export const RIFT_TRAP_GAP = 2;
+const RIFT_TRAP_LANE = 1;
+const RIFT_TRAP_STRETCH: readonly [number, number] = [0.3, 0.92];
+const RIFT_TRAP_SALT = 0x83a1_5eed;
+export function layRiftTraps(state: GameState, seed: number, count = RIFT_TRAPS): void {
+  const squad = state.units.filter((u) => u.alive && u.side === 'player');
+  if (squad.length === 0) return;
+  const o = state.objective;
+  const goals = o?.kind === 'sabotage' ? o.charges : [(state.enemyZone ?? ALIEN_SPAWN)[0]];
+  const roads = goals.map((goal) => {
+    const road = findPath(state, squad[0].pos, goal, 4000, new Set()) ?? []; // юніти дороги не закривають
+    return road.slice(Math.floor(road.length * RIFT_TRAP_STRETCH[0]), Math.ceil(road.length * RIFT_TRAP_STRETCH[1]));
+  });
+  const rng = mulberry32((seed ^ RIFT_TRAP_SALT) >>> 0);
+  const laid: Vec2[] = [];
+  const open = reachableCells(state, squad[0].pos, state.map.width * state.map.height, new Set()); // юніти не заважають
+  const free = (c: Vec2): boolean =>
+    open.has(c.x + ',' + c.y) &&
+    !unitAt(state, c) &&
+    !state.evacZone?.some((z) => z.x === c.x && z.y === c.y) &&
+    squad.every((u) => distance(u.pos, c) >= RIFT_TRAP_SQUAD_GAP) &&
+    [...goals, ...laid].every((p) => distance(p, c) >= RIFT_TRAP_GAP);
+  for (let i = 0; i < count; i++) {
+    const cells: Vec2[] = [];
+    for (let y = 0; y < state.map.height; y++)
+      for (let x = 0; x < state.map.width; x++) {
+        const c = { x, y };
+        if (roads[i % roads.length].some((r) => distance(r, c) <= RIFT_TRAP_LANE) && free(c)) cells.push(c);
+      }
+    if (cells.length > 0) laid.push(cells[int(rng, cells.length)]);
+  }
+  if (laid.length === 0) return;
+  state.traps = [...(state.traps ?? []), ...laid.map((pos) => ({ kind: 'rift' as const, pos, side: 'alien' as const, by: RIFT_TRAP_ID }))];
 }
 
 export type MissionOutcome = 'триває' | 'перемога' | 'поразка' | 'евакуйовано';

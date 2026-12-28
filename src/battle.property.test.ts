@@ -14,6 +14,7 @@ import {
   createGame,
   hiddenFrom,
   DASH_AP_BONUS,
+  RIFT_TRAP_ID,
   STIM_AP_BONUS,
   endTurn,
   evacuate,
@@ -30,6 +31,7 @@ import {
   preciseShot,
   resolveAttack,
   setOverwatch,
+  shootTrap,
   throwGrenade,
   launchShell,
   launchMole,
@@ -83,6 +85,8 @@ const WARD_HITS_MIN = 13; // виміряно 27
 const MOLES_MIN = 80; // ADR-0368: виміряно 167
 const MINES_MIN = 34; // виміряно 68
 const MOLES_LOST_MIN = 6; // виміряно 12
+// виміряно 234 / 545 / 89 / 94 / 101; hidden — непомічені, яких зняв чужий вибух
+const RIFTS_MIN = { trap: 117, trap_seen: 270, trap_cleared: 44, hidden: 47, shot: 50 };
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
   { x: -1, y: 0 },
@@ -108,6 +112,8 @@ type Arena = typeof arenaArb extends fc.Arbitrary<infer T> ? T : never;
 // п17.2: стартові позиції юнітів бою (ключ — масив юнітів з build) — відтворення позицій за журналом
 const start = new WeakMap<object, Map<string, Vec2>>();
 const startOf = new WeakMap<GameState, Map<string, Vec2>>();
+// ADR-0368: «Пастки Розриву» арени на старті — оракулові, бо зняту непомічену журнал не називає
+const riftsOf = new WeakMap<GameState, Vec2[]>();
 
 function build(a: Arena, roles: readonly BattleRole[] = ROLES): GameState {
   const n = a.w * a.h;
@@ -227,16 +233,19 @@ const actArb = fc.record({
   m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
 });
 type RawAct = typeof actArb extends fc.Arbitrary<infer T> ? T : never;
-type Act = Omit<RawAct, 't'> & { t: RawAct['t'] | 'ward' }; // п73.2: «Оберіг» — лише в арені з рунником
+type Act = Omit<RawAct, 't'> & { t: RawAct['t'] | 'ward' | 'trap' }; // п73.2: «Оберіг» — лише в арені з рунником; п83.3: постріл по пастці
 
 // --- Оракули ---
 
-// Довжина найкоротшого шляху пошуком у ширину — незалежна від A* перевірка.
+// Довжина найкоротшого шляху пошуком у ширину — незалежна від A* перевірка. ADR-0368 п. 32: крізь помічену чужу пастку
+// дороги немає — лише в саму її клітинку.
 function bfs(s: GameState, start: Vec2, goal: Vec2, known: (u: Unit) => boolean = () => true): number | null {
   const free = (p: Vec2): boolean => {
     const u = unitAt(s, p);
     return isInside(s.map, p) && !isImpassable(s.map, p) && !(u !== undefined && known(u));
   };
+  const side = unitAt(s, start)?.side;
+  const trapped = new Set(s.traps?.filter((t) => t.seen && t.side !== side).map((t) => key(t.pos)));
   if (key(start) === key(goal)) return 0;
   if (!free(goal)) return null;
   const dist = new Map([[key(start), 0]]);
@@ -244,7 +253,7 @@ function bfs(s: GameState, start: Vec2, goal: Vec2, known: (u: Unit) => boolean 
   for (let p = queue.shift(); p !== undefined; p = queue.shift()) {
     for (const d of DIRS) {
       const n = { x: p.x + d.x, y: p.y + d.y };
-      if (dist.has(key(n)) || !free(n)) continue;
+      if (dist.has(key(n)) || !free(n) || (trapped.has(key(n)) && key(n) !== key(goal))) continue;
       dist.set(key(n), dist.get(key(p))! + 1);
       if (key(n) === key(goal)) return dist.get(key(n))!;
       queue.push(n);
@@ -358,14 +367,33 @@ function broken(s: GameState, ids: string): string[] {
   // того, хто пустив (там вона вже вибухнула б), і не дві своєї сторони на клітинці
   const count = (hit: (e: GameEvent) => boolean): number => s.log.filter(hit).length;
   const laid = count((e) => e.type === 'mole') - count((e) => e.type === 'mole_lost' || (e.type === 'grenade' && e.mine === true));
-  if ((s.traps?.length ?? 0) !== laid) bad.push('мін ' + (s.traps?.length ?? 0) + ', за журналом ' + laid);
+  const moles = (s.traps ?? []).filter((t) => t.kind === 'mole').length;
+  if (moles !== laid) bad.push('мін ' + moles + ', за журналом ' + laid);
   if (new Set(s.traps?.map((m) => m.side + key(m.pos))).size !== (s.traps?.length ?? 0)) bad.push('дві міни сторони на клітинці');
   for (const m of s.traps ?? []) {
     const on = unitAt(s, m.pos);
-    if (!isInside(s.map, m.pos) || isImpassable(s.map, m.pos) || sideOf.get(m.by) !== m.side || (on !== undefined && on.side !== m.side))
+    if (
+      !isInside(s.map, m.pos) ||
+      isImpassable(s.map, m.pos) ||
+      (m.kind === 'rift' ? 'alien' : sideOf.get(m.by)) !== m.side ||
+      (on !== undefined && on.side !== m.side)
+    )
       bad.push('міна ' + JSON.stringify(m));
   }
   if (s.traps?.length === 0) bad.push('порожній перелік мін');
+  // ADR-0368 п. 27, 31, 33: «Пастка Розриву» зникає лише від вибуху в її хресті чи пострілу; зниклу помічену журнал назвав
+  // (спрацювала чи знято), помічена на полі — рівно з однією подією помічання, непоміченої журнал не називає
+  for (const c of riftsOf.get(s) ?? []) {
+    const here = (p: Vec2): boolean => key(p) === key(c);
+    const t = s.traps?.find((x) => x.kind === 'rift' && here(x.pos));
+    const sprung = count((e) => e.type === 'grenade' && e.trap === true && here(e.center));
+    const [seen, cleared] = [count((e) => e.type === 'trap_seen' && here(e.pos)), count((e) => e.type === 'trap_cleared' && here(e.pos))];
+    const near = s.log.some((e) => e.type === 'grenade' && Math.abs(e.center.x - c.x) + Math.abs(e.center.y - c.y) <= 1);
+    const ok = t
+      ? sprung + cleared === 0 && seen === (t.seen ? 1 : 0)
+      : sprung + cleared <= 1 && seen <= 1 && cleared <= seen && (seen === 0 || sprung + cleared === 1) && (near || cleared === 1);
+    if (!ok) bad.push('пастка ' + JSON.stringify([c, t, sprung, seen, cleared, near]));
+  }
   // п29.9: заглушені — лише голем і трутні сторони, що не ходить, і лише ті, кого називала подія jam
   for (const u of all(s)) {
     if (u.jammed && (u.side === s.activeSide || u.kind === undefined || !JAM_KINDS.includes(u.kind)))
@@ -514,6 +542,7 @@ function act(s: GameState, a: Act, check: boolean): void {
     else if (a.t === 'jam') useJammer(s, u.id);
     else if (a.t === 'skylark') launchSkylark(s, u.id, cell);
     else if (a.t === 'mole') launchMole(s, u.id, cell);
+    else if (a.t === 'trap') shootTrap(s, u.id, cell, a.m);
     else if (a.t === 'heal') useMedkit(s, u.id, a.v % 2 === 0 ? u.id : v.id);
     else if (a.t === 'evac') evacuate(s, u.id);
     else if (a.t === 'dash') useDash(s, u.id);
@@ -550,9 +579,11 @@ function play(
   acts: Act[],
   check: boolean,
   roles?: readonly BattleRole[],
-  aim: (s: GameState, a: Act) => Act = (_, a) => a
+  aim: (s: GameState, a: Act) => Act = (_, a) => a,
+  prepare: (s: GameState) => void = () => undefined
 ): GameState {
   const s = build(arena, roles);
+  prepare(s);
   const ids = all(s)
     .map((u) => u.id)
     .sort()
@@ -572,7 +603,20 @@ function towardMines(s: GameState, a: Act): Act {
   if (a.t === 'mole')
     for (const f of s.units)
       if (f.alive && f.side !== s.activeSide) for (const d of DIRS) cells.push({ x: f.pos.x + d.x, y: f.pos.y + d.y });
+  if (a.t === 'trap') cells.push(...(s.traps ?? []).filter((m) => m.seen).map((m) => m.pos));
   return cells.length === 0 ? a : { ...a, ...cells[(a.x * 9 + a.y) % cells.length] };
+}
+
+// ADR-0368: до шести «Пасток Розриву» на вільних прохідних клітинках арени (за сідом)
+function layRifts(s: GameState): void {
+  const cells: Vec2[] = [];
+  for (let y = 0; y < s.map.height; y++)
+    for (let x = 0; x < s.map.width; x++) if (!isImpassable(s.map, { x, y }) && !unitAt(s, { x, y })) cells.push({ x, y });
+  const rng = mulberry32((s.rng as StatefulRng).state ^ 0x51f7);
+  const spots = Array.from({ length: 6 }, () => cells.splice(Math.floor(rng() * cells.length), 1)).flat();
+  if (spots.length === 0) return;
+  riftsOf.set(s, spots);
+  s.traps = spots.map((pos) => ({ kind: 'rift', pos, side: 'alien', by: RIFT_TRAP_ID }));
 }
 
 describe('property: бій на випадковому бойовищі', () => {
@@ -841,6 +885,40 @@ describe('property: бій на випадковому бойовищі', () => 
       RUN
     );
     expect([n.mole >= MOLES_MIN, n.mine >= MINES_MIN, n.mole_lost >= MOLES_LOST_MIN], JSON.stringify(n)).toEqual([true, true, true]);
+  });
+
+  // ADR-0368 (п83.3): шість «Пасток Розриву» в кожній арені — кроки, постріли, гранати, міни, «Жайвір» і боти серед них
+  it('арена з пастками: спрацьовують, помічені, зняті пострілом і вибухом; інваріанти не порушено; той самий бій — двічі', async () => {
+    const n = { trap: 0, trap_seen: 0, trap_cleared: 0, hidden: 0, shot: 0 };
+    const riftAct = fc.record({
+      t: fc.constantFrom<Act['t']>('go', 'go', 'go', 'trap', 'trap', 'step', 'bot', 'end', 'end', 'grenade', 'mole', 'skylark'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.integer({ min: 0, max: 8 }),
+      y: fc.integer({ min: 0, max: 8 }),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    await fc.assert(
+      fc.property(arenaArb, fc.array(riftAct, { minLength: 10, maxLength: 50, size: 'max' }), (arena, acts) => {
+        const s = play(arena, acts, true, ROLES, towardMines, layRifts);
+        expect(snap(play(arena, acts, false, ROLES, towardMines, layRifts))).toBe(snap(s));
+        const named = new Set<string>();
+        for (const e of s.log) {
+          if (e.type === 'trap_seen' || e.type === 'trap_cleared') n[e.type]++;
+          if (e.type === 'grenade' && e.trap) n.trap++;
+          if (e.type === 'barrel_shot' && e.trap) n.shot++;
+          if (e.type === 'trap_cleared') named.add(key(e.pos));
+          if (e.type === 'grenade' && e.trap) named.add(key(e.center));
+        }
+        const left = new Set(s.traps?.map((t) => key(t.pos)));
+        n.hidden += (riftsOf.get(s) ?? []).filter((c) => !left.has(key(c)) && !named.has(key(c))).length;
+      }),
+      RUN
+    );
+    expect(
+      Object.entries(RIFTS_MIN).filter(([k, min]) => n[k as keyof typeof n] < min),
+      JSON.stringify(n)
+    ).toEqual([]);
   });
 
   // Т.18 (ADR-0087): найменший приклад знахідки Т.15. Лінія (2,0)→(0,1) проходить

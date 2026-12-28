@@ -2,7 +2,7 @@
 // п61.3 (Т.595, ADR-0318 п. 1, 4–7; критерії 1, 2, 2а, 2е, 3, 4): межі дій у журналі бою, місце хмарки в межах поля,
 // показ хмарки й рядків реплік, тумблер «Репліки» і репліка картки результату.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { GameEvent, GameState, Unit } from '../core/combat';
+import { RIFT_TRAP_ID, type GameEvent, type GameState, type Unit } from '../core/combat';
 import { actionSpans, logTurn } from './barks';
 import { BARKS_KEY, BARK_MS, barkPlace, createBarkView, type BarkStore, type BarkViewDeps } from './bark-view';
 import { setLang } from './i18n';
@@ -69,6 +69,16 @@ describe('п61.3: дії в журналі бою', () => {
       { type: 'death', unitId: 'a2', killerId: 'a2' },
     ];
     expect(actionSpans(sabotage, 0, 4, side)).toEqual([[0, 4]]);
+    // ADR-0368 (п83.3): «Пастка Розриву» — джерела-юніта немає, вибух і загиблі — у дії того, хто став на неї
+    const rift: GameEvent[] = [
+      move('s1'),
+      { type: 'death', unitId: 's2', killerId: RIFT_TRAP_ID },
+      { type: 'grenade', unitId: RIFT_TRAP_ID, center: { x: 1, y: 0 }, hits: [{ unitId: 's2', damage: 4 }], trap: true },
+      { type: 'trap_cleared', pos: { x: 1, y: 1 } },
+      { type: 'trap_seen', unitId: 's1', pos: { x: 2, y: 1 } },
+      move('s1'),
+    ];
+    expect(actionSpans(rift, 0, 6, side)).toEqual([[0, 6]]);
   });
 
   it('номер ходу — останній `turn` перед місцем; до першого — 1', () => {

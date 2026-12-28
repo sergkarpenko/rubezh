@@ -14,6 +14,7 @@ import {
   seenEnemies,
   isImpassable,
   isInside,
+  knownTrapAt,
   mulberry32,
   unitAt,
   type GameMap,
@@ -52,12 +53,20 @@ export function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: SeenC
   return seen === undefined || (seen.has(p.x + ',' + p.y) && !hiddenFrom(state, u, unitAt(state, start)?.side ?? 'player'));
 }
 
+// ADR-0368 п. 32: через помічену чужу «Пастку Розриву» маршруту немає — лише в саму її клітинку. Чия пастка чужа, каже юніт
+// на start; без юніта (гадана дорога бота чи ШІ) пасток не рахувати. Непоміченої планувальник не знає — шлях її не видає.
+function trapAhead(state: GameState, start: Vec2): (p: Vec2) => boolean {
+  const side = state.traps && unitAt(state, start)?.side;
+  return side ? (p) => knownTrapAt(state, side, p) !== undefined : () => false;
+}
+
 export function findPath(state: GameState, start: Vec2, goal: Vec2, maxNodes = 2000, seen?: SeenCells): Vec2[] | null {
   const k = (p: Vec2) => p.x + ',' + p.y;
   if (k(start) === k(goal)) return []; // спершу старт = ціль, потім перевірка зайнятості
   const occupied = (p: Vec2): boolean => knownUnitAt(state, start, p, seen);
   const passable = (p: Vec2): boolean => isInside(state.map, p) && !isImpassable(state.map, p) && !occupied(p);
   if (!passable(goal)) return null;
+  const trapped = trapAhead(state, start);
 
   const h = (p: Vec2) => Math.abs(p.x - goal.x) + Math.abs(p.y - goal.y);
   interface Node {
@@ -95,7 +104,7 @@ export function findPath(state: GameState, start: Vec2, goal: Vec2, maxNodes = 2
       { x: cur.pos.x, y: cur.pos.y - 1 },
     ];
     for (const n of nb) {
-      if (closed.has(k(n)) || !passable(n)) continue;
+      if (closed.has(k(n)) || !passable(n) || (trapped(n) && k(n) !== k(goal))) continue;
       const ng = cur.g + 1;
       if (ng < (gScore.get(k(n)) ?? Infinity)) {
         gScore.set(k(n), ng);
@@ -116,12 +125,14 @@ export function pathApCost(path: Vec2[]): number {
  * Те саме, що «findPath дає шлях із pathApCost <= ap», але одним обходом у ширину — на мапах,
  * де findPath не впирається в maxNodes (ігрова 20 × 20 — завжди; на мапі 100 × 100 findPath здається раніше).
  * Прохідність — як у findPath: перешкоди непрохідні; юніт перекриває клітинку,
- * лише коли seen не задано або клітинка в seen (ADR-0081: юніт у тумані зони не обрізає).
+ * лише коли seen не задано або клітинка в seen (ADR-0081: юніт у тумані зони не обрізає); клітинка поміченої пастки —
+ * у зоні, але далі через неї обхід не йде (ADR-0368 п. 32).
  */
 export function reachableCells(state: GameState, start: Vec2, ap: number, seen?: ReadonlySet<string>): Set<string> {
   const steps = Math.floor(ap / MOVE_AP_PER_CELL);
   const startKey = key(start);
   const out = new Set<string>();
+  const trapped = trapAhead(state, start);
   let frontier: Vec2[] = [start];
   for (let d = 1; d <= steps && frontier.length > 0; d++) {
     const next: Vec2[] = [];
@@ -137,7 +148,7 @@ export function reachableCells(state: GameState, start: Vec2, ap: number, seen?:
         if (!isInside(state.map, n) || isImpassable(state.map, n)) continue;
         if (knownUnitAt(state, start, n, seen)) continue;
         out.add(nk);
-        next.push(n);
+        if (!trapped(n)) next.push(n);
       }
     }
     frontier = next;
