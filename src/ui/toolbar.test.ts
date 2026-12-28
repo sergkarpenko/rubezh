@@ -914,7 +914,7 @@ describe('toolbar: gear-p29-10', () => {
     // клітинки, на яких поле малює фігуру «Крота» чи знак пастки
     const figures = (f: Fixture, kind: Trap['kind']): string[] => {
       const all = drawn(f);
-      const mark = kind === 'mole' ? 'roundRect(-10,-6,18,14,4)' : 'arc(0,0,15,0,';
+      const mark = kind === 'mole' ? 'fillRect(-11.5,-9.2,23,18.5)' : 'arc(0,0,15,0,';
       return all.flatMap((o, i) => {
         if (!o.startsWith(mark)) return [];
         const [x, y] = all
