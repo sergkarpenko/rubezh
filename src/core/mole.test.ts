@@ -16,7 +16,6 @@ import {
   mulberry32,
   seenEnemies,
   shootBarrel,
-  springTrap,
   steamJet,
   throwGrenade,
   throwSmoke,
@@ -174,7 +173,7 @@ describe('«Кріт»: пуск (EARS 1, 2)', () => {
     target.x = 0; // клітинка — копія, а не об'єкт викликача
     expect(unit(s, 'p0').ap).toBe(10 - 4);
     expect(s.items?.p0.mole).toBe(false);
-    expect(s.traps).toEqual([{ pos: at(5, 6), side: 'player', by: 'p0' }]);
+    expect(s.traps).toEqual([{ kind: 'mole', pos: at(5, 6), side: 'player', by: 'p0' }]);
     expect(s.log).toEqual([{ type: 'mole', unitId: 'p0', pos: at(5, 6) }]);
     expect(rngOf(s)).toBe(rng);
     expect([MOLE_AP, MOLE_RANGE]).toEqual([4, 6]);
@@ -221,7 +220,7 @@ describe('«Кріт»: пуск (EARS 1, 2)', () => {
     refuse('p1', at(5, 2), cell); // видимий ворог
     launchMole(s, 'p1', at(4, 6));
     refuse('p0', at(4, 6), cell); // своя міна
-    s.traps!.push({ pos: at(5, 7), side: 'alien', by: 'a0', seen: true });
+    s.traps!.push({ kind: 'rift', pos: at(5, 7), side: 'alien', by: 'rift-trap', seen: true });
     refuse('p0', at(5, 7), cell); // помічена чужа
     unit(s, 'p0').ap = MOLE_AP - 1;
     refuse('p0', at(-1, 2), 'Недостатньо очок дій для «Крота»');
@@ -235,7 +234,7 @@ describe('«Кріт»: пуск (EARS 1, 2)', () => {
 
   it('непомічена чужа пастка пускові не заважає: обидві лежать на клітинці', () => {
     const s = battle([op('p0', at(2, 2)), foe('a0', at(18, 18))]);
-    s.traps = [{ pos: at(4, 4), side: 'alien', by: 'a0' }];
+    s.traps = [{ kind: 'rift', pos: at(4, 4), side: 'alien', by: 'rift-trap' }];
     launchMole(s, 'p0', at(4, 4));
     expect(s.traps?.map((t) => t.side)).toEqual(['alien', 'player']);
     expect(types(s)).toEqual(['mole']);
@@ -523,8 +522,8 @@ describe('«Кріт»: вибух (EARS 3, 6, 8)', () => {
       return gone;
     };
     const grenade = lay([], { grenade: true });
-    grenade.traps!.push({ pos: at(6, 4), side: 'alien', by: 'rift' }); // запис сторони демонів — так само
-    grenade.traps!.push({ pos: at(7, 4), side: 'alien', by: 'rift' });
+    grenade.traps!.push({ kind: 'mole', pos: at(6, 4), side: 'alien', by: 'z' }); // запис сторони демонів — так само
+    grenade.traps!.push({ kind: 'mole', pos: at(7, 4), side: 'alien', by: 'z' });
     throwGrenade(grenade, 'p0', at(6, 3));
     expect(grenade.traps?.map((t) => t.pos)).toEqual([at(7, 4)]);
     expect(grenade.log.pop()).toEqual({ type: 'mole_lost', pos: at(6, 4) });
@@ -610,16 +609,5 @@ describe('«Кріт»: строк і кому вбивство (EARS 7; п. 18,
     moveUnit(s, 'a0', [at(7, 2), at(6, 2)]);
     expect([unit(s, 'p2').alive, unit(s, 'p0').kills]).toEqual([false, 0]);
     expect(s.traps?.map((t) => t.by)).toEqual(['p1']);
-  });
-
-  it('той самий запис для сторони демонів, джерело без юніта: вибухає під бійцем, убивство — нікому (для п83.3)', () => {
-    const s = battle([op('p0', at(2, 2), { hp: 1 }), foe('a0', at(18, 18))]);
-    s.traps = [{ pos: at(3, 2), side: 'alien', by: 'rift' }];
-    springTrap(s, unit(s, 'a0')); // не на клітинці — нічого
-    expect(s.log).toEqual([]);
-    moveUnit(s, 'p0', [at(3, 2), at(4, 2)]);
-    expect(types(s)).toEqual(['move', 'death', 'grenade']);
-    expect(s.log[1]).toEqual({ type: 'death', unitId: 'p0', killerId: 'rift' });
-    expect([unit(s, 'a0').kills, s.traps]).toEqual([0, undefined]);
   });
 });

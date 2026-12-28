@@ -14,6 +14,8 @@ import {
   isInside,
   requireActive,
   sideSees,
+  spotTraps,
+  springTrap,
   unitAt,
   unitItems,
   webCells,
@@ -55,9 +57,10 @@ export function throwWeb(state: GameState, unitId: string, center: Vec2): Vec2[]
 
 /**
  * «Стрибок» бійця (правило Мерехтуна, ADR-0323 п. 2, 9, 10): вільна прохідна клітинка не далі BLINK_RANGE (Чебишев),
- * крізь стіни й юнітів. Перенесення — не рух: дозор не стріляє. Клітинку мусить бачити загін (рішення власника п75.3) —
+ * крізь стіни й юнітів. Перенесення — не рух для дозору: він не стріляє. Клітинку мусить бачити загін (рішення власника п75.3) —
  * ця відмова раніше за «зайнята», щоб туман не видавав ворога. Невидимого привида на видимій клітинці «зайнята» видає:
- * стати туди справді не можна; підсвітка п75.4 такої клітинки вирізати не має.
+ * стати туди справді не можна; підсвітка п75.4 такої клітинки вирізати не має. Непомічену «Пастку Розриву» туман теж не
+ * видає: стрибок відбувається, і вона вибухає (ADR-0368 п. 28).
  */
 export function useBlink(state: GameState, unitId: string, to: Vec2): void {
   const { u, items } = requireLoot(state, unitId, 'blink', BLINK_AP);
@@ -71,4 +74,6 @@ export function useBlink(state: GameState, unitId: string, to: Vec2): void {
   u.ap -= BLINK_AP;
   items.lootUsed = true;
   state.log.push({ type: 'blink', unitId: u.id, from, to: { ...to }, own: true });
+  springTrap(state, u); // ADR-0368 п. 28: на пастку — вибух
+  spotTraps(state, u.side, [u]); // п. 28, 31: для пасток «Стрибок» — теж рух, помічає той, хто став
 }

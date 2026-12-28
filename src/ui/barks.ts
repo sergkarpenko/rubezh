@@ -4,7 +4,7 @@
 // партії, номера ходу, індексу події в журналі бою, id юніта й події (п. 5): генератор бою (`state.rng`) не
 // споживається, тож тумблер «Репліки» не змінює перебіг бою. Показ (хмарка, журнал, тумблер) — п61.3.
 
-import type { GameEvent, Side, Unit } from '../core/combat';
+import { RIFT_TRAP_ID, type GameEvent, type Side, type Unit } from '../core/combat';
 import type { EnemyKind } from '../core/enemies';
 import type { MissionOutcome } from '../core/mission';
 import type { Key } from './i18n';
@@ -219,6 +219,8 @@ const NO_ACTOR = [
   'smoke_end',
   'skylark_end',
   'mole_lost',
+  'trap_seen',
+  'trap_cleared',
   'web_caught',
   'web_end',
   'relay_link',
@@ -229,10 +231,11 @@ const noActor = (e: GameEvent): e is NoActorEvent => (NO_ACTOR as readonly strin
 
 /** Хто діє в події (п61.3): межа дії в журналі бою — зміна діяча. Смерть належить тому, хто вбив (ядро пише `death`
  *  перед `shot`); події без діяча (`turn`, `reinforce`, щити, `boss_stage`, `blast`…), смерть без вбивці (вибух
- *  «Диверсії» пише `killerId === unitId`) і вибух підривника — наслідок дії, що його спричинила, — до поточної дії. */
+ *  «Диверсії» пише `killerId === unitId`) і вибух підривника чи «Пастки Розриву» (ADR-0368; бочок від неї — теж) — наслідок дії, що його спричинила, — до поточної
+ *  дії. */
 function actorOf(e: GameEvent): string | null {
-  if (e.type === 'death' && e.killerId === e.unitId) return null;
-  if (e.type === 'grenade' && e.bomb === true) return null;
+  if (e.type === 'death' && (e.killerId === e.unitId || e.killerId === RIFT_TRAP_ID)) return null;
+  if (e.type === 'grenade' && (e.bomb === true || e.unitId === RIFT_TRAP_ID)) return null;
   if (noActor(e)) return null;
   switch (e.type) {
     case 'shot':

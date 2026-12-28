@@ -63,6 +63,8 @@ export const RULES_EN: Dict<typeof RULES_UK> = {
   'rule.jet.noRoom': 'The jet has nowhere to go',
   'rule.barrel.none': 'There is no barrel here',
   'rule.barrel.range': 'The barrel is out of weapon range',
+  'rule.trap.none': 'There is no trap here',
+  'rule.trap.range': 'The trap is out of weapon range',
   'rule.evac.side': 'Only the player’s operatives can evacuate',
   'rule.evac.generator': 'The generator cannot evacuate',
   'rule.evac.escort': 'The technomancer leaves only at the evacuation point',
