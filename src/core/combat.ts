@@ -1095,15 +1095,15 @@ function nestCall(state: GameState, rule: NestRule): void {
   const live = state.units.filter((u) => u.alive && u.side === q.side && u.kind === 'swarm').length;
   const count = Math.min(rule.size, rule.cap - live);
   if (count <= 0) return;
-  const spawned: Unit[] = [];
+  const spawned: string[] = [];
   for (const pos of rule.pick(state, count)) {
     const u = rule.make(rule.called, pos);
     rule.called += 1;
     state.units.push(u);
-    spawned.push(u);
+    // подія — одна на зграю, з першим трутнем: перелік доповнюють наступні, а вибух міни стоїть у журналі після неї
+    if (spawned.push(u.id) === 1) state.log.push({ type: 'nest_call', unitId: q.id, spawned });
+    springTrap(state, u); // ADR-0368 п. 20: у мить своєї появи, наступного ще немає
   }
-  if (spawned.length > 0) state.log.push({ type: 'nest_call', unitId: q.id, spawned: spawned.map((u) => u.id) });
-  for (const u of spawned) springTrap(state, u); // зграя з'являється разом — вибух б'є всіх, хто в хресті
 }
 
 // п30.8 (ADR-0253): «Хвиля Голосу» (кінець ходу ворогів). Аватар мертвий чи нікого не бачить — нічого (лічильник іде).
@@ -1156,16 +1156,14 @@ function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void 
   }
   if (rule.done || rule.cells === undefined) return;
   rule.done = true;
-  const came: Unit[] = [];
   reinforceSpots(state, rule.cells).forEach((pos, k) => {
     if (pos === null) return;
     const u = rule.make(k, pos);
     state.units.push(u);
     // Т.319 (#642): чи бачить загін появу — у мить появи, а не в мить читання журналу
     state.log.push({ type: 'reinforce', unitId: u.id, pos: { ...pos }, seen: sideSees(state, 'player', pos) });
-    came.push(u);
+    springTrap(state, u); // ADR-0368 п. 20: у мить своєї появи, наступного ще немає
   });
-  for (const u of came) springTrap(state, u); // хвиля з'являється разом, як зграя
 }
 
 // Т.319 (#642): де з'являться юніти хвилі з клітинок розриву cells — по черзі, кожен на найближчу вільну

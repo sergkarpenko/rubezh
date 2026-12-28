@@ -37,7 +37,7 @@ import { makeEnemy } from './enemies';
 import { EQUIP_BUTTON_RULE, equipPlan } from './equip-plan';
 import { createGeoGame } from './geo';
 import { useBlink } from './loot';
-import { createMission, makeCivilian, makeSoldier, missionOutcome } from './mission';
+import { createMission, makeCivilian, makeSoldier, makeTechnomancer, missionOutcome } from './mission';
 import { createResearch } from './research';
 import { RuleError } from './rules';
 import { createParty, deserializeParty, serializeParty } from './save';
@@ -196,7 +196,7 @@ describe('«Кріт»: пуск (EARS 1, 2)', () => {
   it('відмови — з причиною, у порядку ADR-0368 п. 17 і без зміни стану', () => {
     const s = battle(
       [op('p0', at(2, 2), { name: 'Олена' }), op('p1', at(3, 2)), op('p2', at(2, 3), { name: 'Іван' }), foe('a0', at(5, 2))],
-      field({ water: new Set(['1,1']), low: new Set(['1,2', '1,3']), barrels: new Set(['1,3']) }, ['2,0', '4,4'])
+      field({ water: new Set(['1,1']), low: new Set(['1,2', '1,3', '6,7']), barrels: new Set(['1,3']) }, ['2,0', '4,4'])
     );
     const cell = 'Сюди «Кріт» не стане: клітинка зайнята чи непрохідна.';
     const refuse = (id: string, c: Vec2, text: string): void => {
@@ -211,6 +211,7 @@ describe('«Кріт»: пуск (EARS 1, 2)', () => {
     refuse('p0', at(2, 9), 'Задалеко: «Кріт» їде до 6 клітинок.');
     refuse('p0', at(9, 9), 'Задалеко: «Кріт» їде до 6 клітинок.');
     refuse('p0', at(6, 6), 'До клітинки немає прямої лінії');
+    refuse('p0', at(6, 7), 'До клітинки немає прямої лінії'); // ящик за стіною: лінія — раніше за клітинку
     refuse('p0', at(2, 0), cell); // стіна
     refuse('p0', at(1, 1), cell); // вода
     refuse('p0', at(1, 2), cell); // ящик
@@ -315,19 +316,23 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
     expect([unit(dead, 'a0').pos, unit(dead, 'p1').overwatch]).toEqual([at(6, 2), true]);
   });
 
-  it('поява з розриву: уся хвиля стоїть, тоді вибух — і сусіда по хвилі', () => {
-    for (const how of ['reinforce', 'waves'] as const) {
-      const s = battle([op('p0', at(2, 2)), foe('a0', at(18, 18))]);
-      launchMole(s, 'p0', at(0, 3));
-      const w = wave([at(0, 3), at(0, 4), at(0, 9)]);
-      if (how === 'reinforce') s.reinforce = w;
-      else s.objective = { kind: 'defense', id: 'gen', waves: [w] } as unknown as GameState['objective'];
-      endTurn(s);
-      expect(types(s), how).toEqual(['mole', 'reinforce', 'reinforce', 'reinforce', 'grenade', 'turn']);
-      expect(mines(s)[0].hits.map((h) => h.unitId)).toEqual(['r0', 'r1']);
-      expect(unit(s, 'r0').ap).toBe(unit(s, 'r0').maxAp); // хто вижив — ходить цього ж ходу
-      expect(s.traps).toBeUndefined();
-    }
+  it('поява з розриву — кожен у мить своєї появи: наступний по хвилі стає вже після вибуху', () => {
+    const cells = [at(0, 3), at(0, 4), at(0, 9)];
+    for (const how of ['reinforce', 'waves'] as const)
+      for (const [k, cell] of [at(0, 3), at(0, 4)].entries()) {
+        const s = battle([op('p0', at(2, 2)), foe('a0', at(18, 18))]);
+        launchMole(s, 'p0', cell);
+        const w = wave(cells);
+        if (how === 'reinforce') s.reinforce = w;
+        else s.objective = { kind: 'defense', id: 'gen', waves: [w] } as unknown as GameState['objective'];
+        endTurn(s);
+        const came = ['reinforce', 'reinforce', 'reinforce'];
+        came.splice(k + 1, 0, 'grenade');
+        expect(types(s), how).toEqual(['mole', ...came, 'turn']);
+        expect(mines(s)[0].hits.map((h) => h.unitId)).toEqual(['r0', 'r1'].slice(0, k + 1));
+        expect(unit(s, 'r0').ap).toBe(unit(s, 'r0').maxAp); // хто вижив — ходить цього ж ходу
+        expect(s.traps).toBeUndefined();
+      }
   });
 
   it('виклик «Якоря» і зграя Матки «Гнізда» на міну — вибух після події появи', () => {
@@ -350,23 +355,26 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
     expect(types(s)).toEqual(['mole', 'turn', 'anchor_call', 'grenade', 'turn']);
     expect(mines(s)[0].hits.map((h) => h.unitId)).toEqual(['anchor', 'r0']);
 
-    const n = battle([op('p0', at(2, 2)), makeEnemy('queen', 'q', 0, at(12, 12))]);
-    launchMole(n, 'p0', at(6, 2));
-    n.objective = {
-      kind: 'nest',
-      id: 'q',
-      every: 1,
-      size: 2,
-      cap: 6,
-      turns: 0,
-      called: 0,
-      pick: () => [at(6, 2), at(6, 3)],
-      make: (k, pos) => makeEnemy('swarm', 'd' + k, k, pos),
-    };
-    endTurn(n);
-    endTurn(n);
-    expect(types(n).filter((t) => t !== 'death')).toEqual(['mole', 'turn', 'nest_call', 'grenade', 'turn']);
-    expect(mines(n)[0].hits.map((h) => h.unitId)).toEqual(['d0', 'd1']);
+    for (const [k, cell] of [at(6, 2), at(6, 3)].entries()) {
+      const n = battle([op('p0', at(2, 2)), makeEnemy('queen', 'q', 0, at(12, 12))]);
+      launchMole(n, 'p0', cell);
+      n.objective = {
+        kind: 'nest',
+        id: 'q',
+        every: 1,
+        size: 2,
+        cap: 6,
+        turns: 0,
+        called: 0,
+        pick: () => [at(6, 2), at(6, 3)],
+        make: (i, pos) => makeEnemy('swarm', 'd' + i, i, pos),
+      };
+      endTurn(n);
+      endTurn(n);
+      expect(types(n).filter((t) => t !== 'death')).toEqual(['mole', 'turn', 'nest_call', 'grenade', 'turn']);
+      expect(n.log.find((e) => e.type === 'nest_call')).toEqual({ type: 'nest_call', unitId: 'q', spawned: ['d0', 'd1'] });
+      expect(mines(n)[0].hits.map((h) => h.unitId)).toEqual(['d0', 'd1'].slice(0, k + 1));
+    }
   });
 
   it('стрибок Мерехтуна на міну — вибух після стрибка, дозор по ньому не стріляє', () => {
@@ -414,13 +422,17 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
     expect(seenEnemies(s, 'player')).toEqual([]);
   });
 
-  it('свої — боєць кроком і «Стрибком», цивільний — міни не зводять', () => {
+  it('свої — боєць кроком і «Стрибком», цивільний, техномант ескорту — міни не зводять', () => {
     const civ = makeCivilian(0);
     civ.pos = at(5, 3);
     const s = battle([op('p0', at(2, 2)), op('p1', at(4, 2)), civ, foe('a0', at(18, 18))], field(), { loot: 'blink' });
     launchMole(s, 'p0', at(5, 2));
     moveUnit(s, 'p1', [at(5, 2), at(6, 2)]);
     moveUnit(s, civ.id, [at(5, 2), at(5, 1)]);
+    const tech = Object.assign(makeTechnomancer(), { pos: at(4, 2) });
+    s.units.push(tech);
+    tech.ap = 10;
+    moveUnit(s, tech.id, [at(5, 2), at(5, 3)]);
     useBlink(s, 'p0', at(5, 2));
     expect(mines(s)).toEqual([]);
     expect(s.traps).toHaveLength(1);
@@ -479,7 +491,7 @@ describe('«Кріт»: вибух (EARS 3, 6, 8)', () => {
 
   it('бочка в хресті вибухає ланцюгом, убитий підривник — теж', () => {
     const map = field({ low: new Set(['6,3', '6,4']), barrels: new Set(['6,3', '6,4']) });
-    const s = mined([foe('a0', at(8, 2)), foe('a1', at(6, 5))], at(6, 2), map);
+    const s = mined([foe('a0', at(8, 2)), foe('a1', at(6, 5), { hp: 1 })], at(6, 2), map);
     moveUnit(s, 'a0', [at(7, 2), at(6, 2)]);
     const blasts = s.log.filter((e): e is Blast => e.type === 'grenade');
     expect(blasts.map((b) => [b.center, b.unitId, b.mine === true, b.barrel === true])).toEqual([
@@ -487,7 +499,8 @@ describe('«Кріт»: вибух (EARS 3, 6, 8)', () => {
       [at(6, 3), 'p0', false, true],
       [at(6, 4), 'p0', false, true],
     ]);
-    expect(unit(s, 'a1').hp).toBeLessThan(20);
+    expect(unit(s, 'a1')).toMatchObject({ hp: 0, alive: false });
+    expect(unit(s, 'p0').kills).toBe(1); // і вбивство бочкою — тому, хто пустив
     const b = mined([makeEnemy('bomber', 'b0', 0, at(7, 2)), foe('a1', at(6, 3))], at(6, 2));
     unit(b, 'b0').hp = 1;
     moveUnit(b, 'b0', [at(6, 2)]);
@@ -510,7 +523,11 @@ describe('«Кріт»: вибух (EARS 3, 6, 8)', () => {
       return gone;
     };
     const grenade = lay([], { grenade: true });
+    grenade.traps!.push({ pos: at(6, 4), side: 'alien', by: 'rift' }); // запис сторони демонів — так само
+    grenade.traps!.push({ pos: at(7, 4), side: 'alien', by: 'rift' });
     throwGrenade(grenade, 'p0', at(6, 3));
+    expect(grenade.traps?.map((t) => t.pos)).toEqual([at(7, 4)]);
+    expect(grenade.log.pop()).toEqual({ type: 'mole_lost', pos: at(6, 4) });
     expect(lost(grenade)).toBe(true);
     expect(types(grenade).slice(-2)).toEqual(['grenade', 'mole_lost']);
 
