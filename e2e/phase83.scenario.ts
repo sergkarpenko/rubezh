@@ -1,28 +1,32 @@
 // e2e/phase83.scenario.ts — гейти «Крота» й «Пастки Розриву» (Фаза 83, ADR-0368, ADR-0370; п83.6, Т.794; Т.796; п83.7, Т.797).
 // Кожен EARS ADR-0368 — гейт тут чи названа причина, чому його тут немає:
-// - 1 (4 AP, предмет витрачено, міна на клітинці) — «шлях предмета»; RNG і дозор пуску на екрані не видно — mole.test;
-// - 2 — «відмови» (далеко, лінія, свій боєць, стіна, своя міна, помічена пастка, вже пущено, немає; uk / en / de); бракує
-//   AP і клітинка поза мапою — ядро (mole.test), тапом по канві поза мапу не влучити;
-// - 3 — «міна під ворогом» (крок ворога); розрив ⚑, «Якір», «Гніздо», стрибок Мерехтуна й пуск під невидимим ворогом —
+// - 1 (4 AP, предмет витрачено, міна на клітинці) — «шлях «Крота»»; RNG і дозор пуску на екрані не видно — mole.test;
+// - 2 — «відмови «Крота»» (далеко, лінія, стіна, своя міна, помічена пастка, вже пущено, немає, бракує AP; uk / en / de);
+//   тап по своєму бійцеві вибирає його, тож відмови на екрані немає, а клітинка поза мапою — тапом по канві не влучити:
+//   обидві — mole.test;
+// - 3 — «міна під ворогом» (крок ворога) і «пуск під невидимим ворогом»; розрив ⚑, «Якір», «Гніздо», стрибок Мерехтуна —
 //   mole.test (кадр вибуху той самий); 4 (вибух до дозору) — mole.test: у журналі порядок не відрізнити;
 // - 5 — «свої по міні» (боєць ходить по своїй), «міна під ворогом» (демон її не обходить);
 // - 6 — «свої по міні»: граната знищує міну без вибуху; снаряд, бочка, підривник, інша міна — mole.test, rift-trap.test;
 // - 7 (кому вбивство), 8 (привид, кур'єр) — mole.test: окремого вигляду на екрані немає;
-// - 9 — «шлях предмета» (незапущений лишається); 10 — «пастка під бійцем» (кроком); «Стрибок», цивільний і техномант —
+// - 9 — «шлях «Крота»» (незапущений лишається); 10 — «пастка під бійцем» (кроком); «Стрибок», цивільний і техномант —
 //   rift-trap.test;
 // - 11 — «пастка під бійцем»: знаку, рядка журналу до спрацювання немає; 12 — «помітити стоячи» й «Жайвір»;
-// - 13 — «обхід поміченої» й «тап по поміченій», «Авто» — «Авто обходить»;
-// - 14 — «постріл по поміченій», «без лінії вогню»; «дальність» — rift-trap.test (на сценах місії зброя дістає);
-// - 15 — «Брама» й «Диверсія»: три пастки з початку бою, не намальовані; усі десять видів і розкладка — rift-trap.test;
-//   бій без пасток (зонд) — «свої по міні»: рядка брифінгу немає;
+// - 13 — «помітити стоячи» (шлях обходить, тап веде на неї), ««Авто» обходить помічену»; «Авто» знімає, коли шляху немає —
+//   src/core/ai-trap.test.ts;
+// - 14 — ««Жайвір» помічає пастку; постріл…» (і відмова без лінії вогню); «дальність» — rift-trap.test (на сценах місії
+//   зброя дістає);
+// - 15 — «Брама» (брифінг, знаків немає) й «пастка під бійцем»: пастки з початку бою; число три в дзеркалі, усі десять
+//   видів і розкладка — rift-trap.test; бій без пасток (зонд) — «свої по міні»: рядка брифінгу немає;
 // - 16 (детермінізм, байт у байт) — battle.property.test і party-bot: на екрані не видно; 23 — не чинний (п83.5 змержено);
-// - 17 — «шлях предмета» («Кузня», 60 кр. і 16 тіків, склад, пояс, бій) і «сейв v1.19.0»; ростер, профіль і «кому бракує» —
+// - 17 — «шлях «Крота»» («Кузня», 60 кр. і 16 тіків, склад, пояс, бій) і «сейв v1.19.0»; ростер, профіль і «кому бракує» —
 //   e2e/item-pics, phase79 (WHO; #1354 — поведінку там не міняємо), profile.test; пояс із десятьма плитками — phase76;
-// - 18 — «сейв v1.19.0»; 19 — «картка «Тактика»» (шість кнопок, клавіша X); 20 — «шлях предмета» (миша, палець, клавіші;
-//   хрест вибуху) і «відмови»; 21 — «міна в тумані», «помітити стоячи» (знак лишається, коли боєць відійшов);
+// - 18 — «сейв v1.19.0»; 19 — «картка «Тактика»» (шість кнопок, клавіша X); 20 — «відмови «Крота»» (підсвітка зони),
+//   «шлях «Крота»» (миша, палець, клавіші; хрест вибуху під вибраною клітинкою й під вказівником);
+// - 21 — «міна в тумані», «пуск під невидимим ворогом» (спалах), «помітити стоячи» (знак лишається, коли боєць відійшов);
 // - 22 — тексти тут (uk / en / de) і в i18n-*.test; висота «Як грати» ≤ 736 px — acceptance (uk), german.scenario (en, de);
-// - 24 — «Спорядити й «Авто»» (по одному «Кроту» на загін, «Авто» кладе); бот партії — party-bot-skylark.test; probe —
-//   вимір, не гейт (docs/steps/T.793.md);
+// - 24 — ««Спорядити» дає одного «Крота»» (на загін; «Авто» кладе); бот партії — party-bot-skylark.test; probe — вимір,
+//   не гейт (docs/steps/T.793.md);
 // - 25 (вага) — e2e/item-pics (значки ≤ 69 632 байти, assets ≤ 5 МБ); 26 — phase80, phase81 (із «Кротом» на складі) і
 //   «картка «Тактика»» тут (прокрутка бою); 27 — phase81 (375 × 812 … 440 × 830 на весь екран, 390 × 844 — звичайний) і
 //   full-battle (440 × 831).
@@ -30,11 +34,16 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { DemoSteps } from '../src/core/ai-bot';
 import {
+  distance,
   grenadeZone,
+  hasTerrainLine,
   isImpassable,
+  knownTrapAt,
   launchMole,
   launchSkylark,
   MOLE_AP,
+  MOLE_RANGE,
+  seenEnemies,
   shootTrap,
   throwGrenade,
   type GameState,
@@ -178,7 +187,7 @@ const nameOf = async (page: Page, id: string): Promise<string> => (await card(pa
 async function walkBoth(page: Page, mirror: CoreMirror, id: string, to: Vec2): Promise<void> {
   const path = reach(mirror.state, id, to);
   await select(page, id);
-  await firstTap(page, to, /Шлях: \d+ AP — повторний|Пастка Розриву:/);
+  await firstTap(page, to, /(Шлях|Path|Weg): \d+ AP — |Пастка Розриву:/);
   await tapCell(page, to);
   mirror.move(unitOf(mirror.state, id), { cell: to, path, cost: path.length });
   await expectCard(page, mirror.state, id);
@@ -246,6 +255,56 @@ async function onField(page: Page, pic: () => Promise<{ frame: number }>, id: st
   return (await pic()).frame > 0;
 }
 
+// Кільця спалаху вибуху «менше руху» (src/render-fx.ts, drawBoomFrame: радіус 14 помаранчевим) — клітинки їхніх центрів
+async function watchFlash(page: Page): Promise<() => Promise<string[]>> {
+  await page.addInitScript((cell) => {
+    const w = window as unknown as { flashes: Set<string> };
+    w.flashes = new Set();
+    const proto = CanvasRenderingContext2D.prototype;
+    const { arc } = proto;
+    proto.arc = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof arc>): void {
+      if (this.canvas.id === 'battle' && a[2] === 14 && this.strokeStyle === '#ffb347')
+        w.flashes.add(`${(a[0] - cell / 2) / cell},${(a[1] - cell / 2) / cell}`);
+      arc.apply(this, a);
+    };
+  }, BCELL);
+  return () => page.evaluate(() => [...(window as unknown as { flashes: Set<string> }).flashes]);
+}
+// Залиті клітинки зони досяжності з останнього очищення канви (src/render-aim.ts, drawReachZone; колір — від району)
+async function watchReach(page: Page): Promise<() => Promise<string[]>> {
+  await page.addInitScript((cell) => {
+    const w = window as unknown as { reach: Set<string> };
+    w.reach = new Set();
+    const proto = CanvasRenderingContext2D.prototype;
+    const { clearRect, fillRect } = proto;
+    proto.clearRect = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof clearRect>): void {
+      if (this.canvas.id === 'battle' && a[0] === 0 && a[1] === 0 && a[2] === this.canvas.width) w.reach.clear();
+      clearRect.apply(this, a);
+    };
+    proto.fillRect = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof fillRect>): void {
+      if (this.canvas.id === 'battle' && a[2] === cell - 2 && a[3] === cell - 2 && String(this.fillStyle).endsWith(', 0.09)'))
+        w.reach.add(`${(a[0] - 1) / cell},${(a[1] - 1) / cell}`);
+      fillRect.apply(this, a);
+    };
+  }, BCELL);
+  return () => page.evaluate(() => [...(window as unknown as { reach: Set<string> }).reach].sort());
+}
+// Куди «Кріт» пускається, за EARS 2 і 20: близько, по лінії рельєфу, вільна прохідна клітинка без видимого ворога,
+// поміченої пастки й своєї міни
+function moleTargets(s: GameState, sel: Unit): string[] {
+  const out: string[] = [];
+  for (let y = 0; y < MISSION_MAP_H; y++)
+    for (let x = 0; x < MISSION_MAP_W; x++) {
+      const c = { x, y };
+      const on = (p: { pos: Vec2 }): boolean => p.pos.x === x && p.pos.y === y;
+      if (distance(sel.pos, c) > MOLE_RANGE || !hasTerrainLine(s, sel.pos, c) || isImpassable(s.map, c)) continue;
+      if (s.units.some((u) => u.alive && u.side === 'player' && on(u)) || seenEnemies(s, 'player').some(on)) continue;
+      if (knownTrapAt(s, 'player', c) !== undefined || (s.traps ?? []).some((t) => t.side === 'player' && on(t))) continue;
+      out.push(`${x},${y}`);
+    }
+  return out.sort();
+}
+
 test.use({ viewport: { width: 1366, height: 768 }, contextOptions: { reducedMotion: 'reduce' } });
 
 // --- малюнок «Крота» на полі (п83.6, Т.796) ----------------------------------------------------------------------------
@@ -304,6 +363,7 @@ for (const calm of [true, false])
 test('міна під ворогом: демон заходить на неї, вибух бʼє і його, і свого поруч (EARS 3, 5)', async ({ page }) => {
   const errors = watchErrors(page);
   const lines = await watchLog(page);
+  const mole = await watchPic(page, MOLE_PIC);
   // сід 1, два ходи очікування, клітинка (18, 16) — перебір по ядру
   const b = probeBattle(1, [['mole'], ['mole'], ['mole']]);
   await deploy(page, b);
@@ -318,6 +378,7 @@ test('міна під ворогом: демон заходить на неї, �
     s.traps?.map((t) => t.kind),
     'передумова: міна лежить'
   ).toEqual(['mole']);
+  await expect.poll(() => onField(page, mole, first), { message: 'міна на полі' }).toBe(true);
   const from = s.log.length;
   await endTurnBoth(page, b.mirror);
   const blast = s.log.slice(from).find((e) => e.type === 'grenade' && e.mine === true);
@@ -326,9 +387,14 @@ test('міна під ворогом: демон заходить на неї, �
   expect(hurt.filter((id) => id.startsWith('a')).length, 'передумова: дістав ворог').toBeGreaterThan(0);
   const own = hurt.filter((id) => id.startsWith('s'));
   expect(own.length, 'передумова: дістав свій').toBeGreaterThan(0);
-  await expect.poll(async () => (await lines()).filter((l) => l.includes(`«Кріт» вибухає в (${to.x}, ${to.y})`))).toHaveLength(1);
+  const blasts = async (): Promise<string[]> => (await lines()).filter((l) => l.includes(`«Кріт» вибухає в (${to.x}, ${to.y})`));
+  await expect.poll(blasts).toHaveLength(1);
+  // шкода ворогові — з рядка журналу сторінки, свій — з картки
+  for (const h of blast.hits.filter((h) => h.unitId.startsWith('a')))
+    expect((await blasts())[0], 'шкода ворогові').toContain(`−${h.damage} ${unitOf(s, h.unitId).name}`);
   for (const id of own) await expectCard(page, s, id);
   expect(s.traps ?? [], 'міни після вибуху немає').toEqual([]);
+  await expect.poll(() => onField(page, mole, first), { message: 'міни після вибуху на полі немає' }).toBe(false);
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
@@ -400,6 +466,32 @@ test('міна в тумані: лампу закопаного «Крота» �
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
+test('пуск під невидимим ворогом: міна вибухає одразу, спалах видно й у тумані (EARS 3, 21)', async ({ page }) => {
+  const errors = watchErrors(page);
+  const lines = await watchLog(page);
+  const flashes = await watchFlash(page);
+  // сід 50, один хід очікування, клітинка (8, 0): поза оглядом загону, на ній стоїть демон (перебір по ядру)
+  const b = probeBattle(50, [['mole'], ['mole'], ['mole']]);
+  await deploy(page, b);
+  b.launch();
+  await endTurnBoth(page, b.mirror);
+  const s = b.mirror.state;
+  const first = chosenSquad(b.mirror.party.roster, 3)[0]!.id;
+  const to = { x: 8, y: 0 };
+  expect(sideVisibleCells(s, 'player').has('8,0'), 'передумова: клітинка в тумані').toBe(false);
+  expect(
+    s.units.some((u) => u.alive && u.side === 'alien' && u.pos.x === to.x && u.pos.y === to.y),
+    'передумова: там демон'
+  ).toBe(true);
+  expect(await flashes(), 'до пуску спалахів немає').toEqual([]);
+  await moleBoth(page, b.mirror, first, to);
+  expect(s.traps ?? [], 'міна вже вибухнула').toEqual([]);
+  expect(sideVisibleCells(s, 'player').has('8,0'), 'клітинка й далі в тумані').toBe(false);
+  await expect.poll(async () => (await lines()).filter((l) => l.includes('«Кріт» вибухає в (8, 0)'))).toHaveLength(1);
+  await expect.poll(flashes, { message: 'спалах на клітинці в тумані' }).toContain('8,0');
+  expect(errors, errors.join(' | ')).toEqual([]);
+});
+
 // --- відмови (EARS 2, 20) ----------------------------------------------------------------------------------------------
 
 const REFUSAL = {
@@ -409,6 +501,7 @@ const REFUSAL = {
     far: '✗ Задалеко: «Кріт» їде до 6 клітинок.',
     los: '✗ До клітинки немає прямої лінії',
     cell: '✗ Сюди «Кріт» не стане: клітинка зайнята чи непрохідна.',
+    ap: '✗ Недостатньо очок дій для «Крота»',
     used: (n: string) => `✗ ${n}: «Крота» вже пущено.`,
     none: (n: string) => `✗ ${n}: «Крота» немає (видайте у вікні спорядження перед вильотом).`,
   },
@@ -418,6 +511,7 @@ const REFUSAL = {
     far: '✗ Too far: the Mole travels up to 6 cells.',
     los: '✗ No straight line to the cell',
     cell: '✗ The Mole cannot settle here: the cell is occupied or impassable.',
+    ap: '✗ Not enough action points for the Mole',
     used: (n: string) => `✗ ${n}: the Mole has already been deployed.`,
     none: (n: string) => `✗ ${n}: no Mole (issue one in the loadout window before the sortie).`,
   },
@@ -427,14 +521,18 @@ const REFUSAL = {
     far: '✗ Zu weit: Der Maulwurf fährt bis 6 Felder.',
     los: '✗ Keine gerade Linie zum Feld',
     cell: '✗ Hier kann der Maulwurf nicht stehen: Das Feld ist besetzt oder unpassierbar.',
+    ap: '✗ Zu wenig Aktionspunkte für den Maulwurf',
     used: (n: string) => `✗ ${n}: Der Maulwurf ist schon losgeschickt.`,
     none: (n: string) => `✗ ${n}: kein Maulwurf (in der Ausrüstung vor dem Einsatz ausgeben).`,
   },
 } as const;
 
 for (const lang of LANGS) {
-  test(`відмови «Крота»: далеко, лінія, свій, стіна, своя міна, пастка, вже пущено, немає — ${lang} (EARS 2, 20)`, async ({ page }) => {
+  test(`відмови «Крота»: далеко, лінія, стіна, своя міна, пастка, вже пущено, немає, бракує AP — ${lang} (EARS 2, 20)`, async ({
+    page,
+  }) => {
     const errors = watchErrors(page);
+    const reachCells = await watchReach(page);
     const b = raid(5, RAID_KITS);
     await deploy(page, b, lang);
     b.launch();
@@ -459,6 +557,7 @@ for (const lang of LANGS) {
     const before = await card(page, 's2').getAttribute('aria-label');
     await page.keyboard.press('x');
     await expect(binfo).toHaveText(text.arm);
+    await expect.poll(reachCells, { message: 'підсвітка зони досяжності' }).toEqual(moleTargets(s, unitOf(s, 's2')));
     for (const [cell, want, label] of [
       [{ x: 10, y: 0 }, text.far, 'далі 6'],
       [{ x: 8, y: 1 }, text.los, 'без лінії рельєфу'],
@@ -473,6 +572,20 @@ for (const lang of LANGS) {
     }
     await expect(card(page, 's2'), 'AP на місці').toHaveAttribute('aria-label', before!);
     await page.keyboard.press('Escape');
+    // s2 відходить так, що на пуск AP не лишається (пасток дорогою немає)
+    const { ap } = unitOf(s, 's2');
+    const off = Array.from({ length: MISSION_MAP_W * MISSION_MAP_H }, (_, i) => ({
+      x: i % MISSION_MAP_W,
+      y: Math.floor(i / MISSION_MAP_W),
+    })).find((c) => {
+      if (isImpassable(s.map, c) || s.units.some((u) => u.pos.x === c.x && u.pos.y === c.y)) return false;
+      const path = reach(s, 's2', c);
+      if (!path || path.length <= ap - MOLE_AP || path.length > ap) return false;
+      return !path.some((p) => s.traps?.some((t) => t.pos.x === p.x && t.pos.y === p.y));
+    })!;
+    await walkBoth(page, b.mirror, 's2', off);
+    await page.keyboard.press('x');
+    await expect(binfo).toHaveText(text.ap);
     await select(page, 's3');
     await page.keyboard.press('x');
     await expect(binfo).toHaveText(text.none(await nameOf(page, 's3')));
@@ -596,7 +709,7 @@ test('«Жайвір» помічає пастку; постріл знімає 
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
-test('«Брама Розриву»: три пастки з початку бою, брифінг є, знаків немає (EARS 11, 15)', async ({ page }) => {
+test('«Брама Розриву»: пастки є з початку бою (брифінг), знаків немає (EARS 11, 15)', async ({ page }) => {
   const errors = watchErrors(page);
   const lines = await watchLog(page);
   const rift = await watchPic(page, RIFT_PIC);
@@ -671,10 +784,15 @@ test('«Авто» обходить помічену пастку (EARS 13)', as
     s.traps?.some((t) => t.seen && t.pos.x === RAID_AUTO.trap.x && t.pos.y === RAID_AUTO.trap.y),
     'передумова: помічено'
   ).toBe(true);
+  const at = `(${RAID_AUTO.trap.x}, ${RAID_AUTO.trap.y})`;
+  await expect.poll(async () => (await lines()).filter((l) => l.includes(`«Жайвір» помічає Пастку Розриву в ${at}`))).toHaveLength(1);
   await page.locator('#btn-auto-battle').click();
-  // кілька ходів: пастку бот або обходить, або знімає, а ходи йдуть
-  await expect(page.locator('#bctx-turn')).toContainText('4 ·', { timeout: 120_000 });
-  expect((await lines()).filter((l) => l.includes(`спрацювала в (${RAID_AUTO.trap.x}, ${RAID_AUTO.trap.y})`))).toEqual([]);
+  // кілька ходів: пастку бот або обходить, або знімає; чекаємо четвертого ходу чи вибуху на ній
+  const blown = async (): Promise<string[]> => (await lines()).filter((l) => l.includes(`спрацювала в ${at}`));
+  await expect
+    .poll(async () => (await page.locator('#bctx-turn').textContent())!.includes('4 ·') || (await blown()).length > 0, { timeout: 120_000 })
+    .toBe(true);
+  expect(await blown()).toEqual([]);
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
@@ -915,6 +1033,15 @@ for (const mode of ['миша', 'палець', 'клавіші'] as const) {
         .map((c) => `${c.x},${c.y}`)
         .sort();
       await expect.poll(cross, { message: 'хрест вибуху' }).toEqual(want);
+      if (mode === 'миша') {
+        // і під вказівником, ще без тапу: інша клітинка — інший хрест
+        const other = { x: to!.x + 3, y: to!.y + 2 };
+        await canvas.hover({ position: at(other.x, other.y) });
+        const hovered = grenadeZone(other)
+          .map((c) => `${c.x},${c.y}`)
+          .sort();
+        await expect.poll(cross, { message: 'хрест під вказівником' }).toEqual(hovered);
+      }
       await expect(page.locator('#log'), 'перший тап не пускає').not.toContainText('пускає «Крота»');
       await tap(to!.x, to!.y);
       await expect.poll(async () => (await lines()).filter((l) => l.includes('пускає «Крота»'))).toHaveLength(1);
