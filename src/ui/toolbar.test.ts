@@ -60,6 +60,7 @@ import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from '../core
 import { enterBetrayal } from '../core/betrayal';
 import { REGION_IDS } from '../core/regions';
 import { BCELL } from './grid';
+import { TARGET_FRAME_COLOR } from '../render-aim';
 import { objectiveOf } from '../core/objective';
 
 describe('toolbar: toolbar', () => {
@@ -957,7 +958,7 @@ describe('toolbar: gear-p29-10', () => {
       f.input.onKeyDown({ code: 'KeyX', key: 'x', ctrlKey: true } as unknown as KeyboardEvent);
       expect(f.ui.itemMode).toBeNull();
       st.map = { ...st.map, blocked: new Set(['4,8']) };
-      st.traps = [rift(3, 10), rift(3, 11, false)];
+      st.traps = [rift(3, 10), rift(3, 11, false), { kind: 'mole', side: 'player', by: u.id, pos: { x: 1, y: 11 } }];
       const foe = makeEnemy('demon', 'a97', 0, { x: 2, y: 9 });
       st.units.push(foe);
       const cells = moleCells(st, u);
@@ -967,7 +968,7 @@ describe('toolbar: gear-p29-10', () => {
         false,
         false,
       ]);
-      expect([cells.has('0,9'), cells.has('2,9'), cells.has('3,10')]).toEqual([false, false, false]); // свій, видимий ворог, помічена пастка
+      expect([cells.has('0,9'), cells.has('2,9'), cells.has('3,10'), cells.has('1,11')]).toEqual([false, false, false, false]); // свій, видимий ворог, помічена пастка, своя міна
       expect(cells.has('3,11')).toBe(true); // непомічену гравець не знає — і поле її не видає
       key(f, 'KeyX');
       expect(f.ui.itemMode).toBe('mole');
@@ -982,8 +983,12 @@ describe('toolbar: gear-p29-10', () => {
 
     it('хрест вибуху — під вказівником і під обраною клітинкою; другий тап пускає: предмет, AP, кадр, рядок, фігура на полі й у тумані', () => {
       const { f, st, u } = withMole();
+      const far = 'fillRect(' + (MOLE_RANGE * 48 + 1) + ',433,46,46)'; // край дальності; пішки туди не дійти
+      u.ap = MOLE_AP;
+      expect(drawn(f)).not.toContain(far);
       key(f, 'KeyX');
-      expect(drawn(f)).not.toContain(CROSS);
+      expect(drawn(f)).toContain(far);
+      expect(ops).not.toContain(CROSS);
       hover(f, 5, 9);
       expect(f.ui.aimCell).toEqual({ x: 5, y: 9 });
       expect(drawn(f)).toContain(CROSS);
@@ -1025,6 +1030,46 @@ describe('toolbar: gear-p29-10', () => {
       expect(f.ui.battleResult).not.toBeNull();
     });
 
+    it('ворог у тумані на поміченій пастці себе не видає: наведення з ним і без нього — те саме, в обох режимах', () => {
+      const { f, st } = withMole();
+      st.map = { ...st.map, vision: 4 };
+      st.traps = [rift(8, 8)];
+      const look = (): unknown[] => {
+        f.battle.renderBattle();
+        hover(f, 9, 9);
+        hover(f, 8, 8);
+        const hint = f.binfo();
+        f.input.armFire('snap');
+        hover(f, 8, 8);
+        const aim = f.ui.aimCell;
+        f.input.disarm();
+        return [hint, aim];
+      };
+      const clear = look();
+      expect(clear).toEqual([expect.stringContaining('Пастка Розриву: крок на неї'), { x: 8, y: 8 }]);
+      const foe = makeEnemy('demon', 'a97', 0, { x: 8, y: 8 });
+      st.units.push(foe);
+      expect(sideSees(st, 'player', foe.pos)).toBe(false);
+      expect(look()).toEqual(clear);
+      st.map = { ...st.map, vision: undefined }; // видно — наведення вже про ворога
+      expect(look()).toEqual([expect.not.stringContaining('Пастка'), foe.pos]);
+    });
+
+    it('аудит PR #1347: «Стрибок» останнього бійця на непомічену пастку — бій скінчено одразу', () => {
+      const { f, st, u } = withMole();
+      st.units = st.units.filter((x) => x === u || x.side === 'alien');
+      st.items = { [u.id]: { medkit: false, grenade: false, loot: 'blink' } };
+      st.traps = [rift(3, 8, false)];
+      u.hp = 1;
+      f.battle.renderBattle();
+      key(f, 'KeyB');
+      click(f, { x: 3, y: 8 });
+      expect(f.ui.battleResult).toBeNull();
+      click(f, { x: 3, y: 8 });
+      expect(u.alive).toBe(false);
+      expect(f.ui.battleResult).not.toBeNull();
+    });
+
     it('помічена пастка: знак на полі, підказка наведенням і тапом; непоміченої не видно ні знаком, ні словом', () => {
       const { f, st } = withMole();
       st.traps = [rift(3, 9), rift(3, 11, false)];
@@ -1045,6 +1090,15 @@ describe('toolbar: gear-p29-10', () => {
       const { f, st, u } = withMole();
       st.traps = [rift(4, 8)];
       st.rng = () => 0; // влучання
+      const frames = (): number => drawn(f).filter((o) => o === 'strokeStyle=' + TARGET_FRAME_COLOR).length;
+      expect(frames()).toBe(0);
+      f.input.armFire('snap');
+      expect(frames()).toBeGreaterThan(0); // помічена пастка — обведена ціль
+      f.ui.itemMode = 'precise'; // «Точний постріл» — лише по ворогові
+      hover(f, 4, 8);
+      click(f, { x: 4, y: 8 });
+      expect([f.ui.aimCell, f.binfo().includes('пастку — постріл')]).toEqual([null, false]);
+      f.input.disarm();
       f.input.armFire('snap');
       const range = u.weapon.range;
       const ap = u.ap;
@@ -1061,6 +1115,7 @@ describe('toolbar: gear-p29-10', () => {
       expect(f.ui.aimCell).toEqual({ x: 4, y: 8 });
       click(f, { x: 4, y: 8 });
       expect(f.binfo()).toMatch(/^~\d+% · повторний тап у пастку — постріл \(швидкий\)\.$/);
+      expect(drawn(f).some((o) => /^fillText\(~\d+/.test(o))).toBe(true); // мітка шансу над пасткою
       click(f, { x: 4, y: 8 });
       expect(st.traps ?? []).toEqual([]);
       expect(f.binfo()).toMatch(/ → Пастка Розриву \(швидкий\): знято\. AP \d+\/\d+\.$/);

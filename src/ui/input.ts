@@ -609,7 +609,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const prevLen = st.log.length;
       (item === 'blink' ? useBlink : DEVICE[item].launch)(st, sel.id, cell);
       battle.enqueueAnims(prevLen);
-      if (item === 'mole' && battle.checkOutcome()) return; // «Кріт» під останнім ворогом у тумані вибухає одразу
+      // «Кріт» під останнім ворогом у тумані й «Стрибок» на непомічену пастку вибухають одразу
+      if (item !== 'skylark' && battle.checkOutcome()) return;
       battle.binfo(
         t(item === 'blink' ? 'in.blink.done' : `in.${item}.done.${g(sel.name)}`, {
           name: unitNameText(sel.name),
@@ -854,6 +855,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
   }
 
+  const foeAt = (st: GameState, cell: Vec2): Unit | undefined =>
+    st.units.find((x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st, x, 'player'));
+
+  // Видимий ворог на пастці має перевагу; ворог у тумані себе не видає — підказка та сама (ADR-0081)
+  function hoverTrapHint(st: GameState, sel: Unit, cell: Vec2): string {
+    const onFoe = battle.visibleCells().has(cell.x + ',' + cell.y) && battle.displayedAlienAt(cell) !== undefined;
+    return onFoe ? '' : trapHint(st, sel, cell);
+  }
+
   function battleCanvasHover(ev: MouseEvent): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     // аудит PR #444: відкрите меню на ворогові — наведення нічого не міняє (клік повз лише закриває картку)
@@ -865,14 +875,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // клітинки (плашка на канві); прев'ю шляху над ціллю не показуємо.
     if (ui.fireMode !== null) {
       const st0 = ui.mission.state;
-      const foe = st0.units.find(
-        (x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st0, x, 'player')
-      );
+      const seen = battle.visibleCells().has(cell.x + ',' + cell.y);
+      const foe = seen ? foeAt(st0, cell) : undefined; // у тумані — не ціль, і пастки під собою не ховає (аудит PR #1347)
       // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
       const barrel = foe === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
       const trap = foe === undefined && ui.itemMode !== 'precise' && knownTrapAt(st0, sel.side, cell) !== undefined; // ADR-0368
       const valid =
-        (trap || ((foe !== undefined || barrel) && battle.visibleCells().has(cell.x + ',' + cell.y))) &&
+        (trap || ((foe !== undefined || barrel) && seen)) &&
         distance(sel.pos, cell) <= sel.weapon.range &&
         hasLineOfSight(ui.mission.state, sel.pos, cell, sel.side);
       const next: Vec2 | null = valid ? cell : null;
@@ -910,7 +919,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
     const path = sel.turret ? null : findPath(ui.mission.state, sel.pos, cell, undefined, battle.visibleCells()); // ADR-0081; п18.4: турель — без прев'ю
-    const hint = deps.autoBusy() || battle.displayedAlienAt(cell) !== undefined ? '' : trapHint(ui.mission.state, sel, cell);
+    const hint = deps.autoBusy() ? '' : hoverTrapHint(ui.mission.state, sel, cell);
     if (hint !== '') battle.binfo(hint);
     if (samePath(path, ui.hoverPath)) return; // без перемальовки на кожен піксель
     ui.hoverPath = path;

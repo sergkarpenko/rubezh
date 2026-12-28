@@ -635,6 +635,9 @@ describe('render-core: render-core', () => {
         expect(got.map((x) => x.kind)).toEqual(['boom', 'dnum', 'move']);
         expect(got[0]).toMatchObject({ at: pos, trap });
         expect(got[1]).toMatchObject({ at: pos }); // число — де ворог підірвався, а не де він тепер
+        const fatal = animsFromEvents([{ type: 'death', unitId: 'a1', killerId: 's1' }, blast(kind)[0]!], [s1, a1]);
+        expect(fatal.map((x) => x.kind)).toEqual(['boom', 'death', 'dnum']);
+        expect(fatal[0]).toMatchObject({ at: pos, trap }); // і вбивчий вибух знає свою річ — вона стоїть до нього
       }
       for (const a of [calmAnim(go!), quietFx(go!)]) expect(a).toMatchObject({ calm: true, at: pos });
     });
