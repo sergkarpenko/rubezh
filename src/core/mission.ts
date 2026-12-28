@@ -76,7 +76,7 @@ import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
 import { AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
 import type { DifficultyPreset } from './campaign';
-import type { ObjectiveOf } from './objective';
+import type { ObjectiveKind, ObjectiveOf } from './objective';
 
 // п26.4: висадка за сідом — модуль landing.ts (його підміняють UI-тести сторінки, main.ui.test.ts)
 export { missionLanding, mirrorZone };
@@ -630,6 +630,7 @@ export function createIncidentMission(
   else if (inc.type === 'уламок') addShard(state);
   else if (inc.type === 'ретранслятор') addRelay(state, inc.region, seed, aliens, opts.threat ?? 0);
   else addAnchor(state, inc.region, seed, aliens);
+  if (RIFT_TRAP_KINDS.includes(state.objective!.kind)) layRiftTraps(state, seed);
   // п29.5: матка — понад склад місії; п51.2: кур'єр теж
   const shown = inc.type === 'гніздо' || inc.type === "кур'єр" ? aliens + 1 : aliens;
   return {
@@ -926,6 +927,7 @@ export function createSealMission(geo: GeoState, region: RegionId, opts: CreateM
   const seed = textSeed('печать:' + region + ':' + geo.minute);
   const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts);
   addAnchor(state, region, seed, aliens);
+  layRiftTraps(state, seed);
   return { briefing: { probeId: 'печать', kind: 'збирач', op: 'печать', incident: 'якір', region, aliens, minute: geo.minute }, state };
 }
 
@@ -935,6 +937,7 @@ export function createSealMission(geo: GeoState, region: RegionId, opts: CreateM
 export function createRiteMission(geo: GeoState, region: RegionId, opts: CreateMissionOptions = {}): Mission {
   const seed = textSeed('обряд:' + region + ':' + geo.minute);
   const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, false, 'cult');
+  layRiftTraps(state, seed);
   return { briefing: { probeId: 'обряд', kind: 'збирач', op: 'обряд', region, aliens, minute: geo.minute }, state };
 }
 
@@ -968,6 +971,7 @@ export function createRitualMission(geo: GeoState, region: RegionId, turns: numb
   const circles = sabotageCharges();
   state.objective = { kind: 'sabotage', charges: circles, planted: circles.map(() => false), fuse: 0, ritual: turns };
   delete state.evacZone;
+  layRiftTraps(state, seed);
   return { briefing: { probeId: 'ритуал', kind: 'збирач', op: 'ритуал', region, aliens, minute: geo.minute }, state };
 }
 
@@ -1041,17 +1045,19 @@ function districtBattle(
   return { state, aliens: aliens.length }; // п29.2: юнітів, а не місць складу — id підкріплення й якоря далі
 }
 
-// ADR-0368 п. 29–30 (числа — кандидати п83.5): «Пастки Розриву» наступального бою — на підходах від загону до мети: заряди
+// ADR-0368 п. 29–30: «Пастки Розриву» наступального бою — на підходах від загону до мети: заряди
 // «Диверсії» й кола ритуалу (по черзі), в інших боях — зона ворогів. Клітинка — у смузі в RIFT_TRAP_LANE обабіч дороги, між
 // частками RIFT_TRAP_STRETCH її довжини: прохідна, досяжна, без юніта, не в зоні висадки, не ближче RIFT_TRAP_SQUAD_GAP
 // до юнітів загону й RIFT_TRAP_GAP до мети та іншої пастки. Генератор — свій, від сіду місії: мапи, складу й бойового RNG
-// розкладка не чіпає. До п83.5 її не кличе жодна місія (п. 39).
+// розкладка не чіпає. Кличе наприкінці кожна з десяти місій наступу (assault.ts і beyond.ts — теж).
 export const RIFT_TRAPS = 3;
 export const RIFT_TRAP_SQUAD_GAP = 5;
 export const RIFT_TRAP_GAP = 2;
 const RIFT_TRAP_LANE = 1;
 const RIFT_TRAP_STRETCH: readonly [number, number] = [0.3, 0.92];
 const RIFT_TRAP_SALT = 0x83a1_5eed;
+// п. 29: мети, до яких загін іде сам — «Якір» і печать, «Гніздо», «Диверсія» й ритуал
+export const RIFT_TRAP_KINDS: readonly ObjectiveKind[] = ['anchor', 'nest', 'sabotage'];
 export function layRiftTraps(state: GameState, seed: number, count = RIFT_TRAPS): void {
   const squad = state.units.filter((u) => u.alive && u.side === 'player');
   if (squad.length === 0) return;

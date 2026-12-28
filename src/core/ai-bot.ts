@@ -48,11 +48,17 @@ import {
   throwSmoke,
   useJammer,
   launchSkylark,
+  launchMole,
+  shootTrap,
+  knownTrapAt,
+  pendingRiftSpots,
   webHolds,
   sideSees,
   JAM_AP_COST,
   JAM_KINDS,
   JAM_RADIUS,
+  MOLE_AP,
+  MOLE_RANGE,
   SKYLARK_AP,
   SKYLARK_RANGE,
   SKYLARK_VISION,
@@ -60,6 +66,7 @@ import {
   SMOKE_RANGE,
   grenadeZone,
   isBlocked,
+  isImpassable,
   isInside,
   wardenShielded,
   beamCells,
@@ -87,6 +94,7 @@ import {
   better,
   bestPathToNeighbors,
   bestShootMode,
+  cheapestShotAp,
   coverRank,
   coverStep,
   movedThisTurn,
@@ -97,7 +105,7 @@ import {
 import { aiStep } from './ai';
 import { throwWeb } from './loot';
 import { objectiveOf, type ObjectiveKind } from './objective';
-import { ALIEN_SPAWN, SQUAD_SPAWN, missionOutcome } from './mission';
+import { ALIEN_SPAWN, RIFT_TRAP_KINDS, RIFT_TRAP_SQUAD_GAP, SQUAD_SPAWN, missionOutcome } from './mission';
 
 // п53.10 (Т.512; звіт архітектури 14.12, п. 5): боєць бота без видимого ворога — за метою бою, таблицею замість
 // розкиданих порівнянь `kind`: 'guard' — дозор на місці і без «Позиції», без патруля («Оборона», п29.4); 'convoy' —
@@ -173,7 +181,7 @@ function retreating(state: GameState, u: Unit, evac: EvacPolicy): boolean {
 // Крок відступу: у зоні висадки — евакуація (2 AP); не в зоні — рух до
 // найближчої вільної клітинки зони (рівна довжина — перша за порядком зони).
 // true — дія виконана; false — у зоні, але AP замало (чекати наступного ходу);
-// null — до зони шляху немає (солдат б'ється як звичайно).
+// null — до зони шляху немає (солдат б'ється як звичайно); перекрила помічена пастка — `trapStep`.
 function retreatStep(state: GameState, u: Unit): boolean | null {
   const zone = state.evacZone ?? [];
   if (zone.some((c) => c.x === u.pos.x && c.y === u.pos.y)) {
@@ -187,7 +195,7 @@ function retreatStep(state: GameState, u: Unit): boolean | null {
     const p = findPath(state, u.pos, c, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
-  if (!best) return null;
+  if (!best) return trapStep(state, u, zone, seen);
   return botMove(state, u, best.slice(0, u.ap));
 }
 
@@ -302,7 +310,13 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotT
     const p = findPath(state, u.pos, c, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
-  if (best === null) return null;
+  if (best === null)
+    return trapStep(
+      state,
+      u,
+      s.charges.filter((_, i) => !s.planted[i]),
+      seen
+    );
   return botMove(state, u, best.slice(0, u.ap));
 }
 
@@ -742,7 +756,9 @@ const LARK_NEAR = 2; // клітинки довкола останньої ві�
 // Бої з метою, де апарат допомагає; без мети (зонд, «Обряд», Брама, «Серце», вилазки) — теж. В «Обороні» показаний ворог
 // виманював загін від генератора (загиблих 0,66 → 1,03 за бій), в «Ескорті», «Якорі» (і печатях) та решті апарат рідко
 // когось показував.
-const LARK_KINDS: readonly ObjectiveKind[] = ['rescue', 'nest', 'voice'];
+const LARK_KINDS: readonly ObjectiveKind[] = ['rescue', 'voice'];
+// п83.5 (ADR-0368 п. 31): а де загін іде до мети дорогою з «Пастками Розриву» (`RIFT_TRAP_KINDS`; про них каже брифінг), апарат
+// показує пастки цієї дороги — на ній загін зводив удвічі менше пасток (docs/steps/T.793.md).
 
 // Невидимі клітинки, де може бути ворог, з вагою; порядок сталий (дорога, далі останній контакт) — детермінізм без RNG.
 function larkCells(state: GameState): { pos: Vec2; weight: number }[] {
@@ -758,14 +774,24 @@ function larkCells(state: GameState): { pos: Vec2; weight: number }[] {
   return out.filter(({ pos }) => isInside(state.map, pos) && !isBlocked(state.map, pos) && !seen.has(pos.x + ',' + pos.y));
 }
 
+// п83.5: клітинки дороги бійця до мети (заряди, що лишились, чи зона ворогів), де можуть лежати пастки (`layRiftTraps`).
+function larkRoad(state: GameState, u: Unit): { pos: Vec2; weight: number }[] {
+  const s = objectiveOf(state, 'sabotage');
+  const goals = s ? s.charges.filter((_, i) => !s.planted[i]) : [(state.enemyZone ?? ALIEN_SPAWN)[0]];
+  const road = shortest(goals.map((g) => findPath(state, u.pos, g, undefined, { has: () => false }))) ?? [];
+  return road.filter((pos) => distance(u.pos, pos) >= RIFT_TRAP_SQUAD_GAP).map((pos) => ({ pos, weight: 1 }));
+}
+
 // Клітинка запуску й хто запускає: найбільша вага клітинок, які відкриє апарат; рівність — порядок `larkCells`, боєць —
 // перший за порядком юнітів, хто дістає. null — запускати нікому чи нема куди.
 export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
-  if (state.homeZone || (state.objective && !LARK_KINDS.includes(state.objective.kind))) return null;
+  const kind = state.objective?.kind;
+  const road = kind !== undefined && RIFT_TRAP_KINDS.includes(kind);
+  if (state.homeZone || (kind !== undefined && !road && !LARK_KINDS.includes(kind))) return null;
   if ((state.skylarks ?? []).some((s) => s.side === 'player')) return null;
   const carriers = state.units.filter((u) => u.side === 'player' && u.alive && u.ap >= SKYLARK_AP && state.items?.[u.id]?.skylark);
   if (carriers.length === 0) return null;
-  const cells = larkCells(state);
+  const cells = road ? larkRoad(state, carriers[0]) : larkCells(state);
   let best: { unit: Unit; pos: Vec2 } | null = null;
   let most = LARK_MIN;
   for (const { pos } of cells) {
@@ -778,6 +804,98 @@ export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
     most = sum;
   }
   return best;
+}
+
+// --- п83.5 (ADR-0368 п. 32, 36, 39): «Кріт» і «Пастки Розриву» в бота й «Авто» ---
+
+// Куди пустити «Крота» — коли бійцеві стріляти нема по кому: на дорогу до загону (в «Обороні» й «Ретрансляторі» — до того,
+// що він тримає) від кожного видимого ворога, що ходить, і від кожного розриву ⚑, з самою його клітинкою. Не видно нікого —
+// на дорогу із зони ворогів, від місця, де ворог має бути цього ходу; але не там, де загін сам іде до мети: AP потрібні на
+// дорогу. Клітинка важить тим більше, чим раніше на неї стануть, а спільна для кількох доріг — їхню суму. У вибуху, з
+// ланцюгом бочок, немає своїх; міни — не впритул одна до одної: чужий вибух нищить міну. Загін знає лише видимих ворогів,
+// ⚑ і зону ворогів (туман чесний, ADR-0081). Без RNG; рівність — порядок доріг. Числа — вимір, docs/steps/T.793.md.
+export const MOLE_SPREAD = 6;
+const MOLE_QUIET: readonly ObjectiveKind[] = ['defense', 'hold', 'voice']; // і бій без мети
+export function moleSpot(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  if (!state.items?.[u.id]?.mole || u.ap < MOLE_AP) return null;
+  if (enemies.some((e) => bestShootMode(state, u, e)) || (u.weapon.jet && jetDirection(state, u, enemies))) return null;
+  const walkers = enemies.filter((e) => !e.anchor && !e.node && e.kind !== 'queen');
+  const from = [...walkers.map((e) => e.pos), ...pendingRiftSpots(state, 'player')];
+  const kind = state.objective?.kind;
+  const blind = from.length === 0;
+  if (blind && kind !== undefined && !MOLE_QUIET.includes(kind)) return null;
+  if (blind) from.push((state.enemyZone ?? ALIEN_SPAWN)[0]);
+  const own = state.units.filter((x) => x.alive && x.side === u.side);
+  const post = kind === 'defense' || kind === 'relay' ? alienPatrol(state)[0] : null;
+  const mines = (state.traps ?? []).filter((t) => t.side === u.side || t.seen);
+  const fits = (c: Vec2): boolean => {
+    if (distance(u.pos, c) > MOLE_RANGE || !hasTerrainLine(state, u.pos, c) || isImpassable(state.map, c)) return false;
+    if (enemies.some((e) => distance(e.pos, c) === 0) || mines.some((t) => distance(t.pos, c) <= 1)) return false;
+    const zone = blastChainZone(state.map, c);
+    return !own.some((x) => zone.some((z) => distance(z, x.pos) === 0));
+  };
+  const spots = new Map<string, { pos: Vec2; weight: number }>();
+  for (const pos of from) {
+    const goal = post ?? nearestEnemy({ pos }, own).pos;
+    const road = [pos, ...(findPath(state, pos, goal, undefined, { has: () => false }) ?? [])];
+    const at = blind ? Math.min((state.turn - 1) * LARK_PACE, road.length - 1) : 0;
+    road.slice(at).forEach((c, i) => {
+      if (!fits(c)) return;
+      const spot = spots.get(c.x + ',' + c.y) ?? { pos: c, weight: 0 };
+      spot.weight += Math.exp(-i / MOLE_SPREAD);
+      spots.set(c.x + ',' + c.y, spot);
+    });
+  }
+  let best: { pos: Vec2; weight: number } | null = null;
+  for (const s of spots.values()) if (best === null || s.weight > best.weight) best = s;
+  return best && { ...best.pos };
+}
+
+// Найкоротший із шляхів (рівність — перший); жодного — null.
+function shortest(paths: readonly (Vec2[] | null)[]): Vec2[] | null {
+  let best: Vec2[] | null = null;
+  for (const p of paths) if (p && (best === null || p.length < best.length)) best = p;
+  return best;
+}
+
+function beside(cells: readonly Vec2[]): Vec2[] {
+  return cells.flatMap(neighbors4);
+}
+
+// п. 32, EARS 13: до клітинок goals немає шляху лише через помічену пастку — перша на найкоротшому шляху без пасток. Боєць
+// стріляє по ній; пострілу звідси немає — підходить вільною частиною шляху, поки не буде; бракує лише AP — чекає в дозорі до
+// свого ходу. Зброя без пострілу («Гейзер») — чекає на того, хто вистрілить, а коли в загоні такого вже немає — іде на
+// пастку: інакше бій стояв би до ліміту півходів. null — шлях є або закрито його не пасткою.
+function trapStep(state: GameState, u: Unit, goals: readonly Vec2[], seen: SeenCells): boolean | null {
+  const trapped = (c: Vec2): boolean => knownTrapAt(state, u.side, c) !== undefined;
+  if (!state.traps?.some((t) => trapped(t.pos))) return null;
+  const ways = goals.filter((g) => !trapped(g));
+  if (ways.some((g) => findPath(state, u.pos, g, undefined, seen))) return null;
+  const bare: GameState = { ...state };
+  delete bare.traps;
+  const road = shortest(ways.map((g) => findPath(bare, u.pos, g, undefined, seen))) ?? [];
+  const at = road.findIndex(trapped);
+  if (at < 0) return null;
+  const pos = road[at];
+  const mode = bestShootMode(state, u, { pos });
+  if (mode) {
+    shootTrap(state, u.id, pos, mode);
+    return true;
+  }
+  const armed = (x: Unit): boolean => cheapestShotAp(x.weapon) < Infinity;
+  if (!armed(u)) {
+    const mate = state.units.some((x) => x.alive && x.side === u.side && armed(x));
+    return mate ? holdStep(state, u) : botMove(state, u, road.slice(0, at + 1).slice(0, u.ap));
+  }
+  const clear = (c: Vec2): boolean => distance(c, pos) <= u.weapon.range && hasLineOfSight(state, c, pos, u.side, u.pos);
+  if (clear(u.pos)) return holdStep(state, u);
+  const near = road.slice(0, at).findIndex(clear);
+  return botMove(state, u, road.slice(0, near < 0 ? at : near + 1).slice(0, u.ap)) || holdStep(state, u);
+}
+
+// Те саме на дорозі до видимої цілі — коли боєць цього ходу ще не ходив (`coverStep`: далі він однаково не йде).
+function trapToTarget(state: GameState, u: Unit, target: Unit, seen: SeenCells): boolean | null {
+  return movedThisTurn(state, u) ? null : trapStep(state, u, neighbors4(target.pos), seen);
 }
 
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
@@ -872,6 +990,11 @@ function soldierStep(
       return true;
     }
   }
+  const mole = moleSpot(state, u, enemies); // п83.5: «Кріт» — після всієї зброї, коли стріляти нема по кому
+  if (mole) {
+    launchMole(state, u.id, mole);
+    return true;
+  }
   if (enemies.length === 0) {
     // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
     if (hunkered(state, u, tactics)) return holdStep(state, u);
@@ -898,8 +1021,11 @@ function soldierStep(
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
       if (memo && !state.homeZone && role !== 'guard' && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
         const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL);
-        const step = bestPathToNeighbors(state, u, scoutTarget(state, u, memo, true), budget, fog(state));
+        const to = scoutTarget(state, u, memo, true);
+        const step = bestPathToNeighbors(state, u, to, budget, fog(state));
         if (step && botMove(state, u, step)) return true;
+        const freed = step ? null : trapStep(state, u, beside(to), fog(state));
+        if (freed !== null) return freed;
       }
       return holdStep(state, u);
     }
@@ -909,7 +1035,7 @@ function soldierStep(
     const route = memo ?? (blind ? scoutMemo(state) : null);
     const zone = route && role !== 'convoy' && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
     const step = bestPathToNeighbors(state, u, zone, u.ap, fog(state));
-    if (step === null) return false;
+    if (step === null) return trapStep(state, u, beside(zone), fog(state)) ?? false;
     return botMove(state, u, step) || holdStep(state, u);
   }
   const target = pickTarget(state, u, enemies, tactics);
@@ -917,7 +1043,7 @@ function soldierStep(
   if (wardenShielded(state, target)) {
     const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap, fog(state));
     if (step && botMove(state, u, step)) return true;
-    return u.turret ? false : holdStep(state, u);
+    return u.turret ? false : (trapStep(state, u, beside(shieldNodes(state)), fog(state)) ?? holdStep(state, u));
   }
   if (u.weapon.jet) return jetStep(state, u, target, enemies, hold, tactics);
   const mode = bestShootMode(state, u, target);
@@ -954,6 +1080,8 @@ function soldierStep(
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
+  const freed = step === null ? trapToTarget(state, u, target, seen) : null;
+  if (freed !== null) return freed;
   if (step === null)
     return anchorPushed(u, target, hold, tactics)
       ? holdWithCover(state, u, enemies, hold, tactics)
@@ -1216,6 +1344,8 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   if (holdsPosition(state, u, target, hold, tactics)) return holdWithCover(state, u, enemies, hold, tactics);
   const seen = fog(state);
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
+  const freed = step === null ? trapToTarget(state, u, target, seen) : null;
+  if (freed !== null) return freed;
   if (step === null) return anchorPushed(u, target, hold, tactics) && holdWithCover(state, u, enemies, hold, tactics); // п63.5: до якоря ходу немає — дозор
   return botMove(state, u, step) || holdStep(state, u);
 }

@@ -29,14 +29,11 @@ import {
   type Vec2,
 } from './combat';
 import { aiStep } from './ai';
-import { autoBattle } from './ai-bot';
 import { makeNode } from './assault';
 import { createEconomy } from './economy';
 import { makeEnemy } from './enemies';
-import { EQUIP_BUTTON_RULE, equipPlan } from './equip-plan';
-import { createGeoGame } from './geo';
 import { useBlink } from './loot';
-import { createMission, makeCivilian, makeSoldier, makeTechnomancer, missionOutcome } from './mission';
+import { makeCivilian, makeSoldier, makeTechnomancer, missionOutcome } from './mission';
 import { createResearch } from './research';
 import { RuleError } from './rules';
 import { createParty, deserializeParty, serializeParty } from './save';
@@ -138,29 +135,6 @@ describe('«Кріт»: виріб «Кузні» і пояс бійця (EARS 9
     const old = JSON.parse(serializeParty(createParty(42), 'T'));
     delete old.state.workshop.store.mole;
     expect(deserializeParty(JSON.stringify(old)).workshop.store.mole).toBe(0);
-  });
-
-  it('до п83.5: «Спорядити» його не видає, «Авто» не пускає', () => {
-    const p = createParty(42);
-    p.workshop.store.mole = 3;
-    expect(equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: 6 })).toEqual([]);
-    const g = createGeoGame({ seed: 5, spawnChance: 0 });
-    g.probes.push({
-      id: 'u1',
-      kind: 'збирач',
-      pos: at(6, 3),
-      target: at(6, 3),
-      detected: true,
-      status: 'приземлився',
-      landedTicksLeft: 16,
-    });
-    const squad = ['s1', 's2', 's3', 's4'].map((id) => makeSoldier(id, id));
-    const s = createMission(g, 'u1', { squad, threat: 30 }).state;
-    s.items = Object.fromEntries(squad.map((u) => [u.id, kit()]));
-    autoBattle(s, 240, undefined, true, true);
-    expect(types(s)).toContain('shot');
-    expect(types(s)).not.toContain('mole');
-    expect(Object.values(s.items).every((i) => i.mole === true)).toBe(true);
   });
 });
 

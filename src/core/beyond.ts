@@ -16,6 +16,7 @@ import {
   extraEnemies,
   flankCoverFor,
   keepClear,
+  layRiftTraps,
   lowObstacles,
   placeSquad,
   reachable,
@@ -167,6 +168,7 @@ export function createSortieMission(party: Party, opts: CampaignBattleOptions): 
     cover: true,
     flankCover: flankCoverFor(party.campaign.preset),
   });
+  layRiftTraps(state, seed);
   return { briefing: { probeId: 'вилазка', kind: 'збирач', op: 'вилазка', aliens: aliens.length, minute: party.geo.minute }, state };
 }
 
@@ -201,6 +203,7 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
     flankCover: flankCoverFor(party.campaign.preset),
   });
   state.objective = { kind: 'voice', id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 };
+  layRiftTraps(state, seed);
   return {
     briefing: { probeId: 'джерело', kind: 'збирач', op: 'джерело', aliens: aliens.length + 1, minute: party.geo.minute },
     state,

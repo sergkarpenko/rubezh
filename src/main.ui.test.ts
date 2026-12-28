@@ -1988,6 +1988,7 @@ type SaveState = {
   campaign: Record<string, unknown>;
   econ: { money: number };
   story: { seen: string[]; queue: { card: string; choice?: true }[] }; // п27.3
+  geo: { minute: number };
   research: { completed: string[] };
   roster: { soldiers: { id: string }[]; hospital: Record<string, number> };
 };
@@ -5026,6 +5027,7 @@ describe('п27.3: сюжетна картка на сторінці', () => {
       btn('btn-start-scenarios').click();
       document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!.click();
       saveEdit((st) => {
+        st.geo.minute += 10; // п83.5: у саму мить віхи бій Брами з пастками коштує загонові одного бійця; за 10 хв — двох
         if (!promo) return;
         const careers = (st.roster as unknown as { careers: Record<string, { xp: number; branches?: { veteran?: string } }> }).careers;
         const c = Object.values(careers).find((x) => x.branches?.veteran !== undefined)!;

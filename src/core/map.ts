@@ -55,7 +55,7 @@ export function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: SeenC
 
 // ADR-0368 п. 32: через помічену чужу «Пастку Розриву» маршруту немає — лише в саму її клітинку. Чия пастка чужа, каже юніт
 // на start; без юніта (гадана дорога бота чи ШІ) пасток не рахувати. Непоміченої планувальник не знає — шлях її не видає.
-function trapAhead(state: GameState, start: Vec2): (p: Vec2) => boolean {
+export function trapAhead(state: GameState, start: Vec2): (p: Vec2) => boolean {
   const side = state.traps && unitAt(state, start)?.side;
   return side ? (p) => knownTrapAt(state, side, p) !== undefined : () => false;
 }

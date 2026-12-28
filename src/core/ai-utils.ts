@@ -21,14 +21,14 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, knownUnitAt, type SeenCells } from './map';
+import { findPath, knownUnitAt, trapAhead, type SeenCells } from './map';
 
 // Пріоритет режимів пострілу: за очікуваним пошкодженням на постріл.
 export const MODE_PRIORITY: ShotMode[] = ['auto', 'aimed', 'snap'];
 
 // Найкращий доступний режим пострілу: дальність + LOS + AP, інакше null.
 // п17.2 (ADR-0149 п. 10): лише режими зброї (`Weapon.only`) — гончак б'є, око цілиться.
-export function bestShootMode(state: GameState, u: Unit, target: Unit): ShotMode | null {
+export function bestShootMode(state: GameState, u: Unit, target: Pick<Unit, 'pos'>): ShotMode | null {
   if (distance(u.pos, target.pos) > u.weapon.range) return null;
   if (!hasLineOfSight(state, u.pos, target.pos, u.side)) return null;
   for (const mode of MODE_PRIORITY) {
@@ -38,7 +38,7 @@ export function bestShootMode(state: GameState, u: Unit, target: Unit): ShotMode
 }
 
 // Найближчий видимий ворог (Чебишев). Викликати лише при непорожньому списку.
-export function nearestEnemy(u: Unit, enemies: Unit[]): Unit {
+export function nearestEnemy(u: Pick<Unit, 'pos'>, enemies: Unit[]): Unit {
   return enemies.reduce((best, e) => (distance(u.pos, e.pos) < distance(u.pos, best.pos) ? e : best));
 }
 
@@ -48,6 +48,7 @@ export function nearestEnemy(u: Unit, enemies: Unit[]): Unit {
 // Порядок цілей фіксований (+x, -x, +y, -y) — при рівній довжині
 // перемагає перший знайдений шлях (детермінізм).
 // п32.4 (ADR-0263, 277 (д)): seen — туман того, хто планує (як findPath, ADR-0081); без нього — як до п32.4.
+// ADR-0368 п. 32: клітинка поміченої чужої пастки сусідом цілі не буває — на неї шлях не веде.
 export function bestPathToNeighbors(state: GameState, u: Unit, cells: Vec2[], budget: number, seen?: SeenCells): Vec2[] | null {
   if (budget <= 0) return null;
   const goals: Vec2[] = [];
@@ -55,7 +56,9 @@ export function bestPathToNeighbors(state: GameState, u: Unit, cells: Vec2[], bu
     goals.push({ x: p.x + 1, y: p.y }, { x: p.x - 1, y: p.y }, { x: p.x, y: p.y + 1 }, { x: p.x, y: p.y - 1 });
   }
   let best: Vec2[] | null = null;
+  const trapped = trapAhead(state, u.pos);
   for (const g of goals) {
+    if (trapped(g)) continue;
     const p = findPath(state, u.pos, g, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
@@ -79,8 +82,10 @@ export interface Reach {
 // п20.3: перенесено з ai.ts — ним користуються і ШІ ворогів, і бот загону.
 // п26.2 (ADR-0214): avoid — клітинки, через які обхід не йде (зона дозору); без нього — як до п26.2.
 // п32.4 (ADR-0263, 277 (д)): fog — туман того, хто планує: юніт поза ним клітинку не закриває (knownUnitAt).
+// ADR-0368 п. 32: помічену чужу пастку обхід минає — ні через неї, ні на неї.
 export function reachable(state: GameState, start: Vec2, steps: number, avoid?: (p: Vec2) => boolean, fog?: SeenCells): Reach[] {
   const out: Reach[] = [];
+  const trapped = trapAhead(state, start);
   const seen = new Set<string>([start.x + ',' + start.y]);
   let frontier: Reach[] = [{ pos: start, path: [] }];
   for (let d = 1; d <= steps && frontier.length > 0; d++) {
@@ -96,7 +101,7 @@ export function reachable(state: GameState, start: Vec2, steps: number, avoid?: 
         if (seen.has(k)) continue;
         seen.add(k);
         if (!isInside(state.map, n) || isImpassable(state.map, n) || knownUnitAt(state, start, n, fog)) continue;
-        if (avoid && avoid(n)) continue;
+        if (trapped(n) || (avoid && avoid(n))) continue;
         const r = { pos: n, path: [...cur.path, n] };
         out.push(r);
         next.push(r);

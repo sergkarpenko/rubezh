@@ -265,9 +265,10 @@ describe('п22.8: повна партія політики кампанії', ()
   // на кінці в сідів 2, 4, 7, 9, 12, 13, 14, 19 — сід 2
   // п70.3 (Ткач і «Ретранслятор», ADR-0333): сід 2 перемагає до звільнення дослідників; скан 1–14 — лише алхімік на кінці в
   // сідів 5, 7, 8, 11, 12 — сід 5
-  it('сід 5 «норма»: бот вчить обидві «Тактичні мережі», купує казан II, варить витратники (вжиток — тест `botTurn` вище)', () => {
+  // п83.5 («Кріт» у бота, ADR-0368): на сіді 5 дослідники ще є на мить перемоги; скан 1–12 — лише алхімік у сідів 1, 2, 8, 9, 10 — сід 1
+  it('сід 1 «норма»: бот вчить обидві «Тактичні мережі», купує казан II, варить витратники (вжиток — тест `botTurn` вище)', () => {
     let last: Party | null = null;
-    const r = simulateParty(5, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p as Party) });
+    const r = simulateParty(1, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p as Party) });
     const fin = last as unknown as Party;
     expect(r.outcome).toBe('перемога');
     expect(r.completedProjects).toEqual(expect.arrayContaining(['tac-net-1', 'tac-net-2']));

@@ -857,6 +857,8 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // п82.5 (Т.784, ADR-0366): бот кампанії замовляє й видає «Жайвора» — інша траєкторія, полів сейва не додано: 84 423 → 87 036,
 // FNV-1a → 2120174525; версія 7 без `story` — 99 516 → 84 527, FNV-1a → 98038919.
 // п83.2 (Т.790, ADR-0368): лічильник складу `"mole":0,` — 9 знаків в одному місці; без нього — еталон п82.5 байт у байт.
+// п83.5 (Т.793, ADR-0368): бот кампанії замовляє й видає «Крота» — інша траєкторія, полів сейва не додано: 87 045 → 89 592,
+// FNV-1a → 3884888649; версія 7 без `story` — 84 536 → 103 259, FNV-1a → 3817922332. Без «Крота» — еталон п82.5 байт у байт.
 const noMole = (s: string): string => {
   const old = s.replace('"mole":0,', '');
   expect(s.length - old.length).toBe(9);
@@ -864,10 +866,23 @@ const noMole = (s: string): string => {
 };
 
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
-  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п82.5', () => {
+  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п83.5', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
+      maxDays: 20,
+      onTick: (p) => {
+        s = serializeParty(p as Party);
+      },
+    });
+    expect(s.length).toBe(89592);
+    expect(textSeed(s)).toBe(3884888649);
+  });
+
+  it('сід 7 без «Крота» (`moles` немає): сейв без лічильника — байт у байт еталон п82.5', () => {
+    let s = '';
+    simulateParty(7, 'норма', {
+      policy: { ...CAMPAIGN_POLICY, moles: undefined },
       maxDays: 20,
       onTick: (p) => {
         s = serializeParty(p as Party);
@@ -879,10 +894,10 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
   });
 
   // Аудит Т.784: бот без «Жайвора» веде партію, як до п82.5, — у сейві лиш порожній лічильник складу п82.2.
-  it('сід 7 без «Жайвора» (`skylarks` немає): сейв без лічильника — байт у байт еталон п75.3', () => {
+  it('сід 7 без «Жайвора» й «Крота» (`skylarks` і `moles` немає): сейв без лічильника — байт у байт еталон п75.3', () => {
     let s = '';
     simulateParty(7, 'норма', {
-      policy: { ...CAMPAIGN_POLICY, skylarks: undefined },
+      policy: { ...CAMPAIGN_POLICY, skylarks: undefined, moles: undefined },
       maxDays: 20,
       onTick: (p) => {
         s = serializeParty(p as Party);
@@ -893,7 +908,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     expect([now.length, old.length, textSeed(old)]).toEqual([84411 + 12, 84411, 1478140930]);
   });
 
-  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п82.5 (до п29.2 — байт у байт еталон п26.6)', () => {
+  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п83.5 (до п29.2 — байт у байт еталон п26.6)', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: { ...CAMPAIGN_POLICY, story: undefined },
@@ -904,9 +919,9 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     });
     const d = JSON.parse(s);
     delete d.state.story;
-    const v7 = noMole(JSON.stringify({ ...d, version: 7 }));
-    expect(v7.length).toBe(84527);
-    expect(textSeed(v7)).toBe(98038919);
+    const v7 = JSON.stringify({ ...d, version: 7 });
+    expect(v7.length).toBe(103259);
+    expect(textSeed(v7)).toBe(3817922332);
   }, 30_000);
 });
 
