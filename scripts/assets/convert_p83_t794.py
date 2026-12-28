@@ -9,10 +9,12 @@
 Потрібні numpy, scipy, pillow, zopfli. Запуск з кореня репозиторію: python3 scripts/assets/convert_p83_t794.py [тека сирців]
 """
 
+from io import BytesIO
 from pathlib import Path
 import json
 import sys
 
+import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23,17 +25,32 @@ REPORT = Path(__file__).resolve().parent / 'p83-t794-report.json'
 LIMIT = 68 * 1024  # усі файли значків предметів разом — гейт e2e/item-pics.scenario.ts
 # файл → (сирець, чверть: 0 — ліворуч угорі, 1 — праворуч угорі, 2 — ліворуч унизу, 3 — праворуч унизу, найбільша сторона)
 PICS = {
-    'mole.webp': ('figure.png', 0, 92),
-    'mole-icon.webp': ('icon.png', 0, 94),
-    'rift-trap.webp': ('rift.png', 0, 88),
+    'mole.webp': ('figure.png', 1, 92),
+    'mole-icon.webp': ('icon.png', 1, 94),
+    'rift-trap.webp': ('rift.png', 1, 84),
 }
+
+
+def framed(path):
+    # unmix зафарбовує смугу вгорі праворуч (кнопки «Змінити» й «⋯» на знімку Gemini). Тут кнопок немає, а край диска
+    # пастки в неї потрапляв, — тож сирець обведено полем кольору тла: смуга лягає на поле
+    img = Image.open(path).convert('RGB')
+    w, h = img.size
+    bg = np.median(np.asarray(img)[h // 2 - 20 : h // 2 + 20, 8:40].reshape(-1, 3), axis=0)
+    pad = w // 6
+    out = Image.new('RGB', (w + 2 * pad, h + 2 * pad), tuple(int(v) for v in bg))
+    out.paste(img, (pad, pad))
+    buf = BytesIO()
+    out.save(buf, 'PNG')
+    buf.seek(0)
+    return buf
 
 
 def main():
     src_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'assets-src'
     report = {}
     for name, (src, quad, fill) in PICS.items():
-        cell, size = cell_of(src_dir / src, quad, fill)
+        cell, size = cell_of(framed(src_dir / src), quad, fill)
         out = ROOT / 'assets' / name
         Image.fromarray(cell).save(out, 'WEBP', lossless=True, quality=100, method=6)
         report[name] = {'source': src, 'quadrant': quad, 'size': size, 'bytes': out.stat().st_size}
