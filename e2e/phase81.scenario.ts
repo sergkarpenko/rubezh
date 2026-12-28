@@ -142,6 +142,7 @@ function newSave(edit: boolean): string {
     s.research.completed = ['armor', 'mg', 'launcher', 'sniper', 'shotgun', 'jet', 'weapon-mods'];
     for (const id of ['launcher', 'medkit', 'optics', 'grenade']) s.workshop.store[id] = 2;
     for (const id of ['armor', 'scope', 'cloak', 'sniper']) s.workshop.store[id] = 1;
+    s.workshop.store.skylark = 2; // ADR-0366 EARS 16
     for (const [i, u] of (s.roster.soldiers as { id: string }[]).entries())
       if (i > 1) s.workshop.equipped[u.id] = { ...(s.workshop.equipped[u.id] ?? {}), weapon: i % 2 ? 'mg' : 'sniper' };
   }

@@ -4652,20 +4652,16 @@ for (const win of [
         if (!m.static) expect(m.bottom, `${win.width} × ${win.height}, ${room}: картка нижче за сцену`).toBeLessThanOrEqual(0.5);
         if (room === 'forge') {
           // п81.2 (#1298, ADR-0365, таблиця 5): кожна вкладка з кожною обраною плиткою, зокрема «Перехоплювач»
-          const over = await page.evaluate(() => {
-            const card = document.getElementById('bv-card')!;
-            const ids = (sel: string): string[] => [...card.querySelectorAll(sel)].map((e) => e.id);
-            const click = (id: string): void => document.getElementById(id)!.click();
-            const out: Record<string, number> = {};
-            for (const tab of ids('.rc-ftabs > button')) {
-              click(tab);
-              for (const tile of ids('.rc-tile')) {
-                click(tile);
-                out[tile] = card.scrollHeight - card.clientHeight;
-              }
+          const ids = (sel: string): Promise<string[]> => page.locator(`#bv-card ${sel}`).evaluateAll((es) => es.map((e) => e.id));
+          const click = (id: string): Promise<void> => page.evaluate((x) => document.getElementById(x)!.click(), id);
+          const over: Record<string, number> = {};
+          for (const tab of await ids('.rc-ftabs > button')) {
+            await click(tab);
+            for (const tile of await ids('.rc-tile')) {
+              await click(tile);
+              over[tile] = await cardScroll(page); // #1325: і колонка та сторінка під static-карткою
             }
-            return out;
-          });
+          }
           expect(Object.keys(over)).toContain('rc-itm-interceptor');
           expect(Object.keys(over).length, 'плиток усіх вкладок').toBeGreaterThan(20);
           expect(

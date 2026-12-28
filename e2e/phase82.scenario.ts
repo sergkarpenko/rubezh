@@ -9,8 +9,8 @@
 //   (skylark.test, еталони party-bot): екрана це не стосується;
 // - 9 — «Кузня → вікно висадки → бій → евакуація»; 10 — «сейв попередньої версії»;
 // - 11, #1330 — «картка», заодно прокрутка сторінки телефона (ADR-0366 п. 19) — плиток тулбара 15: album, acceptance;
-// - 12 — «запуск» (другий тап, фігура), «туман і лік» (зона, лічильник, досяжні клітинки, журнал), «звук»; кадр
-//   зникнення — src/core/render-core.test.ts («менше руху» лише гасить);
+// - 12 — «запуск» (другий тап, фігура), «туман і лік» (зона, лічильник, досяжні клітинки, журнал), «звук»; пунктир
+//   зони й тінь — src/render.frames.test.ts; кадр зникнення — src/core/render-core.test.ts («менше руху» лише гасить);
 // - 13 — тексти тут (uk / en / de) і в i18n-*.test; висота «Як грати» ≤ 736 px — acceptance (uk), german.scenario (en, de);
 // - 14 — не чинний: п82.5 змержено, його замінив 17; 15 — item-pics.scenario (65 536 байтів, assets ≤ 5 МБ);
 // - 16 — phase76, phase80, phase81 (з «Жайвором» у поясі й на складі) і «картка» тут;
@@ -34,7 +34,7 @@ import { computeVisibleCells, sideVisibleCells } from '../src/core/map';
 import { MISSION_MAP_H, MISSION_MAP_W } from '../src/core/mission';
 import { createParty, serializeParty, type Party } from '../src/core/save';
 import { chosenSquad } from '../src/core/squad';
-import { equipItem, WORKSHOP_CATALOG, type ItemId } from '../src/core/workshop';
+import { equipItem, type ItemId } from '../src/core/workshop';
 import { forgeTicks } from '../src/core/base';
 import { forgePrice } from '../src/core/campaign';
 import { leaveBattle } from './leave-battle';
@@ -419,8 +419,9 @@ test.describe('п82.6: сцени, де без «Жайвора» дії нем�
 // Що намальовано на полі з останнього очищення канви: зона огляду апарата, лічильник, прямокутники «досяжних» клітинок
 async function watchField(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { field: { zone: string[]; counters: string[]; reach: Record<string, string[]> } };
+    const w = window as unknown as { field: { zone: string[]; counters: string[]; reach: Record<string, string[]> }; alien: string[] };
     w.field = { zone: [], counters: [], reach: {} };
+    w.alien = []; // лічильники, намальовані під час ходу демонів
     const proto = CanvasRenderingContext2D.prototype;
     const { clearRect, fillRect, fillText } = proto;
     const mine = (c: CanvasRenderingContext2D): boolean => c.canvas.id === 'battle';
@@ -438,7 +439,10 @@ async function watchField(page: Page): Promise<void> {
       fillRect.apply(this, a);
     };
     proto.fillText = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof fillText>): void {
-      if (mine(this) && this.fillStyle === '#eaf6ff') w.field.counters.push(String(a[0]));
+      if (mine(this) && this.fillStyle === '#eaf6ff') {
+        w.field.counters.push(String(a[0]));
+        if (document.getElementById('bctx-turn')?.textContent?.includes('демонів')) w.alien.push(String(a[0]));
+      }
       fillText.apply(this, a);
     };
   });
@@ -500,13 +504,17 @@ test.describe('п82.6: туман, зона й лік ходів на полі (
     await tapCell(page, to);
     launchSkylark(s, first, to);
     await expect.poll(async () => (await field(page)).counters, { message: 'лічильник ходів' }).toEqual(['2']);
-    expect(sorted((await field(page)).zone), 'пунктир зони над апаратом').toEqual(zone);
+    expect(sorted((await field(page)).zone), 'зона над апаратом (заливка; пунктир і тінь — render.frames.test)').toEqual(zone);
     await expect.poll(() => luma(page, probeCell!), { message: 'туман відкрився' }).toBeGreaterThan(dim + 8);
 
+    // EARS 6: апарат світить і в обидва ходи ворогів — з лічильником ходу, якого ще триває відлік
+    const alien = (): Promise<string[]> => page.evaluate(() => [...new Set((window as unknown as { alien: string[] }).alien.splice(0))]);
     await endTurnBoth(page, mirror);
+    expect(await alien(), 'перший хід демонів').toEqual(['2']);
     await expect.poll(async () => (await field(page)).counters, { message: 'другий хід' }).toEqual(['1']);
     await expect(page.locator('#log'), 'ще світить').not.toContainText('⌖ «Жайвір» згас');
     await endTurnBoth(page, mirror);
+    expect(await alien(), 'другий хід демонів').toEqual(['1']);
     await expect(page.locator('#log')).toContainText('⌖ «Жайвір» згас');
     await expect.poll(async () => (await field(page)).counters, { message: 'апарата немає' }).toEqual([]);
     expect((await field(page)).zone, 'зони немає').toEqual([]);
@@ -678,15 +686,15 @@ for (const mode of ['миша', 'палець', 'клавіші'] as const) {
       await openGeo(page, serializeParty(p));
       await openForge(page, mode);
       await press(page, '#rc-itm-skylark', mode);
-      // 60 кр. — ціна без знижок (skylark.test); на плитці — з надбавками партії, правило ядра
-      const price = forgePrice(WORKSHOP_CATALOG.skylark.cost, p.campaign.preset, p.campaign.regions);
+      // 60 кр. і 16 тіків — числа ADR-0366 літералами; на сторінці — з бонусами партії (правило ядра)
+      const price = forgePrice(60, p.campaign.preset, p.campaign.regions);
       await expect(page.locator('#rc-itm-skylark'), 'ціна на плитці, без замка').toContainText(`${price} кр.`);
       await expect(page.locator('#rc-itm-skylark')).not.toContainText('🔒');
       await press(page, '#btn-order-skylark', mode);
       await expect(page.locator('#forge-queue')).toContainText('Жайвір');
       await press(page, '#btn-order-skylark', mode);
       await press(page, '#bv-close', mode);
-      const ticks = forgeTicks(WORKSHOP_CATALOG.skylark.ticks, p.research, p.base, p.campaign.regions);
+      const ticks = forgeTicks(16, p.research, p.base, p.campaign.regions);
       const chip = (n: number) => page.locator(`#forge-store [role="img"][aria-label="Жайвір ${n}"]`);
       await ticksOnPage(page, ticks - 1);
       await openForge(page, mode);
@@ -764,8 +772,9 @@ test.describe('п82.6: «Спорядити» й «Авто» (EARS 17)', () => 
     // журнал короткий: запуск першого ходу з нього витісняється — ловимо появу рядка
     await page.addInitScript(() => {
       new MutationObserver(() => {
-        if (document.getElementById('log')?.textContent?.includes('запускає «Жайвора»'))
-          (window as unknown as { lark: boolean }).lark = true;
+        const w = window as unknown as { lark?: string };
+        if (w.lark === undefined && document.getElementById('log')?.textContent?.includes('запускає «Жайвора»'))
+          w.lark = document.getElementById('bctx-turn')?.textContent ?? '';
       }).observe(document, { subtree: true, childList: true, characterData: true });
     });
     mirror.launch(probe);
@@ -781,9 +790,10 @@ test.describe('п82.6: «Спорядити» й «Авто» (EARS 17)', () => 
     await page.locator('#btn-deploy').click();
     await expect(page.locator('#battle-panel')).toBeVisible();
     await page.locator('#btn-auto-battle').click();
+    // ворогів на першому ході не видно — апарат летить одразу, а не коли-небудь у бою
     await expect
-      .poll(() => page.evaluate(() => (window as unknown as { lark?: boolean }).lark), { message: 'запуск в «Авто»', timeout: 60_000 })
-      .toBe(true);
+      .poll(() => page.evaluate(() => (window as unknown as { lark?: string }).lark), { message: 'запуск в «Авто»', timeout: 60_000 })
+      .toContain('хід 1 ');
     expect(errors, errors.join(' | ')).toEqual([]);
   });
 });
