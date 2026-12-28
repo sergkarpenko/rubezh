@@ -862,7 +862,7 @@ function beside(cells: readonly Vec2[]): Vec2[] {
   return cells.flatMap(neighbors4);
 }
 
-// Мапа без помічених пасток, а з own = false — і без решти загону: свій у вузькому проході відійде, а стріляти повз нього можна.
+// Мапа без помічених пасток, а з own = false — і без решти загону: свій у вузькому проході відійде.
 function bareOf(state: GameState, u: Unit, own: boolean): GameState {
   const bare: GameState = { ...state, units: own ? state.units : state.units.filter((x) => x === u || x.side !== u.side) };
   delete bare.traps;
@@ -908,8 +908,11 @@ function trapStep(state: GameState, u: Unit, goals: readonly Vec2[], seen: SeenC
     return botMove(state, u, free.slice(0, near < 0 ? undefined : near).slice(0, u.ap)) || holdStep(state, u);
   }
   const helps = (x: Unit): boolean =>
-    trapAim(state, x, pos, freeRoad(state, x, findPath(bareOf(state, x, false), x.pos, pos, undefined, seen) ?? [], pos)) >= 0;
-  if (state.units.some((x) => x.alive && x.side === u.side && armed(x) && helps(x))) return false;
+    [true, false].some((own) => {
+      const way = findPath(bareOf(state, x, own), x.pos, pos, undefined, seen);
+      return way !== null && trapAim(state, x, pos, freeRoad(state, x, way, pos)) >= 0;
+    });
+  if (state.units.some((x) => x.alive && x.side === u.side && !x.turret && armed(x) && helps(x))) return false;
   if (free.length === road.indexOf(pos)) free.push(pos);
   return botMove(state, u, free.slice(0, u.ap));
 }
