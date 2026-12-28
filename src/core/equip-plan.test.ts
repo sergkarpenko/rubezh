@@ -161,23 +161,24 @@ describe('таблиця кнопки «Спорядити» (EQUIP_BUTTON_RULE)
     expect(brief(p, button(p))).toEqual(['1: shield, smoke', '2: elixir, smoke', '3: stim, shield, smoke', '4: smoke']);
   });
 
-  it('«Глушник» — один, першому; є в когось із загону — немає; у бійця поза загоном — не рахується', () => {
-    const p = crew([null, null, null], { jammer: 3 });
-    expect(brief(p, button(p, 2))).toEqual(['1: jammer']);
+  // «Кріт» — п83.5 (ADR-0368 п. 36, 39), вибір власника
+  it.each(['jammer', 'mole'] as const)('%s — один, першому; є в когось із загону — немає; у бійця поза загоном — не рахується', (id) => {
+    const p = crew([null, null, null], { [id]: 3 });
+    expect(brief(p, button(p, 2))).toEqual(['1: ' + id]);
     expect(button(p, 0)).toEqual([]);
-    wear(p, 2, 'jammer');
-    expect(brief(p, button(p, 2))).toEqual(['1: jammer']);
-    wear(p, 1, 'jammer');
+    wear(p, 2, id);
+    expect(brief(p, button(p, 2))).toEqual(['1: ' + id]);
+    wear(p, 1, id);
     expect(button(p, 2)).toEqual([]);
   });
 
-  // п82.5 (ADR-0366 п. 16), п83.5 (ADR-0368 п. 39)
-  it.each(['skylark', 'mole'] as const)('апарат %s — кожному з перших `squad` бійців, поки є на складі; виданого не чіпає', (id) => {
-    const p = crew([null, null, null, null], { [id]: 3 });
-    wear(p, 0, id);
-    expect(brief(p, button(p, 3))).toEqual(['2: ' + id, '3: ' + id]); // третій на складі лишається: четвертий — поза загоном
-    p.workshop.store[id] = 1;
-    expect(brief(p, button(p))).toEqual(['2: ' + id]);
+  // п82.5 (ADR-0366 п. 16)
+  it('«Жайвір» — кожному з перших `squad` бійців, поки є на складі; виданого не чіпає', () => {
+    const p = crew([null, null, null, null], { skylark: 3 });
+    wear(p, 0, 'skylark');
+    expect(brief(p, button(p, 3))).toEqual(['2: skylark', '3: skylark']); // третій на складі лишається: четвертий — поза загоном
+    p.workshop.store.skylark = 1;
+    expect(brief(p, button(p))).toEqual(['2: skylark']);
     expect(brief(p, equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: 4, groups: ['brew', 'loot'] }))).toEqual([]);
   });
 

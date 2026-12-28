@@ -71,7 +71,7 @@ const EQUIP_GROUPS: readonly EquipGroup[] = ['weapon', 'gear', 'brew', 'loot'];
 
 export interface EquipPlanOptions {
   rule: EquipRule;
-  squad: number; // скільком першим бійцям — вироби, зілля, дим, глушник, «Жайвір» і «Кріт» (решта речей — усім)
+  squad: number; // скільком першим бійцям — вироби, зілля, дим і «Жайвір»; глушник і «Кріт» — один на них (решта речей — усім)
   groups?: readonly EquipGroup[]; // немає — усі
   // Режим бота «із замінами»: інша зброя «Кузні» — на рольову, інша броня — на ту, що за таблицею, виріб, який бійцеві
   // нічого не дає, — на склад. Немає — лише порожні слоти й «Гарт»: виданого план не чіпає.
@@ -215,10 +215,12 @@ function planGear(d: Draft): void {
     for (const id of ['optics', 'medkit', 'grenade', 'breach-charge'] as const)
       if (!worn(d, s)?.[SoldierItemIdOf(id)] && inStock(d, id)) addStep(d, s, { id });
   }
-  // п29.11 (ADR-0245): глушник — один на загін, першому бійцеві, коли в загоні його ще немає
-  if (d.first.length > 0 && inStock(d, 'jammer') && !d.first.some((s) => worn(d, s)?.jammer)) addStep(d, d.first[0], { id: 'jammer' });
-  // п82.5 (ADR-0366 п. 16), п83.5 (ADR-0368 п. 39): «Жайвір» і «Кріт» — кожному з перших `squad` бійців, поки є на складі
-  for (const id of ['skylark', 'mole'] as const) for (const s of d.first) if (inStock(d, id) && !worn(d, s)?.[id]) addStep(d, s, { id });
+  // Один на загін, першому бійцеві, коли в загоні його ще немає: глушник — п29.11 (ADR-0245); «Кріт» — п83.5 (ADR-0368 п. 36,
+  // 39), вибір власника за виміром: з міною в кожного «Авто» втрачало на 4–12 % менше бійців.
+  for (const id of ['jammer', 'mole'] as const)
+    if (d.first.length > 0 && inStock(d, id) && !d.first.some((s) => worn(d, s)?.[id])) addStep(d, d.first[0], { id });
+  // п82.5 (ADR-0366 п. 16): «Жайвір» — кожному з перших `squad` бійців, поки є на складі
+  for (const s of d.first) if (inStock(d, 'skylark') && !worn(d, s)?.skylark) addStep(d, s, { id: 'skylark' });
 }
 
 function planBrew(d: Draft): void {

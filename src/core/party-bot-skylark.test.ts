@@ -89,14 +89,14 @@ describe.each([
     expect(queue(q)).toEqual([id]);
   });
 
-  it('політика кампанії: видає зі складу першим бійцям загону й замовляє наступного', () => {
+  it('політика кампанії: видає зі складу («Жайвора» — першим бійцям, «Крота» — одного на загін); на складі досить — не замовляє', () => {
     expect(CAMPAIGN_POLICY[field]).toBe(1);
     expect(DEFAULT_PARTY_POLICY[field]).toBeUndefined();
     const p = party();
     p.workshop.store[id] = 2;
     partyBotScienceStep(p, { ...POLICY, equip: true });
     const have = readySoldiers(p.roster).map((s) => equipmentOf(p.workshop, s.id)?.[id] === true);
-    expect(have.slice(0, 4)).toEqual([true, true, false, false]);
+    expect(have.slice(0, 4)).toEqual([true, id === 'skylark', false, false]);
     expect(queue(p)).toEqual([]);
   });
 });
