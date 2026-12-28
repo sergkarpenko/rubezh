@@ -166,6 +166,41 @@ describe('помічена пастка в єдиному проході', () =>
     expect(shots(past).length).toBeGreaterThan(0);
   });
 
+  it('стрілець за непрохідною, але прозорою смугою до пастки не дійде й звідти не дістає — «Гейзер» іде на неї сам', () => {
+    const s = battle([op('s1', at(6, 2), wield('jet')), op('s2', at(0, 5)), far()]);
+    s.map = { ...s.map, low: new Set([...Array(20).keys()].map((y) => '1,' + y)) };
+    unit(s, 's2').ap = 0;
+    turns(s, 2);
+    expect(sprung(s)).toBe(1);
+  });
+
+  it('усі клітинки біля останнього контакту — під помітними пастками: патруль стріляє по них, бій не стоїть', () => {
+    const s = battle(
+      [
+        op('s1', at(4, 5), { firingAccuracy: 0.95 }),
+        op('s2', at(4, 6), wield('jet')),
+        foe('a1', at(10, 5), { hp: 1, maxHp: 1 }),
+        foe('z', at(17, 14), { hp: 4, maxHp: 4, anchor: true }),
+      ],
+      [trap(at(9, 5)), trap(at(11, 5))]
+    );
+    s.map = {
+      ...s.map,
+      blocked: new Set([8, 9, 10, 11, 12].flatMap((x) => [...Array(20).keys()].flatMap((y) => (y === 5 ? [] : [x + ',' + y])))),
+    };
+    s.objective = {
+      kind: 'anchor',
+      id: 'z',
+      every: 99,
+      max: 0,
+      turns: 0,
+      called: 0,
+      rng: mulberry32(1),
+    } as unknown as GameState['objective'];
+    expect(autoBattle(s, 60, undefined, 'cover', true, { anchorPush: true }).outcome).toBe('перемога');
+    expect(shots(s).length).toBeGreaterThan(0);
+  });
+
   it('дорога довша за AP — іде, скільки стане, і стрілець, і «Гейзер»', () => {
     for (const id of ['shotgun', 'jet'] as const) {
       const s = battle([op('s1', at(0, 19), wield(id)), foe('z', at(19, 0))]);
@@ -209,16 +244,23 @@ describe('помічена пастка в єдиному проході', () =>
     };
     expect(fires(at(9, 5))).toBe(true); // шлях за пасткою для бота вільний
     expect(fires(at(8, 12), '8,12')).toBe(false); // як і обхідна дорога
-    // «Гейзер» теж не знає, що стрільцеві дорогу закрив невидимий ворог, — жде
-    const s = battle([
-      op('s1', at(6, 2), wield('jet')),
-      op('s2', at(0, 5), { weapon: { ...WEAPONS.rifle, range: 3 } }),
-      makeEnemy('shadow', 'a1', 0, at(4, 5)),
-    ]);
-    unit(s, 's2').ap = 0;
-    expect(hiddenFrom(s, unit(s, 'a1'), 'player')).toBe(true);
-    botTurn(s);
-    expect(sprung(s)).toBe(0);
+    // «Гейзер» теж не знає, що стрільцеві дорогу (коридор і просто поле) закрив невидимий ворог, — жде
+    const lane = [0, 1, 2, 3].flatMap((x) => [x + ',4', x + ',6']);
+    for (const [ghost, walls] of [
+      [at(2, 5), lane],
+      [at(4, 5), []],
+    ] as const) {
+      const s = battle([
+        op('s1', at(6, 2), wield('jet')),
+        op('s2', at(0, 5), { weapon: { ...WEAPONS.rifle, range: 3 } }),
+        makeEnemy('shadow', 'a1', 0, ghost),
+      ]);
+      s.map = { ...s.map, blocked: new Set([...WALL, ...walls]) };
+      unit(s, 's2').ap = 0;
+      expect(hiddenFrom(s, unit(s, 'a1'), 'player')).toBe(true);
+      botTurn(s);
+      expect(sprung(s)).toBe(0);
+    }
     // і про непомічену пастку на тій самій дорозі: стріляє по поміченій
     const two = battle([op('s1', at(3, 5)), far()], [trap(at(6, 5), false), trap(GAP)]);
     botTurn(two);

@@ -882,17 +882,17 @@ function trapAim(state: GameState, u: Unit, pos: Vec2, free: readonly Vec2[]): n
   return [u.pos, ...free].findIndex((c) => distance(c, pos) <= u.weapon.range && hasLineOfSight(state, c, pos, u.side, u.pos));
 }
 
-// п. 32, EARS 13: до клітинок goals немає шляху лише через помічену пастку — перша на найкоротшому шляху без пасток. Боєць
-// стріляє по ній; пострілу звідси немає — підходить вільною частиною шляху, поки не буде; бракує лише AP — чекає в дозорі до
-// свого ходу. Зброя без пострілу («Гейзер») — чекає на того зі своїх, хто дістане пострілом звідки стоїть чи підійшовши; немає
-// такого (і коли сам закрив йому вузький прохід) — іде на пастку: інакше бій стояв би до ліміту півходів. null — шлях є або
-// закрито його не пасткою.
+// п. 32, EARS 13: до клітинок goals немає шляху лише через помічену пастку (і на самій клітинці goals теж) — перша на
+// найкоротшому шляху без пасток. Боєць стріляє по ній; пострілу звідси немає — підходить вільною частиною
+// шляху, поки не буде; бракує лише AP — чекає в дозорі до свого ходу. Зброя без пострілу («Гейзер») — чекає на того зі своїх,
+// крім турелі, хто дістане пострілом звідки стоїть чи підійшовши — в обхід решти загону чи, якщо обходу немає, крізь неї;
+// немає такого (і коли сам закрив йому вузький прохід) — іде на пастку: інакше бій стояв би до ліміту півходів. null — шлях є
+// або закрито його не пасткою.
 function trapStep(state: GameState, u: Unit, goals: readonly Vec2[], seen: SeenCells): boolean | null {
   const trapped = (c: Vec2): boolean => knownTrapAt(state, u.side, c) !== undefined;
   if (!state.traps?.some((t) => trapped(t.pos))) return null;
-  const ways = goals.filter((g) => !trapped(g));
-  if (ways.some((g) => findPath(state, u.pos, g, undefined, seen))) return null;
-  const to = (own: boolean): Vec2[] | null => shortest(ways.map((g) => findPath(bareOf(state, u, own), u.pos, g, undefined, seen)));
+  if (goals.some((g) => !trapped(g) && findPath(state, u.pos, g, undefined, seen))) return null;
+  const to = (own: boolean): Vec2[] | null => shortest(goals.map((g) => findPath(bareOf(state, u, own), u.pos, g, undefined, seen)));
   const road = to(true) ?? to(false) ?? [];
   const pos = road.find(trapped);
   if (!pos) return null;
