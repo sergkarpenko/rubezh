@@ -5,6 +5,7 @@
 // - тумблер «Навчання» (вимкнений до старту і вимкнений у «Налаштуваннях» посеред партії) — жодної картки;
 // - «Пропустити навчання» на пораді — картки більше немає ні в цій партії, ні після збереження й завантаження;
 // - Т.765: на вкладках картка внизу не закриває «Запустити місію» назавжди — сторінка гортається далі на її висоту;
+// - #1307: поворот iPad туди й назад — картка внизу стоїть над смугою вкладок, а не на ній;
 // - вузькі вікна 320 × 568 і 568 × 320 пальцем: порада 4 і порада 1 у вікні, не на кнопках часу, кнопки ≥ 44 px.
 // Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
@@ -281,3 +282,35 @@ for (const win of [
     });
   }
 }
+
+// #1307: `resize` приходить раніше, ніж компоновка вкладок (медіазапит до 1100 px): картка бралася за старою і до першого
+// тапу накривала «Загін»
+test.describe('#1307: поворот iPad із карткою навчання', () => {
+  const land = { width: 1194, height: 834 };
+  test.use({ viewport: land, hasTouch: true, isMobile: true });
+  test('#1307: після повороту картка — над смугою вкладок, після другого — знову внизу вікна', async ({ page }) => {
+    const errors = watchErrors(page);
+    await newParty(page, 'on', true);
+    expect(await cardKey(page), 'картка навчання на екрані').not.toBeNull();
+    // кадр після повороту; проміжок від низу картки до смуги вкладок чи, без неї, до низу вікна — вісім пікселів (story.css)
+    const gap = (): Promise<{ bar: number; gap: number }> =>
+      page.evaluate(async () => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const bar = document.getElementById('geo-tabs')!.getBoundingClientRect();
+        const card = document.getElementById('tut-card')!.getBoundingClientRect();
+        return { bar: bar.height, gap: (bar.height > 0 ? bar.top : window.innerHeight) - card.bottom };
+      });
+    const before = await gap();
+    expect(before.bar, 'в альбомі смуги немає').toBe(0);
+    expect(before.gap, 'в альбомі — картка внизу вікна').toBeCloseTo(8, 0);
+    await page.setViewportSize({ width: 834, height: 1194 });
+    await expect(page.locator('#geo-tabs')).toBeVisible();
+    const after = await gap();
+    expect(after.bar, 'у портреті смуга — ціль дотику').toBeGreaterThanOrEqual(44);
+    expect(after.gap, 'у портреті — картка над смугою').toBeCloseTo(8, 0);
+    await page.setViewportSize(land);
+    await expect(page.locator('#geo-tabs')).toBeHidden();
+    expect((await gap()).gap, 'назад в альбом — картка знову внизу вікна').toBeCloseTo(8, 0);
+    expect(errors).toEqual([]);
+  });
+});
