@@ -1,7 +1,7 @@
 // src/core/render-core.test.ts
 // Тести модуля (ADR-0299): злито з render-core, render-core.t430.
 
-import { makeUnit, type GameEvent, type Unit } from './combat';
+import { makeUnit, type GameEvent, type Trap, type Unit } from './combat';
 import { makeEnemy } from './enemies';
 import { WORLD_H, WORLD_W, createGeoGame, type GeoEvent } from './geo';
 import { HANGARS } from './intercept';
@@ -34,6 +34,10 @@ import {
   THROW_MS,
   makeThrowAnim,
   shownSkylarks,
+  shownTraps,
+  makeTrapAnim,
+  MOLE_MS,
+  TRAP_MS,
   shownSmoke,
   waitingBarrels,
   throwFlight,
@@ -590,6 +594,67 @@ describe('render-core: render-core', () => {
       expect(shownSkylarks([], [{ ...fade!, start: 0 }])).toEqual([]);
       expect(shownSkylarks([up], [wait, fly!])).toEqual([]); // запуск у черзі — не кінець
       for (const a of [calmAnim(fly!), quietFx(fly!)]) expect(a).toMatchObject({ calm: true, at });
+    });
+
+    it('ADR-0368: «Кріт» їде від бійця; пастку помічено й знято, міну знищено — кадр на місці; вибухи міни й пастки — без кидка', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const a1 = unit('a1', 'alien', 9, 3);
+      const pos = { x: 8, y: 3 };
+      const moved = { ...s1, pos: { x: 5, y: 2 } };
+      const [go] = animsFromEvents(
+        [
+          { type: 'mole', unitId: 's1', pos },
+          { type: 'move', unitId: 's1', from: s1.pos, to: moved.pos },
+        ],
+        [moved]
+      );
+      expect(go).toMatchObject({ kind: 'trap', trap: 'mole', at: pos, from: s1.pos, dur: MOLE_MS }); // звідти, де боєць стояв
+      const marks = animsFromEvents(
+        [
+          { type: 'trap_seen', unitId: 's1', pos },
+          { type: 'trap_cleared', pos },
+          { type: 'mole_lost', pos },
+        ],
+        [s1]
+      );
+      expect(marks).toMatchObject([
+        { trap: 'rift', at: pos, dur: TRAP_MS },
+        { trap: 'rift', at: pos, gone: true },
+        { trap: 'mole', at: pos, gone: true },
+      ]);
+      expect(marks[0]).not.toHaveProperty('gone');
+      const blast = (kind: 'mine' | 'trap'): GameEvent[] => [
+        { type: 'grenade', unitId: 's1', center: pos, hits: [{ unitId: 'a1', damage: 4 }], [kind]: true },
+        { type: 'move', unitId: 'a1', from: pos, to: a1.pos },
+      ];
+      for (const [kind, trap] of [
+        ['mine', 'mole'],
+        ['trap', 'rift'],
+      ] as const) {
+        const got = animsFromEvents(blast(kind), [s1, a1]);
+        expect(got.map((x) => x.kind)).toEqual(['boom', 'dnum', 'move']);
+        expect(got[0]).toMatchObject({ at: pos, trap });
+        expect(got[1]).toMatchObject({ at: pos }); // число — де ворог підірвався, а не де він тепер
+        const fatal = animsFromEvents([{ type: 'death', unitId: 'a1', killerId: 's1' }, blast(kind)[0]!], [s1, a1]);
+        expect(fatal.map((x) => x.kind)).toEqual(['boom', 'death', 'dnum']);
+        expect(fatal[0]).toMatchObject({ at: pos, trap }); // і вбивчий вибух знає свою річ — вона стоїть до нього
+      }
+      for (const a of [calmAnim(go!), quietFx(go!)]) expect(a).toMatchObject({ calm: true, at: pos });
+    });
+
+    it('ADR-0368: на полі — міни загону й помічені пастки; поява ще в черзі — ні, спрацювання чекає — ще так', () => {
+      const mole: Trap = { kind: 'mole', pos: { x: 3, y: 3 }, side: 'player', by: 's1' };
+      const seen: Trap = { kind: 'rift', pos: { x: 5, y: 5 }, side: 'alien', by: 'rift-trap', seen: true };
+      const hidden: Trap = { ...seen, pos: { x: 7, y: 7 }, seen: undefined };
+      const wait = makeWebAnim('end', [{ x: 0, y: 0 }]);
+      expect(shownTraps([mole, seen, hidden], [])).toEqual([mole, seen]);
+      expect(shownTraps([mole, seen], [wait, makeTrapAnim('rift', seen.pos)])).toEqual([mole]);
+      const boom = makeBoomAnim(mole.pos, undefined, 'mole');
+      const off = makeTrapAnim('rift', seen.pos, { gone: true });
+      expect(shownTraps([], [wait, boom, off], [mole, seen])).toEqual([mole, seen]);
+      expect(shownTraps([], [boom, off], [mole, seen])).toEqual([seen]); // перший у черзі вже малює свій кадр
+      expect(shownTraps([], [wait, makeBoomAnim(hidden.pos, undefined, 'rift')], [mole])).toEqual([]); // непомічену вибух, що чекає, не видає
+      expect(shownTraps([mole], [wait, boom], [mole])).toEqual([mole]); // без повторів
     });
 
     it('Т.715: бочка, яку підірвала граната, стоїть до свого спалаху; у тумані — не видає себе', () => {

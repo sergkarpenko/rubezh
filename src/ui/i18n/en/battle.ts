@@ -139,7 +139,7 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'tb.heavy': 'Shell',
   'tb.heavyHint': 'Heavy weapon of the selected fighter: a ‘Thunder’ area shell or a ‘Geyser’ steam jet · key H',
   'tb.tactics': 'Tactics',
-  'tb.tacticsHint': 'Tactical gear: Smoke Bomb, Jammer, Web, Blink, Skylark',
+  'tb.tacticsHint': 'Tactical gear: Smoke Bomb, Jammer, Web, Blink, Skylark, Mole',
   'tb.key': ' · key {key}', // п75.4: хвіст підказки плитки
   'tb.plantLabel': 'Charge',
   'tb.evac': 'Evacuate',
@@ -158,6 +158,8 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'tb.jammer': 'Jammer',
   'tb.jammerHint': '{ap} AP · Jammer: golems and swarm drones within {r} skip their next turn and lose overwatch · key J',
   'tb.skylarkHint': '{ap} AP · Skylark: hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it)', // ADR-0366 п. 23
+  'tb.moleHint':
+    '{ap} AP · Mole: a mine on a cell (≤{range}); a cross-shaped blast {min}–{max} under an enemy that steps on it; hits allies too', // ADR-0368 п. 47
   'em.block.mode': 'no such mode',
   'em.block.ap': 'low AP',
   'em.block.range': 'too far',

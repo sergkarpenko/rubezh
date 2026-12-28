@@ -86,6 +86,15 @@ export const JOURNAL_UK = {
   'jl.smokeEnd': '☁ Хмара розвіялась',
   'jl.skylark': '⌖ {name} запускає «Жайвора» над ({x}, {y})', // ADR-0366 п. 23
   'jl.skylarkEnd': '⌖ «Жайвір» згас',
+  // ADR-0368 п. 47
+  'jl.mole': '⊛ {name} пускає «Крота» в ({x}, {y})',
+  'jl.moleBlast': '⊛ «Кріт» вибухає в ({x}, {y}): {hits}',
+  'jl.moleLost': '⊛ «Крота» знищено вибухом у ({x}, {y})',
+  'jl.trapSeen': '◬ {name} помічає Пастку Розриву в ({x}, {y})',
+  'jl.trapSeenLark': '◬ «Жайвір» помічає Пастку Розриву в ({x}, {y})',
+  'jl.trapBlast': '◬ Пастка Розриву спрацювала в ({x}, {y}): {hits}',
+  'jl.trapShot': '{name} → Пастка Розриву ({mode}): {res}',
+  'jl.trapCleared': '◬ Пастку Розриву знято',
   'jl.jamNone': 'видимих цілей немає',
   'jl.jam': '⌁ {name} вмикає глушник: {who}',
   'jl.jammed': '⌁ {name} заглушено — пропускає хід',

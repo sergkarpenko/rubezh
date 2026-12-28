@@ -10,6 +10,8 @@ import {
   EVAC_AP_COST,
   JAM_AP_COST,
   JAM_RADIUS,
+  MOLE_AP,
+  MOLE_RANGE,
   SKYLARK_AP,
   SKYLARK_TURNS,
   SKYLARK_VISION,
@@ -60,6 +62,7 @@ export type ToolbarActionId =
   | 'web'
   | 'blink'
   | 'skylark'
+  | 'mole'
   | 'role'
   | 'plant'
   | 'evac'
@@ -147,6 +150,13 @@ export const TACTICS_ACTIONS: readonly ToolbarAction[] = [
     () => t('tb.skylarkHint', { ap: SKYLARK_AP, t: SKYLARK_TURNS, r: SKYLARK_VISION }) + t('tb.key', { key: 'F' }),
     'skylark'
   ),
+  // ADR-0368 п. 40
+  act(
+    'mole',
+    'item.mole',
+    () => t('tb.moleHint', { ap: MOLE_AP, range: MOLE_RANGE, min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1] }) + t('tb.key', { key: 'X' }),
+    'mole'
+  ),
 ];
 
 // Т.33: клавіша і ціна в AP — у кутках плитки (висота плитки без змін); ціни — з констант ядра.
@@ -164,6 +174,7 @@ export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   web: 'T', // п75.4 (ADR-0352 п. 11)
   blink: 'B', // ADR-0352 п. 22
   skylark: 'F', // ADR-0366 п. 17
+  mole: 'X', // ADR-0368 п. 40
   role: 'R',
   plant: 'C', // п33.5
   evac: 'V',
@@ -180,6 +191,7 @@ const ITEM_AP: Partial<Record<ToolbarActionId, number>> = {
   web: GRENADE_AP_COST,
   blink: BLINK_AP,
   skylark: SKYLARK_AP,
+  mole: MOLE_AP,
   plant: PLANT_AP_COST,
   evac: EVAC_AP_COST,
 };

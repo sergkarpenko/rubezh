@@ -15,6 +15,7 @@
 | по той бік | Beyond | переклад |
 | зонд Розриву | Rift probe | переклад |
 | якір Розриву | Rift anchor | переклад |
+| Пастка Розриву | Rift Trap | переклад |
 | техноманти, техномантка | technomancers, technomancer | переклад |
 | «Кузня» | the Forge | переклад |
 | «Лабораторія» | Lab | переклад |
@@ -151,7 +152,7 @@
 
 | Українською | English |
 | --- | --- |
-| предмети: Регенеративний гель · Імпульсна граната · Кібернетичне око · Важка броня · Легка броня · Гарматний модуль перехоплювача · Пробивний заряд · Глушник · Жайвір | Regenerative Gel · Pulse Grenade · Cybernetic Eye · Heavy Armor · Light Armor · Interceptor Gun Module · Breaching Charge · Jammer · Skylark |
+| предмети: Регенеративний гель · Імпульсна граната · Кібернетичне око · Важка броня · Легка броня · Гарматний модуль перехоплювача · Пробивний заряд · Глушник · Жайвір · Кріт | Regenerative Gel · Pulse Grenade · Cybernetic Eye · Heavy Armor · Light Armor · Interceptor Gun Module · Breaching Charge · Jammer · Skylark · Mole |
 | «Здобич» (вкладка й плитка, п75.4): Отрута рою · Вибухова суміш · Тенета · Плащ тіні · Руна оберегу · Стрибок | Loot: Swarm Venom · Blast Mix · Web · Shadow Cloak · Ward Rune · Blink |
 | казан: Стимулятор · Щит · Еліксир чемпіона · Димова шашка | Stimulant · Shield · Champion’s Elixir · Smoke Bomb |
 | протоколи: Композитна броня · Розширення лабораторії · Анатомія Розриву · Пеленг брами · Ключ брами · Збройові модулі · Тактична мережа I / II | Composite Armor · Lab Extension · Rift Anatomy · Gate Bearing · Gate Key · Weapon Mods · Tactical Net I / II |
@@ -165,7 +166,7 @@
 
 | Українською | English |
 | --- | --- |
-| плитки тулбара: Швидкий · Прицільний · Черга · Дозор · Лікування · Граната · Стимул · Снаряд · Тактика · Роль · Евакуація · Кінець · Авто · Позиція · Шашка · Глушник · Жайвір | Snap · Aimed · Burst · Overwatch · Heal · Grenade · Stim · Shell · Tactics · Role · Evacuate · End · Auto · Hold · Smoke · Jammer · Skylark |
+| плитки тулбара: Швидкий · Прицільний · Черга · Дозор · Лікування · Граната · Стимул · Снаряд · Тактика · Роль · Евакуація · Кінець · Авто · Позиція · Шашка · Глушник · Жайвір · Кріт | Snap · Aimed · Burst · Overwatch · Heal · Grenade · Stim · Shell · Tactics · Role · Evacuate · End · Auto · Hold · Smoke · Jammer · Skylark · Mole |
 | ролі на плитці: Ривок · Точний · Допомога · Оберіг | Dash · Precise · Aid · Ward |
 | досвід · найвище звання · Підвищення · спеціалізація · навичка | experience · highest rank · Promotion · specialization · skill |
 | виводки: Попіл · Іржа · Тінь; «Виводок «Попіл»» · Чемпіон | Ash · Rust · Shadow; Ash brood · Champion |

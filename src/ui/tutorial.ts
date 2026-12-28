@@ -201,6 +201,10 @@ export interface TutorialSignals {
   drop: TutKey[]; // п41.2: прибрати з черги, не позначаючи; на екрані — лишити (порада, чия подія минула)
 }
 
+// Постріл чи граната бійця; міна «Кріт» (ADR-0368) вибухає під ворогом сама — не постріл
+const firedBy = (e: GameEvent, ids: ReadonlySet<string>): boolean =>
+  (e.type === 'shot' && ids.has(e.shooterId)) || (e.type === 'grenade' && e.mine !== true && ids.has(e.unitId));
+
 /** Правила карток (таблиця аркуша Т.250): коли з'являється і що закриває, крім кнопки. */
 export function tutorialSignals(f: TutorialFacts, advisorFirst = false): TutorialSignals {
   const show: TutKey[] = [];
@@ -218,8 +222,7 @@ export function tutorialSignals(f: TutorialFacts, advisorFirst = false): Tutoria
           close.push('tut-cover');
           const s = f.selected;
           if (s !== null && !f.enemySeen && s.ap >= OVERWATCH_AP_COST && !s.overwatch) show.push('tut-overwatch');
-        } else if ((e.type === 'shot' && f.playerIds.has(e.shooterId)) || (e.type === 'grenade' && f.playerIds.has(e.unitId)))
-          done.push('tut-shot');
+        } else if (firedBy(e, f.playerIds)) done.push('tut-shot');
         else if (e.type === 'overwatch' && e.armed && f.playerIds.has(e.unitId)) done.push('tut-overwatch');
         else if (e.type === 'evac_unit') done.push('tut-evac');
         // Т.72: перше поранення чи загибель оперативника в бою з клітинками висадки (як рядок журналу «evac»)

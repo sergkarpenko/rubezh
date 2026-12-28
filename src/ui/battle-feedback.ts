@@ -52,8 +52,9 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
       if (u !== undefined) unveiled.push(u.name);
       continue;
     }
-    if (e.type === 'grenade' && e.bomb === true) {
-      blasts++;
+    // ADR-0368: своя міна, на яку став ворог, б'є й своїх — у втрати, але не в лік підривників
+    if (e.type === 'grenade' && (e.bomb === true || e.mine === true)) {
+      if (e.bomb === true) blasts++;
       for (const h of e.hits)
         if (byId.get(h.unitId)?.side === 'player' && h.damage > 0) damage.set(h.unitId, (damage.get(h.unitId) ?? 0) + h.damage);
       continue;

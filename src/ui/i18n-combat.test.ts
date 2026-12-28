@@ -67,7 +67,12 @@ describe('п55.4б: словник combat', () => {
     const views = [undefined, fighter('rifle', 10), fighter('launcher', 10), fighter('launcher', 1), fighter('jet', 10), fighter('jet', 1)];
     for (const v of views.map(heavyTileView)) for (const s of [v.label, v.hint, v.reason ?? '']) expect(s).not.toMatch(CYR);
     expect(heavyTileView(fighter('launcher', 10)).hint).toContain('Thunder');
-    for (const r of [tacticReason(st, st.units[0], 'smoke'), tacticReason(st, st.units[0], 'jammer')]) expect(r).not.toMatch(CYR);
+    for (const r of [
+      tacticReason(st, st.units[0], 'smoke'),
+      tacticReason(st, st.units[0], 'jammer'),
+      tacticReason(st, st.units[0], 'mole'),
+    ])
+      expect(r).not.toMatch(CYR);
     for (const op of [...OPS, undefined]) expect(evacConfirmText(st, undefined, 'Олена', op)).not.toMatch(CYR);
     expect(evacConfirmText(st, 'порятунок', 'Олена')).toMatch(/^Olena is the last operative/);
     for (const op of OPS) expect(battleKindLabel({ op, kind: 'збирач' })).not.toMatch(CYR);
@@ -82,12 +87,13 @@ describe('п55.4б: словник combat', () => {
       briefing: { region: 'west', reinforce: 2, sky: 'rain' },
       state: {
         units: [shadow],
+        traps: [{ kind: 'rift', pos: { x: 3, y: 3 }, side: 'alien', by: 'rift-trap' }],
         map: { barrels: new Set(['1,1']), vision: 4, balconies: new Set(['1,1']) },
         objective: { kind: 'courier', zone: [], id: 'x' },
       },
     } as unknown as Mission;
     const lines = briefingLines(mission);
-    expect(lines).toHaveLength(7);
+    expect(lines).toHaveLength(8);
     for (const l of lines) expect(l).not.toMatch(CYR);
     const u = (id: string, name: string, side: 'player' | 'alien', extra = {}): Unit =>
       makeUnit({ id, name, side, pos: { x: 1, y: 1 }, ...extra });

@@ -6,7 +6,7 @@
 import { SORTIES, SORTIE_TURN_LIMIT, completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, geoDay, missionTargets } from '../core/geo';
-import { createGame, endTurn, makeUnit, moveUnit, type GameEvent, type GameState, type Unit, type Vec2 } from '../core/combat';
+import { createGame, endTurn, makeUnit, moveUnit, type GameEvent, type GameState, type Trap, type Unit, type Vec2 } from '../core/combat';
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
 import { missionSeed } from '../core/mission';
 import { createParty, type Party } from '../core/save';
@@ -75,6 +75,7 @@ import {
   briefingLines,
   intentOf,
   validBarrelTargets,
+  validCellTargets,
 } from './battle';
 import { createToolbar } from './toolbar';
 import { bigPortraitUrl } from './portrait';
@@ -1087,12 +1088,12 @@ describe('тулбар: причини блокування дій (П13.2, кр
     const icons = (): Element[] => [...document.querySelectorAll('#btoolbar svg.tb-icon')];
     const before = icons();
     const drawn = before.map((i) => i.outerHTML);
-    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»; п75.4: + «Тенета» і «Стрибок»; п82.3: + «Жайвір»
-    expect(before.length).toBe(20);
+    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»; п75.4: + «Тенета» і «Стрибок»; п82.3: + «Жайвір»; п83.4: + «Кріт»
+    expect(before.length).toBe(21);
     f.battle.renderBattle(); // стан плиток — DOM, іконки не чіпаються
     f.battle.renderBattle();
     const after = icons();
-    expect(after.length).toBe(20);
+    expect(after.length).toBe(21);
     after.forEach((icon, i) => expect(icon).toBe(before[i])); // ті самі вузли, не перестворені
     expect(after.map((i) => i.outerHTML)).toEqual(drawn);
   });
@@ -3694,6 +3695,20 @@ describe('п26.5: intentOf, validBarrelTargets, briefingLines', () => {
     expect(validBarrelTargets(st, s, vis)).toEqual([]);
   });
 
+  // ADR-0368 п. 33, 41
+  it('validCellTargets: бочки й помічені пастки в дальності, на лінії; міна загону, непомічена пастка й пастка під видимим ворогом — ні', () => {
+    const s = makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 } });
+    const foe = makeUnit({ id: 'a', side: 'alien', pos: { x: 4, y: 2 } });
+    const st = createGame({ units: [s, foe], map: { width: 30, height: 3, blocked: new Set(['5,1']) } });
+    st.map = { ...st.map, barrels: new Set(['3,0']) };
+    const rift = (x: number, y: number, seen?: true): Trap => ({ kind: 'rift', side: 'alien', by: 'rift-trap', pos: { x, y }, seen });
+    st.traps = [rift(4, 0, true), rift(4, 1), rift(6, 1, true), rift(29, 0, true), rift(4, 2, true)];
+    st.traps.push({ kind: 'mole', side: 'player', by: 's', pos: { x: 1, y: 0 } });
+    const cells = (vis: string[]): string[] => validCellTargets(st, s, new Set(vis)).map((c) => c.x + ',' + c.y);
+    expect(cells(['3,0', '4,2'])).toEqual(['3,0', '4,0']);
+    expect(cells(['3,0'])).toEqual(['3,0', '4,0', '4,2']); // ворога на пастці гравець не бачить — вона й далі ціль
+  });
+
   it('briefingLines: підкріплення й особливості мапи; без них — порожньо', () => {
     const st = createGame({
       units: [makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 } })],
@@ -3711,6 +3726,14 @@ describe('п26.5: intentOf, validBarrelTargets, briefingLines', () => {
       '☾ Темрява: огляд 8 клітинок, ліхтарі світять довкола себе',
       '▲ Балкони: на балконі +2 огляду і +10 % влучності',
     ]);
+    const mole: Trap = { kind: 'mole', side: 'player', by: 's', pos: { x: 3, y: 3 } };
+    st.map = { ...st.map, barrels: undefined, vision: undefined, balconies: undefined };
+    st.traps = [mole];
+    expect(briefingLines(m)).toHaveLength(1); // своя міна — не попередження
+    st.traps = [mole, { ...mole, kind: 'rift', side: 'alien' }];
+    expect(briefingLines(m)[1]).toBe(
+      '◬ Пастки Розриву — на підходах до мети: вибух, як граната, під бійцем, що став на клітинку; видно за 2 клітинки й «Жайворові»'
+    );
   });
 });
 

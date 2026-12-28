@@ -24,6 +24,8 @@ import {
   RIFLE,
   SKYLARK_AP,
   SKYLARK_RANGE,
+  MOLE_AP,
+  MOLE_RANGE,
   SMOKE_AP_COST,
   distance,
   endTurn,
@@ -34,6 +36,7 @@ import {
   isLow,
   jetCells,
   sideSees,
+  type Trap,
   type Unit,
   type GameState,
 } from '../core/combat';
@@ -41,9 +44,9 @@ import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId }
 import { advanceTime, missionTargets, geoDay } from '../core/geo';
 import { WEAPONS } from '../core/weapons';
 import { BLINK_AP, BLINK_RANGE, makeEnemy } from '../core/enemies';
-import { blinkBlock, blinkCells, placeTactics, skylarkBlock, skylarkCells, skylarkZone } from './loot-battle';
+import { blinkBlock, blinkCells, moleCells, placeTactics, skylarkBlock, skylarkCells, skylarkZone } from './loot-battle';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
-import { makeTracerAnim, type Anim } from '../core/render-core';
+import { makeBoomAnim, makeTracerAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { OWN_WEB_COLOR, initPixelSprites } from '../render';
 import { CLOAK_COLOR, WEB_COLOR } from '../render-units';
@@ -57,6 +60,7 @@ import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from '../core
 import { enterBetrayal } from '../core/betrayal';
 import { REGION_IDS } from '../core/regions';
 import { BCELL } from './grid';
+import { TARGET_FRAME_COLOR } from '../render-aim';
 import { objectiveOf } from '../core/objective';
 
 describe('toolbar: toolbar', () => {
@@ -118,6 +122,7 @@ describe('toolbar: toolbar', () => {
         ['btn-web', GRENADE_AP_COST + ' AP', 'T'], // п75.4 (ADR-0352 п. 11, 22)
         ['btn-blink', BLINK_AP + ' AP', 'B'],
         ['btn-skylark', SKYLARK_AP + ' AP', 'F'], // ADR-0366 п. 17
+        ['btn-mole', MOLE_AP + ' AP', 'X'], // ADR-0368 п. 40
       ]);
     });
   });
@@ -136,6 +141,7 @@ describe('toolbar: toolbar', () => {
         'btn-web',
         'btn-blink',
         'btn-skylark',
+        'btn-mole',
       ]);
       expect(TOOLBAR_ACTIONS.map((a) => a.id)).toEqual([
         'snap',
@@ -872,6 +878,276 @@ describe('toolbar: gear-p29-10', () => {
       expect(shoot()).toBe(1);
     });
     const vis = (f: Fixture): ReadonlySet<string> => f.battle.visibleCells();
+  });
+
+  // ADR-0368 п. 17, 33, 40, 41; EARS 1, 14, 17, 19
+  describe('п83.4: «Кріт» і «Пастка Розриву» в бою', () => {
+    // «Кріт» — у вибраного; поле без стін, загін у стовпчик ліворуч, єдиний ворог — у далекому кутку
+    function withMole(): { f: Fixture; st: GameState; u: Unit } {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      st.map = { ...st.map, blocked: new Set(), low: new Set(), water: undefined, vision: undefined, balconies: undefined };
+      st.units = st.units.filter((x) => x.side === 'player');
+      st.units.forEach((x, i) => (x.pos = { x: 0, y: 8 + i }));
+      const u = st.units[0]!;
+      st.units.push(makeEnemy('demon', 'a96', 0, { x: 19, y: 19 }));
+      st.items = { [u.id]: { medkit: false, grenade: false, mole: true } };
+      f.ui.selectedId = u.id;
+      f.battle.renderBattle();
+      return { f, st, u };
+    }
+    const rift = (x: number, y: number, seen = true): Trap => ({
+      kind: 'rift',
+      side: 'alien',
+      by: 'rift-trap',
+      pos: { x, y },
+      ...(seen && { seen: true as const }),
+    });
+    const hover = (f: Fixture, x: number, y: number): void =>
+      f.input.battleCanvasHover({ clientX: x * 48 + 24, clientY: y * 48 + 24 } as MouseEvent);
+    const drawn = (f: Fixture): string[] => {
+      ops.length = 0;
+      f.battle.renderBattle();
+      return ops;
+    };
+    const CROSS = 'strokeStyle=rgba(255,159,64,0.8)'; // пунктир вибуху — як у гранати
+    // клітинки, на яких поле малює фігуру «Крота» чи знак пастки
+    const figures = (f: Fixture, kind: Trap['kind']): string[] => {
+      const all = drawn(f);
+      const mark = kind === 'mole' ? 'roundRect(-10,-6,18,14,4)' : 'arc(0,0,15,0,';
+      return all.flatMap((o, i) => {
+        if (!o.startsWith(mark)) return [];
+        const [x, y] = all
+          .slice(0, i)
+          .filter((q) => q.startsWith('translate('))
+          .at(-1)!
+          .match(/[\d.]+/g)!
+          .map(Number);
+        return [(x! - 24) / 48 + ',' + (y! - 24) / 48];
+      });
+    };
+
+    it('кнопка — лише коли його взяв хоч хтось; причини — немає, витрачено, мало AP; X каже те саме словами', () => {
+      const { f, st, u } = withMole();
+      const other = st.units[1]!;
+      expect([btn('btn-tactics').hidden, btn('btn-mole').hidden, btn('btn-mole').disabled]).toEqual([false, false, false]);
+      f.ui.selectedId = other.id;
+      f.battle.renderBattle();
+      expect(tacticReason(st, other, 'mole')).toBe('немає');
+      expect(btn('btn-mole').title).toMatch(/ — «Крота» немає при оперативникові$/);
+      key(f, 'KeyX');
+      expect(f.binfo()).toContain(': «Крота» немає (видайте у вікні спорядження перед вильотом).');
+      f.ui.selectedId = u.id;
+      u.ap = MOLE_AP - 1;
+      expect(tacticReason(st, u, 'mole')).toBe('мало AP');
+      key(f, 'KeyX');
+      expect(f.binfo()).toBe('✗ Недостатньо очок дій для «Крота»');
+      u.ap = 10;
+      st.items![u.id]!.mole = false;
+      expect(tacticReason(st, u, 'mole')).toBe('витрачено');
+      key(f, 'KeyX');
+      expect(f.binfo()).toContain('«Крота» вже пущено.');
+      expect(f.ui.itemMode).toBeNull();
+      delete st.items![u.id]!.mole;
+      f.battle.renderBattle();
+      expect([btn('btn-tactics').hidden, btn('btn-mole').hidden]).toEqual([true, true]);
+    });
+
+    it('Ctrl + X — вирізання, «Крота» не зводить; X зводить; відмови клітинок — словами ядра, режим лишається', () => {
+      const { f, st, u } = withMole();
+      f.input.onKeyDown({ code: 'KeyX', key: 'x', ctrlKey: true } as unknown as KeyboardEvent);
+      expect(f.ui.itemMode).toBeNull();
+      st.map = { ...st.map, blocked: new Set(['4,8']) };
+      st.traps = [rift(3, 10), rift(3, 11, false), { kind: 'mole', side: 'player', by: u.id, pos: { x: 1, y: 11 } }];
+      const foe = makeEnemy('demon', 'a97', 0, { x: 2, y: 9 });
+      st.units.push(foe);
+      const cells = moleCells(st, u);
+      expect([cells.has(MOLE_RANGE + ',9'), cells.has(MOLE_RANGE + 1 + ',9'), cells.has('4,8'), cells.has('5,8')]).toEqual([
+        true,
+        false,
+        false,
+        false,
+      ]);
+      expect([cells.has('0,9'), cells.has('2,9'), cells.has('3,10'), cells.has('1,11')]).toEqual([false, false, false, false]); // свій, видимий ворог, помічена пастка, своя міна
+      expect(cells.has('3,11')).toBe(true); // непомічену гравець не знає — і поле її не видає
+      key(f, 'KeyX');
+      expect(f.ui.itemMode).toBe('mole');
+      expect(f.binfo()).toBe('«Кріт»: тапніть клітинку (≤6) — повторний тап у неї — пуск (4 AP).');
+      expect(btn('btn-tactics').classList.contains('armed')).toBe(true);
+      for (const c of [{ x: 7, y: 9 }, { x: 5, y: 8 }, foe.pos]) {
+        click(f, c);
+        expect(f.binfo()).toMatch(/^✗ /);
+      }
+      expect([f.ui.itemMode, f.ui.tapCell, st.log.some((e) => e.type === 'mole')]).toEqual(['mole', null, false]);
+    });
+
+    it('хрест вибуху — під вказівником і під обраною клітинкою; другий тап пускає: предмет, AP, кадр, рядок, фігура на полі й у тумані', () => {
+      const { f, st, u } = withMole();
+      const far = 'fillRect(' + (MOLE_RANGE * 48 + 1) + ',433,46,46)'; // край дальності; пішки туди не дійти
+      u.ap = MOLE_AP;
+      expect(drawn(f)).not.toContain(far);
+      key(f, 'KeyX');
+      expect(drawn(f)).toContain(far);
+      expect(ops).not.toContain(CROSS);
+      hover(f, 5, 9);
+      expect(f.ui.aimCell).toEqual({ x: 5, y: 9 });
+      expect(drawn(f)).toContain(CROSS);
+      hover(f, 9, 9); // задалеко
+      expect(drawn(f)).not.toContain(CROSS);
+      click(f, { x: 5, y: 9 });
+      expect(f.binfo()).toBe('Повторний тап у цю клітинку — пуск (4 AP).');
+      expect(drawn(f)).toContain(CROSS);
+      expect(st.traps ?? []).toEqual([]);
+      const ap = u.ap;
+      click(f, { x: 5, y: 9 });
+      expect(st.traps).toEqual([{ kind: 'mole', pos: { x: 5, y: 9 }, side: 'player', by: u.id }]);
+      expect([f.ui.itemMode, f.ui.tapCell, f.ui.aimCell, st.items![u.id]!.mole, u.ap]).toEqual([null, null, null, false, ap - MOLE_AP]);
+      expect(f.binfo()).toMatch(/ пусти(в|ла) «Крота»\. AP \d+\/\d+\.$/);
+      expect(f.pushed.at(-1)).toMatchObject({ kind: 'trap', trap: 'mole', at: { x: 5, y: 9 }, from: u.pos });
+      expect(figures(f, 'mole')).toEqual(['5,9']);
+      f.queue.push(f.pushed.at(-1)!); // кадр пуску ще грає — на полі її немає
+      expect(figures(f, 'mole')).toEqual([]);
+      f.queue.length = 0;
+      st.units.forEach((x) => (x.side === 'player' ? (x.pos = { ...x.pos, x: 19 }) : x));
+      f.battle.renderBattle();
+      expect(sideSees(st, 'player', { x: 5, y: 9 })).toBe(false);
+      expect(figures(f, 'mole')).toEqual(['5,9']);
+    });
+
+    it('останній ворог стояв там у тумані — міна вибухає одразу, і бій скінчено', () => {
+      const { f, st } = withMole();
+      st.map = { ...st.map, vision: 3 };
+      st.units = st.units.filter((x) => x.side === 'player');
+      const foe = makeEnemy('demon', 'a97', 0, { x: 5, y: 9 });
+      foe.hp = 1;
+      st.units.push(foe);
+      f.battle.renderBattle();
+      expect(sideSees(st, 'player', foe.pos)).toBe(false);
+      key(f, 'KeyX');
+      click(f, foe.pos);
+      click(f, foe.pos);
+      expect(foe.alive).toBe(false);
+      expect(f.ui.battleResult).not.toBeNull();
+    });
+
+    it('ворог у тумані на поміченій пастці себе не видає: наведення з ним і без нього — те саме, в обох режимах', () => {
+      const { f, st } = withMole();
+      st.map = { ...st.map, vision: 4 };
+      st.traps = [rift(8, 8)];
+      const look = (): unknown[] => {
+        f.battle.renderBattle();
+        hover(f, 9, 9);
+        hover(f, 8, 8);
+        const hint = f.binfo();
+        f.input.armFire('snap');
+        hover(f, 8, 8);
+        const aim = f.ui.aimCell;
+        f.input.disarm();
+        return [hint, aim];
+      };
+      const clear = look();
+      expect(clear).toEqual([expect.stringContaining('Пастка Розриву: крок на неї'), { x: 8, y: 8 }]);
+      const foe = makeEnemy('demon', 'a97', 0, { x: 8, y: 8 });
+      st.units.push(foe);
+      expect(sideSees(st, 'player', foe.pos)).toBe(false);
+      expect(look()).toEqual(clear);
+      st.map = { ...st.map, vision: undefined }; // видно — наведення вже про ворога
+      expect(look()).toEqual([expect.not.stringContaining('Пастка'), foe.pos]);
+    });
+
+    it('аудит PR #1347: «Стрибок» останнього бійця на непомічену пастку — бій скінчено одразу', () => {
+      const { f, st, u } = withMole();
+      st.units = st.units.filter((x) => x === u || x.side === 'alien');
+      st.items = { [u.id]: { medkit: false, grenade: false, loot: 'blink' } };
+      st.traps = [rift(3, 8, false)];
+      u.hp = 1;
+      f.battle.renderBattle();
+      key(f, 'KeyB');
+      click(f, { x: 3, y: 8 });
+      expect(f.ui.battleResult).toBeNull();
+      click(f, { x: 3, y: 8 });
+      expect(u.alive).toBe(false);
+      expect(f.ui.battleResult).not.toBeNull();
+    });
+
+    it('помічена пастка: знак на полі, підказка наведенням і тапом; непоміченої не видно ні знаком, ні словом', () => {
+      const { f, st } = withMole();
+      st.traps = [rift(3, 9), rift(3, 11, false)];
+      expect(figures(f, 'rift')).toEqual(['3,9']);
+      const hint = 'Пастка Розриву: крок на неї — вибух хрестом 3–5; постріл знімає';
+      hover(f, 3, 9);
+      expect(f.binfo()).toBe(hint);
+      hover(f, 3, 11);
+      expect(f.binfo()).not.toContain('Пастка');
+      click(f, { x: 3, y: 11 });
+      expect(f.binfo()).not.toContain('Пастка');
+      click(f, { x: 3, y: 9 });
+      expect(f.binfo()).toBe(hint);
+      expect(f.ui.tapCell).toEqual({ x: 3, y: 9 }); // шлях на неї — другим тапом, як на будь-яку клітинку
+    });
+
+    it('EARS 14: постріл по пастці — тап-тап: шанс, постріл, «знято»; далеко й за стіною — причина, AP цілі', () => {
+      const { f, st, u } = withMole();
+      st.traps = [rift(4, 8)];
+      st.rng = () => 0; // влучання
+      const frames = (): number => drawn(f).filter((o) => o === 'strokeStyle=' + TARGET_FRAME_COLOR).length;
+      expect(frames()).toBe(0);
+      f.input.armFire('snap');
+      expect(frames()).toBeGreaterThan(0); // помічена пастка — обведена ціль
+      f.ui.itemMode = 'precise'; // «Точний постріл» — лише по ворогові
+      hover(f, 4, 8);
+      click(f, { x: 4, y: 8 });
+      expect([f.ui.aimCell, f.binfo().includes('пастку — постріл')]).toEqual([null, false]);
+      f.input.disarm();
+      f.input.armFire('snap');
+      const range = u.weapon.range;
+      const ap = u.ap;
+      u.weapon = { ...u.weapon, range: 3 };
+      click(f, { x: 4, y: 8 });
+      expect(f.binfo()).toBe('Пастка поза дальністю зброї (3 клітинок).');
+      u.weapon = { ...u.weapon, range };
+      st.map = { ...st.map, blocked: new Set(['2,8']) };
+      click(f, { x: 4, y: 8 });
+      expect(f.binfo()).toBe('Немає лінії вогню до пастки.');
+      st.map = { ...st.map, blocked: new Set() };
+      expect([u.ap, f.ui.tapCell]).toEqual([ap, null]);
+      hover(f, 4, 8);
+      expect(f.ui.aimCell).toEqual({ x: 4, y: 8 });
+      click(f, { x: 4, y: 8 });
+      expect(f.binfo()).toMatch(/^~\d+% · повторний тап у пастку — постріл \(швидкий\)\.$/);
+      expect(drawn(f).some((o) => /^fillText\(~\d+/.test(o))).toBe(true); // мітка шансу над пасткою
+      click(f, { x: 4, y: 8 });
+      expect(st.traps ?? []).toEqual([]);
+      expect(f.binfo()).toMatch(/ → Пастка Розриву \(швидкий\): знято\. AP \d+\/\d+\.$/);
+      expect(f.pushed.map((a) => a.kind)).toEqual(['tracer', 'trap']);
+      expect(f.pushed.at(-1)).toMatchObject({ trap: 'rift', gone: true });
+    });
+
+    it('видимий ворог на пастці має перевагу: тап у режимі пострілу — по ньому, пастка лишається', () => {
+      const { f, st } = withMole();
+      const foe = makeEnemy('demon', 'a97', 0, { x: 4, y: 8 });
+      st.units.push(foe);
+      st.traps = [rift(4, 8)];
+      f.battle.renderBattle();
+      f.input.armFire('snap');
+      click(f, foe.pos);
+      click(f, foe.pos);
+      expect(st.log.map((e) => e.type)).toContain('shot');
+      expect(st.log.map((e) => e.type)).not.toContain('barrel_shot');
+      expect(st.traps).toHaveLength(1);
+    });
+
+    it('чужий вибух і спрацювання, що чекають у черзі, речі з поля не прибирають; їхній кадр — прибирає', () => {
+      const { f, st, u } = withMole();
+      st.traps = [{ kind: 'mole', side: 'player', by: u.id, pos: { x: 5, y: 9 } }];
+      expect(figures(f, 'mole')).toEqual(['5,9']);
+      const boom = makeBoomAnim({ x: 5, y: 9 }, undefined, 'mole');
+      delete st.traps;
+      f.queue.push(makeTracerAnim('player', { x: 0, y: 8 }, { x: 5, y: 9 }, true), boom);
+      expect(figures(f, 'mole')).toEqual(['5,9']);
+      f.queue.shift();
+      expect(figures(f, 'mole')).toEqual([]);
+    });
   });
 
   describe('п29.10: дії снаряда, струменя, шашки й глушника', () => {
