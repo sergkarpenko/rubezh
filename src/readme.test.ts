@@ -37,9 +37,9 @@ import { MISSION_SCENE_IDS } from './ui/loadout';
 import { SCENARIO_BUSY_TEXT } from './ui/screens';
 import { CALLSIGNS } from './core/career';
 import { SOLDIER_NAMES } from './core/squad';
-import { ITEM_ICON_IDS } from './ui/item-icon';
+import { ITEM_ICON_IDS, hasItemIcon } from './ui/item-icon';
 import { PROJECT_ICON_IDS } from './ui/project-icon';
-import { LOOT_IDS } from './core/workshop';
+import { LOOT_IDS, WORKSHOP_CATALOG } from './core/workshop';
 import { SETTINGS_NOTE } from './ui/settings';
 import { TILE_KEY } from './ui/toolbar';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
@@ -373,7 +373,14 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   });
   // п44.6 (Т.440, ADR-0284): картинки предметів — число картинок з коду
   it('Фаза 44: картинки предметів у «Кузні», «Лабораторії», спорядженні й ростері', () => {
-    expect(readme).toContain('мальованими картинками (' + (ITEM_ICON_IDS.length + LOOT_IDS.length + PROJECT_ICON_IDS.length) + ' сво'); // «29 своїх картинок»: п75.5 — вироби зі здобичі
+    // «Жайвір» і «Кріт» мають окремі файли поза аркушами (`OWN_FILE`) — їх рахує каталог «Кузні» (#1357)
+    const own = Object.keys(WORKSHOP_CATALOG).filter(
+      (id) => hasItemIcon(id) && !(LOOT_IDS as readonly string[]).includes(id) && !(ITEM_ICON_IDS as readonly string[]).includes(id)
+    );
+    expect(own).toEqual(['skylark', 'mole']);
+    expect(readme).toContain(
+      'мальованими картинками (' + (ITEM_ICON_IDS.length + LOOT_IDS.length + PROJECT_ICON_IDS.length + own.length) + ' сво'
+    );
     expect(readme).toContain('плитка «Кузні», «Алхімічної» й «Лабораторії» — картинка й ціна чи стан');
     expect(readme).toContain('кнопки модуля й броні у вікні спорядження — з картинкою предмета замість слова');
   });
