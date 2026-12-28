@@ -233,11 +233,7 @@ for (const win of [
 
     test(`п80.6: кожен боєць досяжний, вісім речей видають і знімають, обраний тримається — ${key}`, async ({ page }) => {
       const errors = watchErrors(page);
-      // стан 12s знято до «Жайвора» (п82.3) — на складі його ще немає
-      const stocked = stateSave('12s', (raw) => {
-        raw.state.workshop.store.skylark = 12;
-      });
-      await openGame(page, stocked, 'uk', NORMAL_BATTLE);
+      await openGame(page, stateSave('12s'), 'uk', NORMAL_BATTLE);
       const squad = page.locator('#geo-tab-squad');
       if (await squad.isVisible()) await squad.click();
       const first = await readSave(page);

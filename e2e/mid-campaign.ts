@@ -24,6 +24,7 @@ export function stateSave(name: State, edit: (raw: Raw) => void = () => {}): str
     }
   }
   if (name.endsWith('n')) for (const f of intercept.fighters) delete f.pilot.skills;
+  raw.state.workshop.store.skylark = 12; // ADR-0366 EARS 16: межі прокрутки — і з «Жайвором» на складі
   edit(raw);
   return JSON.stringify(raw);
 }
