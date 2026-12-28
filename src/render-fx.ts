@@ -1114,7 +1114,7 @@ export function drawAnimFrame(
       drawWebFrame(ctx, a, t, cell);
       return;
     case 'skylark': // ADR-0366 п. 18
-      drawSkylarkFrame(ctx, a, t, cell);
+      drawSkylarkFrame(ctx, a, t, cell, cw);
       return;
     case 'relay':
       drawRelayFrame(ctx, a, t, cell);

@@ -13,11 +13,11 @@ const el = (html: string): HTMLElement => {
 };
 
 describe('п44.2: картинки предметів', () => {
-  it('кожен виріб «Кузні», крім зброї, «Бронеплит» і «Жайвора», і кожен рецепт казана має свою клітинку — 17, без повторів', () => {
+  it('кожен виріб «Кузні», крім зброї, «Бронеплит» і «Жайвора» (свій файл), і кожен рецепт казана має свою клітинку — 17, без повторів', () => {
     // п59.3: «Бронеплити» — значок кодом (`platesIconHtml`, pilot.ts), клітинки в аркуші немає; п67.4 (Т.652): модулі слота
-    // «система» — клітинки 15–16 (Gemini); «Жайвір» — значок кодом до малюнка п82.4 (ADR-0366 п. 20)
-    const byCode = ['armor-plates', 'skylark'];
-    const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !byCode.includes(id) && !isLootItem(id)), ...ALL_BREW_IDS];
+    // «система» — клітинки 15–16 (Gemini); «Жайвір» — свій файл (ADR-0366 п. 21)
+    const apart = ['armor-plates', 'skylark'];
+    const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !apart.includes(id) && !isLootItem(id)), ...ALL_BREW_IDS];
     expect([...ITEM_ICON_IDS].sort()).toEqual([...need].sort());
     expect(ITEM_ICON_IDS).toHaveLength(17);
     expect(new Set(ITEM_ICON_IDS).size).toBe(17);
@@ -43,12 +43,13 @@ describe('п44.2: картинки предметів', () => {
     expect(old.dataset.loot).toBeUndefined();
   });
 
-  // ADR-0366 п. 18: до малюнка п82.4
-  it('«Жайвір» — svg у плашці того самого розміру, з тією самою назвою й aria, без клітинки аркуша', () => {
+  // ADR-0366 п. 21
+  it('«Жайвір» — свій файл на всю плашку; розмір, назва й aria — ті самі, що в решти предметів', () => {
     const e = el(itemIconHtml('skylark', 52));
     expect([e.style.width, e.style.height, e.title, e.getAttribute('aria-label')]).toEqual(['52px', '52px', 'Жайвір', 'Жайвір']);
-    expect(e.style.backgroundImage).toBe('');
-    expect(e.querySelectorAll('svg.itm-code')).toHaveLength(1);
+    expect(e.style.backgroundImage).toContain('skylark-icon');
+    expect([e.style.backgroundSize, e.style.backgroundPosition]).toEqual(['52px 52px', '0px 0px']);
+    expect(e.childElementCount).toBe(0);
     expect(hasItemIcon('skylark')).toBe(true);
   });
 

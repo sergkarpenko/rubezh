@@ -49,8 +49,7 @@ async function checkPics(page: Page, tab: string, pics: Pic[]): Promise<void> {
           }
           return null;
         };
-        const drawn = els.filter((e) => !e.querySelector('svg.itm-code')); // значок кодом (ADR-0366 п. 18) вантажити нічого
-        const each = drawn.map(urlOf);
+        const each = els.map(urlOf);
         for (const u of each) if (u) urls.add(u);
         const loaded = await Promise.all(
           [...urls].map(
