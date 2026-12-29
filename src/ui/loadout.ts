@@ -1038,7 +1038,11 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     if (cards === null || !deps.box.contains(target) || target.closest('.lo-pickrow') !== null || squadNow().length < 2) return null;
     return {
       size: cards.getBoundingClientRect().width,
-      go: (dir) => () => document.getElementById(dir === 1 ? 'btn-lo-next' : 'btn-lo-prev')?.click(),
+      go: (dir) => () => {
+        const arrow = document.getElementById(dir === 1 ? 'btn-lo-next' : 'btn-lo-prev');
+        arrow?.focus({ preventScroll: true }); // як справжній тап: інакше фокус лишився б на старій кнопці, і вікно гортало б до неї
+        arrow?.click();
+      },
       stage: (dir) => cardStage(cards, deps.box.querySelector('.lo-sheet'), dir),
     };
   }

@@ -1,27 +1,32 @@
 // Палець для гейтів змаху (Т.811, Т.812; ADR-0373): дотик через CDP, стан жесту й «нічого не сталось» — спільне для
 // e2e/swipe.scenario.ts (вкладки) і e2e/swipe-loadout.scenario.ts (вікно висадки).
-// Палець веде без пауз: утримання 0,5 с у навантаженому CI спрацювало б хибно.
+// Час жесту — свій, а не раннера: рухи через 10 мс, `hold` — скільки тривав насправді. Інакше в повільному CI між дотиком і
+// першим рухом набігає утримання 0,5 с, і змаху немає (Т.812).
 import { expect, type Page } from '@playwright/test';
 
 export type Point = readonly [x: number, y: number];
 
 export interface Finger {
-  touch(type: 'touchStart' | 'touchMove' | 'touchEnd', ...pts: Point[]): Promise<void>;
+  touch(type: 'touchStart' | 'touchMove' | 'touchEnd', ...pts: Point[]): Promise<void>; // наступна подія — за 10 мс
   // від точки на (dx, dy) за вісім рухів; hold — подивитись на сторінку, поки палець ще на екрані
   swipe(from: Point, dx: number, dy?: number, hold?: () => Promise<void>): Promise<void>;
 }
 
 export async function finger(page: Page): Promise<Finger> {
   const cdp = await page.context().newCDPSession(page);
+  let at = 0; // мс від епохи
   const touch: Finger['touch'] = async (type, ...pts) => {
-    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    at = type === 'touchStart' ? Math.max(at + 10, Date.now()) : at + 10;
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })), timestamp: at / 1000 });
   };
   return {
     touch,
     async swipe([x, y], dx, dy = 3, hold) {
       await touch('touchStart', [x, y]);
       for (let i = 1; i <= 8; i++) await touch('touchMove', [x + (dx * i) / 8, y + (dy * i) / 8]);
+      const from = Date.now();
       await hold?.();
+      if (hold !== undefined) at += Date.now() - from;
       await touch('touchEnd');
     },
   };

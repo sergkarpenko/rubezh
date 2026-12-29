@@ -31,7 +31,8 @@ const look = (page: Page) =>
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.width, r.height].map(Math.round).join(' ');
     });
-    const styles = document.querySelectorAll(':is(.lo-card, .lo-sheet)[style]').length;
+    // порожній `style=""` Chromium лишає, коли стиль ставлять і знімають між двома кадрами
+    const styles = document.querySelectorAll(':is(.lo-card, .lo-sheet)[style]:not([style=""])').length;
     const flow = getComputedStyle(c).overflowX;
     return { box, side: d.scrollWidth - d.clientWidth, x: c.scrollLeft, flow, room: c.scrollHeight - c.clientHeight, styles };
   });
@@ -101,6 +102,30 @@ for (const [w, h] of [
         expect(await look(page), label).toEqual(rest);
       }
 
+      // після змаху фокус і прокрутка — як після стрілки: до кнопки, якої торкались раніше, вікно не гортає
+      const settle = (): Promise<unknown> =>
+        page.evaluate(() => {
+          const c = document.querySelector('.lo-cards')!;
+          const out = [document.activeElement?.id, Math.round(c.scrollTop)];
+          c.scrollTop = 0;
+          return out;
+        });
+      const touchBelt = (): Promise<void> =>
+        page.evaluate(() => {
+          const tiles = document.querySelectorAll<HTMLElement>('.lo-card.on .lo-items button');
+          tiles[tiles.length - 1]!.focus();
+          document.querySelector('.lo-cards')!.scrollTop = 0;
+        });
+      await touchBelt();
+      const [ax, ay] = await middle(page, '#btn-lo-next');
+      await page.touchscreen.tap(ax, ay);
+      await turned(page, ids[1], 'тап по стрілці');
+      const tapped = await settle();
+      expect(tapped).toEqual(['btn-lo-next', 0]);
+      await touchBelt();
+      await f.swipe([cx + dx / 2, cy], -dx);
+      await turned(page, ids[2], 'змах після торкання пояса');
+      expect(await settle(), 'фокус і прокрутка після змаху').toEqual(tapped);
       // палець униз — картка гортається (де вона вища за вікно), боєць той самий
       expect(rest.room > 0, 'картку гортають 320 × 568, 375 × 667 і телефон боком').toBe(h < 700);
       if (rest.room > 0) {
@@ -108,7 +133,7 @@ for (const [w, h] of [
         await expect
           .poll(() => page.evaluate(() => document.querySelector('.lo-cards')!.scrollTop), { message: 'картка вниз' })
           .toBeGreaterThan(0);
-        expect(await shown(page)).toBe(ids[0]);
+        expect(await shown(page)).toBe(ids[2]);
       }
       // ряд бюстів гортається сам — на 568 × 320 вбік — і бійця не міняє
       const row = page.locator('.lo-pickrow');
@@ -228,9 +253,17 @@ for (const [w, h] of [
       await still(page);
       expect([await shown(page), await look(page)], 'другий палець').toEqual([ids[0], rest]);
 
-      // два змахи без паузи: перший перемальовує вікно під пальцем другого
+      // два змахи без паузи: дотик другого завершує рух першого одразу, і вікно перемальовується під пальцем
       await f.swipe([cx + 60, cy], -120);
-      await f.swipe([cx + 60, cy], -120);
+      await f.touch('touchStart', [cx + 60, cy]);
+      const [first, cls] = await page.evaluate(() => [
+        document.querySelector<HTMLElement>('.lo-card.on')!.dataset.unit,
+        document.documentElement.className,
+      ]);
+      expect(first, 'новий дотик завершує рух').toBe(ids[1]);
+      expect(cls).not.toContain('swipe-run');
+      for (const dx of [40, 80, 120]) await f.touch('touchMove', [cx + 60 - dx, cy]);
+      await f.touch('touchEnd');
       await turned(page, ids[2], 'два змахи — два бійці');
       expect(await look(page)).toEqual(rest);
 

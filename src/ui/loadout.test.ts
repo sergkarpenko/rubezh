@@ -630,8 +630,9 @@ describe('п85.3: swipe — поверхня змаху бійців', () => {
     go(-1);
     go(-1);
     expect(on()).toBe(c);
+    btn(zoneId('weapon', c!)).focus();
     go(1);
-    expect(on()).toBe(a);
+    expect([on(), document.activeElement?.id], 'фокус — на стрілці, як від тапу').toEqual([a, 'btn-lo-next']);
     const late = lo.swipe(q('.lo-cards'))!.go(1)!;
     lo.close();
     late();
