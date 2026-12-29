@@ -11,7 +11,7 @@ import { campaignTick, type DifficultyPreset } from '../core/campaign';
 import { completeGate } from '../core/assault';
 import { completeSeal, enterSecondGoal } from '../core/second-goal';
 import { createParty, type Party } from '../core/save';
-import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core/workshop';
+import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS, equipWeapon } from '../core/workshop';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
 import { initGeoMap, initPixelSprites } from '../render';
 import { fighterLook, makeGeoFxAnim, makeGeoTrailAnim } from '../core/render-core';
@@ -1150,6 +1150,48 @@ describe('renderRoster: сітка бюстів і картка обраного
     expect(shown()).toEqual(cardOf(a!)); // вибір гравця сильніший за правило входу
   });
 
+  it('лише заміна на краще картки не відкриває: перший — той, кому є що видати в порожній слот (ADR-0374 п. 11)', () => {
+    const f = makeFixture();
+    const [a, b, c] = f.party.roster.soldiers;
+    f.party.research.completed.push('launcher', 'shotgun');
+    for (const s of f.party.roster.soldiers) Object.assign(f.party.roster.careers[s.id]!, { role: 'sniper', xp: 2 });
+    f.party.roster.careers[b!.id]!.role = 'assault';
+    f.party.workshop.store.shotgun = 1;
+    equipWeapon(f.party.workshop, b!, 'shotgun');
+    f.party.workshop.store.launcher = 1;
+    f.panels.renderRoster();
+    expect(shown()).toEqual(cardOf(a!.id)); // видавати в порожнє нічого — перший у списку
+    const marks = [...document.querySelectorAll<HTMLElement>('#roster .s-better')];
+    expect(marks.map((m) => [m.previousElementSibling!.className, m.getAttribute('role'), m.title, m.getAttribute('aria-label')])).toEqual([
+      ['wpn-icon s-wpn', 'img', ...Array(2).fill('На складі є краще: Гранатомет «Грім»')],
+    ]);
+    expect(marks[0]!.closest('.soldier')!.querySelector('button')!.id).toBe('btn-profile-' + b!.id);
+    expect(pick(b!.id).getAttribute('aria-label')).toMatch(/видано 1 з 6, можна видати ще: 0, є краще: 1$/);
+    f.party.workshop.store.medkit = 1;
+    for (const s of [a, b]) f.party.workshop.equipped[s!.id] = { ...f.party.workshop.equipped[s!.id]!, medkit: true };
+    const g = makeFixture({ getParty: () => f.party });
+    g.panels.renderRoster();
+    expect(shown()).toEqual(cardOf(c!.id));
+  });
+
+  it('бій і кінець партії — позначок «краще» немає (ADR-0374 EARS 13)', () => {
+    for (const [over, n] of [
+      [{ inBattle: () => true }, 0],
+      [{ isGameOver: () => true }, 0],
+      [{}, 1],
+    ] as const) {
+      const f = makeFixture(over);
+      const [a] = f.party.roster.soldiers;
+      f.party.workshop.store.mg = 1;
+      equipWeapon(f.party.workshop, a!, 'mg');
+      f.party.workshop.modded = { mg: { mag: 1 } };
+      f.panels.renderRoster();
+      expect(document.querySelectorAll('#roster .s-better')).toHaveLength(n);
+      expect(document.querySelectorAll('#roster-grid .better')).toHaveLength(n);
+      expect(document.getElementById('btn-gear-all')!.textContent).toBe(n === 0 ? '' : '1');
+    }
+  });
+
   it('обраний вибув, нова партія чи сейв з тими самими id — знову правило входу', () => {
     const f = makeFixture();
     const all = ids(f.party);
@@ -1188,10 +1230,10 @@ describe('renderRoster: сітка бюстів і картка обраного
     const strip = (id: string): string => document.querySelector('.soldier:has(#btn-profile-' + id + ') > .gear-strip')!.outerHTML;
     for (const s of [a, b]) expect(pick(s!.id).querySelector('.gear-strip')!.outerHTML).toBe(strip(s!.id));
     expect(ta.getAttribute('aria-label')).toBe(
-      `${a!.name} «${ca}» · Медик · HP ${a!.hp}/${a!.maxHp} · Спорядження: видано 0 з 6, можна видати ще: 1`
+      `${a!.name} «${ca}» · Медик · HP ${a!.hp}/${a!.maxHp} · Спорядження: видано 0 з 6, можна видати ще: 1, є краще: 0`
     );
     expect(tb.getAttribute('aria-label')).toBe(
-      `${b!.name} «${cb}» · HP 1/${b!.maxHp} · лікарня: 50 тіків · Спорядження: видано 0 з 6, можна видати ще: 0`
+      `${b!.name} «${cb}» · HP 1/${b!.maxHp} · лікарня: 50 тіків · Спорядження: видано 0 з 6, можна видати ще: 0, є краще: 0`
     );
   });
 
@@ -1234,12 +1276,12 @@ describe('renderRoster: «Спорядити» і смужка', () => {
     f.panels.renderRoster();
     all().click();
     expect(f.party.workshop.equipped[a!.id]?.medkit).toBe(true);
-    expect([all().title, document.activeElement]).toEqual(['Повернути на склад щойно видане: 1', all()]);
+    expect([all().title, document.activeElement]).toEqual(['Повернути, як було: 1', all()]);
     all().click();
     expect([f.party.workshop.equipped, all().textContent]).toEqual([{}, '1']);
     all().click();
     (document.getElementById('btn-equip-' + a!.id + '-medkit') as HTMLButtonElement).click();
-    expect(all().title).toBe('Видати боєготовим зі складу в порожні слоти: 1');
+    expect(all().title).toBe('Видати боєготовим зі складу й замінити на краще: 1');
   });
 
   it('подвійний тап: другий клік того самого місця видане не знімає', () => {
@@ -1249,7 +1291,7 @@ describe('renderRoster: «Спорядити» і смужка', () => {
     f.panels.renderRoster();
     for (let i = 0; i < 2; i++)
       all().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 5, clientY: 5 }));
-    expect([f.party.workshop.store.medkit, all().title]).toEqual([0, 'Повернути на склад щойно видане: 1']);
+    expect([f.party.workshop.store.medkit, all().title]).toEqual([0, 'Повернути, як було: 1']);
     document.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 90, clientY: 90 })); // зняти вартового
   });
 
@@ -1266,7 +1308,7 @@ describe('renderRoster: «Спорядити» і смужка', () => {
   it('порожній склад, бій, кінець партії — вимкнена', () => {
     const empty = makeFixture();
     empty.panels.renderRoster();
-    expect([all().disabled, all().title]).toEqual([true, 'Спорядити: на складі нічого для порожніх слотів']);
+    expect([all().disabled, all().title]).toEqual([true, 'Спорядити: на складі нічого для порожніх слотів і нічого кращого']);
     for (const over of [{ inBattle: () => true }, { isGameOver: () => true }]) {
       const f = makeFixture(over);
       f.party.workshop.store.medkit = 1;

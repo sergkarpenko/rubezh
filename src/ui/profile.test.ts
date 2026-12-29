@@ -7,6 +7,7 @@ import { hirePrice } from '../core/economy';
 import { fighterLook } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { hospitalTicks, recruitSoldier } from '../core/squad';
+import { equipWeapon } from '../core/workshop';
 import { setLang } from './i18n';
 import { bigPortraitUrl } from './portrait';
 import { createProfile, memorialHtml, profileHtml, recruitHtml, type Fallen } from './profile';
@@ -67,6 +68,22 @@ describe('profileHtml', () => {
     party.roster.hospital[s.id] = 50;
     show(s.id);
     expect(strip()).toEqual(['on', '-', '-', '-', '-', 'on']);
+  });
+
+  it('ADR-0374 EARS 1, 13: ▲ над рискою зброї, коли на складі є краща; у бою й після кінця партії — ні', () => {
+    const s = party.roster.soldiers[0]!;
+    party.workshop.store.mg = 1;
+    equipWeapon(party.workshop, s, 'mg');
+    party.workshop.modded = { mg: { mag: 1 } };
+    let busy = false;
+    const profile = createProfile({ box, getParty: () => party, busy: () => busy });
+    const weapon = (): string => {
+      profile.open(s.id, 'face');
+      return $('.gear-strip > [data-slot="weapon"]').className;
+    };
+    expect(weapon()).toBe('on better');
+    busy = true;
+    expect(weapon()).toBe('on');
   });
 
   it('шлях звань: обране — малюнком і назвою, звання без вибору — порожня клітинка', () => {

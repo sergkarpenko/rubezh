@@ -66,7 +66,7 @@ import {
 } from '../core/workshop';
 import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
-import type { EquipStep } from '../core/equip-plan';
+import { equipShare, type EquipStep } from '../core/equip-plan';
 import { gunModuleEffect, itemEffect } from './effects';
 import { fighterBaseHp, moduleIconHtml, pilotHtml, pilotRankText, skillEffectText, skillIconHtml, skillText } from './pilot';
 import { createIcon } from './icons';
@@ -89,7 +89,18 @@ import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { attr } from './item-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
 import { guardDoubleTap } from './double-tap';
-import { GEAR_ALL_ID, gearButtonHtml, gearStripHtml, gearStripText, rosterPlan, shareOf, tapGear } from './equip-hints';
+import {
+  GEAR_ALL_ID,
+  betterText,
+  betterWeapon,
+  fillsEmpty,
+  gearButtonHtml,
+  gearStripHtml,
+  gearStripText,
+  rosterPlan,
+  tapGear,
+  type WeaponCopy,
+} from './equip-hints';
 import { rankOf } from '../core/career';
 import { callsignText, clockText, itemText, rankText, soldierNameText } from './core-names';
 import { ROLE_INFO, careerPathHtml, chevronHtml, faceButtonHtml, roleLabel, whoText } from './roles';
@@ -988,14 +999,21 @@ export function createPanels(deps: PanelsDeps): Panels {
   };
   let rosterKey: string | null = null;
   // ADR-0364 п. 8: чия картка під сіткою. Вибір — для цієї партії й цього бійця; інакше — перший боєготовий, якому
-  // «Спорядити» має що видати, далі перший у ростері. Вибраний входом лишається й після видачі: картка не стрибає
+  // «Спорядити» має що видати в порожній слот (ADR-0374 п. 11), далі перший у ростері. Вибраний входом лишається й після видачі: картка не стрибає
   let picked: { party: Party; id: string } | null = null;
   function pickedId(party: Party, plan: readonly EquipStep[]): string {
     const { soldiers } = party.roster;
     const kept = picked?.party === party ? soldiers.find((s) => s.id === picked?.id) : undefined;
-    const s = kept ?? readySoldiers(party.roster).find((x) => shareOf(plan, x.id).length > 0) ?? soldiers[0];
+    const s = kept ?? readySoldiers(party.roster).find((x) => fillsEmpty(party, equipShare(plan, x.id))) ?? soldiers[0];
     picked = { party, id: s.id };
     return s.id;
+  }
+
+  // ADR-0374 п. 10: ▲ праворуч від картинки зброї — на складі є краща
+  function betterHtml(copy: WeaponCopy | undefined): string {
+    if (copy === undefined) return '';
+    const hint = attr(betterText(copy));
+    return `<span class="s-better" role="img" aria-label="${hint}" title="${hint}">▲</span>`;
   }
 
   // ADR-0364 п. 8: бюст сітки — кнопка вибору; усе, що на ньому намальовано, читачеві екрана каже підпис кнопки
@@ -1057,7 +1075,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const headText = t('roster.head', { n: soldiers.length, ready: readyN });
     // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина зі щаблем і клятва загону
     const dec = squadDecisionLine(party.campaign);
-    const plan = rosterPlan(party);
+    const plan = rosterPlan(party, busy);
     const gear = gearButtonHtml(party, GEAR_ALL_ID, plan, busy); // ADR-0362: «Спорядити» всіх боєготових
     const shown = pickedId(party, plan);
     const grid = soldiers.map((s) => pickTileHtml(party, s, s.id === shown, busy, plan)).join('');
@@ -1097,6 +1115,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         (heal !== undefined ? '<span class="meta">' + t('roster.hospital', { ticks: ticksText(heal) }) + '</span>' : '') +
         // п20.5 (ADR-0169; рішення власника «Б. + ростер «Загін»»): мальована іконка зброї бійця
         weaponIconHtml(weaponIdOf(s.weapon) ?? 'rifle', ROSTER_WEAPON_W, 'wpn-icon s-wpn') +
+        betterHtml(betterWeapon(party, s.id, plan)) +
         '<span class="kills">⚔ ' +
         s.kills +
         '</span>' +
@@ -1109,7 +1128,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       // «зараз → стане» цього оперативника, числа з констант (effects.ts).
       // П12.6: назви предметів — з каталогу (ідентифікатор — не відображення).
       const eq = equipmentOf(party.workshop, s.id);
-      const share = shareOf(plan, s.id);
+      const share = equipShare(plan, s.id);
       const tiles = EQUIP_ITEMS.map(([itemId, slot]): EquipTileView => {
         const on = eq?.[slot] === true;
         // п45.2 (Т.443, ADR-0285 М1): плитка-перемикач, як у вікні перед вильотом (item-toggle.ts) — картинка,

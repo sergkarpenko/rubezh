@@ -27,19 +27,29 @@ import {
   itemUnlocked,
 } from '../core/workshop';
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
-import type { EquipStep } from '../core/equip-plan';
+import { equipShare, type EquipStep } from '../core/equip-plan';
 import type { Party } from '../core/save';
 import { missionBonus } from '../core/economy';
 import { regionOf, type RegionId } from '../core/regions';
 import { armorEffect, bareMaxAp, itemEffect, lightArmorEffect, weaponEffect, weaponModEffect } from './effects';
 import { guardDoubleTap } from './double-tap';
-import { GEAR_SQUAD_ID, gearButtonHtml, gearFighterId, gearStripHtml, shareOf, slotsToFill, squadPlan, tapGear } from './equip-hints';
+import {
+  GEAR_SQUAD_ID,
+  betterText,
+  betterWeapon,
+  gearButtonHtml,
+  gearFighterId,
+  gearStripHtml,
+  slotsToFill,
+  squadPlan,
+  tapGear,
+} from './equip-hints';
 import { EQUIP_ITEMS, activeFighter } from './panels';
 import { incidentTitle } from './incidents-panel';
 import { regionName, ticksText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
-import { callsignText, itemText, soldierNameText, weaponText } from './core-names';
+import { callsignText, itemText, soldierNameText, weaponCopyText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml, itemTileLabel } from './item-toggle';
@@ -186,7 +196,8 @@ function storedMod(party: Party, id: Exclude<WeaponId, 'rifle'>): WeaponModId | 
   return WEAPON_MOD_IDS.find((m) => stockOf(party.workshop, id, m) > 0);
 }
 
-const weaponPickText = (p: WeaponPick): string => weaponText(p.id) + (p.mod !== undefined ? ' · ' + itemText(p.mod) : '');
+// ADR-0374 п. 10: ▲ у кутку зони зброї й плитки кращої копії; слова — у підписі й підказці кнопки
+const BETTER_MARK = '<span class="lo-better" aria-hidden="true">▲</span>';
 
 // Т.319 (#648): id кнопки копії — зброя, а з модулем — ще й модуль
 function weaponPickId(soldier: Unit, p: WeaponPick): string {
@@ -276,21 +287,23 @@ interface Zone {
   stock: number;
   open?: boolean; // плитки вибору цієї зони відкрито; в ока їх немає
   avail: boolean; // ADR-0362: «Спорядити» цього вікна покладе сюди річ
+  better?: string; // ADR-0374: «Спорядити» цього вікна замінить річ на кращу — підказка «є краще»
   off: boolean;
 }
 
 function zoneHtml(z: Zone): string {
+  const hint = z.better === undefined ? '' : '. ' + z.better;
   return button(
     z.id,
     '',
-    z.title,
+    z.title + hint,
     ' class="lo-zone ' +
       z.state +
       (z.avail ? ' gear-avail' : '') +
       '" data-zone="' +
       z.kind +
       '" aria-label="' +
-      esc(z.label) +
+      esc(z.label + hint) +
       '"' +
       (z.state === 'empty' && !z.off
         ? '' // кнопка переходу: не перемикач і плиток не відкриває
@@ -299,7 +312,7 @@ function zoneHtml(z: Zone): string {
           : ' aria-expanded="' + z.open + '"') +
       (z.off ? ' disabled' : ''),
     z.icon,
-    z.state === 'none' ? '<span class="itm-n" aria-hidden="true">×' + z.stock + '</span>' : ''
+    z.state === 'none' ? '<span class="itm-n" aria-hidden="true">×' + z.stock + '</span>' : hint === '' ? '' : BETTER_MARK
   );
 }
 
@@ -312,7 +325,8 @@ const stockSum = (party: Party, ids: readonly (SoldierItemId | WeaponModId | Loo
 
 // Зони бійця (рішення 2 і 3): бліда картинка порожньої — око, легка броня, «Плащ тіні», приціл
 function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readonly EquipStep[]): Zone[] {
-  const fill = slotsToFill(plan, s.id);
+  const fill = slotsToFill(party, s.id, plan);
+  const better = betterWeapon(party, s.id, plan);
   const eq = equipmentOf(party.workshop, s.id);
   const air = activeFighter(party) !== null;
   const icon = (id: SoldierItemId | WeaponModId | LootItemId): string => itemIconHtml(id, ZONE_PX, 'itm-icon', true);
@@ -329,6 +343,7 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
       stock,
       open: open === kind,
       avail: fill.has(kind),
+      ...(kind === 'weapon' && better !== undefined ? { better: betterText(better) } : {}),
       off: state === 'empty' && air,
     };
   };
@@ -370,7 +385,7 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
     // «Гарт» при бійцеві завжди, тож ця зона не буває порожньою
     zone(
       'weapon',
-      { label: t('loadout.weapon.held', { item: weaponPickText(w) }), title: weaponPickText(w) + ': ' + weaponEffect(w.id) },
+      { label: t('loadout.weapon.held', { item: weaponCopyText(w) }), title: weaponCopyText(w) + ': ' + weaponEffect(w.id) },
       0,
       weaponIconHtml(w.id, ZONE_WEAPON_W, 'wpn-icon', true)
     ),
@@ -408,7 +423,7 @@ const lootNote = (id: LootItemId): string => itemText(id) + ' · ' + itemEffect(
 
 // Плитки вибору однієї зони (рішення 4) — поверх картки, поза її прокруткою. Рядок під плитками тримає місце найдовшого
 // з можливих написів: плитки не зсуваються з-під пальця, коли він міняється.
-function sheetHtml(party: Party, s: Unit, zone: PickZone, touched: Touched | undefined): string {
+function sheetHtml(party: Party, s: Unit, zone: PickZone, touched: Touched | undefined, plan: readonly EquipStep[]): string {
   const eq = equipmentOf(party.workshop, s.id);
   const store = party.workshop.store;
   const tile = (id: string, item: WeaponModId | LootItemId | 'armor' | 'light-armor', on: boolean, effect: string): string =>
@@ -422,22 +437,31 @@ function sheetHtml(party: Party, s: Unit, zone: PickZone, touched: Touched | und
   let note: string | undefined;
   if (zone === 'weapon') {
     const picks = weaponPicks(party, s);
+    const best = betterWeapon(party, s.id, plan);
     tiles = picks.map((p) => {
       // Т.319 (#648; рішення власника «А»): кнопка на копію — «Шквал», «Шквал · Приціл»
       const held = p.id === (eq?.weapon ?? 'rifle') && p.mod === eq?.mod;
       const stock = p.id === 'rifle' || held ? '' : t('loadout.inStore', { n: stockOf(party.workshop, p.id, p.mod) });
+      const better = best !== undefined && best.id === p.id && best.mod === p.mod; // саме та копія, яку дасть «Спорядити»
+      const hint = better ? '. ' + betterText(best) : '';
       return button(
         weaponPickId(s, p),
         '',
-        weaponPickText(p) + ': ' + weaponEffect(p.id) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + stock,
-        ' class="lo-weapon" aria-pressed="' + held + '" aria-label="' + esc(weaponPickText(p)) + '"',
+        weaponCopyText(p) + ': ' + weaponEffect(p.id) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + stock + hint,
+        ' class="lo-weapon' +
+          (better ? ' better' : '') +
+          '" aria-pressed="' +
+          held +
+          '" aria-label="' +
+          esc(weaponCopyText(p) + hint) +
+          '"',
         weaponIconHtml(p.id, LOADOUT_WEAPON_W, 'wpn-icon', true), // п20.5 (ADR-0169)
         // копії тієї самої зброї різнить лише модуль — його картинка в куті плитки
-        p.mod === undefined ? '' : itemIconHtml(p.mod, WEAPON_MOD_PX, 'itm-icon lo-wmod', true)
+        (p.mod === undefined ? '' : itemIconHtml(p.mod, WEAPON_MOD_PX, 'itm-icon lo-wmod', true)) + (better ? BETTER_MARK : '')
       );
     });
-    notes = picks.map(weaponPickText);
-    note = weaponPickText({ id: eq?.weapon ?? 'rifle', mod: eq?.mod });
+    notes = picks.map(weaponCopyText);
+    note = weaponCopyText({ id: eq?.weapon ?? 'rifle', mod: eq?.mod });
   } else if (zone === 'armor') {
     const armor = armorOf(eq);
     const bare = bareMaxAp(s, eq);
@@ -561,7 +585,7 @@ function cardHtml(
   open: PickZone | undefined,
   plan: readonly EquipStep[]
 ): string {
-  const share = shareOf(plan, s.id);
+  const share = equipShare(plan, s.id);
   const eq = equipmentOf(party.workshop, s.id);
   const career = careerOf(party.roster, s.id);
   const zones = zonesOf(party, s, open, plan);
@@ -629,7 +653,7 @@ function cardHtml(
     belt.join('') +
     '<span class="lo-slot" aria-hidden="true"></span>'.repeat(Math.max(0, LOADOUT_SLOTS - belt.length)) +
     '</div><div class="lo-note" aria-hidden="true">' +
-    esc(on && touched !== undefined ? itemText(touched) : weaponPickText({ id: eq?.weapon ?? 'rifle', mod: eq?.mod })) +
+    esc(on && touched !== undefined ? itemText(touched) : weaponCopyText({ id: eq?.weapon ?? 'rifle', mod: eq?.mod })) +
     '</div></div>'
   );
 }
@@ -669,7 +693,7 @@ export function loadoutHtml(
     '<div class="lo-cards">' +
     squad.map((s) => cardHtml(party, s, s === at, touched, s === at ? open : undefined, plan)).join('') +
     '</div>' +
-    (at !== undefined && open !== undefined ? sheetHtml(party, at, open, touched) : '') +
+    (at !== undefined && open !== undefined ? sheetHtml(party, at, open, touched, plan) : '') +
     arrowHtml('btn-lo-next', '›', t('loadout.next'), 'ArrowRight', squad.length) +
     '</div><div class="lo-actions">' +
     button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle'), squad.length === 0 ? ' disabled' : '') +
@@ -926,7 +950,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   // Кнопки картки перед гравцем: зони, плитки вибору й пояс
   function wireCard(party: Party, s: Unit): void {
     const eq = equipmentOf(party.workshop, s.id);
-    wireGear(party, gearFighterId(s.id), () => shareOf(squadPlan(party, squadNow()), s.id));
+    wireGear(party, gearFighterId(s.id), () => equipShare(squadPlan(party, squadNow()), s.id));
     onTap(faceId(s.id), () => deps.openProfile(s.id, faceId(s.id)));
     for (const zone of PICK_ZONES) onTap(zoneId(zone, s.id), () => toggleZone(zone));
     for (const p of weaponPicks(party, s))

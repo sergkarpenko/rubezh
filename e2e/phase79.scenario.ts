@@ -12,11 +12,12 @@
 // Тут не тримається: вимкнені кнопки в бою й після кінця партії (EARS 3) — unit-тести src/ui/; «сторінка довша не більш
 // як на 65 px» (п. 12, «Ангар» на малих вікнах) — різниця зі збіркою до п79.4, її тут не відтворити: росту не дає межа
 // висоти картки машини (202 і 212 px, запас ≈ 2 px).
-// Тексти — дослівно з ADR-0362 п. 11 літералами (EARS 12). Гру не змінює.
+// Тексти — дослівно з ADR-0362 п. 11 і ADR-0374 п. 13 літералами (EARS 12). Заміну на краще й ▲ тримає e2e/phase86.scenario.ts;
+// тут — лише те, що в мішаному стані загону місії штурмовик s3 міняє «Шквал» на «Грім» (ADR-0374 п. 7). Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
 import { canEnterBetrayal, enterBetrayal } from '../src/core/betrayal';
 import { campaignTick } from '../src/core/campaign';
-import { EQUIP_BUTTON_RULE, applyEquipPlan, equipPlan } from '../src/core/equip-plan';
+import { EQUIP_BUTTON_RULE, applyEquipPlan, equipPlan, equipShare } from '../src/core/equip-plan';
 import { squadSize } from '../src/core/research';
 import { heartOpen, sealOpen } from '../src/core/second-goal';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
@@ -38,17 +39,17 @@ import { watchErrors, type Lang } from './lang-gates';
 const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
 const SIX = ['s1', 's2', 's3', 's4', 's5', 's6'] as const;
 
-// Тексти ADR-0362 п. 11
+// Тексти ADR-0362 п. 11; «Спорядити», «Повернути» і смужка — ADR-0374 п. 13
 const TEXT = {
   uk: {
     equip: 'Спорядити',
     undo: 'Повернути',
-    squad: (n: number) => `Видати загонові зі складу в порожні слоти: ${n}`,
-    one: (n: number) => `Видати бійцеві зі складу в порожні слоти: ${n}`,
-    all: (n: number) => `Видати боєготовим зі складу в порожні слоти: ${n}`,
-    none: 'Спорядити: на складі нічого для порожніх слотів',
-    undoTitle: (n: number) => `Повернути на склад щойно видане: ${n}`,
-    strip: (on: number, up: number) => `Спорядження: видано ${on} з 6, можна видати ще: ${up}`,
+    squad: (n: number) => `Видати загонові зі складу й замінити на краще: ${n}`,
+    one: (n: number) => `Видати бійцеві зі складу й замінити на краще: ${n}`,
+    all: (n: number) => `Видати боєготовим зі складу й замінити на краще: ${n}`,
+    none: 'Спорядити: на складі нічого для порожніх слотів і нічого кращого',
+    undoTitle: (n: number) => `Повернути, як було: ${n}`,
+    strip: (on: number, up: number, better: number) => `Спорядження: видано ${on} з 6, можна видати ще: ${up}, є краще: ${better}`,
     danger: ['Небезпека: низька', 'Небезпека: середня', 'Небезпека: висока'],
     slot: (name: string) => `Вільний слот: «${name}» — у «Кузні»`,
     modules: ['Гарматний модуль перехоплювача', 'Бронеплити', 'Сенсорна щогла'],
@@ -58,12 +59,13 @@ const TEXT = {
   en: {
     equip: 'Equip',
     undo: 'Undo',
-    squad: (n: number) => `Issue from storage into the squad’s empty slots: ${n}`,
-    one: (n: number) => `Issue from storage into this fighter’s empty slots: ${n}`,
-    all: (n: number) => `Issue from storage into empty slots of fit operatives: ${n}`,
-    none: 'Equip: nothing in storage for empty slots',
-    undoTitle: (n: number) => `Return what was just issued to storage: ${n}`,
-    strip: (on: number, up: number) => `Gear: ${on} of 6 issued, more available in storage: ${up}`,
+    squad: (n: number) => `Issue to the squad from storage and swap in better gear: ${n}`,
+    one: (n: number) => `Issue to this fighter from storage and swap in better gear: ${n}`,
+    all: (n: number) => `Issue to fit operatives from storage and swap in better gear: ${n}`,
+    none: 'Equip: nothing in storage for empty slots and nothing better',
+    undoTitle: (n: number) => `Put back as it was: ${n}`,
+    strip: (on: number, up: number, better: number) =>
+      `Gear: ${on} of 6 issued, more available in storage: ${up}, better available: ${better}`,
     danger: ['Danger: low', 'Danger: medium', 'Danger: high'],
     slot: (name: string) => `Free slot: ${name} — at the Forge`,
     modules: ['Interceptor Gun Module', 'Armor Plates', 'Sensor Mast'],
@@ -73,12 +75,12 @@ const TEXT = {
   de: {
     equip: 'Ausrüsten',
     undo: 'Rückgängig',
-    squad: (n: number) => `Aus dem Lager in leere Plätze des Trupps ausgeben: ${n}`,
-    one: (n: number) => `Aus dem Lager in leere Plätze dieses Kämpfers ausgeben: ${n}`,
-    all: (n: number) => `Aus dem Lager in leere Plätze der Einsatzfähigen ausgeben: ${n}`,
-    none: 'Ausrüsten: nichts im Lager für leere Plätze',
-    undoTitle: (n: number) => `Eben Ausgegebenes ins Lager zurücklegen: ${n}`,
-    strip: (on: number, up: number) => `Ausrüstung: ${on} von 6 ausgegeben, im Lager verfügbar: ${up}`,
+    squad: (n: number) => `Trupp aus dem Lager ausrüsten und gegen Besseres tauschen: ${n}`,
+    one: (n: number) => `Kämpfer aus dem Lager ausrüsten und gegen Besseres tauschen: ${n}`,
+    all: (n: number) => `Einsatzfähige aus dem Lager ausrüsten und gegen Besseres tauschen: ${n}`,
+    none: 'Ausrüsten: nichts für leere Plätze und nichts Besseres im Lager',
+    undoTitle: (n: number) => `Vorherigen Stand wiederherstellen: ${n}`,
+    strip: (on: number, up: number, better: number) => `Ausrüstung: ${on} von 6 ausgegeben, im Lager verfügbar: ${up}, Besseres: ${better}`,
     danger: ['Gefahr: niedrig', 'Gefahr: mittel', 'Gefahr: hoch'],
     slot: (name: string) => `Freier Platz: ${name} — in der Schmiede`,
     modules: ['Geschützmodul für Abfangjäger', 'Panzerplatten', 'Sensormast'],
@@ -120,7 +122,8 @@ const NO_GEAR = { armor: false, optics: false, medkit: false, grenade: false } a
 // Мішаний стан: s1 — легка броня, око, гель і «Град»; s2 — снайпер без нічого; s3 — штурмовик у важкій броні з «Шквалом»;
 // s6 — у лікарні. Правило п. 6 дає (загін 3 — s1, s2, s3; кнопка «Загону» ще й s4): s1 — «Магазин», граната, глушник,
 // стимулятор, димова шашка, «Плащ тіні»; s2 — «Голка», «Приціл», легка броня, око, гель, «Стрибок»; s3 — «Ствол», гель;
-// s4 — «Грім», «Магазин», легка броня. s5 — нічого (зброї «Грім» лише одна, речей більше немає)
+// s4 — «Грім», «Магазин», легка броня. s5 — нічого (зброї «Грім» лише одна, речей більше немає). У загоні місії s4 немає,
+// тож «Грім» із «Магазином» дістає s3 замість «Шквалу» (ADR-0374 п. 8)
 function mixed(raw: Raw): void {
   raw.state.research.completed = ['armor', 'mg', 'launcher', 'sniper', 'shotgun', 'jet', 'weapon-mods'];
   Object.assign(raw.state.roster.careers.s2, { role: 'sniper', xp: 2 });
@@ -147,16 +150,17 @@ function mixed(raw: Raw): void {
 const MIXED_WEAR = { s1: ['optics', 'medkit', 'light-armor', 'mg'], s3: ['armor', 'shotgun'] } as const;
 const mixedSave = (): Save => makeSave(mixed, MIXED_WEAR);
 
-// Риски п. 8 зліва направо: броня, око, зброя, модуль, виріб, пояс; u — бурштинова, o — блакитна, «-» — темна
+// Риски п. 8 зліва направо: броня, око, зброя, модуль, виріб, пояс; u — бурштинова, o — блакитна, b — блакитна з ▲ (є
+// краще), «-» — темна
 const ROSTER_STRIPS = { s1: 'ooouuu', s2: 'uuuuuu', s3: 'o-ou-u', s4: 'u-uu--', s5: '------', s6: '------' } as const;
-const SQUAD_STRIPS = { s1: 'ooouuu', s2: 'uuuuuu', s3: 'o-ou-u' } as const;
+const SQUAD_STRIPS = { s1: 'ooouuu', s2: 'uuuuuu', s3: 'o-bu-u' } as const;
 const AFTER_STRIPS = { s1: 'oooooo', s2: 'oooooo', s3: 'o-oo-o', s4: 'o-oo--', s5: '------', s6: '------' } as const;
 // Слотів, у яких щось видано, до й після «Спорядити»
 const ISSUED = { s1: 4, s2: 0, s3: 2, s4: 0, s5: 0, s6: 0 } as const;
 const AFTER_ISSUED = { s1: 6, s2: 6, s3: 4, s4: 3, s5: 0, s6: 0 } as const;
 const ROSTER_GEAR = 17; // видач кнопки «Загону»
-const SQUAD_GEAR = 14;
-const SHARES = { s1: 6, s2: 6, s3: 2 } as const;
+const SQUAD_GEAR = 15;
+const SHARES = { s1: 6, s2: 6, s3: 3 } as const;
 // Бурштинові плитки ростера (спорядження, яке є на плитках «Загону») і зони та пояс картки бійця
 const ROSTER_AMBER: Record<string, readonly string[]> = {
   s1: ['grenade', 'jammer'],
@@ -242,7 +246,8 @@ function gearOf(text: string) {
 const autoSave = async (page: Page) =>
   gearOf((await page.evaluate(() => localStorage.getItem('rubezh.save.auto'))) ?? '{"state":{"workshop":{},"roster":{"soldiers":[]}}}');
 
-const patternOf = (spans: Element[]): string => spans.map((i) => (i.className === 'up' ? 'u' : i.className === 'on' ? 'o' : '-')).join('');
+const patternOf = (spans: Element[]): string =>
+  spans.map((i) => (({ up: 'u', on: 'o', 'on better': 'b' }) as Record<string, string>)[i.className] ?? '-').join('');
 
 // Смужка в елементі sel: порядок слотів, «uo-…» і підпис для читача екрана
 async function stripAt(page: Page, sel: string): Promise<{ slots: string[]; pips: string; label: string }> {
@@ -267,7 +272,7 @@ async function expectStrips(
     const got = await stripAt(page, sel(id));
     expect(got.slots, `${id}: порядок рисок`).toEqual(['armor', 'eye', 'weapon', 'mod', 'loot', 'belt']);
     expect(got.pips, `${lang} ${id}: риски`).toBe(pips);
-    expect(got.label, `${lang} ${id}: підпис`).toBe(TEXT[lang].strip(issued[id]!, [...pips].filter((c) => c === 'u').length));
+    expect(got.label, `${lang} ${id}: підпис`).toBe(TEXT[lang].strip(issued[id]!, pips.split('u').length - 1, pips.split('b').length - 1));
   }
 }
 
@@ -375,12 +380,12 @@ test('п79.5: три стани риски й бурштинова плитка 
 function oracle(save: string, who: 'all' | 'squad' | 's2'): ReturnType<typeof gearOf> {
   const p = deserializeParty(save);
   const soldiers = who === 'all' ? readySoldiers(p.roster) : chosenSquad(p.roster, squadSize(p.research));
-  const steps = equipPlan(p, soldiers, { rule: EQUIP_BUTTON_RULE, squad: who === 'all' ? squadSize(p.research) : soldiers.length });
-  applyEquipPlan(
-    p.workshop,
-    soldiers,
-    steps.filter((x) => who !== 's2' || x.soldierId === 's2')
-  );
+  const steps = equipPlan(p, soldiers, {
+    rule: EQUIP_BUTTON_RULE,
+    squad: who === 'all' ? squadSize(p.research) : soldiers.length,
+    better: true,
+  });
+  applyEquipPlan(p.workshop, soldiers, who === 's2' ? equipShare(steps, 's2') : steps);
   return gearOf(serializeParty(p, ''));
 }
 
