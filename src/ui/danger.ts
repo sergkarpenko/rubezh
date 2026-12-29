@@ -23,6 +23,7 @@ const MISSION_DANGER: Readonly<Partial<Record<MissionSceneId, DangerLevel>>> = {
   'inc-courier': 2,
   'inc-shard': 2,
   'inc-relay': 2,
+  'inc-cordon': 2,
   gate: 2,
   seal: 2,
   storm: 2,

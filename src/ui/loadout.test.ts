@@ -752,17 +752,15 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
 
 // п35.3 (Т.360, ADR-0268 п. 3; рішення власника «А · схвалюю»): смуга брифінгу — сцена типу місії, назва й район
 describe('смуга брифінгу (п35.3)', () => {
-  it('у кожного з 20 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
-    // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога; п51.4 (Т.489): «Кур'єр Розриву»; п63.4 (Т.617): «Уламок Розриву»; п70.4 (Т.669): «Ретранслятор»
-    expect(MISSION_SCENE_IDS).toHaveLength(20);
+  it('у кожного з 21 типу місій є файл сцени; кожен тип інциденту має свою сцену', () => {
+    // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога; п51.4 (Т.489): «Кур'єр Розриву»; п63.4 (Т.617): «Уламок Розриву»; п70.4 (Т.669): «Ретранслятор»; п84.5 (Т.805): «Заслін»
+    expect(MISSION_SCENE_IDS).toHaveLength(21);
     for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
-    // п84.2 (ADR-0371 п. 49): «Заслін» до п84.5 показує картину «Оборони» — єдиний названий виняток, знімає п84.5
-    const own = INCIDENT_TYPES.filter((t) => t !== 'заслін');
-    expect(new Set(own.map((t) => INCIDENT_SCENE[t])).size).toBe(own.length);
-    expect(INCIDENT_SCENE['заслін']).toBe(INCIDENT_SCENE['оборона']);
+    expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
     expect(INCIDENT_SCENE["кур'єр"]).toBe('inc-courier');
     expect(INCIDENT_SCENE['уламок']).toBe('inc-shard');
     expect(INCIDENT_SCENE['ретранслятор']).toBe('inc-relay');
+    expect(INCIDENT_SCENE['заслін']).toBe('inc-cordon');
   });
 
   it('п42.7 (Т.423): премія зонда — за типом і пресетом, як missionBonus; в інших місій премії в смузі немає', () => {
@@ -795,7 +793,7 @@ describe('смуга брифінгу (п35.3)', () => {
     // п84.3 (Т.803, ADR-0371 п. 41): «Заслін» видає апарати на бій — рядок у вікні висадки
     party.campaign.incidents.list.push({ id: 'incident10', type: 'заслін', region: 'east', pos, spawnedAt: 0, expiresAt: 600 });
     const cordon = missionBrief(party, { kind: 'incident', incidentId: 'incident10' });
-    expect(cordon).toEqual({ scene: 'inc-defense', title: 'Заслін', region: 'east', kit: true });
+    expect(cordon).toEqual({ scene: 'inc-cordon', title: 'Заслін', region: 'east', kit: true });
     document.body.innerHTML = briefHtml(cordon);
     const kit = document.querySelector('.lo-cap .lo-kit')!;
     expect(kit.textContent).toBe('⛭ На цей бій кожен має «Крота» й «Жайвора» від місії; свої не витрачаються.');
@@ -876,7 +874,9 @@ describe('шкала небезпеки', () => {
     const bareLevels = MISSION_SCENE_IDS.map((id) => missionDanger(party, id, squad)!);
     for (const s of squad) party.workshop.equipped[s.id] = { ...bare, armor: s !== squad[0], light: s === squad[0] };
     expect(at('1')).toBe('inc-anchor last-stand probe-harvester probe-scout rite');
-    expect(at('2')).toBe('gate inc-courier inc-defense inc-escort inc-nest inc-relay inc-rescue inc-sabotage inc-shard seal storm');
+    expect(at('2')).toBe(
+      'gate inc-cordon inc-courier inc-defense inc-escort inc-nest inc-relay inc-rescue inc-sabotage inc-shard seal storm'
+    );
     expect(at('3')).toBe('finale heart ritual sortie');
     expect(bareLevels).toEqual(MISSION_SCENE_IDS.map((id) => Math.min(3, missionDanger(party, id, squad)! + 1)));
     party.workshop.equipped[squad[2]!.id] = bare; // досить одного

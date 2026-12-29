@@ -9,10 +9,10 @@ import { STORY_SCENE_CARDS } from './story-card';
 const MOTION = CSS.slice(CSS.indexOf('/* п72.2 (Т.686, ADR-0339): рух картин'), CSS.indexOf('/* п62.2'));
 
 describe('п72.2: таблиця руху картин', () => {
-  it('рядок має кожна з 34 картин сюжету й 20 сцен місій, зайвих немає', () => {
+  it('рядок має кожна з 34 картин сюжету й 21 сцени місій, зайвих немає', () => {
     expect(Object.keys(STORY_MOTION).sort()).toEqual([...STORY_SCENE_CARDS, 'defeat'].sort());
     expect(Object.keys(MISSION_MOTION).sort()).toEqual([...MISSION_SCENE_IDS].sort());
-    expect(STORY_SCENE_CARDS.length + 1 + MISSION_SCENE_IDS.length).toBe(54);
+    expect(STORY_SCENE_CARDS.length + 1 + MISSION_SCENE_IDS.length).toBe(55);
   });
   it('на картину — один-три відомі ефекти без повторів; точка наїзду — в межах картини', () => {
     const rows: [string, SceneMotion][] = [...Object.entries(STORY_MOTION), ...Object.entries(MISSION_MOTION)];
