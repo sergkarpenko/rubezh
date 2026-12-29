@@ -557,9 +557,9 @@ const ATTACKS: Record<string, (k: number, n: number) => GameState> = {
 };
 
 describe('розкладка для десяти видів наступу (EARS 15)', () => {
-  it('решта місій пасток не має: оборона, супровід, порятунок, кур’єр, «Уламок», «Ретранслятор», зонди, штурми', () => {
+  it('решта місій пасток не має: оборона, супровід, порятунок, кур’єр, «Уламок», «Ретранслятор», «Заслін», зонди, штурми', () => {
     const none: IncidentType[] = INCIDENT_TYPES.filter((t) => !['якір', 'гніздо', 'диверсія'].includes(t));
-    expect(none).toHaveLength(6);
+    expect(none).toHaveLength(7); // п84.2 (ADR-0371): «Заслін»
     for (let k = 0; k < 6; k++) {
       for (const type of none) expect(incident(type)(k, 4).traps, type).toBeUndefined();
       const p = createParty(k);

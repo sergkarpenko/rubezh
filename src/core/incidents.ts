@@ -27,7 +27,10 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId, typ
 // у кінці переліку, за shardAllowed; парним не буває. Без «Уламка» кидки й типи — байт-у-байт як до п63.2.
 // п70.2 (ADR-0333 п. 5, 16; рішення власника «Як радиш · фаза»): «Ретранслятор» — дев'ятий тип, від загрози RELAY_THREAT,
 // у кінці переліку, за relayAllowed; парним не буває. Без нього кидки й типи — байт-у-байт як до п70.2.
-export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія' | "кур'єр" | 'уламок' | 'ретранслятор';
+// п84.2 (ADR-0371 п. 16, 30): «Заслін» — десятий тип, від загрози CORDON_THREAT, у кінці переліку, за cordonAllowed; у парі
+// буває першим, другим — ні. Без нього кидки й типи — байт-у-байт як до п84.2.
+export type IncidentType =
+  'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія' | "кур'єр" | 'уламок' | 'ретранслятор' | 'заслін';
 export const INCIDENT_TYPES: readonly IncidentType[] = [
   'порятунок',
   'якір',
@@ -38,6 +41,7 @@ export const INCIDENT_TYPES: readonly IncidentType[] = [
   "кур'єр",
   'уламок',
   'ретранслятор',
+  'заслін',
 ];
 export const NEST_THREAT = 17;
 export const NEST_GAP_DAYS = 3;
@@ -54,6 +58,9 @@ export const SHARD_IN_PLAY = true;
 export const RELAY_THREAT = 22; // п70.2 (ADR-0333 п. 5)
 // п70.2 (ADR-0333 п. 19): прапорець «Ретранслятора» в кампанії — увімкнено з п70.3 (Т.668).
 export const RELAY_IN_PLAY = true;
+export const CORDON_THREAT = 15; // п84.2 (ADR-0371 п. 16)
+// п84.2 (ADR-0371 п. 30): прапорець «Заслону» в кампанії — вимкнено до п84.4 (вигляд, політика бота й баланс).
+export const CORDON_IN_PLAY = false;
 const BASE_TYPES = 4; // «Порятунок», «Якір», «Оборона», «Ескорт» — завжди
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
@@ -182,6 +189,11 @@ export function relayAllowed(threat: number, on = RELAY_IN_PLAY): boolean {
   return on && threat >= RELAY_THREAT;
 }
 
+// Чи може доба дати «Заслін» (п84.2): загроза з порога; on — прапорець кампанії (CORDON_IN_PLAY).
+export function cordonAllowed(threat: number, on: boolean = CORDON_IN_PLAY): boolean {
+  return on && threat >= CORDON_THREAT;
+}
+
 // Розіграш доби: null — інциденту немає. Порядок кидків фіксований: шанс → район → клітинка → тип;
 // райони — з тих, що не вийшли (порядок REGION_IDS). п29.5: nest — «Гніздо» дозволено (п'ять типів замість чотирьох).
 // п30.4 (ADR-0249): pair — пара дозволена (активних немає); кидки пари — після кидків першого (перший інцидент доби той
@@ -190,6 +202,7 @@ export function relayAllowed(threat: number, on = RELAY_IN_PLAY): boolean {
 // п51.2: courier — «Кур'єр Розриву» дозволений; парним теж не буває.
 // п63.2: shard — «Уламок Розриву» дозволений; парним теж не буває.
 // п70.2: relay — «Ретранслятор» дозволений; у парі не буває ні другим, ні першим (ADR-0333, EARS 17).
+// п84.2: cordon — «Заслін» дозволений; другим у парі не буває.
 export function rollIncident(
   seed: number,
   day: number,
@@ -199,7 +212,8 @@ export function rollIncident(
   sabotage = false,
   courier = false,
   shard = false,
-  relay = false
+  relay = false,
+  cordon = false
 ): (IncidentRoll & { second?: IncidentRoll }) | null {
   const rng = mulberry32(incidentSeed(seed, day));
   if (rng() >= INCIDENT_CHANCE) return null;
@@ -213,6 +227,7 @@ export function rollIncident(
     ...(courier ? (["кур'єр"] as const) : []),
     ...(shard ? (['уламок'] as const) : []),
     ...(relay ? (['ретранслятор'] as const) : []),
+    ...(cordon ? (['заслін'] as const) : []),
   ];
   const first = rollOne(rng, open, types);
   if (first.type === 'ретранслятор') return first; // ADR-0333, EARS 17: лише одиночним (кидки пари — останні, інших не зсунуть)
@@ -237,6 +252,7 @@ function rollOne(rng: () => number, open: RegionId[], types: readonly IncidentTy
 // п51.2: courierOn — «Кур'єр Розриву» в грі (типово COURIER_IN_PLAY; тести вмикають явно).
 // п63.2: shardOn — «Уламок Розриву» в грі (типово SHARD_IN_PLAY; тести вмикають явно).
 // п70.2: relayOn — «Ретранслятор» у грі (типово RELAY_IN_PLAY; тести вмикають явно).
+// п84.2: cordonOn — «Заслін» у грі (типово CORDON_IN_PLAY; тести вмикають явно).
 export function incidentsTick(
   state: IncidentsState,
   log: GeoEvent[],
@@ -248,7 +264,8 @@ export function incidentsTick(
   sabotageOn = SABOTAGE_IN_PLAY,
   courierOn = COURIER_IN_PLAY,
   shardOn = SHARD_IN_PLAY,
-  relayOn = RELAY_IN_PLAY
+  relayOn = RELAY_IN_PLAY,
+  cordonOn: boolean = CORDON_IN_PLAY
 ): void {
   for (const inc of [...state.list]) {
     if (minute < inc.expiresAt) continue;
@@ -267,7 +284,8 @@ export function incidentsTick(
       sabotageAllowed(threat, sabotageOn),
       courierAllowed(threat, courierOn),
       shardAllowed(threat, shardOn),
-      relayAllowed(threat, relayOn)
+      relayAllowed(threat, relayOn),
+      cordonAllowed(threat, cordonOn)
     );
     if (roll === null) continue;
     if (roll.type === 'гніздо') state.nestDay = state.day;

@@ -1,0 +1,670 @@
+// src/core/cordon.test.ts
+// п84.2 (Т.802; ADR-0371, вибір власника 29.12.2026): ядро місії «Заслін» — десятий тип інциденту за прапорцем, генератор посеред
+// мапи, три хвилі з двома ⚑ (один хибний), апарати від місії на один бій. EARS 1–18, 26.
+
+import { describe, expect, it } from 'vitest';
+import { DemoSteps, autoBattle } from './ai-bot';
+import {
+  SKYLARK_VISION,
+  createGame,
+  distance,
+  endTurn,
+  evacuate,
+  isImpassable,
+  launchMole,
+  launchSkylark,
+  moveUnit,
+  noteRifts,
+  pendingRiftSpots,
+  resolveAttack,
+  sideSees,
+  steamJet,
+  throwGrenade,
+  unitAt,
+  type GameEvent,
+  type GameState,
+  type ReinforceRule,
+  type StatefulRng,
+  type Unit,
+  type Vec2,
+} from './combat';
+import { SOLO_KINDS, makeEnemy } from './enemies';
+import { createGeoGame, type GeoEvent } from './geo';
+import {
+  CORDON_IN_PLAY,
+  CORDON_THREAT,
+  INCIDENT_TYPES,
+  INCIDENT_WINDOW_MINUTES,
+  cordonAllowed,
+  incidentsTick,
+  regionCells,
+  rollIncident,
+  type IncidentType,
+  type IncidentsState,
+} from './incidents';
+import { useBlink } from './loot';
+import {
+  ALIEN_SPAWN,
+  CORDON_WAVES,
+  CORDON_WAVES_AFTER,
+  DEFENSE_TURNS,
+  GENERATOR_ARMOR,
+  GENERATOR_HP,
+  createIncidentMission,
+  districtMap,
+  makeSoldier,
+  missionOutcome,
+  reachable,
+  textSeed,
+  waveRule,
+  type CreateMissionOptions,
+  type Mission,
+} from './mission';
+import { objectiveOf, objectiveWaves } from './objective';
+import { REGION_IDS, createRegions, type RegionId } from './regions';
+import { SAVE_VERSION, createParty, deserializeParty, serializeParty } from './save';
+import { WEAPONS } from './weapons';
+import { createWorkshop, deployConsumables, equipItem, removeLostEquipment, settleConsumables } from './workshop';
+
+const at = (x: number, y: number): Vec2 => ({ x, y });
+const key = (c: Vec2): string => c.x + ',' + c.y;
+const CENTER = at(10, 10);
+const crew = (n: number): Unit[] =>
+  ['Іван', 'Олена', 'Тарас', 'Ліна', 'Марко'].slice(0, n).map((name, i) => makeSoldier('s' + (i + 1), name));
+
+function mission(type: IncidentType, seed = 5, region: RegionId = 'west', opts: CreateMissionOptions = {}): Mission {
+  const geo = createGeoGame({ seed });
+  geo.minute = seed * 30;
+  const list = [{ id: 'incident' + seed, type, region, pos: at(0, 0), spawnedAt: 0, expiresAt: 720 }];
+  return createIncidentMission(geo, { list, nextId: seed + 1, day: 1 }, 'incident' + seed, {
+    squad: crew(4),
+    threat: CORDON_THREAT,
+    ...opts,
+  });
+}
+const cordon = (seed?: number, region?: RegionId, opts?: CreateMissionOptions): GameState => mission('заслін', seed, region, opts).state;
+const seedOf = (seed: number): number => textSeed('incident' + seed + ':' + seed * 30);
+const fighters = (s: GameState): Unit[] => s.units.filter((u) => u.side === 'player' && u.alive && !u.objective);
+const foes = (s: GameState): Unit[] => s.units.filter((u) => u.side === 'alien' && u.alive);
+const kill = (us: Unit[]): void => us.forEach((u) => Object.assign(u, { alive: false, hp: 0 }));
+const round = (s: GameState): void => {
+  endTurn(s);
+  endTurn(s);
+};
+const of = <T extends GameEvent['type']>(s: GameState, type: T): Extract<GameEvent, { type: T }>[] =>
+  s.log.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+const rngState = (s: GameState): unknown => (s.rng as StatefulRng).state;
+const first = (s: GameState): ReinforceRule => objectiveWaves(s)[0];
+const pairOf = (w: ReinforceRule): Vec2[] => [w.cells![0], w.fake!];
+
+// Арена: відкрите поле, загін у коробці стін 7 × 7 довкола генератора — краю мапи не бачить ніхто
+function boxed(open: string[] = [], opts?: CreateMissionOptions): GameState {
+  const s = cordon(5, 'west', opts);
+  const box = new Set<string>();
+  for (let y = 7; y <= 13; y++) for (let x = 7; x <= 13; x++) if (distance(at(x, y), CENTER) === 3) box.add(x + ',' + y);
+  for (const c of open) box.delete(c);
+  s.map = { width: 20, height: 20, blocked: box };
+  return s;
+}
+// Лишає прохідними на краю мапи лише клітинки cells
+function onlyEdge(s: GameState, cells: Vec2[]): void {
+  const blocked = new Set(s.map.blocked);
+  for (let i = 0; i < 20; i++) for (const c of [at(i, 0), at(i, 19), at(0, i), at(19, i)]) blocked.add(key(c));
+  for (const c of cells) blocked.delete(key(c));
+  s.map = { ...s.map, blocked };
+}
+// Хвиля вже попередила: справжня клітинка rift, хибна fake
+function warned(s: GameState, rift: Vec2, fake: Vec2): ReinforceRule {
+  const w = first(s);
+  w.cells = Array.from({ length: w.count }, () => ({ ...rift }));
+  w.fake = { ...fake };
+  w.turns = w.warnAfter;
+  return w;
+}
+
+describe('«Заслін»: місце в кампанії (EARS 1, 2, 26)', () => {
+  it('десятий тип, останній у переліку, поріг 15; у кампанії вимкнено до п84.4', () => {
+    expect(INCIDENT_TYPES).toHaveLength(10);
+    expect(INCIDENT_TYPES.at(-1)).toBe('заслін');
+    expect([CORDON_THREAT, CORDON_IN_PLAY]).toEqual([15, false]);
+    expect([cordonAllowed(100), cordonAllowed(14, true), cordonAllowed(15, true)]).toEqual([false, false, true]);
+  });
+
+  it('дозвіл не зсуває кидків: поява, район, клітинка й парний — ті самі; перший у парі буває, другий — ніколи', () => {
+    const regions = createRegions();
+    let alone = 0;
+    let paired = 0;
+    for (let day = 2; day < 600; day++) {
+      const a = rollIncident(31, day, regions, true, true);
+      const b = rollIncident(31, day, regions, true, true, false, false, false, false, true);
+      expect(a?.type).not.toBe('заслін');
+      if (a === null) {
+        expect(b).toBeNull();
+        continue;
+      }
+      expect(b).toMatchObject({ region: a.region, pos: a.pos });
+      expect(b?.second).toEqual(a.second);
+      if (b?.type !== 'заслін') continue;
+      if (b.second) paired++;
+      else alone++;
+    }
+    expect(alone).toBeGreaterThan(0);
+    expect(paired).toBeGreaterThan(0);
+  });
+
+  it('частка — рівна з дозволених: на загрозі 15 з п’яти типів — п’ята частина', () => {
+    const count: Record<string, number> = {};
+    let n = 0;
+    for (let seed = 1; seed <= 60; seed++)
+      for (let day = 2; day < 60; day++) {
+        const r = rollIncident(seed, day, createRegions(), false, false, false, false, false, false, true);
+        if (r === null) continue;
+        n++;
+        count[r.type] = (count[r.type] ?? 0) + 1;
+      }
+    expect(Object.keys(count).sort()).toEqual([...INCIDENT_TYPES.slice(0, 4), 'заслін'].sort());
+    for (const c of Object.values(count)) expect(Math.abs(c / n - 0.2)).toBeLessThan(0.04);
+  });
+
+  it('incidentsTick: вимкнено (типово) чи нижче 15 — байт у байт; від 15 з прапорцем — з’являється', () => {
+    const run = (threat: number, on?: boolean): GeoEvent[] => {
+      const st: IncidentsState = { list: [], nextId: 1, day: 1 };
+      const log: GeoEvent[] = [];
+      for (let day = 2; day < 300; day++) {
+        st.list = [];
+        incidentsTick(st, log, createRegions(), 4242, day * 1440, day, threat, true, true, true, true, on);
+      }
+      return log;
+    };
+    const has = (log: GeoEvent[]): boolean => log.some((e) => e.type === 'incident_spawned' && e.incident === 'заслін');
+    expect(run(14, true)).toEqual(run(14, false));
+    for (const threat of [15, 60, 100]) expect(run(threat)).toEqual(run(threat, false));
+    expect([has(run(100)), has(run(15, true))]).toEqual([false, true]);
+  });
+
+  it('сейв з інцидентом «Заслону» читається, тип зберігається; версія — 9', () => {
+    const p = createParty(11);
+    p.campaign.incidents.list = [
+      { id: 'incident9', type: 'заслін', region: 'west', pos: regionCells('west')[0], spawnedAt: 0, expiresAt: INCIDENT_WINDOW_MINUTES },
+    ];
+    p.campaign.incidents.nextId = 10;
+    expect(SAVE_VERSION).toBe(9);
+    expect(deserializeParty(serializeParty(p)).campaign.incidents.list.map((i) => i.type)).toEqual(['заслін']);
+  });
+});
+
+describe('«Заслін»: поле (EARS 3, 5)', () => {
+  it('генератор «Оборони» в центрі, загін — на клітинках поруч, вони ж — зона евакуації; ворогів і пасток немає', () => {
+    for (const region of REGION_IDS)
+      for (const seed of [1, 2, 3]) {
+        const s = cordon(seed, region, { squad: crew(5) });
+        const gen = s.units.find((u) => u.objective)!;
+        expect(gen).toMatchObject({ pos: CENTER, hp: GENERATOR_HP, maxHp: GENERATOR_HP, armor: GENERATOR_ARMOR, side: 'player' });
+        expect(objectiveOf(s, 'defense')).toMatchObject({ id: gen.id, turns: DEFENSE_TURNS });
+        expect(s.units).toHaveLength(6);
+        const ring = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => at(10 + dx, 10 + dy))).filter((c) => distance(c, CENTER) === 1);
+        expect(s.evacZone!.map(key).sort()).toEqual(ring.map(key).sort());
+        for (const u of fighters(s)) expect(s.evacZone!.map(key)).toContain(key(u.pos));
+        expect(new Set(s.units.map((u) => key(u.pos))).size).toBe(6);
+        expect([s.traps, s.reinforce]).toEqual([undefined, undefined]);
+      }
+  });
+
+  it('квадрат 5 × 5 вільний від стін, перешкод, води, бочок і балконів; решта мапи — мапа району того самого сіду', () => {
+    const cleared = new Set<string>();
+    for (const region of REGION_IDS)
+      for (let seed = 1; seed <= 40; seed++) {
+        const { map } = cordon(seed, region);
+        const raw = districtMap(region, seedOf(seed));
+        for (const layer of ['blocked', 'low', 'water', 'barrels', 'balconies'] as const) {
+          const near = (k: string): boolean => distance(at(...(k.split(',').map(Number) as [number, number])), CENTER) <= 2;
+          const was = [...(raw[layer] ?? [])];
+          expect([...(map[layer] ?? [])]).toEqual(was.filter((k) => !near(k)));
+          expect(map[layer] === undefined).toBe(raw[layer] === undefined);
+          if (was.some(near)) cleared.add(layer);
+        }
+        expect([map.vision, map.lit, map.lamps]).toEqual([raw.vision, raw.lit, raw.lamps]);
+      }
+    expect([...cleared].sort()).toEqual(['balconies', 'barrels', 'blocked', 'low']); // розчищати було що; вода лежить лише біля південного краю
+  });
+
+  it('з кожного краю, де може відкритись розрив, є дорога до генератора — на мапах усіх районів', () => {
+    let picked = 0;
+    for (const region of REGION_IDS)
+      for (let seed = 1; seed <= 30; seed++) {
+        const s = cordon(seed, region);
+        // дорогою демонів — без діагоналей повз кути, у зворотний бік так само прохідною
+        expect(reachable(s.map, ALIEN_SPAWN[0], [at(10, 9)])).toBe(true);
+        for (const w of objectiveWaves(s)) {
+          const cells = [...w.pick(s, 1), ...(w.fake ? [w.fake] : [])];
+          picked += cells.length;
+          for (const c of cells) expect(reachable(s.map, c, [at(10, 9)])).toBe(true);
+        }
+      }
+    expect(picked).toBeGreaterThan(600); // з 720: 4 райони × 30 сідів × 3 хвилі × 2 клітинки
+  });
+
+  it('бойового RNG побудова не чіпає; той самий сід — той самий бій', () => {
+    expect(rngState(cordon())).toEqual(rngState(mission('порятунок').state));
+    const play = (): string => {
+      const s = cordon(7, 'east');
+      autoBattle(s, 60);
+      return JSON.stringify([s.log, s.units, rngState(s)]);
+    };
+    expect(play()).toBe(play());
+  });
+});
+
+describe('«Заслін»: три хвилі (EARS 4, 5, 9)', () => {
+  it('3, 2 і 2; за п’ятого бійця +1, «НГ+» — у першій; брифінг рахує ворогів усіх хвиль', () => {
+    const counts = (n: number, ngEnemies?: number): [number[], number] => {
+      const m = mission('заслін', 5, 'west', { squad: crew(n), ...(ngEnemies !== undefined ? { ngEnemies } : {}) });
+      return [objectiveWaves(m.state).map((w) => w.count), m.briefing.aliens];
+    };
+    expect([CORDON_WAVES, CORDON_WAVES_AFTER]).toEqual([
+      [3, 2, 2],
+      [1, 3, 5],
+    ]);
+    expect(counts(4)).toEqual([[3, 2, 2], 7]);
+    expect(counts(5)).toEqual([[4, 2, 2], 8]);
+    expect(counts(5, 2)).toEqual([[6, 2, 2], 10]);
+  });
+
+  it('⚑ — у кінці 1, 3 і 5-го ходу демонів, поява — на початку наступного; id не повторюються', () => {
+    const s = boxed();
+    const seen: string[] = [];
+    for (let turn = 1; turn <= 7; turn++) {
+      const n = foes(s).length;
+      endTurn(s);
+      const came = foes(s).length - n;
+      const flags = of(s, 'reinforce_warn').length;
+      endTurn(s);
+      seen.push(came + '/' + (of(s, 'reinforce_warn').length - flags));
+    }
+    expect(seen).toEqual(['0/1', '3/0', '0/1', '2/0', '0/1', '2/0', '0/0']);
+    expect(new Set(s.units.map((u) => u.id)).size).toBe(s.units.length);
+    expect(objectiveWaves(s).every((w) => w.done && w.fake === undefined)).toBe(true);
+  });
+
+  it('у хвилях немає зграї, привида, заклинача, Мерехтуна, Ткача й чемпіона — на загрозі 100', () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = cordon(seed, 'north', { threat: 100 });
+      for (const w of objectiveWaves(s))
+        for (let k = 0; k < w.count; k++) {
+          const u = w.make(k, at(0, 0));
+          kinds.add(u.kind ?? 'demon');
+          expect(u.champion).toBeUndefined();
+        }
+    }
+    for (const k of ['swarm', ...SOLO_KINDS]) expect(kinds).not.toContain(k);
+    expect(kinds.size).toBeGreaterThan(3);
+  });
+});
+
+describe('«Заслін»: два ⚑, один хибний (EARS 6–12)', () => {
+  it('дві прохідні клітинки краю, яких не бачить загін, не ближче 8; порядок у події й на полі не каже, де справжня', () => {
+    let realFirst = 0;
+    let far = 0;
+    let n = 0;
+    for (const region of REGION_IDS)
+      for (let seed = 1; seed <= 12; seed++) {
+        const s = cordon(seed, region);
+        const rng = rngState(s);
+        round(s);
+        expect(rngState(s)).toEqual(rng); // бойового RNG вибір клітинок не чіпає
+        const w = first(s);
+        const [e] = of(s, 'reinforce_warn');
+        // «Північ» удень відкрита: буває, що загін із центру бачить увесь край чи весь, крім кількох клітинок поруч
+        const hidden: Vec2[] = [];
+        for (let y = 0; y < 20; y++)
+          for (let x = 0; x < 20; x++) {
+            const c = at(x, y);
+            if ((x % 19 && y % 19) || isImpassable(s.map, c) || sideSees(s, 'player', c) || !reachable(s.map, ALIEN_SPAWN[0], [c]))
+              continue;
+            hidden.push(c);
+          }
+        if (w.fake === undefined) {
+          expect(region).toBe('north');
+          expect(e?.twin).toBeUndefined();
+          expect(e?.cells).toEqual(w.cells); // другої клітинки немає — ⚑ один, жодної — ⚑ чекає
+          if (e) expect(hidden.every((c) => distance(c, e.cells[0]) < 3)).toBe(true);
+          else expect(hidden).toEqual([]);
+          continue;
+        }
+        n++;
+        const pair = pairOf(w);
+        for (const c of pair) {
+          expect(c.x === 0 || c.y === 0 || c.x === 19 || c.y === 19).toBe(true);
+          expect(isImpassable(s.map, c)).toBe(false);
+          expect(sideSees(s, 'player', c)).toBe(false);
+        }
+        const gap = distance(pair[0], pair[1]);
+        expect(gap).toBeGreaterThanOrEqual(3);
+        if (gap >= 8) far++;
+        else expect(hidden.every((c) => distance(c, pair[0]) < 8)).toBe(true); // дальшої справді немає
+        expect(e.twin).toBe(true);
+        expect(e.cells.map(key).sort()).toEqual(pair.map(key).sort());
+        expect(e.cells[0].y - e.cells[1].y || e.cells[0].x - e.cells[1].x).toBeLessThan(0); // рядками мапи
+        expect(pendingRiftSpots(s, 'player')).toEqual(e.cells);
+        expect(pendingRiftSpots(s)).toHaveLength(w.count); // поява — зі справжньої, з усіма юнітами
+        if (key(e.cells[0]) === key(w.cells![0])) realFirst++;
+      }
+    expect([n >= 40, far > n * 0.9]).toEqual([true, true]);
+    expect(realFirst).toBeGreaterThan(n * 0.25);
+    expect(realFirst).toBeLessThan(n * 0.75);
+  });
+
+  it('ворог у тумані на клітинці ⚑ знаків не зсуває', () => {
+    const s = boxed();
+    warned(s, at(0, 5), at(19, 14));
+    s.units.push(makeEnemy('demon', 'x1', 0, at(0, 5)));
+    expect(pendingRiftSpots(s, 'player')).toEqual([at(0, 5), at(19, 14)]);
+  });
+
+  it.each([
+    ['справжню', at(0, 5)],
+    ['хибну', at(19, 14)],
+  ])('«Жайвір» побачив %s клітинку — лишається справжній розрив чинним показом, і коли апарат згас', (_, over) => {
+    const s = boxed();
+    const w = warned(s, at(0, 5), at(19, 14));
+    const u = fighters(s)[0];
+    launchSkylark(s, u.id, at(over.x === 0 ? 1 : 18, over.y));
+    expect(of(s, 'rift_known')).toEqual([{ type: 'rift_known', pos: at(0, 5), fake: at(19, 14) }]);
+    expect(w.fake).toBeUndefined();
+    const shown = pendingRiftSpots(s, 'player');
+    expect(shown).toHaveLength(w.count);
+    expect(shown[0]).toEqual(at(0, 5));
+    delete s.skylarks;
+    noteRifts(s);
+    expect(pendingRiftSpots(s, 'player')).toEqual(shown);
+    expect(of(s, 'rift_known')).toHaveLength(1);
+  });
+
+  it('апарат, що обох клітинок не бачить, нічого не розкриває', () => {
+    const s = boxed();
+    warned(s, at(0, 5), at(19, 14));
+    launchSkylark(s, fighters(s)[0].id, at(SKYLARK_VISION + 1, 5));
+    expect([of(s, 'rift_known'), pendingRiftSpots(s, 'player')]).toEqual([[], [at(0, 5), at(19, 14)]]);
+  });
+
+  it('боєць побачив клітинку на ходу — розкрито, хоч він пішов далі, за стіну', () => {
+    const s = boxed(['7,10']); // двері на захід: з рядка 10 видно (0, 10)
+    const u = fighters(s)[0];
+    for (const f of fighters(s)) f.pos = at(12, 12); // решта дверей не бачить
+    s.units = s.units.filter((x) => x === u || x.objective);
+    u.pos = at(8, 9);
+    warned(s, at(0, 10), at(19, 2));
+    noteRifts(s);
+    expect(of(s, 'rift_known')).toEqual([]);
+    moveUnit(s, u.id, [at(8, 10), at(8, 11)]);
+    expect(sideSees(s, 'player', at(0, 10))).toBe(false);
+    expect(s.log.slice(-3).map((e) => e.type)).toEqual(['move', 'rift_known', 'move']);
+  });
+
+  it('загиблий ворог відкрив лінію — постріл, граната, струмінь, вибух «Крота» і «Стрибок» розкривають одразу', () => {
+    const arena = (): { s: GameState; u: Unit; foe: Unit } => {
+      const s = boxed(['7,10']);
+      const u = fighters(s)[0];
+      s.units = s.units.filter((x) => x === u || x.objective);
+      u.pos = at(9, 10);
+      const foe = Object.assign(makeEnemy('demon', 'x1', 0, at(7, 10)), { hp: 1 });
+      s.units.push(foe);
+      warned(s, at(0, 10), at(19, 2));
+      noteRifts(s);
+      expect(of(s, 'rift_known')).toEqual([]);
+      return { s, u, foe };
+    };
+    const known = (s: GameState): string[] => s.log.slice(-1).map((e) => e.type);
+    const shot = arena();
+    Object.assign(shot.u, { firingAccuracy: 1, ap: 99 });
+    for (let i = 0; i < 9 && shot.foe.alive; i++) resolveAttack(shot.s, shot.u.id, shot.foe.id, 'snap');
+    expect(known(shot.s)).toEqual(['rift_known']);
+    const bomb = arena();
+    bomb.s.items![bomb.u.id].grenade = true;
+    throwGrenade(bomb.s, bomb.u.id, at(7, 10));
+    expect(known(bomb.s)).toEqual(['rift_known']);
+    const jet = arena();
+    jet.u.weapon = WEAPONS.jet;
+    steamJet(jet.s, jet.u.id, at(-1, 0));
+    expect(known(jet.s)).toEqual(['rift_known']);
+    const mine = arena();
+    mine.foe.pos = at(6, 10);
+    noteRifts(mine.s);
+    launchMole(mine.s, mine.u.id, at(7, 10));
+    endTurn(mine.s);
+    first(mine.s).done = false; // хвиля стоїть: дивимось лише на вибух під ворогом
+    mine.s.log.length = 0;
+    first(mine.s).fake = at(19, 2);
+    moveUnit(mine.s, mine.foe.id, [at(7, 10)]);
+    expect(mine.s.log.map((e) => e.type)).toEqual(['move', 'death', 'grenade', 'rift_known']);
+    const blink = arena();
+    blink.s.units = blink.s.units.filter((x) => x !== blink.foe);
+    blink.u.pos = at(9, 9);
+    blink.s.items![blink.u.id].loot = 'blink';
+    useBlink(blink.s, blink.u.id, at(9, 10));
+    expect(known(blink.s)).toEqual(['rift_known']);
+  });
+
+  it('привида, що закривав лінію, бачив лише боєць поруч; той евакуювався — лінія відкрилась, розкрито', () => {
+    const s = boxed(['7,9']);
+    const [u, mate] = fighters(s);
+    s.units = s.units.filter((x) => x === u || x === mate || x.objective);
+    u.pos = at(10, 9);
+    mate.pos = at(9, 10);
+    s.units.push(makeEnemy('shadow', 'x1', 0, at(8, 9)));
+    warned(s, at(0, 9), at(19, 2));
+    noteRifts(s);
+    expect(of(s, 'rift_known')).toEqual([]);
+    evacuate(s, mate.id);
+    expect(s.log.slice(-2).map((e) => e.type)).toEqual(['evac_unit', 'rift_known']);
+  });
+
+  it('ніхто не глянув — хвиля виходить зі справжньої клітинки, хибний ⚑ зникає з її появою, рядка про розкриття немає', () => {
+    const s = boxed();
+    round(s);
+    const [rift] = first(s).cells!;
+    endTurn(s);
+    expect(pendingRiftSpots(s, 'player')).toEqual([]);
+    expect(first(s).fake).toBeUndefined();
+    expect(of(s, 'reinforce')[0].pos).toEqual(rift);
+    expect(of(s, 'rift_known')).toEqual([]);
+  });
+
+  it('немає клітинки за 8 — хибна за 3; немає й за 3 — ⚑ один, справжній, чинною подією й показом', () => {
+    const near = boxed();
+    onlyEdge(near, [at(0, 5), at(0, 8), at(0, 7)]);
+    const rifts = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      delete first(near).fake;
+      const [rift] = first(near).pick(near, 1);
+      const { fake } = first(near);
+      rifts.add(key(rift) + (fake ? '>' + key(fake) : ''));
+    }
+    expect([...rifts].sort()).toEqual(['0,5>0,8', '0,7', '0,8>0,5']);
+    const one = boxed();
+    onlyEdge(one, [at(0, 5), at(0, 6), at(0, 7)]);
+    round(one);
+    const w = first(one);
+    expect(w.fake).toBeUndefined();
+    expect(of(one, 'reinforce_warn')).toEqual([{ type: 'reinforce_warn', cells: w.cells }]);
+    expect(pendingRiftSpots(one, 'player')).toHaveLength(3);
+    expect(pendingRiftSpots(one, 'player')).toEqual(pendingRiftSpots(one));
+  });
+
+  it('жодної невидимої клітинки краю — ⚑ пробує знову в кінці кожного наступного ходу демонів', () => {
+    const s = boxed();
+    const box = s.map;
+    onlyEdge(s, []);
+    round(s);
+    round(s);
+    expect(of(s, 'reinforce_warn')).toEqual([]);
+    s.map = box;
+    round(s);
+    expect(of(s, 'reinforce_warn')).toHaveLength(2); // перша хвиля, що чекала, і друга — у свій строк
+    expect(pendingRiftSpots(s, 'player')).toHaveLength(4);
+  });
+
+  it('боєць розриву на видимій йому клітинці не дає, «Жайвір» — дає (в «Обороні» — ні) і розкриває його одразу', () => {
+    const s = boxed(['7,10']);
+    fighters(s)[0].pos = at(9, 10);
+    onlyEdge(s, [at(0, 10), at(19, 10)]);
+    expect(sideSees(s, 'player', at(0, 10))).toBe(true);
+    for (let i = 0; i < 20; i++) expect(first(s).pick(s, 1)).toEqual([at(19, 10)]);
+    const seal = boxed();
+    onlyEdge(seal, [at(0, 10), at(19, 10)]);
+    seal.skylarks = [at(1, 10), at(18, 10)].map((pos, i) => ({ pos, side: 'player' as const, by: 's' + (i + 1), left: 9 }));
+    const plain = waveRule(seal, 7, 'ash', 0, 1, 0, 1, 0x1234);
+    expect(plain.pick(seal, 1)).toEqual([]);
+    round(seal);
+    expect(seal.log.map((e) => e.type)).toEqual(['turn', 'reinforce_warn', 'turn', 'rift_known']);
+    expect(seal.skylarks).toHaveLength(2);
+  });
+
+  it('EARS 11: в «Обороні», «Ретрансляторі» й підкріпленні зонда другої клітинки немає', () => {
+    for (const type of ['оборона', 'ретранслятор'] as const) {
+      const { state } = mission(type, 5, 'west', { threat: 60 });
+      for (let i = 0; i < 6; i++) round(state);
+      expect(of(state, 'reinforce_warn').length).toBeGreaterThan(0);
+      for (const w of objectiveWaves(state)) expect([w.twin, w.fake]).toEqual([undefined, undefined]);
+      for (const e of of(state, 'reinforce_warn')) expect('twin' in e).toBe(false);
+    }
+  });
+
+  it('у боях бота хибний ⚑ не переживає погляду загону: після кожної дії обидві клітинки або невидимі, або розкрито', () => {
+    let hidden = 0;
+    let known = 0;
+    for (const region of REGION_IDS)
+      for (let seed = 1; seed <= 5; seed++) {
+        const s = cordon(seed, region, { squad: crew(5), threat: 40 });
+        for (const u of fighters(s)) Object.assign(u, { hp: 30, maxHp: 30, firingAccuracy: 0.9 });
+        const demo = new DemoSteps(40);
+        for (let over = false; !over;) {
+          over = demo.step(s).over;
+          for (const w of objectiveWaves(s)) {
+            if (w.fake === undefined) continue;
+            hidden++;
+            expect(pairOf(w).some((c) => sideSees(s, 'player', c))).toBe(false);
+          }
+        }
+        known += of(s, 'rift_known').length;
+      }
+    expect(hidden).toBeGreaterThan(100);
+    expect(known).toBeGreaterThan(5);
+  });
+});
+
+describe('«Заслін»: апарати від місії (EARS 13, 14)', () => {
+  it('кожен боєць має «Крота» й «Жайвора» — хоч би що він узяв; переданих витратників місія не змінює', () => {
+    const items = { s1: { medkit: true, grenade: false, mole: true }, s2: { medkit: false, grenade: true, loot: 'rune' as const } };
+    const copy = JSON.stringify(items);
+    const s = cordon(5, 'west', { items });
+    const kit = { mole: true, skylark: true, issued: true };
+    expect(s.items).toEqual({
+      s1: { medkit: true, grenade: false, ...kit },
+      s2: { medkit: false, grenade: true, loot: 'rune', ...kit },
+      s3: { medkit: false, grenade: false, ...kit },
+      s4: { medkit: false, grenade: false, ...kit },
+    });
+    expect(JSON.stringify(items)).toBe(copy);
+    expect(cordon(5, 'west').items!.s4).toEqual({ medkit: false, grenade: false, ...kit });
+    const u = fighters(s)[0];
+    launchMole(s, u.id, at(10, 7));
+    u.ap = u.maxAp;
+    expect(() => launchMole(s, u.id, at(10, 6))).toThrow('Крот'); // більше одного на бій не буває
+  });
+
+  it('після бою: свої апарати — ті самі, хоч би що боєць пускав; виданих немає; решта витратників — як завжди; склад не змінився', () => {
+    const w = createWorkshop();
+    Object.assign(w.store, { mole: 3, skylark: 3, grenade: 1, armor: 1 });
+    const squad = crew(4);
+    const [both, larkOnly, armored, bare] = squad;
+    equipItem(w, both, 'mole');
+    equipItem(w, both, 'skylark');
+    equipItem(w, both, 'grenade');
+    equipItem(w, larkOnly, 'skylark');
+    equipItem(w, armored, 'armor');
+    const store = { ...w.store };
+    const before = structuredClone(w.equipped);
+    const s = cordon(5, 'west', { squad, items: deployConsumables(w, squad) });
+    for (const u of [both, larkOnly, armored]) {
+      u.ap = 99;
+      launchSkylark(s, u.id, u.pos);
+      launchMole(s, u.id, at(u.pos.x + 2 * Math.sign(u.pos.x - 10), u.pos.y + 2 * Math.sign(u.pos.y - 10)));
+    }
+    throwGrenade(s, both.id, at(10, 6));
+    expect([s.items![both.id].mole, s.items![both.id].skylark, s.items![bare.id].mole]).toEqual([false, false, true]);
+    settleConsumables(w, squad, s.items);
+    expect(w.equipped).toEqual({ ...before, [both.id]: { ...before[both.id], grenade: false } });
+    expect(w.equipped[armored.id]).not.toHaveProperty('mole');
+    expect(w.equipped).not.toHaveProperty(bare.id);
+    expect(w.store).toEqual(store);
+  });
+
+  it('загиблий утрачує свої апарати разом із собою; в «Обороні» пущений — витрачено', () => {
+    const w = createWorkshop();
+    Object.assign(w.store, { mole: 1, skylark: 1 });
+    const squad = crew(2);
+    equipItem(w, squad[0], 'mole');
+    equipItem(w, squad[1], 'skylark');
+    const s = mission('оборона', 5, 'west', { squad, items: deployConsumables(w, squad) }).state;
+    launchSkylark(s, squad[1].id, squad[1].pos);
+    settleConsumables(w, [squad[1]], s.items);
+    removeLostEquipment(w, [squad[0]]);
+    expect([w.equipped, w.store.mole, w.store.skylark]).toEqual([{}, 0, 0]);
+  });
+});
+
+describe('«Заслін»: кінець бою (EARS 15–17)', () => {
+  it('генератор цілий після 8-го ходу демонів — перемога, хоч вороги лишились', () => {
+    const s = boxed();
+    for (let turn = 1; turn <= DEFENSE_TURNS; turn++) {
+      expect([turn, missionOutcome(s)]).toEqual([turn, 'триває']);
+      round(s);
+    }
+    expect(foes(s).length).toBeGreaterThan(0);
+    expect(missionOutcome(s)).toBe('перемога');
+  });
+
+  it('ворогів немає — перемога лише після третьої хвилі', () => {
+    const s = boxed();
+    const got: string[] = [];
+    for (let turn = 1; turn <= 6; turn++) {
+      endTurn(s);
+      kill(foes(s));
+      got.push(missionOutcome(s));
+      endTurn(s);
+    }
+    expect(got).toEqual(['триває', 'триває', 'триває', 'триває', 'триває', 'перемога']);
+  });
+
+  it('генератор знищено чи загін загинув — поразка; весь загін вийшов — евакуйовано', () => {
+    const lost = cordon();
+    kill(lost.units.filter((u) => u.objective));
+    expect(missionOutcome(lost)).toBe('поразка');
+    const dead = cordon();
+    kill(fighters(dead));
+    expect(missionOutcome(dead)).toBe('поразка');
+    const out = cordon();
+    for (const u of fighters(out)) evacuate(out, u.id);
+    expect(missionOutcome(out)).toBe('евакуйовано');
+  });
+
+  it('бот і «Авто» доводять бій до кінця на мапах усіх районів — за 8 ходів кожної сторони', () => {
+    const got = new Set<string>();
+    for (const region of REGION_IDS)
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = cordon(seed, region, { squad: crew(3 + (seed % 3)), threat: 15 + seed * 10 });
+        const r = autoBattle(s, 60);
+        got.add(r.outcome);
+        expect(r.halfTurns).toBeLessThanOrEqual(2 * DEFENSE_TURNS);
+        for (const u of s.units) if (u.alive) expect(unitAt(s, u.pos)).toBe(u);
+      }
+    expect([...got].sort()).toEqual(['перемога', 'поразка']);
+  });
+
+  it('стан бою без «Заслону» нових полів не має', () => {
+    const g = createGame({ map: { width: 5, height: 5, blocked: new Set() }, units: crew(1) });
+    expect('fake' in waveRule(g, 7, 'ash', 0, 1, 0, 1, 1)).toBe(false);
+  });
+});

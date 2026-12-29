@@ -989,10 +989,7 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
     else delete eq.smoke; // п29.9: витрачена шашка / глушник зникає, як заряд
     if (items?.[soldier.id]?.jammer) eq.jammer = true;
     else delete eq.jammer;
-    if (items?.[soldier.id]?.skylark) eq.skylark = true;
-    else delete eq.skylark; // ADR-0366 п. 14: незапущений лишається при бійці
-    if (items?.[soldier.id]?.mole) eq.mole = true;
-    else delete eq.mole; // ADR-0368 п. 25: непущений лишається
+    settleDevices(eq, items?.[soldier.id]);
     // п22.5: використаний стимулятор / щит зникає, невикористаний лишається, як граната
     const it = items?.[soldier.id];
     if (eq.elixir) {
@@ -1005,6 +1002,16 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
       else delete eq.shield;
     }
     if (isEmptyEquipment(eq)) delete workshop.equipped[soldier.id];
+  }
+}
+
+// ADR-0366 п. 14, ADR-0368 п. 25: непущений «Жайвір» чи «Кріт» лишається при бійці, пущений — ні. ADR-0371 п. 21, 36: апарати
+// бою видала місія («Заслін») — свої лишаються, які були до нього, хоч би що боєць пускав.
+function settleDevices(eq: SoldierEquipment, it: UnitItems | undefined): void {
+  if (it?.issued) return;
+  for (const id of ['skylark', 'mole'] as const) {
+    if (it?.[id]) eq[id] = true;
+    else delete eq[id];
   }
 }
 

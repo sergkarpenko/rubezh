@@ -144,6 +144,7 @@ export interface UnitItems {
   loot?: LootItemId; // п75.3 (ADR-0352): виріб зі здобичі — постійний, бій його не витрачає
   lootUsed?: true; // п75.3: одноразову за бій дію виробу («Отрута», «Суміш», «Тенета», «Стрибок») уже вжито
   gift?: true; // п30.3 (ADR-0248): «Регенеративний гель» дала доктрина на цей бій — після бою на складі й при бійці його немає
+  issued?: true; // ADR-0371 п. 21, 36: «Кріт» і «Жайвір» — від місії на цей бій; свої бійця після бою — як до нього
 }
 
 // п16.3 (ADR-0147 п. 3, 11): роль оперативника і прапорець «дію використано»
@@ -211,7 +212,9 @@ export type GameEvent =
   // п26.4 (ADR-0216): постріл по бочці (вибух — подія grenade з barrel); ⚑ підкріплення і поява з розриву
   // ADR-0368 п. 33: trap — постріл по поміченій «Пастці Розриву» (влучання — далі подія trap_cleared, а не вибух)
   | { type: 'barrel_shot'; shooterId: string; pos: Vec2; mode: ShotMode; hit: boolean; trap?: true }
-  | { type: 'reinforce_warn'; cells: Vec2[] }
+  | { type: 'reinforce_warn'; cells: Vec2[]; twin?: true } // ADR-0371 п. 19: twin — дві клітинки ⚑ рядками мапи, одна хибна
+  // ADR-0371 п. 19: загін побачив одну з двох клітинок ⚑ — справжня pos, хибної fake більше немає
+  | { type: 'rift_known'; pos: Vec2; fake: Vec2 }
   | { type: 'reinforce'; unitId: string; pos: Vec2; seen?: boolean } // Т.319 (#642): seen — загін бачить клітинку появи
   // п29.3 (ADR-0237 п. 4–5): привид вистрілив із невидимості (перед подією пострілу); заклинач поставив
   // «Оберіг» / підлікував свого; «Оберіг» поглинув шкоду (перед подією шкоди, left — скільки лишилось)
@@ -353,6 +356,10 @@ export interface ReinforceRule {
   turns: number; // завершених ходів ворогів
   cells?: Vec2[]; // клітинки розриву (обрано разом з ⚑)
   done: boolean;
+  // ADR-0371 п. 19–20 («Заслін»): twin — попередження двома ⚑; fake — хибна клітинка (ставить `pick`), поки загін не знає,
+  // який ⚑ справжній. Без полів хвиля — як до п84.2.
+  twin?: true;
+  fake?: Vec2;
   pick: (state: GameState, count: number) => Vec2[]; // порожньо — хвилі в цій місії немає
   make: (k: number, pos: Vec2) => Unit;
 }
@@ -969,6 +976,7 @@ export function endTurn(state: GameState): void {
       state.log.push({ type: 'jammed', unitId: u.id });
     }
   spotTraps(state, next, state.units, state.skylarks); // ADR-0368 п. 31: на початку ходу загону
+  noteRifts(state); // ADR-0371 п. 19: і ⚑, щойно показаний, і огляд після хмар та «Жайворів», що згасли
 }
 
 // п70.2 (ADR-0333 п. 10): початок ходу загону — кожен його живий юніт у тенетах (і цивільний; крім генератора — він не
@@ -1163,11 +1171,14 @@ function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void 
     const cells = rule.pick(state, rule.count).map((c) => ({ ...c }));
     if (cells.length === 0) return;
     rule.cells = cells;
-    state.log.push({ type: 'reinforce_warn', cells: cells.map((c) => ({ ...c })) });
+    const { fake } = rule;
+    if (fake === undefined) state.log.push({ type: 'reinforce_warn', cells: cells.map((c) => ({ ...c })) });
+    else state.log.push({ type: 'reinforce_warn', cells: riftPair(cells[0], fake), twin: true });
     return;
   }
   if (rule.done || rule.cells === undefined) return;
   rule.done = true;
+  delete rule.fake; // ADR-0371 п. 19: ніхто не глянув — хибний ⚑ зникає з появою хвилі
   reinforceSpots(state, rule.cells).forEach((pos, k) => {
     if (pos === null) return;
     const u = rule.make(k, pos);
@@ -1191,13 +1202,35 @@ export function reinforceSpots(state: GameState, cells: readonly Vec2[], taken: 
 }
 
 // Т.319 (аудит PR #663): ⚑ усіх хвиль, що чекають появи, — у порядку появи (endTurn: підкріплення, далі хвилі «Оборони»)
-// зі спільними зайнятими клітинками; seenBy — як у reinforceSpots.
+// зі спільними зайнятими клітинками; seenBy — як у reinforceSpots. ADR-0371 п. 33–34: загонові, який не знає справжньої
+// клітинки, — обидві, по одному ⚑ (розміру хвилі не видно).
 export function pendingRiftSpots(state: GameState, seenBy?: Side): Vec2[] {
   const taken = new Set<string>();
   return [...(state.reinforce ? [state.reinforce] : []), ...objectiveWaves(state)]
     .filter((w) => w.cells !== undefined && !w.done)
-    .flatMap((w) => reinforceSpots(state, w.cells as Vec2[], taken, seenBy))
+    .flatMap((w) => {
+      const cells = w.cells as Vec2[];
+      return seenBy === 'player' && w.fake !== undefined ? riftPair(cells[0], w.fake) : reinforceSpots(state, cells, taken, seenBy);
+    })
     .filter((p): p is Vec2 => p !== null);
+}
+
+// Дві клітинки ⚑ рядками мапи: порядок не каже, яка з них справжня.
+function riftPair(rift: Vec2, fake: Vec2): Vec2[] {
+  return [{ ...rift }, { ...fake }].sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+// ADR-0371 п. 19: щойно загін (боєць чи «Жайвір») бачить будь-яку з двох клітинок ⚑, хибна зникає, а справжня лишається
+// відомою до появи хвилі. Кличе кожне місце, де огляд загону може відкритись: крок і «Стрибок», запуск «Жайвора», постріл
+// і вибух (загиблий більше не закриває лінії), евакуація, кінець ходу. Без RNG; в інших боях хибних клітинок немає.
+export function noteRifts(state: GameState): void {
+  for (const w of objectiveWaves(state)) {
+    const { cells, fake } = w;
+    if (cells === undefined || fake === undefined) continue;
+    if (!sideSees(state, 'player', cells[0]) && !sideSees(state, 'player', fake)) continue;
+    delete w.fake;
+    state.log.push({ type: 'rift_known', pos: { ...cells[0] }, fake: { ...fake } });
+  }
 }
 
 // ADR-0213 п. 14 (аудит PR #584): найближча до c прохідна вільна клітинка краю мапи (Манхеттен; рівність —
@@ -1283,6 +1316,7 @@ function walk(state: GameState, u: Unit, path: Vec2[], stopAtUnit: boolean): Uni
     u.ap -= MOVE_AP_PER_CELL;
     u.pos = { ...step };
     state.log.push({ type: 'move', unitId: u.id, from, to: { ...step } });
+    noteRifts(state);
     const stopped = springTrap(state, u) === 'rift'; // ADR-0368 п. 20, 28: вибух — до реакційного вогню
     if (u.alive) triggerOverwatch(state, u);
     if (!u.alive || stopped) break; // міна, пастка чи реакційний вогонь перервали рух
@@ -1328,6 +1362,7 @@ function fireOnce(
   state.log.push({ type: 'shot', shooterId: shooter.id, targetId: target.id, mode, hit, damage });
   bossStages(state); // п29.5: друга стадія — після події шкоди
   bomberBlasts(state); // п29.2: загиблий підривник вибухає після події пострілу
+  noteRifts(state);
   return { hit, damage };
 }
 
@@ -1781,6 +1816,7 @@ export function launchSkylark(state: GameState, unitId: string, pos: Vec2): void
   state.skylarks = [...(state.skylarks ?? []), { pos: { ...pos }, side: u.side, by: u.id, left: SKYLARK_TURNS }];
   state.log.push({ type: 'skylark', unitId: u.id, pos: { ...pos } });
   spotTraps(state, u.side, [], state.skylarks.slice(-1)); // ADR-0368 п. 31: у мить запуску — лише цей апарат
+  noteRifts(state);
 }
 
 // --- ADR-0368 (Фаза 83): міна «Кріт» і «Пастка Розриву» ---
@@ -1941,6 +1977,7 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
   state.log.push({ type: 'jet', unitId: u.id, cells: cells.map((c) => ({ ...c })), hits });
   bossStages(state);
   bomberBlasts(state);
+  noteRifts(state);
   return { damage, affected: affected.map((t) => t.id) };
 }
 
@@ -1986,6 +2023,7 @@ function blast(state: GameState, u: BlastSource, center: Vec2, tag?: BlastTag, b
   );
   bossStages(state); // п29.5: друга стадія — після події шкоди
   bomberBlasts(state); // п29.2: підривник, убитий вибухом, вибухає слідом (ланцюг)
+  noteRifts(state);
   return { damage, affected };
 }
 
@@ -2142,6 +2180,7 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
   state.units = state.units.filter((x) => x.id !== unitId);
   (state.evacuated ??= []).push(u);
   state.log.push({ type: 'evac_unit', unitId: u.id });
+  noteRifts(state);
   return { unit: u };
 }
 

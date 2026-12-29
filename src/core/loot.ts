@@ -12,6 +12,7 @@ import {
   hasTerrainLine,
   isImpassable,
   isInside,
+  noteRifts,
   requireActive,
   sideSees,
   spotTraps,
@@ -76,4 +77,5 @@ export function useBlink(state: GameState, unitId: string, to: Vec2): void {
   state.log.push({ type: 'blink', unitId: u.id, from, to: { ...to }, own: true });
   springTrap(state, u); // ADR-0368 п. 28: на пастку — вибух
   spotTraps(state, u.side, [u]); // п. 28, 31: для пасток «Стрибок» — теж рух, помічає той, хто став
+  noteRifts(state); // ADR-0371 п. 19
 }
