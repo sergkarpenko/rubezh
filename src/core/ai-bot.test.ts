@@ -42,6 +42,7 @@ import {
   ESCORT_JAM_TURNS,
   RESCUE_STANDOFF,
   scoutEnemyTurn,
+  STALL_TURNS,
 } from './ai-bot';
 import {
   createIncidentMission,
@@ -50,6 +51,7 @@ import {
   createRitualMission,
   createSealMission,
   createStormMission,
+  makeCivilian,
   makeSoldier,
   type Mission,
   missionOutcome,
@@ -67,7 +69,7 @@ import { completeSortie, enterThirdGoal } from './third-goal';
 import { createFinaleMission, createSortieMission } from './beyond';
 import { createParty, type Party } from './save';
 import { makeEnemy } from './enemies';
-import { sideVisibleCells } from './map';
+import { sideVisibleCells, visibleEnemies } from './map';
 import { bestPathToNeighbors, reachable } from './ai-utils';
 import { equipWeapon } from './workshop';
 // Спільні допоміжні функції тестів бота (раніше дублювались у кожному describe, #933).
@@ -650,6 +652,47 @@ describe('п18.6: дозор бота (hold)', () => {
     expect(players(g)[0].overwatch).toBe(true);
   });
 
+  // #1367: голем без дороги до загону стоїть у дозорі, загін бачить його без пострілу й чекає; `turns` повних своїх ходів
+  // поспіль — без вогню
+  describe('#1367: взаємний дозор — бій завмер, і загін іде до ворога', () => {
+    const still = (turns: number, weapon = WEAPONS.shotgun, water: string[] = []): GameState => {
+      const map = { ...openMap(), water: new Set(water) };
+      const g = battle([op('s1', at(2, 2), { weapon }), makeEnemy('golem', 'a1', 0, at(2, 11))], map);
+      for (let i = 0; i <= turns; i++) g.log.push({ type: 'turn', turn: i + 2, side: 'player' });
+      return g;
+    };
+    const turn = (g: GameState): Unit => {
+      botTurn(g, undefined, 'cover', true);
+      return g.units[0];
+    };
+
+    it('ходом менше за STALL_TURNS — дозор на місці, далі — до ворога; бій без «Позиції» — до ворога одразу', () => {
+      const early = turn(still(STALL_TURNS - 1));
+      expect(early.pos).toEqual(at(2, 2));
+      expect(early.overwatch).toBe(true);
+      expect(turn(still(STALL_TURNS)).pos.y).toBeGreaterThan(2);
+    });
+
+    it('вогонь будь-якої сторони повертає дозор', () => {
+      const g = still(STALL_TURNS);
+      g.log.push({ type: 'shot', shooterId: 'a1', targetId: 's1' } as unknown as GameEvent);
+      expect(turn(g).pos).toEqual(at(2, 2));
+    });
+
+    it('«Гейзер» — так само: бій завмер — іде до ворога, раніше — стоїть', () => {
+      expect(turn(still(STALL_TURNS - 1, STEAM_GUN)).pos).toEqual(at(2, 2));
+      expect(turn(still(STALL_TURNS, STEAM_GUN)).pos.y).toBeGreaterThan(2);
+    });
+
+    it('ворога видно, а дороги до нього немає (навколо вода) — дозор, а не кінець дій', () => {
+      const g = still(STALL_TURNS, WEAPONS.shotgun, ['1,11', '3,11', '2,10', '2,12']);
+      expect(visibleEnemies(g, 'player')).toHaveLength(1);
+      const boxed = turn(g);
+      expect(boxed.pos).toEqual(at(2, 2));
+      expect(boxed.overwatch).toBe(true);
+    });
+  });
+
   it('без hold авто-бій байт-у-байт як до п18.6; з hold бій закінчується — ворог іде до зони висадки', () => {
     const a = mkMission('h1');
     const b = mkMission('h1');
@@ -788,6 +831,74 @@ describe('Розвідка бота «Авто» і порятунок без т
       const s1 = st.units.find((u) => u.id === 's1')!;
       expect(s1.pos).toEqual({ x: 4, y: 4 });
       expect(s1.overwatch).toBe(true);
+    });
+
+    // #1369: цивільний — у кінці тупика завширшки 1 (x = 6, y 5–12); боєць у ньому сходить з дороги, а звідти до цивільного
+    // далі за ESCORT_RANGE — він вертався й щоходу спинявся в тупику
+    describe('#1369: єдиний прохід до цивільного, бій завмер', () => {
+      // `turns` повних своїх ходів поспіль вогню немає; тупик — від y = 5 до цивільного на y = end
+      const jam = (turns: number, s1: Vec2 = at(6, 9), c1: Vec2 = at(6, 12), end = 12) => {
+        const wall = Array.from({ length: 40 * (end - 4) }, (_, i) => (i % 40) + ',' + (5 + Math.floor(i / 40)));
+        const unarmed = { ...makeCivilian(0), pos: c1 }; // id — 'c1'
+        const st = rescue([soldier('s1', s1.x, s1.y), unarmed], [...wall.filter((k) => !k.startsWith('6,')), `6,${end + 1}`]);
+        for (let i = 0; i <= turns; i++) st.log.push({ type: 'turn', turn: i + 2, side: 'player' });
+        return st;
+      };
+      const turn = (st: GameState) => {
+        const [s1, c1] = st.units;
+        botTurn(st, undefined, false, true);
+        return { s1, c1 };
+      };
+
+      it('боєць сходить з дороги й стоїть у дозорі, цивільний виходить; ходом менше за STALL_TURNS — ні', () => {
+        const early = turn(jam(STALL_TURNS - 1));
+        expect(early.s1.pos.x).toBe(6);
+        expect(early.c1.pos).toEqual(at(6, 12));
+
+        const free = turn(jam(STALL_TURNS));
+        expect(free.s1.pos.y).toBeLessThan(5);
+        expect(free.s1.overwatch).toBe(true);
+        expect(free.c1.pos.y).toBeLessThan(12);
+      });
+
+      it('боєць поза шляхом у тупик не йде; цивільний щойно ходив чи вже на точці — затору немає', () => {
+        const aside = turn(jam(STALL_TURNS, at(20, 2)));
+        expect(aside.s1.pos).toEqual(at(20, 2));
+        expect(aside.s1.overwatch).toBe(true);
+
+        const walked = jam(STALL_TURNS, at(20, 2));
+        walked.log.push({ type: 'move', unitId: 'c1', from: at(6, 11), to: at(6, 12) });
+        expect(turn(walked).s1.pos).not.toEqual(at(20, 2));
+        // удвічі довша тиша — затор, хоч цивільний і ходить; ходом менше — ще ні
+        const pacing = (turns: number) => {
+          const st = jam(turns, at(20, 2));
+          st.log.push({ type: 'move', unitId: 'c1', from: at(6, 11), to: at(6, 12) });
+          return turn(st).s1.pos;
+        };
+        expect(pacing(2 * STALL_TURNS - 1)).not.toEqual(at(20, 2));
+        expect(pacing(2 * STALL_TURNS)).toEqual(at(20, 2));
+        expect(turn(jam(STALL_TURNS, at(20, 2), at(2, 2))).s1.pos).not.toEqual(at(20, 2));
+      });
+
+      it('довгий тупик, за хід не вийти: боєць іде до виходу, і бій закінчується', () => {
+        const st = jam(STALL_TURNS, at(6, 26), at(6, 28), 28);
+        const { s1 } = turn(st);
+        expect(s1.pos).toEqual(at(6, 26 - s1.maxAp));
+        st.units = st.units.filter((u) => u.side === 'player');
+        expect(autoBattle(st, 60, undefined, false, true).outcome).toBe('перемога');
+      });
+
+      // аудит PR #1377: дороги немає й без бійців — дозор лишав би пастку в проході до ліміту півходів
+      it.each([
+        [3, 7],
+        [9, 7],
+        [8, 10],
+      ])('прохід закрила помічена пастка — боєць на y = %i знімає її на y = %i, а не стоїть у дозорі', (y, trap) => {
+        const st = jam(STALL_TURNS, at(6, y));
+        st.traps = [{ kind: 'rift', pos: at(6, trap), side: 'alien', by: 'rift', seen: true }];
+        turn(st);
+        expect(st.log.some((e) => e.type === 'barrel_shot' && e.trap)).toBe(true);
+      });
     });
 
     // голий бій, що на main стояв до межі 240 півходів і з «Позицією», і без неї (бійці замикали прохід до точки)
@@ -1205,20 +1316,21 @@ describe('Еталон боїв бота: відбитки журналу', () =
   });
 
   // п63.5 (Т.618, `tactics.anchorPush`): «Якір» з дозором — видно якір без пострілу, і загін стояв у дозорі до ліміту
-  // півходів (до п70.3 — еталон вище: «триває 80»); з прапором (бот партії, CAMPAIGN_POLICY) — іде до якоря й бій закінчується.
+  // півходів; з прапором (бот партії, CAMPAIGN_POLICY) — іде до якоря одразу. #1367: без прапора — коли бій завмер.
   it('Т.618: «Якір» з дозором і anchorPush — без тупика до ліміту півходів', () => {
-    // п70.3 (Т.668, ADR-0333): на загрозі 40 з Ткачем загін гине раніше ліміту; та сама місія, скан загроз 0–100 —
-    // дозор до ліміту на 12–16 і 36–39 — загроза 36
+    // загроза 36 — одна з тих, де загін стояв у дозорі до ліміту (скан загроз 0–100: 12–16 і 36–39)
     const make = (o: Opts): Mission => {
       const list = [{ id: 'incident2', type: 'якір' as const, region: REGION_IDS[1], pos: { x: 1, y: 1 }, spawnedAt: 0, expiresAt: 720 }];
       return createIncidentMission(geo('збирач'), { list, nextId: 3, day: 0 }, 'incident2', { ...o, threat: 36 });
     };
     const [full, evac, hold, scout] = RUNS[2];
-    const stuck = make(loadout(full));
-    expect(autoBattle(stuck.state, MAX_HALF_TURNS, evac, hold, scout, ALL_TACTICS).outcome).toBe('триває');
+    const late = autoBattle(make(loadout(full)).state, MAX_HALF_TURNS, evac, hold, scout, ALL_TACTICS);
+    expect(late.outcome).not.toBe('триває');
+    expect(late.halfTurns).toBeGreaterThan(2 * STALL_TURNS);
     const m = make(loadout(full));
     const r = autoBattle(m.state, MAX_HALF_TURNS, evac, hold, scout, { ...ALL_TACTICS, anchorPush: true });
     expect(r.outcome).not.toBe('триває');
+    expect(r.halfTurns).toBeLessThan(late.halfTurns);
     expect(m.state.units.find((u) => u.anchor)?.alive).toBe(false);
   });
 
@@ -1339,12 +1451,12 @@ describe('Еталон боїв бота: відбитки журналу', () =
     фінал: ['поразка 4 c394105c', 'поразка 10 5fd253df', 'поразка 15 5341feb5', 'поразка 10 9549d379'],
   };
 
-  // «печать», третя політика — дозор без `anchorPush` (Т.618): «триває 80»; з ним, як у бота партії, — перемога на 45-му
+  // «печать», третя політика — дозор без `anchorPush` (Т.618): до #1367 — «триває 80»; з ним, як у бота партії, — перемога на 45-му
   const TRAP_GOLDEN: Record<string, string[]> = {
     якір: ['поразка 6 a4e29611', 'евакуйовано 13 b3ea9b2a', 'поразка 20 a625dd24', 'евакуйовано 6 afef86e4'],
     гніздо: ['поразка 12 f314e7bd', 'триває 80 affa4922', 'триває 80 f7efe2d2', 'евакуйовано 8 be4331e0'],
     диверсія: ['перемога 21 9cd13375', 'евакуйовано 12 b035038a', 'поразка 9 8bf925de', 'евакуйовано 5 4d328095'],
-    печать: ['поразка 10 63964370', 'евакуйовано 12 174d426e', 'триває 80 4bf27ed7', 'перемога 21 7925afb8'],
+    печать: ['поразка 10 63964370', 'евакуйовано 12 174d426e', 'перемога 65 fa3963a0', 'перемога 21 7925afb8'],
     ритуал: ['поразка 12 5b9d8f2b', 'поразка 12 b07d9ef0', 'поразка 12 5456a3a9', 'поразка 12 4b8a3fd1'],
     Брама: ['поразка 8 253af509', 'евакуйовано 12 b83938dd', 'поразка 18 f1db63d3', 'евакуйовано 6 e5a5f7dd'],
     Серце: ['поразка 8 47abb82f', 'евакуйовано 15 d7c26e52', 'поразка 26 41b9d281', 'евакуйовано 5 d515c578'],
