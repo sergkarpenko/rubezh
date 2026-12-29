@@ -596,6 +596,82 @@ describe('ADR-0354: карусель бійців', () => {
   });
 });
 
+// п85.3 (Т.812, ADR-0373): поверхня змаху вікна висадки — де він береться, що тисне і що їде; сам жест — swipe.test.ts,
+// справжня розкладка — e2e/swipe-loadout.scenario.ts
+describe('п85.3: swipe — поверхня змаху бійців', () => {
+  const on = (): string => document.querySelector<HTMLElement>('.lo-card.on')!.dataset.unit!;
+  const q = (sel: string): HTMLElement => document.querySelector<HTMLElement>(sel)!;
+
+  it('будь-де у вікні, крім ряду бюстів; поза вікном, у закритому вікні й з одним бійцем — ні', () => {
+    const lo = createLoadout(deps);
+    expect(lo.swipe(deps.box), 'вікно закрито').toBeNull();
+    lo.open(vi.fn(), { kind: 'gate' });
+    const [a, b, c] = missionSquad(party.roster).map((s) => s.id);
+    expect(lo.swipe(deps.box), 'тло вікна').not.toBeNull();
+    for (const sel of ['#loadout-title', '.lo-brief', '.lo-pick-cap', '.lo-cards', '.lo-card.on .lo-figure', '#btn-lo-prev', '#btn-deploy'])
+      expect(lo.swipe(q(sel)), sel).not.toBeNull();
+    for (const sel of ['.lo-pickrow', '#' + pickId(a!)]) expect(lo.swipe(q(sel)), sel).toBeNull();
+    expect(lo.swipe(document.body), 'поза вікном').toBeNull();
+    // перше торкання показує бійця, друге прибирає; після `b` перед гравцем уже `c`
+    for (const id of [b!, b!, c!]) btn(pickId(id)).click();
+    expect(btn('btn-lo-next').disabled).toBe(true);
+    expect(lo.swipe(deps.box), 'один боєць').toBeNull();
+    lo.close();
+    expect(lo.swipe(deps.box), 'після закриття').toBeNull();
+  });
+
+  it('змах ліворуч — стрілка ›, праворуч — ‹, по колу; закрите тим часом вікно — нічого', () => {
+    const [a, b, c] = missionSquad(party.roster).map((s) => s.id);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    const go = (dir: 1 | -1): void => lo.swipe(q('.lo-cards'))!.go(dir)!();
+    go(1);
+    expect(on()).toBe(b);
+    go(-1);
+    go(-1);
+    expect(on()).toBe(c);
+    btn(zoneId('weapon', c!)).focus();
+    go(1);
+    expect([on(), document.activeElement?.id], 'фокус — на стрілці, як від тапу').toEqual([a, 'btn-lo-next']);
+    const late = lo.swipe(q('.lo-cards'))!.go(1)!;
+    lo.close();
+    late();
+    expect(deps.box.innerHTML).toBe('');
+  });
+
+  it('їде картка перед гравцем, поруч — видима картка сусіда по колу, з нею — плитки вибору; після жесту стилів немає', () => {
+    const [a, b, c] = missionSquad(party.roster).map((s) => s.id);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    openZone('w', a!);
+    const card = (id: string | undefined): HTMLElement => q('.lo-card[data-unit="' + id + '"]');
+    const rect = (left: number, width: number) => (): DOMRect => ({ left, width, right: left + width, top: 0, height: 100 }) as DOMRect;
+    q('.lo-cards').getBoundingClientRect = rect(50, 300);
+    q('.lo-sheet').getBoundingClientRect = rect(150, 200); // низьке вікно: плитки — праворуч
+    const s = lo.swipe(q('.lo-cards'))!;
+    expect(s.size).toBe(300);
+    let stage = s.stage(1);
+    expect(stage.width).toBe(306);
+    stage.put(-120);
+    expect(card(a).style.transform).toBe('translateX(-120px)');
+    expect([card(b).style.transform, card(b).style.visibility]).toEqual(['translateX(186px)', 'visible']);
+    expect(card(c).getAttribute('style')).toBeNull();
+    expect(card(b).querySelectorAll('.lo-lines line').length, 'лінії зон сусіда').toBeGreaterThan(0);
+    expect(q('.lo-sheet').style.transform).toBe('translateX(-120px)');
+    expect(q('.lo-sheet').style.clipPath, 'плитки не налазять на стрілку ‹').toBe('inset(-24px 0px 0px 20px)');
+    stage.end();
+    stage = s.stage(-1);
+    stage.put(40);
+    expect(card(c).style.transform).toBe('translateX(-266px)');
+    expect(q('.lo-sheet').style.clipPath, 'і на ›').toBe('inset(-24px 40px 0px 0px)');
+    stage.end();
+    expect(deps.box.querySelectorAll('.lo-card[style], .lo-sheet[style]')).toHaveLength(0);
+    expect(document.querySelector('.lo-sheet'), 'сам рух плиток не закриває').not.toBeNull();
+    s.go(1)!();
+    expect([on(), document.querySelector('.lo-sheet')], 'боєць змінився — плитки закрито').toEqual([b, null]);
+  });
+});
+
 describe('п29.10: модуль, броня, шашка й глушник у вікні спорядження', () => {
   it('зона «Модуль» — лише зі зброєю «Кузні» і модулем, що пасує; тап ставить, повторний — знімає, інший — міняє', () => {
     const s = missionSquad(party.roster)[0];

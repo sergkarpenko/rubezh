@@ -1520,8 +1520,11 @@ if (typeof document !== 'undefined') {
   el('bturn').addEventListener('click', () => {
     if (!autoBattle.busy) battle.skipAlienTurn();
   });
-  // п85.2 (ADR-0373): змах пальцем убік гортає вкладки геосцени
-  attachSwipe({ surface: (target) => app.geoTabs?.swipe(target) ?? null, calm: () => reducedMotionQuery?.matches === true });
+  // п85.2, п85.3 (ADR-0373): змах пальцем убік гортає бійців у вікні висадки і вкладки геосцени
+  attachSwipe({
+    surface: (target) => loadout.swipe(target) ?? app.geoTabs?.swipe(target) ?? null,
+    calm: () => reducedMotionQuery?.matches === true,
+  });
   // п24.3 (ADR-0202): масштаб поля пальцем — щипок, подвійний тап, перетягування (лише вид поля)
   attachFieldZoom(bc, {
     active: () => ui.mission !== null,

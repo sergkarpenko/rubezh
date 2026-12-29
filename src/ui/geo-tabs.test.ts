@@ -390,13 +390,16 @@ describe('п85.2: swipe — поверхня змаху вкладок', () => {
     edge.end();
     expect(base.style.transform).toBe('');
   });
-  it('CSS: вниз і щипок — браузерові, лише на вкладках і не на збільшеній сторінці; clip — лише на час руху', () => {
+  it('CSS: вниз і щипок — браузерові, лише на вкладках і у вікні висадки, не на збільшеній сторінці; clip — лише на час руху', () => {
     const flat = CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
     const rules = [...flat.matchAll(/([^{}]+)\{ touch-action: pan-y pinch-zoom; \}/g)].map((m) => m[1]!.trim());
     expect(rules).toEqual([
+      // п85.3: ряду бюстів тут немає — він гортається сам
+      'body:not(.page-zoomed) #loadout-dialog, body:not(.page-zoomed) #loadout-dialog :is(.screen-dialog, .lo-cards, .lo-sheet)',
       'html:has(> body.geo-tabbed:not(.page-zoomed)), body.geo-tabbed:not(.page-zoomed), body.geo-tabbed:not(.page-zoomed) :is(#layout, #ops-panel, #region-card, #map-menu)',
       'body.geo-tabbed:not(.page-zoomed) #base-view :is(.bv-card, .bv-scroll)',
     ]);
+    expect(flat).toContain('html.swipe-run #loadout-dialog .lo-cards { overflow-x: hidden; }');
     expect(flat).toContain('html.swipe-run, html.swipe-run :is(body, main#layout) { overflow-x: clip; }');
     expect(flat.match(/overflow-x: clip/g)).toHaveLength(1);
   });

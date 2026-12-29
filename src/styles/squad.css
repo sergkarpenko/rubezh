@@ -817,6 +817,16 @@ button.f-pick {
   min-height: 0;
   overflow-y: auto;
 }
+/* п85.3 (ADR-0373 п. 20, 24): змах пальцем убік гортає бійців (src/ui/swipe.ts), рух униз і щипок — браузер; правило — і на
+   кожному блоці з власною прокруткою, крім ряду бюстів: він гортається сам. На збільшеній сторінці правила немає */
+body:not(.page-zoomed) #loadout-dialog,
+body:not(.page-zoomed) #loadout-dialog :is(.screen-dialog, .lo-cards, .lo-sheet) {
+  touch-action: pan-y pinch-zoom;
+}
+/* лише поки картки їдуть — постійне засліпило б гейти «без прокрутки вбік» */
+html.swipe-run #loadout-dialog .lo-cards {
+  overflow-x: hidden;
+}
 #loadout-dialog .screen-dialog > h2,
 #loadout-dialog .lo-actions {
   flex: none;
