@@ -4,7 +4,7 @@
 // тут же — гілки флоу (запуск/закриття/завершення, перевірка результату) на
 // детермінованій партії (сід 42). DOM-флоу застосунку — у main.ui.test.ts.
 import { SORTIES, SORTIE_TURN_LIMIT, completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { advanceTime, geoDay, missionTargets } from '../core/geo';
 import { createGame, endTurn, makeUnit, moveUnit, type GameEvent, type GameState, type Trap, type Unit, type Vec2 } from '../core/combat';
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
@@ -807,7 +807,8 @@ describe('battle: флоу місії (запуск/закриття/завер�
   });
 
   // Канва 640 × 640 (32 px на клітинку) і смуга, ширина якої, як у браузері, не більша за її max-width
-  const stripAt = (content: number) => {
+  const stripAt = (start: number) => {
+    let content = start;
     const f = makeFixture({ hasRaf: () => true });
     f.battle.launch(firstTarget(f));
     const cv = document.getElementById('battle') as HTMLCanvasElement;
@@ -834,7 +835,7 @@ describe('battle: флоу місії (запуск/закриття/завер�
       f.battle.renderBattle();
       return [box.style.left, box.style.top, box.style.maxWidth];
     };
-    return { f, strip };
+    return { f, strip, widen: (w: number) => void (content = w) };
   };
 
   it('ADR-0372 п. 2: смуга закрила б ⚑ — стає на клітинку нижче й правіше; ⚑ збоку, внизу чи зник — у кутку', () => {
@@ -875,6 +876,40 @@ describe('battle: флоу місії (запуск/закриття/завер�
     };
     expect(at(0, 0)).toEqual(['8px', '8px']);
     expect(at(200, 0)).toEqual(['8px', '68px']); // стовпець 0 за лівим краєм вікна
+    const edge = (ox: number, oy: number, cell: Vec2): string[] => {
+      f.ui.view = { s: 2, ox, oy };
+      return strip(cell).slice(0, 2);
+    };
+    expect(edge(0, 200, { x: 1, y: 3 })).toEqual(['68px', '8px']); // ряд 0 за верхнім краєм вікна
+    expect(edge(200, 0, { x: 0, y: 0 })).toEqual(['8px', '8px']); // ⚑ сам за лівим краєм — смуга його не закриває
+    expect(edge(0, 200, { x: 1, y: 0 })).toEqual(['8px', '8px']); // ⚑ за верхнім краєм
+  });
+
+  it('ADR-0372 п. 5: той самий ⚑, а підсумок ширший чи поле інше — місце смуги рахується знову', () => {
+    const { f, strip, widen } = stripAt(60);
+    const box = document.getElementById('bturn')!;
+    const place = (): string[] => [box.style.left, box.style.top];
+    expect(strip({ x: 3, y: 0 }).slice(0, 2)).toEqual(['8px', '8px']); // «ДІЮТЬ» — вузька: 8…68
+    widen(180);
+    f.battle.alienTurnDone(f.ui.mission!.state.log.length, '');
+    f.battle.renderBattle();
+    expect(place()).toEqual(['36px', '36px']);
+    // На весь екран панелі й виріз телефона звужують поле, а вид на місці: ⚑ опиняється за краєм вільного місця
+    onTestFinished(() => document.body.classList.remove('battle-full'));
+    document.body.classList.add('battle-full');
+    f.battle.renderBattle();
+    f.ui.view = { s: 2 / 3, ox: 0, oy: 0 }; // ті самі 32 px на клітинку
+    f.battle.renderBattle();
+    expect(place()).toEqual(['36px', '36px']);
+    Object.defineProperty(document.getElementById('bsquad')!, 'offsetHeight', { configurable: true, value: 60 });
+    f.battle.renderBattle();
+    expect(place()).toEqual(['8px', '74px']);
+    Object.defineProperty(document.getElementById('bsquad')!, 'offsetHeight', { configurable: true, value: 0 });
+    widen(2000);
+    expect(strip({ x: 17, y: 0 }).slice(0, 2)).toEqual(['36px', '36px']);
+    document.getElementById('battle-panel')!.style.paddingRight = '100px';
+    f.battle.renderBattle();
+    expect(place()).toEqual(['8px', '14px']);
   });
 
   it('Т.117: пропуск плашки «діють» — черга анімацій скидається, одразу підсумок; без плашки і в авто-бої пропуску немає', () => {

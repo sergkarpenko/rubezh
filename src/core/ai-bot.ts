@@ -825,7 +825,7 @@ function larkRoad(state: GameState, u: Unit): { pos: Vec2; weight: number }[] {
   return road.filter((pos) => distance(u.pos, pos) >= RIFT_TRAP_SQUAD_GAP).map((pos) => ({ pos, weight: 1 }));
 }
 
-// п84.4 (ADR-0371 п. 27, EARS 25): «Заслін» — апарат туди, звідки видно найбільше клітинок ⚑ зі знаком «?»: побачена одна
+// п84.4 (ADR-0371 п. 26, EARS 25): «Заслін» — апарат туди, звідки видно найбільше клітинок ⚑ зі знаком «?»: побачена одна
 // розкриває обидві. Апарат має кожен, а пар за бій не більше трьох, тож бот пускає його щоразу — хоч би ворога вже видно
 // чи попередній апарат ще висить.
 function larkRift(state: GameState, rifts: readonly Vec2[], carriers: readonly Unit[]): { unit: Unit; pos: Vec2 } | null {
