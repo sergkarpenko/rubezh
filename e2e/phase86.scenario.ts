@@ -332,7 +332,8 @@ test('п86.3: ▲ — форма, а не лише колір, і читний �
     expect(tip.shape, `${theme}: трикутник над рискою`).toEqual(['""', '0px', '3px', 'rgba(0, 0, 0, 0)']);
     expect(tip.color).not.toBe(tip.pip);
     await openLoadout(page, probe);
-    for (const sel of ['#btn-lo-weapon-s1 > .lo-better', '#roster .s-better']) {
+    await page.locator('#btn-lo-weapon-s1').click(); // плитки вибору
+    for (const sel of ['#btn-lo-weapon-s1 > .lo-better', '.lo-sheet .lo-better', '#roster .s-better']) {
       const worst = await page
         .locator(sel)
         .first()

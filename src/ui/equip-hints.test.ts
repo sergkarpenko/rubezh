@@ -388,6 +388,21 @@ describe('заміна на краще (ADR-0374)', () => {
     expect([rosterPlan(party), button(GEAR_ALL_ID).title]).toEqual([[], 'Повернути, як було: 2']);
   });
 
+  it('▲ не обіцяє зброї, яку лише звільнить інший: копія з модулем ще в руках першого', () => {
+    role(B!, 'assault');
+    party.research.completed = party.research.completed.filter((id) => id !== 'jet');
+    wear(A!, 'shotgun', 'scope');
+    wear(B!, 'shotgun');
+    stock({ launcher: 1 }); // першому — «Грім»; другому — «Шквал · Приціл» першого, щойно той його здасть
+    const plan = rosterPlan(party);
+    expect(
+      plan.some((x) => x.soldierId === B && x.id === 'shotgun' && x.mod === 'scope'),
+      'план загону його дає'
+    ).toBe(true);
+    expect([copy(A!), copy(B!)]).toEqual(['На складі є краще: Гранатомет «Грім»', undefined]);
+    expect([strip(B!), gearCount(party)]).toEqual(['--o---', 2]);
+  });
+
   it('штурмовик із «Гартом»: «Гейзер», далі «Грім» — одна річ у числі', () => {
     stock({ jet: 1, launcher: 1 });
     expect(rosterPlan(party)).toHaveLength(2);

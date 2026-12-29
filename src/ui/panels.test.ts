@@ -1174,6 +1174,21 @@ describe('renderRoster: сітка бюстів і картка обраного
     expect(shown()).toEqual(cardOf(c!.id));
   });
 
+  it('річ, яку лише звільнить заміна в іншого, картки не відкриває (ADR-0374 п. 10–11)', () => {
+    const f = makeFixture();
+    const [a, b, c, d] = f.party.roster.soldiers;
+    f.party.research.completed.push('launcher', 'shotgun');
+    for (const s of f.party.roster.soldiers) Object.assign(f.party.roster.careers[s.id]!, { role: 'sniper', xp: 2 });
+    for (const s of [b, c]) f.party.roster.careers[s!.id]!.role = 'assault';
+    f.party.workshop.store.shotgun = 1;
+    equipWeapon(f.party.workshop, b!, 'shotgun');
+    Object.assign(f.party.workshop.store, { launcher: 1, medkit: 1 }); // «Грім» — b, його «Шквал» — c; гель — d
+    for (const s of [a, b, c]) f.party.workshop.equipped[s!.id] = { ...f.party.workshop.equipped[s!.id]!, medkit: true };
+    f.panels.renderRoster();
+    expect(document.getElementById('btn-gear-all')!.textContent).toBe('3');
+    expect(shown()).toEqual(cardOf(d!.id));
+  });
+
   it('бій і кінець партії — позначок «краще» немає (ADR-0374 EARS 13)', () => {
     for (const [over, n] of [
       [{ inBattle: () => true }, 0],

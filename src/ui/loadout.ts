@@ -342,7 +342,8 @@ function zonesOf(party: Party, s: Unit, open: PickZone | undefined, plan: readon
       icon: pic,
       stock,
       open: open === kind,
-      avail: fill.has(kind),
+      // модуль на зброю-заміну до нинішньої не пасує: зона порожня й веде до «Кузні», тож пунктиру «видасть сюди» не має
+      avail: fill.has(kind) && state !== 'empty',
       ...(kind === 'weapon' && better !== undefined ? { better: betterText(better) } : {}),
       off: state === 'empty' && air,
     };

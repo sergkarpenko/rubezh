@@ -1108,6 +1108,7 @@ describe('«на складі є краще» у вікні висадки', () 
     expect(marks()).toEqual([zone.id, best]);
     expect([...document.querySelectorAll('.lo-weapon.better')].map((e) => e.id)).toEqual([best]);
     expect(btn(best).getAttribute('aria-label')).toBe('Гранатомет «Грім» · Магазин. ' + HINT);
+    expect(btn(best).title.endsWith('. ' + HINT)).toBe(true);
     expect(btn('btn-lo-w-' + a!.id + '-launcher').getAttribute('aria-label')).toBe('Гранатомет «Грім»');
     expect(btn('btn-gear-' + a!.id).title).toBe('Видати бійцеві зі складу й замінити на краще: 1');
     btn('btn-gear-' + a!.id).click();
@@ -1116,6 +1117,38 @@ describe('«на складі є краще» у вікні висадки', () 
     btn('btn-gear-' + a!.id).click();
     expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'shotgun' });
     expect([party.workshop.modded, marks()]).toEqual([{ launcher: { mag: 1 } }, [zone.id]]);
+  });
+
+  it('кнопка бійця — лише те, що є на складі зараз: гель видає, а «Шквал», який звільнить інший, — ні (EARS 14)', () => {
+    party.research.completed.push('launcher', 'shotgun');
+    const [a, b, c] = chosenSquad(party.roster, 3);
+    for (const s of [a, b, c]) Object.assign(party.roster.careers[s!.id]!, { role: s === c ? 'sniper' : 'assault', xp: 2 });
+    party.workshop.store.shotgun = 1;
+    equipWeapon(party.workshop, a!, 'shotgun');
+    Object.assign(party.workshop.store, { launcher: 1, medkit: 3 });
+    createLoadout(deps).open(vi.fn());
+    expect(btn('btn-gear-squad').textContent).toBe('Спорядити5'); // «Грім» першому, його «Шквал» другому, три гелі
+    btn('btn-lo-next').click();
+    expect(btn('btn-gear-' + b!.id).title).toBe('Видати бійцеві зі складу й замінити на краще: 1');
+    btn('btn-gear-' + b!.id).click();
+    expect(party.workshop.equipped[b!.id]).toMatchObject({ medkit: true });
+    expect(party.workshop.equipped[b!.id]!.weapon).toBeUndefined();
+    expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'shotgun', medkit: false });
+  });
+
+  it('модуль лише на зброю-заміну: зона «Модуль» — порожня без пунктиру, смужка — бурштинова; кнопка бійця ставить обидва', () => {
+    party.research.completed.push('launcher', 'shotgun');
+    const [a, b, c] = chosenSquad(party.roster, 3);
+    for (const s of [a, b, c]) Object.assign(party.roster.careers[s!.id]!, { role: s === a ? 'assault' : 'sniper', xp: 2 });
+    party.workshop.store.shotgun = 1;
+    equipWeapon(party.workshop, a!, 'shotgun');
+    Object.assign(party.workshop.store, { launcher: 1, mag: 1 });
+    createLoadout(deps).open(vi.fn());
+    const zone = btn(zoneId('mod', a!.id));
+    expect([zone.className, zone.title]).toEqual(['lo-zone empty', 'Модуль: на складі нічого']);
+    expect(document.querySelector('.lo-pick .gear-strip > [data-slot="mod"]')!.className).toBe('up');
+    btn('btn-gear-' + a!.id).click();
+    expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'launcher', mod: 'mag' });
   });
 });
 
