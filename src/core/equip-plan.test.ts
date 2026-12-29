@@ -354,6 +354,19 @@ describe('режим бота «із замінами» (replace)', () => {
     expect(button(p)).toEqual([]);
   });
 
+  it('скасування плану (його вертає applyEquipPlan) повертає й зняте на склад: важку броню й непридатну суміш', () => {
+    const p = crew([null, null], { 'light-armor': 1 });
+    wear(p, 0, 'armor', 'fuse');
+    const state = (): object => structuredClone([p.roster.soldiers, p.workshop.store, p.workshop.equipped]);
+    const before = state();
+    const steps = equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: 2, replace: true });
+    expect(brief(p, steps)).toEqual(['1: −armor, light-armor, −fuse']);
+    const undo = applyEquipPlan(p.workshop, p.roster.soldiers, steps);
+    expect(p.workshop.store).toMatchObject({ armor: 1, 'light-armor': 0, fuse: 1 });
+    applyEquipPlan(p.workshop, p.roster.soldiers, undo);
+    expect(state()).toEqual(before);
+  });
+
   it('groups — лише названі групи слотів', () => {
     const stock = { launcher: 1, mag: 1, optics: 1, jammer: 1, smoke: 1, cloak: 1 };
     const p = crew([null], stock);
