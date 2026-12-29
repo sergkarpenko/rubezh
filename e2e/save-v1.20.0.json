@@ -238,7 +238,7 @@
       "score": null,
       "victoryDay": null,
       "defeatDay": null,
-      "threat": 20,
+      "threat": 0,
       "threatCursor": 0,
       "regions": {
         "west": { "trust": 100, "out": false },

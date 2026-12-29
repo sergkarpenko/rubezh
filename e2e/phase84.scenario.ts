@@ -3,7 +3,8 @@
 // ADR-0371:
 // - 1 (вимкнений прапорець чи нижче порога — байт у байт) — cordon.test (incidentsTick, дозвіл не зсуває кидків) і party-bot:
 //   на екрані не видно;
-// - 2 (рівна частка, першим у парі, не другим) — cordon.test; на екрані з загрози 15 місія приходить у «сейв v1.20.0»;
+// - 2 (рівна частка, першим у парі, не другим; поріг загрози 15) — cordon.test; на екрані місія приходить із часом за
+//   загрози 20 — «сейв v1.20.0»;
 // - 3 (генератор у центрі, загін довкола, зона евакуації, ворогів немає) — «віха»: HP генератора, п'ятеро бійців, клітинки —
 //   cordon.test;
 // - 4, 5 (хвилі 3 + 2 + 3, склад, без пасток) — cordon.test; хвилю зі справжньої клітинки видно в «два ⚑»;
@@ -13,9 +14,10 @@
 // - 9 (хвиля зі справжньої, ⚑ зникають) — «два ⚑»; 10, 11 (розрив і «Жайвір», інші бої) — cordon.test: на полі клітинка
 //   розриву від «Жайвора» не відрізняється; інші бої без знака «?» й лічильника — relay.scenario і «вікна» («Оборона»);
 // - 12 (не відкриває справжній) — «два ⚑» (підказка на обох однакова) і дзеркало ядра; бот — cordon.test;
-// - 13 (апарати кожному) — «віха»; 14 (свої лишаються, видані зникають, склад не змінено) — ««Авто»»;
-// - 15 (перемога) — ««Авто»»; 16 (поразка) — «поразка»; евакуація = пропущений — cordon.test і incidents.test: вікно те саме,
-//   що в інших інцидентах;
+// - 13 (апарати кожному) — «віха»; 14: свої лишаються, хоч би що боєць пускав, — ««Авто»»; видані непущені зникають —
+//   «евакуація»; склад не змінено — обидва;
+// - 15 (перемога з нагородою на вибір) — три кнопки нагород у «віха», премія — ««Авто»»; 16 (поразка) — «поразка»;
+//   евакуація = пропущений — «евакуація»;
 // - 17 (бій завжди кінчається) — ««Авто»», «поразка»; усі райони — cordon.test;
 // - 18 (детермінізм) — кожен тест із дзеркалом: сторінка й ядро Node дають той самий бій;
 // - 19 (лічильник) — «два ⚑», «вікна»; в інших боях його немає — «вікна» («Оборона»);
@@ -23,11 +25,12 @@
 //   en / de — i18n і cordon-p84-3.test;
 // - 21 («Як грати» ≤ 736 px) — acceptance.scenario (uk), german.scenario (en, de); висоти вкладок — phase49, acceptance;
 // - 22 (#1354) — «Кузня» і forge-need.test;
-// - 23 (#1352) — «міна на пастці»; день і ніч малює той самий код (render-traps.test);
+// - 23 (#1352) — «міна на пастці»; дня й ночі drawTraps не розрізняє: розмір пари в кадрі — cordon-p84-3.test;
 // - 24 (віха, три стовпці) — «віха»; стовпці й прокрутка вікна «Сценарії» — phase48, acceptance;
 // - 25 (бот і «Авто») — ««Авто»» і cordon.test (туман чесний);
 // - 26 (сейв) — «сейв v1.20.0».
-// ADR-0372: EARS 1 — «Шпилі»; 2, 3 — cordon.test (вибір клітинки); 4, 5 — «смуга» (і battle.test); 6 — «віха» (HP 25),
+// ADR-0372: EARS 1 — «Шпилі» (і cordon.test: вибір найдальшої клітинки); 2, 3 — cordon.test (вибір клітинки); 4, 5 —
+// «смуга»; стрибання смуги через її ширину (аудит PR #1368) тримає src/ui/battle.test.ts; 6 — «віха» (HP 25),
 // склад хвиль — cordon.test; 7 — дзеркало.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -43,6 +46,7 @@ import {
   type Unit,
   type Vec2,
 } from '../src/core/combat';
+import { incidentBonus } from '../src/core/economy';
 import { WORLD_H, WORLD_W } from '../src/core/geo';
 import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
 import { findPath, sideVisibleCells } from '../src/core/map';
@@ -318,6 +322,7 @@ test('віха «Заслін» відкриває саме цей бій: «О�
   await row.scrollIntoViewIfNeeded();
   await expect(row).toContainText(TEXT.uk.name);
   await expect(row).toContainText(TEXT.uk.goal);
+  await expect(row.locator('button[id^="btn-incident-"]'), 'нагорода на вибір').toHaveCount(3);
   await page.locator('#btn-incident-' + id).click();
   const scene = page.locator('#loadout-dialog .lo-scene img');
   await expect(scene).toHaveCount(1);
@@ -485,7 +490,8 @@ for (const win of [
         await openStart(page, save, 'uk');
         await toGeo(page);
         await deploy(page, save);
-        // усі місця смуги від натискання «Кінець ходу»: не стрибає щокадру (аудит PR #1368)
+        // усі місця смуги від натискання «Кінець ходу»: на цій сцені вона стає на місце раз (стрибання через ширину —
+        // battle.test)
         await page.evaluate(() => {
           const w = window as unknown as { places: string[] };
           w.places = [];
@@ -524,7 +530,7 @@ for (const win of [
           expect(r.plate.y - r.field.y).toBeLessThanOrEqual(12);
         }
         const places = await page.evaluate(() => (window as unknown as { places: string[] }).places);
-        expect(places.length, 'місця смуги: ' + places.join(' → ')).toBeLessThanOrEqual(2);
+        expect(places, 'місця смуги: ' + places.join(' → ')).toHaveLength(1);
         expect(errors, errors.join(' | ')).toEqual([]);
       });
   });
@@ -553,14 +559,46 @@ test('поразка: загін стоїть — «ІНЦИДЕНТ ПРОВА�
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
+// Евакуація на першому ході: апарати від місії ніхто не пускав — після бою їх немає ні в кого, свої — на місці
+test('евакуація: непущені видані апарати зникають, свої лишаються, інцидент пропущено', async ({ page }) => {
+  const errors = watchErrors(page);
+  // у s2 — запис спорядження без апаратів: лише такий запис міг би «зловити» виданий
+  const save = custom('west', 13, [['mole', 'skylark'], ['armor']]);
+  await openStart(page, save, 'uk');
+  await toGeo(page);
+  await deploy(page, save);
+  const m = mirrorOf(save);
+  const squad = m.state.units.filter((u) => u.side === 'player' && !u.objective);
+  for (const u of squad) expect([m.state.items![u.id]!.mole, m.state.items![u.id]!.skylark], 'передумова: видано').toEqual([true, true]);
+  for (const u of squad) {
+    await select(page, u.id);
+    await page.locator('#btn-evac').click();
+  }
+  await page.locator('#btn-evac-yes').click();
+  await expect(page.locator('#bresult')).toContainText('ЗАГІН ЕВАКУЙОВАНО');
+  await leaveBattle(page);
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('rubezh.save.auto') ?? 'null') as { state: Party } | null);
+  await expect.poll(async () => (await read())?.state.campaign.incidents.list.length).toBe(0);
+  const after = (await read())!.state.workshop;
+  expect(after.equipped['s1'], 'свої апарати').toMatchObject({ mole: true, skylark: true });
+  expect(after.equipped['s2']?.armor, 'передумова: запис s2 лишився').toBe(true);
+  for (const id of ['s2', 's3']) {
+    expect(after.equipped[id]?.mole ?? false, id + ': виданий «Кріт»').toBe(false);
+    expect(after.equipped[id]?.skylark ?? false, id + ': виданий «Жайвір»').toBe(false);
+  }
+  const before = deserializeParty(save).workshop;
+  expect([after.store.mole, after.store.skylark], 'склад «Кузні»').toEqual([before.store.mole, before.store.skylark]);
+  expect(errors, errors.join(' | ')).toEqual([]);
+});
+
 // Свої «Крота» й «Жайвора» має лише s1 — інші йдуть із виданими місією
 const OWN: readonly (readonly ItemId[])[] = [['mole', 'skylark']];
-const WIN = () => custom('west', 13, OWN); // перебір по ядру: «Авто» виграє, s1 і s3 живі, s2 гине
+const WIN = () => custom('west', 13, OWN); // перебір по ядру: «Авто» виграє, s1 живий і пускає свої апарати
 
 test.describe('«Авто», «менше руху»', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-  test('«Авто» виграє «Заслін» апаратами; свої «Кріт» і «Жайвір» лишаються, видані зникають, склад не змінено', async ({ page }) => {
+  test('«Авто» виграє «Заслін» апаратами; премія нарахована, свої «Кріт» і «Жайвір» лишаються, склад не змінено', async ({ page }) => {
     test.setTimeout(360_000);
     const errors = watchErrors(page);
     const lines = await watchLog(page);
@@ -579,16 +617,14 @@ test.describe('«Авто», «менше руху»', () => {
     await expect(page.locator('#bresult .banner')).toContainText('ЗАСЛІН ВИСТОЯВ ✓', { timeout: 300_000 });
     for (const text of ['пускає «Крота»', 'запускає «Жайвора»']) expect(await logged(lines, text), text).toBe(true);
     await leaveBattle(page);
-    // нагорода на вибір — як в інших інцидентів
     const before = deserializeParty(save).workshop;
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('rubezh.save.auto') ?? 'null') as { state: Party } | null);
     await expect.poll(async () => (await read())?.state.campaign.incidents.list.length).toBe(0);
-    const after = (await read())!.state.workshop;
+    const state = (await read())!.state;
+    expect(state.econ.log, 'премія за перемогу').toContainEqual({ type: 'incident_bonus', amount: incidentBonus('норма') });
+    const after = state.workshop;
     expect(after.equipped['s1']?.mole, 'свій «Кріт» лишився').toBe(true);
     expect(after.equipped['s1']?.skylark, 'свій «Жайвір» лишився').toBe(true);
-    expect(m.state.units.find((u) => u.id === 's3')!.alive, 'передумова: s3 живий').toBe(true);
-    expect(after.equipped['s3']?.mole ?? false, 's3: виданий «Кріт» зник').toBe(false);
-    expect(after.equipped['s3']?.skylark ?? false, 's3: виданий «Жайвір» зник').toBe(false);
     expect([after.store.mole, after.store.skylark], 'склад «Кузні»').toEqual([before.store.mole, before.store.skylark]);
     expect(errors, errors.join(' | ')).toEqual([]);
   });
@@ -609,34 +645,67 @@ const P841 = [
   { width: 375, height: 667, touch: true, mobile: true, lines: 2 },
 ] as const;
 
-// Прокрутка й тексти елементів вікна; scroll — сторінка й найближчий блок, що гортається
-async function geometry(page: Page, sel: string) {
-  return page.evaluate((q) => {
+// Елемент — у межах вікна по ширині, без горизонтальної прокрутки сторінки й без обрізаного тексту; повертає число рядків
+async function expectInside(page: Page, sel: string, what: string): Promise<number> {
+  const g = await page.evaluate((q) => {
     const d = document.documentElement;
     const e = document.querySelector<HTMLElement>(q)!;
     const r = e.getBoundingClientRect();
-    let block: HTMLElement | null = e;
-    while (block && block.scrollHeight <= block.clientHeight + 1) block = block.parentElement;
     const range = document.createRange();
     range.selectNodeContents(e);
     return {
       wide: Math.max(0, d.scrollWidth - d.clientWidth),
-      page: Math.max(0, d.scrollHeight - d.clientHeight),
       lines: new Set([...range.getClientRects()].map((c) => Math.round(c.top))).size,
       cut: e.scrollWidth - e.clientWidth,
       left: r.left,
       right: r.right,
     };
   }, sel);
-}
-async function expectNoNewScroll(page: Page, sel: string, what: string): Promise<{ page: number; lines: number }> {
-  const g = await geometry(page, sel);
   const width = page.viewportSize()!.width;
   expect(g.wide, what + ': без горизонтальної прокрутки').toBe(0);
   expect(g.left, what + ': лівий край').toBeGreaterThanOrEqual(0);
   expect(g.right, what + ': правий край').toBeLessThanOrEqual(width + 0.5);
   expect(g.cut, what + ': текст не обрізано').toBeLessThanOrEqual(1);
-  return { page: g.page, lines: g.lines };
+  return g.lines;
+}
+
+// Скільки всього гортають блоки вікна висадки (без прихованих рядків для читача з екрана)
+const dialogScroll = (page: Page): Promise<number> =>
+  page
+    .locator('#loadout-dialog')
+    .evaluate((d) =>
+      [d, ...d.querySelectorAll<HTMLElement>('*')]
+        .filter((x) => !x.classList.contains('sr-only') && ['auto', 'scroll'].includes(getComputedStyle(x).overflowY))
+        .reduce((sum, x) => sum + Math.max(0, x.scrollHeight - x.clientHeight - 1), 0)
+    );
+
+// Місце поля, панелі дій і «Кінця ходу»: на весь екран сторінка не гортається, тож зсув видно лише тут
+const battlePlaces = (page: Page): Promise<number[][]> =>
+  page.evaluate(() =>
+    ['#battle', '#btoolbar', '#btn-end'].map((sel) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].map(Math.round);
+    })
+  );
+
+// Плашка лічильника — у вікні й не на сусідах: плашках контексту, смузі загону й панелі дій
+async function expectChipClear(page: Page, likeTurn: boolean): Promise<void> {
+  const bad = await page.locator('#bctx-relay').evaluate((chip, tall) => {
+    const a = chip.getBoundingClientRect();
+    const out: string[] = [];
+    if (a.top < -0.5 || a.bottom > window.innerHeight + 0.5) out.push('за вікном');
+    // ADR-0371 п. 37: один рядок чи два — «як плашка ходу поруч» (320 px — два, #1370)
+    if (tall && a.height > document.getElementById('bctx-move')!.getBoundingClientRect().height + 1) out.push('вища за плашку ходу');
+    const near = [...chip.parentElement!.children, document.getElementById('bsquad')!, document.getElementById('btoolbar')!];
+    for (const el of near) {
+      const b = el.getBoundingClientRect();
+      if (el === chip || el.contains(chip) || b.width === 0 || b.height === 0) continue;
+      if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5)
+        out.push(el.id || el.className);
+    }
+    return out;
+  }, likeTurn);
+  expect(bad, 'лічильник на сусідах').toEqual([]);
 }
 
 // Смуга брифінгу: назва, рядок апаратів і ромби небезпеки — у межах смуги (рядок не виштовхує назву), текст рядка не
@@ -665,6 +734,7 @@ for (const lang of LANGS)
     test(`вікна: «Як грати», висадка, бій і два ⚑ — ${win.width} × ${win.height}, ${lang}`, async ({ browser }) => {
       const L = TEXT[lang];
       const scroll: Record<string, number> = {};
+      const places: Record<string, number[][][]> = {};
       // та сама партія «Обороною» — мірка: «Заслін» не гортається більше
       for (const type of ['оборона', 'заслін'] as const) {
         const context = await browser.newContext({
@@ -699,37 +769,41 @@ for (const lang of LANGS)
         await expect(dialog).toBeVisible();
         if (type === 'заслін') {
           await expect(dialog.locator('.lo-kit')).toHaveText(L.kit);
-          await expectNoNewScroll(page, '#loadout-dialog .lo-kit', 'рядок апаратів');
+          await expectInside(page, '#loadout-dialog .lo-kit', 'рядок апаратів');
           await expectCaption(page);
         }
-        scroll[type + ' висадка'] = await dialog.evaluate((d) => {
-          const box = [d, ...d.querySelectorAll<HTMLElement>('*')].find(
-            (x) => x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflowY !== 'visible'
-          );
-          return box ? box.scrollHeight - box.clientHeight : 0;
-        });
+        scroll[type + ' висадка'] = await dialogScroll(page);
         await page.locator('#btn-deploy').click();
         await expect(page.locator('#battle-panel')).toBeVisible();
         const chip = page.locator('#bctx-relay');
         if (type === 'заслін') {
           await expect(chip).toHaveText(L.chip);
-          const c = await expectNoNewScroll(page, '#bctx-relay', 'лічильник');
-          expect(c.lines, 'рядків лічильника (ADR-0371 п. 37)').toBe(win.lines);
+          expect(await expectInside(page, '#bctx-relay', 'лічильник'), 'рядків лічильника (ADR-0371 п. 37)').toBe(win.lines);
+          await expectChipClear(page, win.width !== 320);
           await expect.poll(() => logged(lines, L.brief)).toBe(true);
           await expect.poll(() => logged(lines, L.kit)).toBe(true);
         } else await expect(chip).toBeHidden();
+        places[type] = [await battlePlaces(page)];
         await page.locator('#btn-end').click();
         await page.keyboard.press('Space');
         await expect(page.locator('#btn-end')).toBeEnabled({ timeout: 60_000 });
         if (type === 'заслін') {
           await expect(chip).toHaveText(L.chip2);
           await expect.poll(() => logged(lines, L.twin)).toBe(true);
-          await expectNoNewScroll(page, '#bctx-relay', 'лічильник на 2-му ході');
+          await expectInside(page, '#bctx-relay', 'лічильник на 2-му ході');
+          await expectChipClear(page, win.width !== 320);
         }
+        places[type]!.push(await battlePlaces(page));
         scroll[type + ' бій'] = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
         expect(errors, errors.join(' | ')).toEqual([]);
         await context.close();
       }
+      // 440 px англійською: «turn 1 / 8» не вміщується в рядок плашок, плашка стає власним рядком, і все під нею нижче на
+      // його висоту (прокрутки це не додає); в інших вікнах місця ті самі, що в «Обороні»
+      const row = win.width === 440 && lang === 'en' ? 31 : 0;
+      expect(places['заслін'], 'поле, панель дій і «Кінець ходу» — там, де в «Обороні»').toEqual(
+        places['оборона']!.map((turn) => turn.map(([x, y, w, h]) => [x, y! + row, w, h]))
+      );
       expect(scroll['заслін бій'], `прокрутка бою: ${JSON.stringify(scroll)}`).toBeLessThanOrEqual(scroll['оборона бій']!);
       expect(scroll['заслін висадка'], `прокрутка висадки: ${JSON.stringify(scroll)}`).toBeLessThanOrEqual(scroll['оборона висадка']!);
     });
@@ -738,7 +812,8 @@ for (const lang of LANGS)
 // --- значок на геосцені (EARS 20; ADR-0371 п. 39) -----------------------------------------------------------------------
 
 test('значок на геосцені: кістяний ромб із міною; в «Оборони» цього кольору немає', async ({ browser }) => {
-  const count = async (type: IncidentType): Promise<number> => {
+  // пікселі кольору в усій клітинці інциденту й у її середині (чверть боку) — там лише міна
+  const count = async (type: IncidentType): Promise<number[]> => {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const save = type === 'заслін' ? milestone() : withType(milestone(), type);
@@ -749,19 +824,24 @@ test('значок на геосцені: кістяний ромб із мін�
     const hits = await page.locator('#geo').evaluate(
       (cv: HTMLCanvasElement, [x, y, w, h]) => {
         const [cw, ch] = [cv.width / w!, cv.height / h!];
-        const d = cv.getContext('2d')!.getImageData(Math.floor(x! * cw), Math.floor(y! * ch), Math.ceil(cw), Math.ceil(ch)).data;
-        let n = 0;
-        for (let i = 0; i < d.length; i += 4)
-          if (Math.abs(d[i]! - 0xe8) < 14 && Math.abs(d[i + 1]! - 0xe4) < 14 && Math.abs(d[i + 2]! - 0xd8) < 14) n++;
-        return n;
+        return [1, 0.25].map((k) => {
+          const [left, top] = [(x! + 0.5 - k / 2) * cw, (y! + 0.5 - k / 2) * ch];
+          const d = cv.getContext('2d')!.getImageData(Math.round(left), Math.round(top), Math.round(cw * k), Math.round(ch * k)).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4)
+            if (Math.abs(d[i]! - 0xe8) < 14 && Math.abs(d[i + 1]! - 0xe4) < 14 && Math.abs(d[i + 2]! - 0xd8) < 14) n++;
+          return n;
+        });
       },
       [pos.x, pos.y, WORLD_W, WORLD_H] as const
     );
     await context.close();
     return hits;
   };
-  expect(await count('оборона')).toBeLessThan(10);
-  expect(await count('заслін'), 'пікселів значка').toBeGreaterThan(30);
+  expect((await count('оборона'))[0]).toBeLessThan(10);
+  const [all, middle] = await count('заслін');
+  expect(all, 'ромб кістяного кольору').toBeGreaterThan(100);
+  expect(middle, 'міна посередині').toBeGreaterThan(10);
 });
 
 // --- #1354: «Кузня» радить один «Кріт» на загін (EARS 22) ---------------------------------------------------------------
@@ -889,7 +969,10 @@ test('сейв v1.20.0 вантажиться, «Заслін» приходит
   const errors = watchErrors(page);
   const file = readFileSync(new URL('./save-v1.20.0.json', import.meta.url), 'utf8'); // записаний кодом тегу (Т.697)
   expect(file, 'еталон без «Заслону»').not.toContain('заслін');
-  await openStart(page, file, 'uk');
+  // «Заслін» приходить із загрози 15, а в новій партії тегу вона 0: піднято тут, файл — як його записав тег
+  const save = file.replace('"threat": 0', '"threat": 20');
+  expect(save, 'передумова: загрозу піднято').not.toBe(file);
+  await openStart(page, save, 'uk');
   await toGeo(page);
   const row = page.locator('[id^="incident-incident"]', { hasText: TEXT.uk.name });
   for (let i = 0; i < 12 && (await row.count()) === 0; i++) await page.locator('#btn-day').click();
