@@ -17,6 +17,23 @@ body {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
+/* п85.2 (ADR-0373 п. 20, 24): змах пальцем убік бере гра (src/ui/swipe.ts), рух униз і щипок — браузер. Правило — і на
+   самій сторінці під панелями, і на кожному блоці з власною прокруткою: `touch-action` предка на нього не діє (картина
+   бази й картка приміщення — base-view.css). На сторінці, збільшеній щипком, правила немає: палець гортає її вбік */
+html:has(> body.geo-tabbed:not(.page-zoomed)),
+body.geo-tabbed:not(.page-zoomed),
+body.geo-tabbed:not(.page-zoomed) :is(#layout, #ops-panel, #region-card, #map-menu) {
+  touch-action: pan-y pinch-zoom;
+}
+/* лише поки панелі їдуть: сторінка не гортається вбік, сусідня вкладка стоїть поруч (sideStage, src/ui/geo-tabs.ts).
+   Постійний clip засліпив би гейти «без прокрутки вбік» */
+html.swipe-run,
+html.swipe-run :is(body, main#layout) {
+  overflow-x: clip;
+}
+html.swipe-run main#layout {
+  position: relative;
+}
 /* вікна 900–1100 px від 520 px заввишки (iPad в альбомі до 1100 px) — без розкладки «все в одному екрані» */
 html:has(> body.geo-tabbed),
 body.geo-tabbed {

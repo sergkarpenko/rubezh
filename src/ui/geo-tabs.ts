@@ -11,10 +11,13 @@
 // п28.3 (ADR-0228 п. 10, EARS 5; рішення власника Т.280 «Значок скрізь», Т.282 «А. У шапці»): смуга — «Мапа · Загін ·
 // Вузол», вкладки «Журнал» немає: журнал — з п39.3 пункт «Меню» (до того — значок у шапці поруч із «Наступним кроком»; src/ui/log-badge.ts); збережена
 // вкладка 'log' (до п28.3) читається як «Мапа». Тап по вкладці закриває розгорнутий журнал (onTab).
+// п85.2 (ADR-0373): вкладки гортає і змах пальцем убік — `swipe` каже розпізнавачу (src/ui/swipe.ts), звідки він береться,
+// що їде за пальцем і яку кнопку смуги він натискає.
 
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
 import { t } from './i18n';
+import type { SwipeDir, SwipeStage, SwipeSurface } from './swipe';
 
 export type GeoTabId = 'map' | 'squad' | 'base';
 
@@ -62,6 +65,10 @@ export interface GeoTabsDeps {
   onChange?(): void;
   // п28.3: тап по кнопці смуги — до перемикання (розгорнутий значком журнал закривається, ADR-0228 п. 10)
   onTab?(): void;
+  // п85.2 (ADR-0373 п. 16, 23): коли змах вкладок не гортає (вікна, журнал) і що він закриває разом із
+  // перемиканням (картка району, меню мапи — тап по смузі закриває їх на `pointerdown`)
+  swipeBlocked?(): boolean;
+  onSwipe?(): void;
 }
 
 export interface GeoTabs {
@@ -74,6 +81,7 @@ export interface GeoTabs {
   // підпису: він — і підказка кнопки, і назва числа для читача екрана (ADR-0364 п. 12)
   setAttention(id: GeoTabId, count: number, title?: string): void;
   relang(): void; // п55.7: підписи вкладок мовою інтерфейсу
+  swipe(target: Element): SwipeSurface | null; // п85.2: поверхня змаху під пальцем; null — змаху тут немає
   sync(inBattle: boolean): void; // стан компоновки після renderAll (бій ↔ геосцена) і зміни медіазапиту
 }
 
@@ -94,6 +102,61 @@ function readStored(store: GeoTabStore): GeoTabId | null {
     return null;
   }
   return GEO_TABS.some((tab) => tab.id === v) ? (v as GeoTabId) : null;
+}
+
+// Видимі панелі вкладки, що зараз на екрані
+const panelsOf = (id: GeoTabId): HTMLElement[] =>
+  [...document.querySelectorAll<HTMLElement>(`#layout [data-gt='${id}']`)].filter((p) => p.getClientRects().length > 0);
+
+// Картка приміщення на весь екран (малі телефони й телефон боком, base-view.css) — вкладок під нею змах не гортає
+function roomCardFull(): boolean {
+  const card = document.getElementById('bv-card');
+  return card !== null && card.getClientRects().length > 0 && getComputedStyle(card).position === 'fixed';
+}
+
+// ADR-0373 (вибір власника «А. Сусідня поруч»): панелі сусідньої вкладки на час жесту — поза потоком (`#layout` тоді
+// position: relative, touch.css) на місцях, які матимуть після перемикання, коли сторінка стане з верху; розкладка
+// чинної вкладки не рухається. `measure` — поки сусідня на місці чинної (розмір мапи міряється лише на її вкладці)
+function sideStage(from: GeoTabId, to: GeoTabId | undefined, dir: SwipeDir, measure: () => void): SwipeStage {
+  const width = window.innerWidth;
+  const cur = panelsOf(from);
+  const next: { p: HTMLElement; was: string | null }[] = [];
+  if (to !== undefined) {
+    const y = window.scrollY;
+    document.body.dataset.geoTab = to;
+    measure();
+    const spots = panelsOf(to).map((p) => {
+      const r = p.getBoundingClientRect();
+      return { p, left: r.left, top: r.top + window.scrollY, w: r.width, h: r.height, display: getComputedStyle(p).display };
+    });
+    document.body.dataset.geoTab = from;
+    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' }); // коротша вкладка підтягнула сторінку (Chromium повертає сам)
+    for (const { p, left, top, w, h, display } of spots) {
+      if (top >= window.innerHeight) continue;
+      next.push({ p, was: p.getAttribute('style') });
+      p.style.setProperty('display', display, 'important'); // правило вкладок ховає панель теж з !important
+      Object.assign(p.style, { position: 'absolute', margin: '0', boxSizing: 'border-box', overflow: 'hidden', left: '0', top: '0' });
+      p.style.width = w + 'px';
+      p.style.height = Math.min(h, window.innerHeight - top) + 'px';
+      const r = p.getBoundingClientRect();
+      p.style.left = left - r.left + 'px';
+      p.style.top = top - r.top + 'px';
+    }
+  }
+  return {
+    width,
+    put(d) {
+      for (const p of cur) p.style.transform = `translateX(${d}px)`;
+      for (const { p } of next) p.style.transform = `translateX(${d + dir * width}px)`;
+    },
+    end() {
+      for (const p of cur) p.style.transform = '';
+      for (const { p, was } of next) {
+        if (was === null) p.removeAttribute('style');
+        else p.setAttribute('style', was);
+      }
+    },
+  };
 }
 
 export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
@@ -194,6 +257,29 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     toTop(); // як тап по кнопці смуги: нова вкладка з початку (далі виклик сам прокручує до кнопки)
   }
 
+  function swipe(target: Element): SwipeSurface | null {
+    if (!tabbed || document.getElementById('layout')?.classList.contains('hidden') !== false) return null;
+    // порожнє місце під панелями — сама сторінка; на телефоні картка району й меню мапи — діти `body` (placeFloat)
+    const page = target === document.body || target === document.documentElement;
+    if (!page && target.closest('#layout, #region-card, #map-menu') === null) return null;
+    if (deps.swipeBlocked?.() === true || roomCardFull()) return null;
+    const from = current;
+    const near = (dir: SwipeDir): GeoTabId | undefined => GEO_TABS[GEO_TABS.findIndex((tab) => tab.id === from) + dir]?.id;
+    return {
+      size: window.innerWidth,
+      scroller: target.closest<HTMLElement>('.bv-scroll'),
+      go(dir) {
+        const id = near(dir);
+        if (id === undefined) return null;
+        return () => {
+          deps.onSwipe?.();
+          buttons.get(id)!.click();
+        };
+      },
+      stage: (dir) => sideStage(from, near(dir), dir, fitMap),
+    };
+  }
+
   const attention = new Map<GeoTabId, number>();
   function setAttention(id: GeoTabId, count: number, title?: string): void {
     if ((attention.get(id) ?? 0) === count) return;
@@ -231,5 +317,5 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     for (const [id, label] of labels) label.textContent = t(`geoTab.${id}`);
     attention.clear();
   }
-  return { active: () => current, on: () => tabbed, set, reveal, setAttention, sync, relang };
+  return { active: () => current, on: () => tabbed, set, reveal, setAttention, swipe, sync, relang };
 }

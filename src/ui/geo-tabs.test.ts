@@ -290,6 +290,118 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
   });
 });
 
+// п85.2 (Т.811, ADR-0373): поверхня змаху вкладок — де він береться, що натискає і що їде; сам жест — swipe.test.ts,
+// справжня розкладка — e2e/swipe.scenario.ts
+describe('п85.2: swipe — поверхня змаху вкладок', () => {
+  const box = { left: 8, top: 120, width: 384, height: 300, right: 392, bottom: 420 } as DOMRect;
+  const show = (e: HTMLElement, r: DOMRect = box): void => {
+    e.getClientRects = () => [r] as unknown as DOMRectList;
+    e.getBoundingClientRect = () => r;
+  };
+  let blocked = false;
+  let closed = 0;
+  const make = (init = 'squad', on = true): GeoTabs => {
+    blocked = false;
+    closed = 0;
+    const tabs = createGeoTabs({ store: memStore(init), media: fakeMedia(on), swipeBlocked: () => blocked, onSwipe: () => closed++ });
+    $('layout').classList.remove('hidden');
+    tabs.sync(false);
+    return tabs;
+  };
+
+  it('береться з панелей, з порожньої сторінки, з картки району й меню мапи, де б вони не стояли', () => {
+    const tabs = make();
+    for (const id of ['region-card', 'map-menu']) document.body.appendChild($(id)); // телефон: placeFloat
+    for (const e of [$('geo'), $('roster'), $('layout'), $('region-card'), $('map-menu'), document.body, document.documentElement])
+      expect(tabs.swipe(e), e.id).not.toBeNull();
+    for (const id of ['topbar', 'btn-day', 'geo-tabs', 'geo-tab-map', 'tut-card', 'stop-banner']) expect(tabs.swipe($(id)), id).toBeNull();
+  });
+  it('поза компоновкою вкладок, у бою, без партії, під вікнами й під карткою приміщення на весь екран — змаху немає', () => {
+    expect(make('squad', false).swipe($('roster'))).toBeNull();
+    const tabs = make();
+    tabs.sync(true);
+    expect(tabs.swipe($('roster'))).toBeNull();
+    tabs.sync(false);
+    expect(tabs.swipe($('roster'))).not.toBeNull();
+    $('layout').classList.add('hidden');
+    expect(tabs.swipe(document.body), 'стартовий екран').toBeNull();
+    $('layout').classList.remove('hidden');
+    blocked = true;
+    expect(tabs.swipe($('roster'))).toBeNull();
+    blocked = false;
+    const card = document.createElement('div');
+    card.id = 'bv-card';
+    $('base-slot').appendChild(card);
+    card.style.position = 'fixed';
+    expect(tabs.swipe($('roster')), 'картку сховано').not.toBeNull();
+    show(card);
+    expect(tabs.swipe(card), 'на весь екран').toBeNull();
+    card.style.position = 'static';
+    expect(tabs.swipe(card), 'поруч зі смугою').not.toBeNull();
+  });
+  it('натискає кнопку сусідньої вкладки й закриває картку району; за краєм — нічого', () => {
+    const tabs = make('map');
+    const clicks: string[] = [];
+    $('geo-tabs').addEventListener('click', (ev) => clicks.push((ev.target as Element).id));
+    const go = (dir: 1 | -1): boolean => {
+      const f = tabs.swipe($('layout'))!.go(dir);
+      f?.();
+      return f !== null;
+    };
+    expect(go(-1)).toBe(false);
+    expect([go(1), go(1), go(1)]).toEqual([true, true, false]);
+    expect(go(-1)).toBe(true);
+    expect(clicks).toEqual(['geo-tab-squad', 'geo-tab-base', 'geo-tab-squad']);
+    expect(closed).toBe(3);
+  });
+  it('картина бази — блок із власним гортанням', () => {
+    const tabs = make('base');
+    $('base-slot').innerHTML = '<div class="bv-scroll"><button id="pic-btn"></button></div>';
+    expect(tabs.swipe($('pic-btn'))!.scroller).toBe($('base-slot').firstElementChild);
+    expect(tabs.swipe($('base-panel'))!.scroller).toBeNull();
+  });
+  it('сусідня панель стає поруч, а кінець жесту повертає її стилі й вкладку; за краєм їде лише чинна', () => {
+    const tabs = make('squad');
+    const base = $('base-panel');
+    base.setAttribute('style', 'color: red');
+    const squad = $('roster').closest<HTMLElement>('section')!;
+    show(squad);
+    show(base);
+    let seen = '';
+    const far = $('hangar-panel');
+    show(far, { ...box, top: 5000 });
+    base.getClientRects = () => {
+      seen = document.body.dataset.geoTab!; // міряється, поки вона на місці чинної
+      return [box] as unknown as DOMRectList;
+    };
+    const s = tabs.swipe($('roster'))!.stage(1);
+    expect([seen, document.body.dataset.geoTab, tabs.active()]).toEqual(['base', 'squad', 'squad']);
+    expect([base.style.position, base.style.width, base.style.height]).toEqual(['absolute', '384px', '300px']);
+    expect(base.style.getPropertyPriority('display')).toBe('important');
+    expect(far.getAttribute('style'), 'нижче екрана — не чіпаємо').toBeNull();
+    s.put(-100);
+    expect([squad.style.transform, base.style.transform]).toEqual(['translateX(-100px)', `translateX(${window.innerWidth - 100}px)`]);
+    s.end();
+    expect([squad.style.transform, base.getAttribute('style')]).toEqual(['', 'color: red']);
+    tabs.set('base');
+    const edge = tabs.swipe(base)!.stage(1);
+    edge.put(-20);
+    expect([base.style.transform, squad.style.transform]).toEqual(['translateX(-20px)', '']);
+    edge.end();
+    expect(base.style.transform).toBe('');
+  });
+  it('CSS: вниз і щипок — браузерові, лише на вкладках і не на збільшеній сторінці; clip — лише на час руху', () => {
+    const flat = CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    const rules = [...flat.matchAll(/([^{}]+)\{ touch-action: pan-y pinch-zoom; \}/g)].map((m) => m[1]!.trim());
+    expect(rules).toEqual([
+      'html:has(> body.geo-tabbed:not(.page-zoomed)), body.geo-tabbed:not(.page-zoomed), body.geo-tabbed:not(.page-zoomed) :is(#layout, #ops-panel, #region-card, #map-menu)',
+      'body.geo-tabbed:not(.page-zoomed) #base-view :is(.bv-card, .bv-scroll)',
+    ]);
+    expect(flat).toContain('html.swipe-run, html.swipe-run :is(body, main#layout) { overflow-x: clip; }');
+    expect(flat.match(/overflow-x: clip/g)).toHaveLength(1);
+  });
+});
+
 // п34.4 (Т.353, ADR-0267 П1): скільки смуга забирає знизу вікна — рядок унизу свою висоту, стовпчик праворуч — 0
 describe('tabsBottom', () => {
   const nav = (width: number, height: number): Element => {

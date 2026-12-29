@@ -101,6 +101,7 @@ import { createAirField } from './ui/air-field';
 import { createScreens } from './ui/screens';
 import { createSettings } from './ui/settings';
 import { createGeoTabs } from './ui/geo-tabs';
+import { attachSwipe } from './ui/swipe';
 import { createBaseView } from './ui/base-view';
 import { initPanelFrame, setPanelFrameTheme } from './ui/panel-frame';
 import { createTheme } from './ui/theme';
@@ -1341,6 +1342,13 @@ if (typeof document !== 'undefined') {
     onTab: () => {
       if (app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false); // п28.3: вкладка закриває журнал
     },
+    // п85.2 (ADR-0373 п. 13, 16): змах гортає вкладки, поки над ними нічого немає (повітряний бій — теж вікно, `air-field`);
+    // картку району й меню мапи закриває
+    swipeBlocked: () => overlayOpen() || logModalOpen(),
+    onSwipe: () => {
+      closeRegionCard();
+      closeMapMenu();
+    },
   });
   // Т.268 (ADR-0219), п28.3 (ADR-0230): компоновка журналу поза боєм, «Місто · База» у заголовку на дотику; п39.3
   // (ADR-0276 п. 3): журнал з «Меню»; Т.575 (ADR-0309 п. 1–2): кнопка-значок у шапці з числом нових, вікно — і в бою
@@ -1512,6 +1520,8 @@ if (typeof document !== 'undefined') {
   el('bturn').addEventListener('click', () => {
     if (!autoBattle.busy) battle.skipAlienTurn();
   });
+  // п85.2 (ADR-0373): змах пальцем убік гортає вкладки геосцени
+  attachSwipe({ surface: (target) => app.geoTabs?.swipe(target) ?? null, calm: () => reducedMotionQuery?.matches === true });
   // п24.3 (ADR-0202): масштаб поля пальцем — щипок, подвійний тап, перетягування (лише вид поля)
   attachFieldZoom(bc, {
     active: () => ui.mission !== null,
