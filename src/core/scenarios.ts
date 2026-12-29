@@ -19,7 +19,7 @@ import { deserializeParty, serializeParty, type Party } from './save';
 import { canEnterSiege } from './siege';
 import { finaleOpen } from './third-goal';
 
-export type ScenarioId = 'kinds' | 'shard' | 'cordon' | 'arsenal' | 'assault' | 'gate' | 'edge' | 'ace' | 'heart' | 'source' | 'avatar';
+export type ScenarioId = 'kinds' | 'shard' | 'arsenal' | 'assault' | 'gate' | 'edge' | 'ace' | 'heart' | 'source' | 'avatar' | 'cordon';
 
 export interface Scenario {
   id: ScenarioId;
@@ -114,17 +114,6 @@ export const SCENARIOS: readonly Scenario[] = [
     preset: NORM,
     incidents: true,
     until: (p) => p.campaign.incidents.list.some((i) => i.type === 'уламок'),
-  },
-  {
-    id: 'cordon',
-    title: 'Заслін',
-    desc: 'В «Операціях» — інцидент «Заслін»: генератор посеред мапи, три хвилі демонів (27-ма доба)',
-    // п84.4 (Т.804, ADR-0371 п. 2, 44): скан 1–60 «норми» — «Заслін» за 60 діб у 43 сідів, з 5-ї до 55-ї доби; сід 22 — восьмеро
-    // боєготових, інцидент один, «Промзона» (стіни ховають край мапи, тож ⚑ два)
-    seed: 22,
-    preset: NORM,
-    incidents: true,
-    until: (p) => p.campaign.incidents.list.some((i) => i.type === 'заслін'),
   },
   {
     id: 'arsenal',
@@ -277,6 +266,17 @@ export const SCENARIOS: readonly Scenario[] = [
     second: true,
     third: true,
     until: (p) => canEnterBetrayal(p.campaign) && canEnterSiege(p.campaign),
+  },
+  {
+    id: 'cordon',
+    title: 'Заслін',
+    desc: 'В «Операціях» — інцидент «Заслін»: генератор посеред мапи, три хвилі демонів (27-ма доба)',
+    // п84.4 (Т.804, ADR-0371 п. 2, 44): скан 1–60 «норми» — «Заслін» за 60 діб у 43 сідів, з 5-ї до 55-ї доби; сід 22 — восьмеро
+    // боєготових, інцидент один, «Промзона» (стіни ховають край мапи, тож ⚑ два)
+    seed: 22,
+    preset: NORM,
+    incidents: true,
+    until: (p) => p.campaign.incidents.list.some((i) => i.type === 'заслін'),
   },
 ];
 

@@ -902,8 +902,8 @@ describe('Розвідка бота «Авто» і порятунок без т
     });
 
     it('#1360: «Уламок» — боєць замкнув тупик носієві: у заторі сходить зі шляху, і носій доходить', () => {
-      const shard = (turns: number) => {
-        const st = jam(turns, [soldier('s1', 6, 1), soldier('s2', 6, 5)]);
+      const shard = (turns: number, units = [soldier('s1', 6, 1), soldier('s2', 6, 5)]) => {
+        const st = jam(turns, units);
         st.units = st.units.filter((u) => u.id !== 'tech');
         st.objective = { kind: 'shard', pos: { x: 20, y: 20 }, zone: [{ x: 6, y: 0 }], carrier: 's2' };
         return st;
@@ -919,6 +919,12 @@ describe('Розвідка бота «Авто» і порятунок без т
       const early = shard(ESCORT_JAM_TURNS - 1);
       botTurn(early, undefined, 'cover', true);
       expect(early.units.find((u) => u.id === 's1')!.pos).toEqual({ x: 6, y: 1 });
+
+      // носій сам себе не чекає: єдиний прохід закрила пастка — він стріляє по ній, а не стає в дозор
+      const alone = shard(ESCORT_JAM_TURNS, [soldier('s2', 6, 5)]);
+      alone.traps = [{ kind: 'rift', pos: { x: 6, y: 3 }, side: 'alien', by: 'rift', seen: true }];
+      botTurn(alone, undefined, false, true);
+      expect(alone.traps).toBeUndefined();
     });
 
     // голий бій, що до #1151 стояв до межі 240 півходів — і в бота партії, і в «Авто» гравця з «Позицією»
@@ -1006,6 +1012,14 @@ describe('Розвідка бота «Авто» і порятунок без т
         st.units[1].alive = false;
       });
       expect(19 - s1.x).toBeGreaterThan(2); // друга ланка — зона ворогів (0, 0)
+
+      const st = game(); // і без «Позиції»: розвідка, а не патруль
+      st.map = { ...openField, blocked: new Set(ring) };
+      st.enemyZone = [{ x: 18, y: 5 }];
+      st.evacZone = [{ x: 0, y: 0 }]; // друга ланка
+      st.units[1].alive = false;
+      botTurn(st, undefined, false, true);
+      expect(19 - st.units[0].pos.x).toBeGreaterThan(2);
     });
 
     it('аудит PR #731: ворог стріляв і пішов поза огляд — його клітинки бот не знає (до зони ворогів, не до (19, 5))', () => {

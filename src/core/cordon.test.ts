@@ -592,6 +592,29 @@ describe('«Заслін»: два ⚑, один хибний (EARS 6–12)', ()
     expect(picks()).toEqual(['8,0']);
   });
 
+  it('найближчий боєць — живий, і це не генератор (ADR-0372 п. 4)', () => {
+    const s = boxed();
+    s.map = { ...s.map, blocked: new Set() };
+    onlyEdge(s, [at(0, 10), at(10, 19)]);
+    [at(10, 8), at(11, 8), at(12, 8), at(10, 17)].forEach((pos, i) => (fighters(s)[i].pos = pos));
+    fighters(s)[3].alive = false;
+    for (const c of [at(0, 10), at(10, 19)]) expect(sideSees(s, 'player', c), key(c)).toBe(true);
+    // від (10, 8): до (10, 19) — 11, до (0, 10) — 10; від генератора — 9 і 10, від загиблого — 2 і 10
+    expect(first(s).pick(s, 1)).toEqual([at(10, 19)]);
+  });
+
+  it('вільної досяжної клітинки краю немає зовсім — ⚑ пробує знову в кінці кожного наступного ходу демонів', () => {
+    const s = boxed();
+    const box = s.map;
+    onlyEdge(s, []);
+    round(s);
+    round(s);
+    expect(of(s, 'reinforce_warn')).toEqual([]);
+    s.map = box;
+    round(s);
+    expect(of(s, 'reinforce_warn')).toHaveLength(2); // перша хвиля, що чекала, і друга — у свій строк
+  });
+
   it('в інших боях хвиля, як і раніше, чекає невидимої клітинки (ADR-0372, EARS 3)', () => {
     const s = boxed();
     s.map = { ...s.map, blocked: new Set() };

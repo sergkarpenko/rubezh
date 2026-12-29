@@ -959,31 +959,39 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     box.style.width = w + 'px';
   }
 
-  // ADR-0372 п. 2 (#1365): смуга в кутку at закриває ⚑ — вона стає на клітинку нижче й правіше, і край мапи видно весь
-  function clearOfRifts(cv: HTMLCanvasElement, box: HTMLElement, at: Vec2): Vec2 {
-    const cell = (pos: Vec2) => cellRectCss(ui.view, pos, BCELL, cv.clientWidth / cv.width);
-    const x = at.x - cv.offsetLeft;
-    const y = at.y - cv.offsetTop;
-    const hides = riftsShown.some(({ pos }) => {
-      const c = cell(pos);
-      return c.left < x + box.offsetWidth && c.left + c.width > x && c.top < y + box.offsetHeight && c.top + c.height > y;
-    });
-    if (!hides) return at;
-    const inner = cell({ x: 1, y: 1 });
-    return { x: Math.max(at.x, cv.offsetLeft + inner.left + 4), y: Math.max(at.y, cv.offsetTop + inner.top + 4) };
-  }
-
   let turnStripPlace = '';
+  let turnStripAsk = '';
+  let turnStripMoved = false;
   function placeTurnStrip(box: HTMLElement): void {
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     if (cv === null) return;
     const field = openField(cv, ui.limits);
     const fit = document.getElementById('bfit');
     const reserve = fit !== null && !fit.hidden ? fit.offsetWidth + 12 : 0;
-    const at = clearOfRifts(cv, box, { x: field.left + 8, y: field.top + 8 });
+    const right = field.left + field.width - 8 - reserve;
+    const room = (x: number, to: number) => Math.max(120, to - x) + 'px';
+    const corner = { x: field.left + 8, y: field.top + 8 };
+    const cell = (pos: Vec2) => {
+      const c = cellRectCss(ui.view, pos, BCELL, cv.clientWidth / cv.width);
+      return { x: cv.offsetLeft + c.left, y: cv.offsetTop + c.top, w: c.width, h: c.height };
+    };
+    // ADR-0372 п. 2 (#1365): у кутку смуга закрила б ⚑ — стає на клітинку нижче й правіше й не доходить до правого стовпця:
+    // край мапи видно весь. Розмір — той, що в кутку, і лише коли щось змінилось: після зсуву смуга вужча, і місце
+    // за поточним розміром стрибало б щокадру (аудит PR #1368).
+    const rifts = riftsShown.map(({ pos }) => cell(pos));
+    const ask = [turnStripKey, corner.x, corner.y, right, ...rifts.map((c) => c.x + ' ' + c.y + ' ' + c.w)].join('\n');
+    if (ask !== turnStripAsk) {
+      turnStripAsk = ask;
+      turnStripPlace = '';
+      box.style.maxWidth = room(corner.x, right);
+      const [w, h] = [box.offsetWidth, box.offsetHeight];
+      turnStripMoved = rifts.some((c) => c.x < corner.x + w && c.x + c.w > corner.x && c.y < corner.y + h && c.y + c.h > corner.y);
+    }
+    const inner = cell({ x: 1, y: 1 });
+    const at = turnStripMoved ? { x: Math.max(corner.x, inner.x + 4), y: Math.max(corner.y, inner.y + 4) } : corner;
     const left = at.x + 'px';
     const top = at.y + 'px';
-    const max = Math.max(120, field.left + field.width - at.x - 8 - reserve) + 'px';
+    const max = room(at.x, turnStripMoved ? Math.min(right, cell({ x: (ui.mission?.state.map.width ?? 1) - 1, y: 0 }).x - 4) : right);
     const place = left + ' ' + top + ' ' + max;
     if (place === turnStripPlace && box.style.left === left) return;
     turnStripPlace = place;

@@ -497,7 +497,6 @@ describe('Т.218: «Сценарії для перевірки» — посил�
     expect(items.map((b) => b.dataset.scenario)).toEqual([
       'kinds',
       'shard',
-      'cordon',
       'arsenal',
       'assault',
       'gate',
@@ -506,8 +505,9 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       'heart',
       'source',
       'avatar',
+      'cordon', // останньою, як на макеті картки п84.1 (вибір 3)
     ]);
-    expect(items[5].querySelector('.scenario-title')?.textContent).toBe('Перед Брамою');
+    expect(items[4].querySelector('.scenario-title')?.textContent).toBe('Перед Брамою');
     expect(document.activeElement).toBe(items[0]);
     btn('btn-scenario-cancel').click();
     expect(visible('scenario-dialog')).toBe(false);

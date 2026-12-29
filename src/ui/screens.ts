@@ -185,7 +185,6 @@ export const PRESET_TEXT: Readonly<Record<DifficultyPreset, string>> = {
 export const SCENARIO_SCENES: Record<ScenarioId, string> = {
   kinds: 'first-probe',
   shard: 'inc-shard', // Т.623: сцени місій (assets/missions/) — коли сцени сюжетної картки немає
-  cordon: INCIDENT_SCENE['заслін'],
   arsenal: 'rift-anatomy',
   assault: 'siege-assault',
   gate: 'gate-key',
@@ -194,6 +193,7 @@ export const SCENARIO_SCENES: Record<ScenarioId, string> = {
   heart: 'heart-open',
   source: 'sortie-3',
   avatar: 'victory-3',
+  cordon: INCIDENT_SCENE['заслін'],
 };
 
 // Т.623: мініатюра — сцена сюжетної картки, інакше сцена місії (`inc-shard`, `probe-scout`)

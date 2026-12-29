@@ -15,7 +15,6 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     expect(SCENARIOS.map((s) => s.id)).toEqual([
       'kinds',
       'shard',
-      'cordon',
       'arsenal',
       'assault',
       'gate',
@@ -24,6 +23,7 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
       'heart',
       'source',
       'avatar',
+      'cordon', // останньою, як на макеті картки п84.1 (вибір 3)
     ]);
     for (const s of SCENARIOS) {
       expect(s.title.length).toBeGreaterThan(0);
