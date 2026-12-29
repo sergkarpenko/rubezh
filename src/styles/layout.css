@@ -261,6 +261,13 @@ main#layout {
 .op-incident.relay .op-ico {
   color: rgb(var(--blue-70));
 }
+/* ADR-0371 п. 39: «Заслін» — світле чорнило теми: кістяного кольору значка (#E8E4D8) у палітрах тем немає */
+.op.op-incident.cordon {
+  border-left-color: rgb(var(--ink-94a));
+}
+.op-incident.cordon .op-ico {
+  color: rgb(var(--ink-94a));
+}
 /* п52.3 (Т.497, ADR-0293 п. 3; макет t495/ops-1366): мініатюра сцени місії ліворуч замість значка, значки
    району, премії й вікна, смужка часу вікна під ними */
 .op-thumb {

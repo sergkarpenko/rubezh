@@ -46,6 +46,8 @@ export const JOURNAL_UK = {
   'jl.jet': '♨ {name} пускає струмінь пари: {hits}',
   'jl.barrelShot': '{name} → бочка ({mode}): {res}',
   'jl.reinforceWarn': '⚑ Розрив на краю мапи: підкріплення наступного ходу',
+  'jl.riftTwin': '⚑ Два розриви на краю мапи — один хибний', // ADR-0371 п. 44
+  'jl.riftKnown': '⚑ Хибний розрив зник: хвиля вийде з іншого',
   'jl.reinforceFog': '✦ З розриву вийшов ворог (у тумані)',
   'jl.reinforce.m': '✦ З розриву вийшов {name}',
   'jl.reinforce.f': '✦ З розриву вийшла {name}',

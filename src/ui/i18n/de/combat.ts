@@ -160,7 +160,12 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'brief.relay':
     '⇄ Das Relais steht mitten auf der Karte. Halte die 3 × 3-Zone drei Züge in Folge: ein eigener Kämpfer darin, keine Feinde darin.',
   'brief.weaver': '⌗ Weber — wirft ein Netz von 3 × 3: Wer seinen Zug darin beginnt, hat −{ap} AP',
+  // ADR-0371 п. 44: «Заслін»
+  'brief.cordon':
+    '⚑ Riegel — Generator in der Kartenmitte, Dämonen kommen in drei Wellen vom Rand. Eines von zwei ⚑ ist falsch: Lerche oder Blick eines Kämpfers zeigt das echte.',
+  'brief.cordonKit': '⛭ Für diesen Kampf trägt jeder Maulwurf und Lerche aus dem Einsatzbestand; eigene werden nicht verbraucht.',
   'ctx.relay': 'Verbindung {n} / {need}',
+  'ctx.cordon': '⚑ {n} / {all} · Zug {t} / {turns}',
   'tile.pick': 'Splitter aufheben',
   'tile.pickHint': '{ap} AP · Splitter aufheben: Kämpfer auf dem Feld des Splitters · Taste C',
   'tile.pickCap': 'Aufheben',

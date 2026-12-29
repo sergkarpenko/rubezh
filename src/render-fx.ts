@@ -62,6 +62,7 @@ import {
   WEB_COLOR,
   drawOwnWeb,
   drawWeb,
+  drawRiftMarker,
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
 import { aimStep } from './unit-aim';
@@ -1142,6 +1143,12 @@ export function drawAnimFrame(
       return;
     case 'relay':
       drawRelayFrame(ctx, a, t, cell);
+      return;
+    case 'rift': // ADR-0371 п. 19: хибний ⚑ гасне
+      ctx.save();
+      ctx.globalAlpha = 1 - t;
+      drawRiftMarker(ctx, a.fake.x, a.fake.y, cell, true);
+      ctx.restore();
       return;
     case 'voice':
       drawVoiceFrame(ctx, a, t, cell);

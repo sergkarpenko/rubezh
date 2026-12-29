@@ -150,7 +150,7 @@ import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STO
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, SHARD_CARRY_AP, SHARD_PICK_AP, WARD_AMOUNT, WEB_AP, WEB_TURNS } from '../core/combat';
-import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, RELAY_THREAT, SABOTAGE_THREAT, SHARD_THREAT } from '../core/incidents';
+import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, RELAY_THREAT, SABOTAGE_THREAT, SHARD_THREAT, CORDON_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS, patronLossLabel } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
@@ -1095,6 +1095,7 @@ function foesHtml(): string {
     ) +
     // п70.3 (Т.668, ADR-0333 п. 6, 21): «Ретранслятор» — сцена з MISSION_SCENE (п70.4 — inc-relay, Gemini)
     scene(INCIDENT_SCENE['ретранслятор'], 'help.scene.relay', t('help.relay', { threat: RELAY_THREAT, n: RELAY_NEED })) +
+    scene(INCIDENT_SCENE['заслін'], 'help.scene.cordon', t('help.cordon', { threat: CORDON_THREAT })) + // ADR-0371 п. 46
     '</ul></div>' +
     '<div><h3>' +
     t('help.h.bosses') +

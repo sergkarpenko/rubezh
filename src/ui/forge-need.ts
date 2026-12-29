@@ -40,8 +40,9 @@ function supplyOf({ workshop }: Party, id: ItemId): number {
 /** Бійці, яким бракує речі, у порядку ростера: склад і черга дістаються першим, тож це останні з тих, кому вона потрібна. */
 export function lackingSoldiers(party: Party, id: ItemId): Unit[] {
   const all = party.roster.soldiers;
-  // глушник — один на загін
-  const who = id !== 'jammer' ? all : all.some((s) => equipmentOf(party.workshop, s.id)?.jammer) ? [] : all.slice(0, 1);
+  // глушник і «Кріт» (ADR-0371 п. 52) — один на загін, як їх видає «Спорядити»
+  const one = id === 'jammer' || id === 'mole' ? id : undefined;
+  const who = one === undefined ? all : all.some((s) => equipmentOf(party.workshop, s.id)?.[one]) ? [] : all.slice(0, 1);
   const left = new Map(sameSlot(id).map((x) => [x, supplyOf(party, x)]));
   return who.filter((s) => {
     const from = [...left].find(([x, n]) => n > 0 && wants(party, s, x));

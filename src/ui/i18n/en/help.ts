@@ -242,9 +242,10 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.scene.courier': 'Rift Courier',
   'help.scene.shard': 'Rift Shard',
   'help.scene.relay': 'Relay',
+  'help.scene.cordon': 'Cordon', // ADR-0371 п. 44
   'help.defenseAfter': ' and ',
   'help.defense':
-    '<b>Defense</b>: a generator (HP {hp}, armor {armor}) in the landing zone; waves of {wave} enemies after enemy turns {after}. Victory — the generator stands after enemy turn {turns}, or the waves are over and no enemies remain.',
+    '<b>Defense</b>: a generator (HP {hp}, armor {armor}) in the landing zone; waves of {wave} enemies after enemy turns {after}. Victory — it stands after enemy turn {turns}, or no waves or enemies are left.',
   'help.escort': '<b>Escort</b>: an unarmed technomancer (HP {hp}) must reach the point in the far corner alive.',
   'help.nest':
     '<b>Nest</b> — from threat {threat}, at most once every {gap} days: a queen in her lair. Queen killed — victory, even if guards remain.',
@@ -256,6 +257,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Rift Shard</b> — from threat {threat}: pick it up ({ap} AP) and carry it to the landing zone — victory. Carrier −{carry} AP each turn; if downed, the shard stays. With a Blinker.',
   'help.relay':
     '<b>Relay</b> — from threat {threat}: hold the 3 × 3 zone mid-map for {n} turns in a row — victory. An enemy in the zone, or nobody — the count starts over.',
+  'help.cordon':
+    '<b>Cordon</b> — from threat {threat}: a generator mid-map, three waves. One of two ⚑ is false — a Skylark shows the real one.',
   'help.h.bosses': 'Bosses',
   'help.face.stage': 'Second stage',
   'help.stage': '<b>Second stage</b>: at half HP a boss grows fiercer; healing doesn’t undo it.',

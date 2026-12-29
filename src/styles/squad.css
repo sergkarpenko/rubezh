@@ -861,6 +861,12 @@ button.f-pick {
   font-size: 12px;
   color: #cfe;
 }
+/* ADR-0371 п. 41: апарати від місії — під районом, не заходить на ромби небезпеки */
+.lo-cap > .lo-kit {
+  display: block;
+  padding-right: 80px;
+  line-height: 1.25;
+}
 /* ADR-0362 п. 7: небезпека місії — три ромби праворуч унизу смуги */
 .lo-cap > .lo-danger {
   position: absolute;
@@ -895,6 +901,14 @@ button.f-pick {
   }
   .lo-brief .lo-cap b {
     font-size: 14px;
+  }
+  /* рядок апаратів — до двох рядків: назва й район стають в один */
+  .lo-cap:has(> .lo-kit) {
+    padding-top: 6px;
+  }
+  .lo-cap:has(> .lo-kit) > b {
+    display: inline;
+    margin-right: 8px;
   }
 }
 /* п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): плитка бійця: бюст, ім'я,

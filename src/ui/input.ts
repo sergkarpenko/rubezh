@@ -58,6 +58,7 @@ import {
   MOLE_RANGE,
   launchMole,
   knownTrapAt,
+  doubtfulRifts,
   shootTrap,
   GRENADE_DAMAGE,
   WEB_AP,
@@ -729,8 +730,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return;
   }
 
-  // ADR-0368 п. 41: підказка поміченої «Пастки Розриву»; '' — на клітинці її немає
-  function trapHint(st: GameState, sel: Unit, cell: Vec2): string {
+  // ADR-0368 п. 41: підказка поміченої «Пастки Розриву»; ADR-0371 п. 44: ⚑ зі знаком «?»; '' — ні того, ні того
+  function cellHint(st: GameState, sel: Unit, cell: Vec2): string {
+    if (doubtfulRifts(st).some((c) => sameCell(c, cell))) return t('in.riftDoubt');
     if (knownTrapAt(st, sel.side, cell) === undefined) return '';
     return t('in.trap.hint', { min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1] });
   }
@@ -755,7 +757,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const path = findPath(st, sel.pos, cell, undefined, battle.visibleCells());
       if (path === null) {
         ui.tapCell = null;
-        battle.binfo(trapHint(st, sel, cell) || t('in.move.unreachable'));
+        battle.binfo(cellHint(st, sel, cell) || t('in.move.unreachable'));
         deps.renderAll();
         return;
       }
@@ -767,7 +769,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         // перший тап — лише прев'ю (Esc скасовує)
         ui.tapCell = cell;
         battle.binfo(
-          trapHint(st, sel, cell) || (ap > sel.ap ? t('in.move.noApPreview', { n: ap, ap: sel.ap }) : t('in.move.preview', { n: ap }))
+          cellHint(st, sel, cell) || (ap > sel.ap ? t('in.move.noApPreview', { n: ap, ap: sel.ap }) : t('in.move.preview', { n: ap }))
         );
         battle.renderBattle();
         return;
@@ -859,9 +861,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     st.units.find((x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st, x, 'player'));
 
   // Видимий ворог на пастці має перевагу; ворог у тумані себе не видає — підказка та сама (ADR-0081)
-  function hoverTrapHint(st: GameState, sel: Unit, cell: Vec2): string {
+  function hoverHint(st: GameState, sel: Unit, cell: Vec2): string {
     const onFoe = battle.visibleCells().has(cell.x + ',' + cell.y) && battle.displayedAlienAt(cell) !== undefined;
-    return onFoe ? '' : trapHint(st, sel, cell);
+    return onFoe ? '' : cellHint(st, sel, cell);
   }
 
   function battleCanvasHover(ev: MouseEvent): void {
@@ -919,7 +921,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
     const path = sel.turret ? null : findPath(ui.mission.state, sel.pos, cell, undefined, battle.visibleCells()); // ADR-0081; п18.4: турель — без прев'ю
-    const hint = deps.autoBusy() ? '' : hoverTrapHint(ui.mission.state, sel, cell);
+    const hint = deps.autoBusy() ? '' : hoverHint(ui.mission.state, sel, cell);
     if (hint !== '') battle.binfo(hint);
     if (samePath(path, ui.hoverPath)) return; // без перемальовки на кожен піксель
     ui.hoverPath = path;

@@ -44,6 +44,8 @@ export const JOURNAL_EN: Dict<typeof JOURNAL_UK> = {
   'jl.jet': '♨ {name} releases a steam jet: {hits}',
   'jl.barrelShot': '{name} → barrel ({mode}): {res}',
   'jl.reinforceWarn': '⚑ A rift at the map edge: reinforcements next turn',
+  'jl.riftTwin': '⚑ Two rifts at the map edge — one is false', // ADR-0371 п. 44
+  'jl.riftKnown': '⚑ The false rift is gone: the wave comes from the other',
   'jl.reinforceFog': '✦ An enemy came out of a rift (in the fog)',
   'jl.reinforce.m': '✦ {name} came out of a rift',
   'jl.reinforce.f': '✦ {name} came out of a rift',

@@ -95,6 +95,15 @@ describe('кому бракує речі «Кузні»', () => {
     for (const id of ['gun-module', 'armor-plates', 'sensor-mast', 'afterburner'] as const) expect(lack(id), id).toEqual([]);
   });
 
+  it('п84.3 (#1354): «Кріт» — один на загін, як глушник; «Жайвір» — кожному', () => {
+    expect([lack('mole'), lack('skylark')]).toEqual([[0], [0, 1, 2, 3]]);
+    order('mole');
+    expect(lack('mole')).toEqual([]); // замовлений — теж той один
+    party.workshop.queue.pop();
+    give(2, { mole: true });
+    expect([lack('mole'), lack('skylark')]).toEqual([[], [0, 1, 2, 3]]);
+  });
+
   it('число — на плитці, бюсти — в описі, у порядку ростера; нікому — нічого', () => {
     expect([needPillHtml(0), needBustsHtml([])]).toEqual(['', '']);
     document.body.innerHTML = needPillHtml(3) + needBustsHtml(lackingSoldiers(party, 'medkit').slice(1));

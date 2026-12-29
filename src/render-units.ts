@@ -483,9 +483,10 @@ export function drawIntentBadge(ctx: CanvasRenderingContext2D, x: number, y: num
 }
 
 // п26.5 (ADR-0217; ADR-0213 п. 14, 19–20): ⚑ розриву — клітинка, де наступного ходу з'явиться підкріплення:
-// пурпурова пунктирна рамка й прапорець кодом; видно і в тумані (гравцеві про розрив сказано).
+// пурпурова пунктирна рамка й прапорець кодом; видно і в тумані (гравцеві про розрив сказано). doubt — один із пари
+// «Засліну» (ADR-0371 п. 27): знак «?» у куті.
 export const RIFT_COLOR = '#ff2e88';
-export function drawRiftMarker(ctx: CanvasRenderingContext2D, gx: number, gy: number, cell: number): void {
+export function drawRiftMarker(ctx: CanvasRenderingContext2D, gx: number, gy: number, cell: number, doubt = false): void {
   const x0 = gx * cell;
   const y0 = gy * cell;
   ctx.save();
@@ -508,6 +509,16 @@ export function drawRiftMarker(ctx: CanvasRenderingContext2D, gx: number, gy: nu
   ctx.lineTo(x0 + cell * 0.4, y0 + cell * 0.46);
   ctx.closePath();
   ctx.fill();
+  if (doubt) {
+    ctx.font = `bold ${Math.round(cell * 0.5)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#12060c';
+    ctx.strokeText('?', x0 + cell * 0.74, y0 + cell * 0.7);
+    ctx.fillStyle = '#ff7ab8';
+    ctx.fillText('?', x0 + cell * 0.74, y0 + cell * 0.7);
+  }
   ctx.restore();
 }
 

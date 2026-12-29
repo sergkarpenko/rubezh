@@ -3095,9 +3095,10 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 // п79.4 (Т.758, ADR-0362 п. 11): «Місто» + рядок про «Спорядити» й ромби в «Інцидентах» — виміряне + 2 px (1474 / 1715)
 // п80.5 (Т.767, ADR-0364 п. 17, #1294): «Основи» — «Як видати спорядження» називає й «Спорядити» — виміряне + 2 px (1687 / 1972)
 // п83.4 (Т.795, ADR-0368 п. 43): «Бій» + речення про пастки, «Вороги й спорядження» + «Кріт» — виміряне + 2 px (1745 / 2082, 2119 / 2440)
+// п84.3 (Т.803, ADR-0371 п. 46): «Вороги й спорядження» + «Заслін» — виміряне + 2 px (2182 / 2523)
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1687, battle: 1745, growth: 1728, city: 1474, story: 1820, decisions: 1421, foes: 2119 },
-  '320x568': { basics: 1972, battle: 2082, growth: 2008, city: 1715, story: 2138, decisions: 1602, foes: 2440 },
+  '375x667': { basics: 1687, battle: 1745, growth: 1728, city: 1474, story: 1820, decisions: 1421, foes: 2182 },
+  '320x568': { basics: 1972, battle: 2082, growth: 2008, city: 1715, story: 2138, decisions: 1602, foes: 2523 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
   basics: ['hs-probe', 'hs-gate', 'hs-firstday'], // п41.4 (Т.410): «Перша доба»
@@ -3518,7 +3519,7 @@ test('п34.6: вікна поверх гри мають поля env(safe-area-i
 // п31.4 (ADR-0261 п. 4–5, EARS 4–5 Фази 31; рішення власника «А · Дві колонки»): тулбар із 14 плитками («Стимул»,
 // «Снаряд», «Тактика») у межах вікна на шести вікнах дотику, 1366 × 768 і 1024 × 768 (і з 13 — на 768 × 1024) — збоку від поля (два стовпчики,
 // коли один не влазить; планшет стоячи — щабель tb-14), а на телефоні стоячи плитки рядами під полем: поле й плитки
-// разом не вищі за вікно. «Сценарії» (дві колонки) і «Налаштування» на 1366 × 768 і 1024 × 768 — без прокрутки.
+// разом не вищі за вікно. «Сценарії» (три колонки — п84.3) і «Налаштування» на 1366 × 768 і 1024 × 768 — без прокрутки.
 test('п31.4: тулбар з 14 плитками в межах вікна, «Сценарії» і «Налаштування» без прокрутки', async ({ browser }) => {
   const setup = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const first = await setup.newPage();
@@ -3568,7 +3569,7 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
     await page.goto('./');
     if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').click();
     if (!touch) {
-      // EARS 5: «Сценарії» — дві колонки, без прокрутки
+      // EARS 5: «Сценарії» — три колонки (п84.3, ADR-0371 п. 40; доти — дві), без прокрутки
       await page.locator('#btn-start-scenarios').click();
       const sc = await page.evaluate(() => {
         const d = document.getElementById('scenario-dialog')!;
@@ -3579,7 +3580,7 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
       expect(sc.scroll, `${label}: «Сценарії» прокручуються`).toBeLessThanOrEqual(0);
       expect(sc.top, `${label}: «Сценарії» вище за вікно`).toBeGreaterThanOrEqual(0);
       expect(sc.bottom, `${label}: «Сценарії» нижче за вікно`).toBeLessThanOrEqual(sc.vh);
-      expect(sc.cols, `${label}: «Сценарії» — дві колонки`).toBe(2);
+      expect(sc.cols, `${label}: «Сценарії» — три колонки`).toBe(3);
       await page.locator('#btn-scenario-cancel').click();
     }
     await page.locator('#btn-start-new').click();

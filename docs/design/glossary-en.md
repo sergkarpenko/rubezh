@@ -48,6 +48,7 @@
 | --- | --- |
 | «Порятунок цивільних» | Civilian Rescue |
 | «Оборона» · «Ескорт» | Defense · Escort |
+| «Заслін» · хибний розрив | Cordon · false rift |
 | «Вилазка по той бік» · «Джерело Голосу» | Sortie Beyond · Source of the Voice |
 | штурм бази | base assault |
 | «Обряд» · «Зірвати ритуал» | the Rite · Stop the Ritual |

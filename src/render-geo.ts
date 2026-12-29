@@ -245,7 +245,7 @@ export const INCIDENT_COLORS = {
   "кур'єр": '#B36BFF', // п51.3 (ADR-0291; рішення власника карткою п51.3): фіолетовий Розриву, як COURIER_COLOR
   уламок: '#7FE3FF', // п63.3 (Т.616, ADR-0323; картка власника п63.3): блакитний кристал, як SHARD_COLOR на полі
   ретранслятор: RELAY_COLOR, // п70.3 (Т.668, ADR-0333; картка власника п70.3): синій, як зона на полі
-  заслін: '#FF7A5C', // п84.2 (ADR-0371 п. 39): колір макета; ромб із міною й звірка кольору — п84.3
+  заслін: '#E8E4D8', // ADR-0371 п. 39: кістяний — кораловий макета (#FF7A5C) зливався з «Диверсією»
 } as const;
 export interface IncidentSprite {
   cx: number;
@@ -352,6 +352,19 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
   } else if (g.type === 'ретранслятор') {
     ctx.lineWidth = 1.5; // п70.3 (Т.668): щогла з хвилями, як на полі бою
     drawRelayMast(ctx, g.cx, g.cy + d * 0.08, d * 0.95);
+  } else if (g.type === 'заслін') {
+    const y = g.cy + d * 0.06; // ADR-0371 п. 39: міна — коло з променями
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(g.cx, y, d * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(g.cx, y, d * 0.3, 0, Math.PI * 2);
+    for (const a of [-90, -30, 30, 90, 150, 210].map((x) => (x * Math.PI) / 180)) {
+      ctx.moveTo(g.cx + Math.cos(a) * d * 0.3, y + Math.sin(a) * d * 0.3);
+      ctx.lineTo(g.cx + Math.cos(a) * d * 0.46, y + Math.sin(a) * d * 0.46);
+    }
+    ctx.stroke();
   } else if (g.type === 'гніздо') {
     for (const [ox, oy] of [
       [0, -0.2],

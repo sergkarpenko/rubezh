@@ -1215,6 +1215,13 @@ export function pendingRiftSpots(state: GameState, seenBy?: Side): Vec2[] {
     .filter((p): p is Vec2 => p !== null);
 }
 
+// ADR-0371 п. 27, 33: клітинки ⚑ зі знаком «?» — пари, яких загін ще не розрізнив; яка справжня, перелік не каже.
+export function doubtfulRifts(state: GameState): Vec2[] {
+  return objectiveWaves(state).flatMap((w) =>
+    w.done || w.cells === undefined || w.fake === undefined ? [] : riftPair(w.cells[0], w.fake)
+  );
+}
+
 // Дві клітинки ⚑ рядками мапи: порядок не каже, яка з них справжня.
 function riftPair(rift: Vec2, fake: Vec2): Vec2[] {
   return [{ ...rift }, { ...fake }].sort((a, b) => a.y - b.y || a.x - b.x);

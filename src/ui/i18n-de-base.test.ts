@@ -183,7 +183,18 @@ describe('п56.3: геосцена й база німецькою — без к�
     const party = createParty(42);
     for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'летить'); i++) advanceTime(party.geo, 1);
     addFighter(party.intercept, party.geo, 'east');
-    const types: IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр"];
+    const types: IncidentType[] = [
+      'порятунок',
+      'якір',
+      'оборона',
+      'ескорт',
+      'гніздо',
+      'диверсія',
+      "кур'єр",
+      'уламок',
+      'ретранслятор',
+      'заслін',
+    ];
     party.campaign.incidents.list = types.map((type, i): Incident => ({
       id: 'incident' + i,
       type,

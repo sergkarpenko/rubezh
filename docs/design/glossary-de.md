@@ -54,6 +54,7 @@
 | --- | --- |
 | «Порятунок цивільних» | Zivilistenrettung |
 | «Оборона» · «Ескорт» | Verteidigung · Eskorte |
+| «Заслін» · хибний розрив | Riegel · falscher Riss |
 | «Вилазка по той бік» · «Джерело Голосу» | Vorstoß ins Jenseits · Quelle der Stimme |
 | штурм бази | Sturm auf die Basis |
 | «Обряд» · «Зірвати ритуал» | der Ritus · Das Ritual vereiteln |

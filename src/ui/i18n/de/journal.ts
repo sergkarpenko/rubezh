@@ -44,6 +44,8 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.jet': '♨ {name} lässt einen Dampfstrahl los: {hits}',
   'jl.barrelShot': '{name} → Fass ({mode}): {res}',
   'jl.reinforceWarn': '⚑ Ein Riss am Kartenrand: Verstärkung im nächsten Zug',
+  'jl.riftTwin': '⚑ Zwei Risse am Kartenrand — einer ist falsch', // ADR-0371 п. 44
+  'jl.riftKnown': '⚑ Der falsche Riss ist weg: Die Welle kommt aus dem anderen',
   'jl.reinforceFog': '✦ Ein Feind kam aus einem Riss (im Nebel)',
   'jl.reinforce.m': '✦ {name} kam aus einem Riss',
   'jl.reinforce.f': '✦ {name} kam aus einem Riss',

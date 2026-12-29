@@ -1086,6 +1086,51 @@ describe('toolbar: gear-p29-10', () => {
       expect(f.ui.tapCell).toEqual({ x: 3, y: 9 }); // шлях на неї — другим тапом, як на будь-яку клітинку
     });
 
+    it('п84.3 (#1352): «Кріт» на поміченій пастці — знак ×1,12, поверх нього міна ×0,55; окремо — обидва звичайні', () => {
+      const { f, st, u } = withMole();
+      const mine = (x: number, y: number): Trap => ({ kind: 'mole', side: 'player', by: u.id, pos: { x, y } });
+      const scales = (): string[] => drawn(f).filter((o) => /^scale\((1\.12|0\.55),/.test(o));
+      st.traps = [mine(4, 9), rift(3, 9)];
+      expect(scales()).toEqual([]);
+      expect([figures(f, 'mole'), figures(f, 'rift')]).toEqual([['4,9'], ['3,9']]);
+      st.traps = [mine(3, 9), rift(3, 9)]; // порядок у стані не важить: міна — поверх знака
+      expect(scales()).toEqual(['scale(1.12,1.12)', 'scale(0.55,0.55)']);
+      st.traps = [mine(3, 9), rift(3, 10)]; // сусідні клітинки — не пара
+      expect(scales()).toEqual([]);
+      st.traps = [mine(3, 9), rift(3, 9, false)]; // непомічена пастка себе не видає
+      expect(scales()).toEqual([]);
+    });
+
+    it('п84.3: ⚑ зі знаком «?» — підказка наведенням і тапом; розрізнений — без неї', () => {
+      const { f, st } = withMole();
+      const [real, fake] = [
+        { x: 3, y: 9 },
+        { x: 3, y: 11 },
+      ];
+      const w = { warnAfter: 1, count: 1, pick: () => [], make: () => makeEnemy('demon', 'w1', 0, real), twin: true };
+      const wave = { ...w, turns: 1, done: false, cells: [real], fake };
+      st.objective = { kind: 'defense', id: 'g', turns: 8, waves: [wave] } as unknown as GameState['objective'];
+      const hint = 'Розрив? Один із двох хибний — гляньте бійцем чи «Жайвором».';
+      for (const c of [real, fake]) {
+        hover(f, c.x, c.y);
+        expect(f.binfo()).toBe(hint);
+        hover(f, 9, 9);
+        expect(f.binfo()).not.toBe(hint);
+        click(f, c);
+        expect([f.binfo(), f.ui.tapCell]).toEqual([hint, c]);
+      }
+      st.map = { ...st.map, blocked: new Set(['2,8', '2,9', '2,10', '3,8', '3,10', '4,8', '4,9', '4,10']) }; // дороги до ⚑ немає
+      hover(f, 9, 9);
+      click(f, real);
+      expect(f.binfo()).toBe(hint);
+      delete (wave as { fake?: unknown }).fake;
+      click(f, real);
+      expect(f.binfo()).toBe('Туди не дістатись.');
+      hover(f, 9, 9);
+      hover(f, real.x, real.y);
+      expect(f.binfo()).not.toBe(hint);
+    });
+
     it('EARS 14: постріл по пастці — тап-тап: шанс, постріл, «знято»; далеко й за стіною — причина, AP цілі', () => {
       const { f, st, u } = withMole();
       st.traps = [rift(4, 8)];

@@ -243,12 +243,13 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.scene.courier': 'Kurier des Risses',
   'help.scene.shard': 'Splitter des Risses',
   'help.scene.relay': 'Relais',
+  'help.scene.cordon': 'Riegel', // ADR-0371 п. 44
   'help.defenseAfter': ' und ',
   'help.defense':
-    '<b>Verteidigung</b>: ein Generator (HP {hp}, Panzerung {armor}) in der Landezone; Wellen aus {wave} Feinden nach den Feindzügen {after}. Sieg — er steht nach Feindzug {turns}, oder alle Wellen sind besiegt.',
+    '<b>Verteidigung</b>: Generator (HP {hp}, Panzerung {armor}) in der Landezone; Wellen aus {wave} Feinden nach den Feindzügen {after}. Sieg — er steht nach Feindzug {turns}, oder alle Wellen sind besiegt.',
   'help.escort': '<b>Eskorte</b>: Ein unbewaffneter Technomant (HP {hp}) muss lebend den Punkt in der fernen Ecke erreichen.',
   'help.nest':
-    '<b>Nest</b> — ab Bedrohung {threat}, höchstens alle {gap} Tage: eine Königin in ihrem Bau. Königin getötet — Sieg, auch wenn Wachen übrig sind.',
+    '<b>Nest</b> — ab Bedrohung {threat}, höchstens alle {gap} Tage: eine Königin in ihrem Bau. Königin getötet — Sieg, auch wenn Wachen bleiben.',
   'help.sabotage':
     '<b>Sabotage</b> — ab Bedrohung {threat}: drei Ladungen in den Ecken, jede kostet {ap} AP auf ihrem Feld. Nach der dritten bleiben {fuse} Züge bis zur Explosion, wer außerhalb der Landezone ist, stirbt. Sieg — Evakuierung nach der dritten Ladung.',
   'help.courier':
@@ -257,6 +258,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Zug; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
   'help.relay':
     '<b>Relais</b> — ab Bedrohung {threat}: die 3 × 3-Zone in der Kartenmitte {n} Züge in Folge halten — Sieg. Feind in der Zone oder niemand — Zählung von vorn.',
+  'help.cordon':
+    '<b>Riegel</b> — ab Bedrohung {threat}: Generator in der Mitte, drei Wellen. Eines von zwei ⚑ ist falsch — die Lerche zeigt das echte.',
   'help.h.bosses': 'Bosse',
   'help.face.stage': 'Zweite Phase',
   'help.stage': '<b>Zweite Phase</b>: Bei halben HP wird ein Boss wilder; Heilung macht das nicht rückgängig.',

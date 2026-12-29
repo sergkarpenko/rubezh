@@ -907,7 +907,7 @@ const WHO: Readonly<Record<string, readonly number[]>> = {
   'breach-charge': [1, 2, 3, 4, 5, 6],
   jammer: [1],
   skylark: [1, 2, 3, 4, 5, 6],
-  mole: [1, 2, 3, 4, 5, 6],
+  mole: [1], // п84.3 (#1354): один на загін, як глушник
   shotgun: [],
   sniper: [],
   mg: [],

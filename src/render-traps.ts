@@ -181,8 +181,30 @@ function drawRiftSign(ctx: CanvasRenderingContext2D, cx: number, cy: number): vo
 }
 
 /** Встановлена міна чи знак пастки на клітинці. */
-export function drawTrap(ctx: CanvasRenderingContext2D, kind: Trap['kind'], at: Vec2, cell: number): void {
-  (kind === 'mole' ? drawDugMole : drawRiftSign)(ctx, (at.x + 0.5) * cell, (at.y + 0.5) * cell);
+export function drawTrap(ctx: CanvasRenderingContext2D, kind: Trap['kind'], at: Vec2, cell: number, size = 1): void {
+  const [cx, cy] = [(at.x + 0.5) * cell, (at.y + 0.5) * cell];
+  const draw = kind === 'mole' ? drawDugMole : drawRiftSign;
+  if (size === 1) {
+    draw(ctx, cx, cy);
+    return;
+  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(size, size);
+  draw(ctx, 0, 0);
+  ctx.restore();
+}
+
+// ADR-0371 п. 53 (#1352): «Кріт» на поміченій пастці — її знак на всю клітинку, міна меншою посередині
+const OVER_TRAP = { rift: 1.12, mole: 0.55 } as const;
+let onField: readonly Pick<Trap, 'kind' | 'pos'>[] = []; // що поле намалювало цього кадру — для розміру в кадрі появи чи зникнення
+const paired = (kind: Trap['kind'], at: Vec2): boolean => onField.some((x) => x.kind !== kind && x.pos.x === at.x && x.pos.y === at.y);
+
+/** Міни загону й помічені пастки поля: спершу знаки пасток, поверх — міни. */
+export function drawTraps(ctx: CanvasRenderingContext2D, all: readonly Pick<Trap, 'kind' | 'pos'>[], cell: number): void {
+  onField = all;
+  for (const kind of ['rift', 'mole'] as const)
+    for (const x of all) if (x.kind === kind) drawTrap(ctx, kind, x.pos, cell, paired(kind, x.pos) ? OVER_TRAP[kind] : 1);
 }
 
 // Пуск — апарат їде від бійця й закопується, доїхавши; решта — проступає чи гасне на місці. «Менше руху» — і пуск лише
@@ -196,6 +218,6 @@ export function drawTrapFrame(ctx: CanvasRenderingContext2D, a: TrapAnim, t: num
   }
   ctx.save();
   if (from === undefined) ctx.globalAlpha = a.gone === true ? 1 - t : t;
-  drawTrap(ctx, a.trap, a.at, cell);
+  drawTrap(ctx, a.trap, a.at, cell, paired(a.trap, a.at) ? OVER_TRAP[a.trap] : 1);
   ctx.restore();
 }

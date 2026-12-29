@@ -228,6 +228,13 @@ describe('operations-panel: operations-panel', () => {
       expect(document.querySelector('#ops .op-incident')!.textContent).toContain('втримайте ретранслятор 3 ходи поспіль');
     });
 
+    it('п84.3 (Т.803): «Заслін» — мета в рядку інциденту; «Оборона» — своя', () => {
+      renderOperations(withIncidents([incident({ type: 'заслін' })]), deps());
+      expect(document.querySelector('#ops .op-incident')!.textContent).toContain('втримайте генератор 8 ходів, три хвилі');
+      renderOperations(withIncidents([incident({ type: 'оборона' })]), deps());
+      expect(document.querySelector('#ops .op-incident')!.textContent).not.toContain('три хвилі');
+    });
+
     it('аудит PR #602: Брама — вище за інцидент (фінали першими)', () => {
       const party = withIncidents([incident()]);
       party.research.completed.push('gate-key');
