@@ -830,29 +830,58 @@ describe('Розвідка бота «Авто» і порятунок без т
     });
 
     // #1369: цивільний — у кінці тупика завширшки 1 (x = 6, y 5–12); боєць у ньому сходить з дороги, а звідти до цивільного
-    // далі за ESCORT_RANGE — він вертався й щоходу спинявся в тупику. `turns` повних своїх ходів поспіль вогню немає.
-    it('#1369: боєць у єдиному проході далеко від цивільного: бій завмер — сходить і стоїть, цивільний виходить', () => {
-      const wall = Array.from({ length: 40 * 8 }, (_, i) => (i % 40) + ',' + (5 + Math.floor(i / 40))).filter((k) => !k.startsWith('6,'));
-      const jam = (turns: number, units: Unit[] = [soldier('s1', 6, 9)], c = civ('c1', 6, 12)) => {
-        const st = rescue([...units, c], [...wall, '6,13']);
+    // далі за ESCORT_RANGE — він вертався й щоходу спинявся в тупику
+    describe('#1369: єдиний прохід до цивільного, бій завмер', () => {
+      // `turns` повних своїх ходів поспіль вогню немає; тупик — від y = 5 до цивільного на y = end
+      const jam = (turns: number, s1: Vec2 = at(6, 9), c1: Vec2 = at(6, 12), end = 12) => {
+        const wall = Array.from({ length: 40 * (end - 4) }, (_, i) => (i % 40) + ',' + (5 + Math.floor(i / 40)));
+        const st = rescue([soldier('s1', s1.x, s1.y), civ('c1', c1.x, c1.y)], [...wall.filter((k) => !k.startsWith('6,')), `6,${end + 1}`]);
         for (let i = 0; i <= turns; i++) st.log.push({ type: 'turn', turn: i + 2, side: 'player' });
-        botTurn(st, undefined, false, true);
-        return { s1: st.units[0], c1: c };
+        return st;
       };
-      const early = jam(STALL_TURNS - 1);
-      expect(early.s1.pos.x).toBe(6);
-      expect(early.c1.pos).toEqual({ x: 6, y: 12 });
+      const turn = (st: GameState) => {
+        const [s1, c1] = st.units;
+        botTurn(st, undefined, false, true);
+        return { s1, c1 };
+      };
 
-      const free = jam(STALL_TURNS);
-      expect(free.s1.pos.y).toBeLessThan(5);
-      expect(free.s1.overwatch).toBe(true);
-      expect(free.c1.pos.y).toBeLessThan(12);
+      it('боєць сходить з дороги й стоїть у дозорі, цивільний виходить; ходом менше за STALL_TURNS — ні', () => {
+        const early = turn(jam(STALL_TURNS - 1));
+        expect(early.s1.pos.x).toBe(6);
+        expect(early.c1.pos).toEqual(at(6, 12));
 
-      // боєць поза шляхом назад у тупик не йде; цивільному вже на точці дорога не потрібна — боєць іде до нього, як завжди
-      const aside = jam(STALL_TURNS, [soldier('s1', 20, 2)]);
-      expect(aside.s1.pos).toEqual({ x: 20, y: 2 });
-      expect(aside.s1.overwatch).toBe(true);
-      expect(jam(STALL_TURNS, [soldier('s1', 20, 2)], civ('c1', 2, 2)).s1.pos).not.toEqual({ x: 20, y: 2 });
+        const free = turn(jam(STALL_TURNS));
+        expect(free.s1.pos.y).toBeLessThan(5);
+        expect(free.s1.overwatch).toBe(true);
+        expect(free.c1.pos.y).toBeLessThan(12);
+      });
+
+      it('боєць поза шляхом у тупик не йде; цивільний щойно ходив чи вже на точці — затору немає', () => {
+        const aside = turn(jam(STALL_TURNS, at(20, 2)));
+        expect(aside.s1.pos).toEqual(at(20, 2));
+        expect(aside.s1.overwatch).toBe(true);
+
+        const walked = jam(STALL_TURNS, at(20, 2));
+        walked.log.push({ type: 'move', unitId: 'c1', from: at(6, 11), to: at(6, 12) });
+        expect(turn(walked).s1.pos).not.toEqual(at(20, 2));
+        expect(turn(jam(STALL_TURNS, at(20, 2), at(2, 2))).s1.pos).not.toEqual(at(20, 2));
+      });
+
+      it('довгий тупик, за хід не вийти: боєць іде до виходу, і бій закінчується', () => {
+        const st = jam(STALL_TURNS, at(6, 26), at(6, 28), 28);
+        const { s1 } = turn(st);
+        expect(s1.pos).toEqual(at(6, 26 - s1.maxAp));
+        st.units = st.units.filter((u) => u.side === 'player');
+        expect(autoBattle(st, 60, undefined, false, true).outcome).toBe('перемога');
+      });
+
+      // аудит PR #1377: дороги немає й без бійців — дозор лишав би пастку в проході до ліміту півходів
+      it('прохід закрила помічена пастка — загін її знімає, а не стоїть у дозорі', () => {
+        const st = jam(STALL_TURNS, at(6, 3));
+        st.traps = [{ kind: 'rift', pos: at(6, 7), side: 'alien', by: 'rift', seen: true }];
+        turn(st);
+        expect(st.log.some((e) => e.type === 'barrel_shot' && e.trap)).toBe(true);
+      });
     });
 
     // голий бій, що на main стояв до межі 240 півходів і з «Позицією», і без неї (бійці замикали прохід до точки)

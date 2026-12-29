@@ -462,8 +462,8 @@ function civilianLane(state: GameState, civ: Unit[], zone: Vec2[], seen: SeenCel
 // #1360: так само — носій уламка («Уламок»). І CONVOY_QUIET_TURNS ходів без вогню — затор, хоч би той, кого ведуть, і
 // ходив: у вузьких проходах загін щоходу закривав то одну дорогу, то іншу, і техномант ходив між ними; такий затор
 // знімає лише вогонь. У партіях бота довшої тиші в боях, що доходять кінця, немає (docs/steps/T.804.md).
-// #1369: і цивільні «Порятунку», коли бій завмер (`stalled`): боєць, що сходив з їхнього шляху далі за ESCORT_RANGE від
-// цивільного, того ж ходу вертався до нього тим самим шляхом і щоходу спинявся в єдиному проході.
+// #1369: і цивільний «Порятунку», що стоїть, коли бій завмер (`stalled`): боєць, що сходив з його шляху далі за
+// ESCORT_RANGE від нього, того ж ходу вертався тим самим шляхом і щоходу спинявся в єдиному проході.
 export const ESCORT_JAM_TURNS = 3;
 export const CONVOY_QUIET_TURNS = 8;
 const JAM_ENDS: readonly string[] = ['shot', 'grenade', 'jet', 'barrel_shot', 'voice_wave']; // вогонь будь-якої сторони
@@ -477,8 +477,8 @@ function quietTurns(state: GameState, id?: string): number {
   }
   return turns;
 }
-// Бій завмер: STALL_TURNS своїх ходів поспіль без вогню. Довшої тиші в боях, що доходять кінця, немає: найдовша, коли бот
-// тримає позицію чи веде цивільних, — 9 ходів (≈ 48 000 боїв партій бота).
+// Бій завмер: понад STALL_TURNS своїх ходів поспіль без вогню. У боях, що доходять кінця, бот, який тримає позицію чи веде
+// цивільних, такої тиші не бачить: найдовша — 9 ходів (≈ 48 000 боїв партій бота).
 export const STALL_TURNS = 10;
 function stalled(state: GameState): boolean {
   return quietTurns(state) > STALL_TURNS;
@@ -501,14 +501,17 @@ function convoyOf(state: GameState): { vips: Unit[]; zone: Vec2[] } {
 // (звичайна логіка).
 function convoyUnjam(state: GameState, u: Unit): boolean | null {
   const { vips, zone } = convoyOf(state);
-  const jammed = (v: Unit) => (objectiveOf(state, 'rescue') ? stalled(state) : convoyJammed(state, v.id));
+  const jammed = (v: Unit) =>
+    objectiveOf(state, 'rescue') ? stalled(state) && quietTurns(state, v.id) > ESCORT_JAM_TURNS : convoyJammed(state, v.id);
   if (vips.includes(u) || !vips.some(jammed)) return null;
   const seen = fog(state);
   const lane = civilianLane(state, vips, zone, seen);
+  if (lane.size === 0) return null; // дороги немає й без бійців (помічена пастка) — загін її відкриває (`trapStep`), а не стоїть
   const inWay = (p: Vec2) => lane.has(p.x + ',' + p.y);
   if (!inWay(u.pos)) return holdStep(state, u);
-  for (const r of reachable(state, u.pos, Math.floor(u.ap / MOVE_AP_PER_CELL), undefined, seen)) {
-    if (!inWay(r.pos)) return botMove(state, u, r.path) || holdStep(state, u);
+  // найближча клітинка поза шляхом; далі, ніж за хід (довгий прохід), — у її бік
+  for (const r of reachable(state, u.pos, state.map.width * state.map.height, undefined, seen)) {
+    if (!inWay(r.pos)) return botMove(state, u, r.path.slice(0, Math.floor(u.ap / MOVE_AP_PER_CELL))) || holdStep(state, u);
   }
   return null;
 }
@@ -772,12 +775,12 @@ function escortHold(state: GameState, u: Unit): boolean {
 // #1367: і крім бою, що завмер (`stalled`): загін чекав, що ворог підійде, а той не мав дороги чи сам стояв у дозорі.
 // Загін іде до нього з укриттям, як без «Позиції»; перший вогонь повертає дозор.
 function holdsPosition(state: GameState, u: Unit, target: Unit, hold: HoldMode, tactics: BotTactics): boolean {
-  return hold !== false && escortHold(state, u) && !holdLifted(state, u, target, hold, tactics);
+  return hold !== false && escortHold(state, u) && !holdLifted(state, target, hold, tactics);
 }
 // Дозор бота знято заради ходу до якоря (`anchorPush`) чи до ворога в бою, що завмер; ходу немає — викликач ставить
 // дозор, як без прапора.
-function holdLifted(state: GameState, u: Unit, target: Unit, hold: HoldMode, tactics: BotTactics): boolean {
-  return hold !== false && !u.turret && ((tactics.anchorPush === true && target.anchor === true) || stalled(state));
+function holdLifted(state: GameState, target: Unit, hold: HoldMode, tactics: BotTactics): boolean {
+  return hold !== false && ((tactics.anchorPush === true && target.anchor === true) || stalled(state));
 }
 
 // п75.3 (ADR-0352 п. 11): центр «Тенет» бійця — у межах кидка гранати, сітка накриває найбільше видимих ворогів, яких
@@ -1195,7 +1198,7 @@ function soldierStep(
   const freed = step === null ? trapToTarget(state, u, target, seen) : null;
   if (freed !== null) return freed;
   if (step === null)
-    return holdLifted(state, u, target, hold, tactics)
+    return holdLifted(state, target, hold, tactics)
       ? holdWithCover(state, u, enemies, hold, tactics)
       : courierFallback(state, u, target, enemies, tactics);
   return botMove(state, u, step) || holdStep(state, u);
@@ -1458,7 +1461,7 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
   const freed = step === null ? trapToTarget(state, u, target, seen) : null;
   if (freed !== null) return freed;
-  if (step === null) return holdLifted(state, u, target, hold, tactics) && holdWithCover(state, u, enemies, hold, tactics); // п63.5: до якоря ходу немає — дозор
+  if (step === null) return holdLifted(state, target, hold, tactics) && holdWithCover(state, u, enemies, hold, tactics); // п63.5: до якоря ходу немає — дозор
   return botMove(state, u, step) || holdStep(state, u);
 }
 
