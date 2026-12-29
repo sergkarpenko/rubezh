@@ -145,6 +145,7 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.mole.done.m': '{name} hat den Maulwurf losgeschickt. AP {ap}/{maxAp}.',
   'in.mole.done.f': '{name} hat den Maulwurf losgeschickt. AP {ap}/{maxAp}.',
   'in.trap.hint': 'Rissfalle: Betreten — Kreuzexplosion {min}–{max}; ein Schuss entschärft sie',
+  'in.riftDoubt': 'Ein Riss? Einer der beiden ist falsch — mit Kämpfer oder Lerche nachsehen.', // ADR-0371 п. 44
   'in.trap.far': 'Falle außerhalb der Waffenreichweite ({n} Felder).',
   'in.trap.line': 'Keine Schusslinie zur Falle.',
   'in.trap.confirm': '~{p}\u00A0% · tippe die Falle noch einmal zum Feuern an ({mode}).',

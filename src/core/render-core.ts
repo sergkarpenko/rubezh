@@ -563,6 +563,7 @@ export type Anim = (
   | AppearAnim // п43.4 (ADR-0282)
   | WebAnim // п70.3 (Т.668, ADR-0333)
   | RelayAnim
+  | RiftKnownAnim // ADR-0371
   | SkylarkAnim // ADR-0366
   | TrapAnim // ADR-0368
 ) &
@@ -818,6 +819,45 @@ export interface RelayAnim extends CalmFlag {
 export const RELAY_MS = 600;
 export function makeRelayAnim(cells: readonly Vec2[], lost: boolean): RelayAnim {
   return { kind: 'relay', cells: cells.map((c) => ({ ...c })), lost, dur: RELAY_MS, start: null };
+}
+
+// ADR-0371 п. 19: загін розрізнив пару ⚑ — хибний гасне, справжній лишається без «?»
+export interface RiftKnownAnim extends CalmFlag {
+  kind: 'rift';
+  fake: Vec2;
+  dur: number;
+  start: number | null;
+}
+export const RIFT_KNOWN_MS = 500;
+export function makeRiftKnownAnim(fake: Vec2): RiftKnownAnim {
+  return { kind: 'rift', fake: { ...fake }, dur: RIFT_KNOWN_MS, start: null };
+}
+// ⚑, які поле малює статично (патерн shownTraps): доки кадр розкриття чекає в черзі, — ті, що були досі (was)
+export interface RiftFlag {
+  pos: Vec2;
+  doubt: boolean; // зі знаком «?»
+}
+export function shownRifts(now: readonly RiftFlag[], queue: readonly Anim[], was: readonly RiftFlag[] = []): readonly RiftFlag[] {
+  return queue.some((a) => a.kind === 'rift' && a.start === null) ? was : now;
+}
+// Крок відкрив ⚑ посеред шляху: подія — після останнього кроку, щоб хід бійця лишився одним кадром
+function riftsAfterMove(events: readonly GameEvent[]): readonly GameEvent[] {
+  if (!events.some((e) => e.type === 'rift_known')) return events;
+  const out: GameEvent[] = [];
+  let held: GameEvent[] = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if (e.type === 'rift_known' && last?.type === 'move') {
+      held.push(e);
+      continue;
+    }
+    if (held.length > 0 && !(e.type === 'move' && last?.type === 'move' && last.unitId === e.unitId)) {
+      out.push(...held);
+      held = [];
+    }
+    out.push(e);
+  }
+  return [...out, ...held];
 }
 
 // Кадри, що несуть зміну HP (Т.218): трасер, вибух, число, струмінь (п29.10) і хвиля Голосу (п30.9)
@@ -1542,7 +1582,7 @@ export function animsFromEvents(
   relayZone: readonly Vec2[] = [] // п70.3 (Т.668): клітинки зони «Ретранслятора» — для спалаху рахунку
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
-  const events = swarmSteps(log, byId);
+  const events = riftsAfterMove(swarmSteps(log, byId));
   // п31.6 (284 (а)): привид розкривається першим своїм пострілом (unveil — перед ним); до цієї події пачки його ходи — veiled
   const revealAt = new Map<string, number>();
   events.forEach((e, k) => {
@@ -1937,6 +1977,11 @@ export function animsFromEvents(
     if (e.type === 'mole_lost' || e.type === 'trap_seen' || e.type === 'trap_cleared') {
       const gone = e.type === 'trap_seen' ? {} : { gone: true as const };
       anims.push(makeTrapAnim(e.type === 'mole_lost' ? 'mole' : 'rift', e.pos, gone));
+      i++;
+      continue;
+    }
+    if (e.type === 'rift_known') {
+      anims.push(makeRiftKnownAnim(e.fake));
       i++;
       continue;
     }

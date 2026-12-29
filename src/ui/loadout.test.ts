@@ -792,6 +792,15 @@ describe('смуга брифінгу (п35.3)', () => {
       title: 'Оборона генератора',
       region: 'east',
     });
+    // п84.3 (Т.803, ADR-0371 п. 41): «Заслін» видає апарати на бій — рядок у вікні висадки
+    party.campaign.incidents.list.push({ id: 'incident10', type: 'заслін', region: 'east', pos, spawnedAt: 0, expiresAt: 600 });
+    const cordon = missionBrief(party, { kind: 'incident', incidentId: 'incident10' });
+    expect(cordon).toEqual({ scene: 'inc-defense', title: 'Заслін', region: 'east', kit: true });
+    document.body.innerHTML = briefHtml(cordon);
+    const kit = document.querySelector('.lo-cap .lo-kit')!;
+    expect(kit.textContent).toBe('⛭ На цей бій кожен має «Крота» й «Жайвора» від місії; свої не витрачаються.');
+    document.body.innerHTML = briefHtml({ scene: 'inc-defense', title: 'Оборона генератора', region: 'east' });
+    expect(document.querySelector('.lo-kit')).toBeNull();
     expect(missionBrief(party, { kind: 'incident', incidentId: 'нема' })).toBeNull();
     expect(missionBrief(party, { kind: 'seal', region: 'south' })).toEqual({ scene: 'seal', title: 'Печать', region: 'south' });
     expect(missionBrief(party, { kind: 'gate' })).toEqual({ scene: 'gate', title: 'Брама Розриву' });

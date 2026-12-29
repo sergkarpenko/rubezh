@@ -75,7 +75,7 @@ import {
   siegeEnemies,
 } from '../core/siege';
 import { completeHeart, completeSeal } from '../core/second-goal';
-import { objectiveOf } from '../core/objective';
+import { objectiveOf, type ObjectiveOf } from '../core/objective';
 import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
 import {
@@ -132,6 +132,7 @@ import {
   wardenShielded,
   RIFLE,
   pendingRiftSpots,
+  doubtfulRifts,
   PLANT_AP_COST,
   type GameState,
   type ShotMode,
@@ -156,7 +157,7 @@ import {
   drawReachZone,
   drawSkylark,
   drawSkylarkZone,
-  drawTrap,
+  drawTraps,
   drawRiftMarker,
   drawEscortZone,
   drawCourierRift,
@@ -193,6 +194,7 @@ import {
   endingSkylarks,
   shownSkylarks,
   shownTraps,
+  shownRifts,
   shownWebs,
   veiledSeen,
   recoilPx,
@@ -521,7 +523,14 @@ export function briefingLines(mission: Mission): string[] {
   if (objectiveOf(mission.state, 'relay') !== undefined)
     out.push(t('brief.relay'), t('brief.reinforce', { n: RELAY_WAVE, after: RELAY_WAVE_AFTER }));
   if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'weaver')) out.push(t('brief.weaver', { ap: WEB_AP }));
+  if (cordonOf(mission.state) !== undefined) out.push(t('brief.cordon'), t('brief.cordonKit')); // ADR-0371 п. 44
   return out;
+}
+
+// ADR-0371 п. 47: «Заслін» — «Оборона», чиї хвилі попереджають двома ⚑
+function cordonOf(state: GameState): ObjectiveOf<'defense'> | undefined {
+  const o = objectiveOf(state, 'defense');
+  return o?.waves.some((w) => w.twin) === true ? o : undefined;
 }
 
 // п29.4 (аудит PR #613), п40.3: ходів бою для звіту — «Оборона» й «Остання оборона», виграні за часом, без незіграного ходу
@@ -1292,15 +1301,37 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
   // ADR-0368 п. 23, 41: міни загону й помічені пастки — видно й у тумані
   let trapsShown: ReturnType<typeof shownTraps> = [];
-  function drawTraps(ctx: CanvasRenderingContext2D, st: GameState): void {
+  function drawFieldTraps(ctx: CanvasRenderingContext2D, st: GameState): void {
     trapsShown = shownTraps(st.traps ?? [], deps.anim.queued(), trapsShown);
-    for (const x of trapsShown) drawTrap(ctx, x.kind, x.pos, BCELL);
+    drawTraps(ctx, trapsShown, BCELL);
   }
-  function renderRelayChip(st: GameState): void {
+  // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
+  // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само. Т.319 (#642): ⚑ — там, де юніти справді з'являться
+  // (зайнята клітинка розриву — найближча вільна клітинка краю, `reinforceSpots` ядра)
+  // зі спільними зайнятими клітинками хвиль; ворог у тумані ⚑ не зсуває — не видає себе (аудит PR #663).
+  // ADR-0371 п. 33–34: пара «Засліну» — по ⚑ зі знаком «?», доки загін не розрізнив
+  let riftsShown: ReturnType<typeof shownRifts> = [];
+  function drawRifts(ctx: CanvasRenderingContext2D, st: GameState): void {
+    const doubt = doubtfulRifts(st);
+    const now = pendingRiftSpots(st, 'player').map((pos) => ({ pos, doubt: doubt.some((d) => atCell(d, pos)) }));
+    riftsShown = shownRifts(now, deps.anim.queued(), riftsShown);
+    for (const r of riftsShown) drawRiftMarker(ctx, r.pos.x, r.pos.y, BCELL, r.doubt);
+  }
+  // Лічильник мети: зв'язок «Ретранслятора» чи (ADR-0371 п. 37) хвиля й хід «Засліну» — доки грає хід демонів, ще старі
+  let cordonShown = '';
+  function renderGoalChip(st: GameState): void {
     const chip = el('bctx-relay');
     const relay = objectiveOf(st, 'relay');
-    chip.classList.toggle('hidden', relay === undefined);
+    const cordon = cordonOf(st);
+    chip.classList.toggle('hidden', relay === undefined && cordon === undefined);
     if (relay !== undefined) chip.textContent = '⇄ ' + t('ctx.relay', { n: relayHeld(relay.held), need: relay.need });
+    if (cordon === undefined) return;
+    if (plate?.acting !== true) {
+      const { waves, turns } = cordon;
+      const n = Math.min(waves.filter((w) => w.done).length + 1, waves.length); // хвиля, що чекає чи йде
+      cordonShown = t('ctx.cordon', { n, all: waves.length, t: Math.min(st.turn, turns), turns });
+    }
+    chip.textContent = cordonShown;
   }
 
   // ADR-0335 п. 7 (#1158): мініатюра місії перед назвою; кадр бою картинку не перестворює
@@ -1332,7 +1363,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       plate?.acting === true
         ? t('ctx.alienTurn')
         : t('ctx.turn', { n: mission.state.turn, side: mission.state.activeSide === 'player' ? t('ctx.squad') : t('ctx.demons') });
-    renderRelayChip(mission.state);
+    renderGoalChip(mission.state);
     renderSquadStrip(mission);
     renderTiles(mission.state, selectedUnit());
     fitField(mission);
@@ -1552,11 +1583,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       opView?.baseMap === true, // п40.3: «Остання оборона» — мапа бази
       day
     );
-    // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
-    // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само. Т.319 (#642): ⚑ — там, де юніти справді з'являться
-    // (зайнята клітинка розриву — найближча вільна клітинка краю, `reinforceSpots` ядра)
-    // зі спільними зайнятими клітинками хвиль; ворог у тумані ⚑ не зсуває — не видає себе (аудит PR #663)
-    for (const c of pendingRiftSpots(st, 'player')) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    drawRifts(ctx, st);
     // точка евакуації «Ескорту» — рамкою
     const obj = st.objective;
     if (obj?.kind === 'escort') drawEscortZone(ctx, obj.zone, BCELL);
@@ -1580,7 +1607,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     else if (obj?.kind === 'sabotage')
       obj.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, obj.planted[i] === true, blast, pathLabelScale(px)));
 
-    drawTraps(ctx, st);
+    drawFieldTraps(ctx, st);
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = canvasPalette().zone; // п31.2 (ADR-0261 п. 2): рамки висадки й евакуації — колір теми
     // п22.4 (ADR-0186): рамки — зона висадки цього бою (загін 4–5 — більше клітинок); штурм без евакуації —

@@ -159,7 +159,12 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'brief.blinker': '⇝ Blinker — jumps through walls to your flank; overwatch doesn’t fire at the jump',
   'brief.relay': '⇄ The relay stands mid-map. Hold the 3 × 3 zone for three turns in a row: your fighter in it, no enemies in it.',
   'brief.weaver': '⌗ Weaver — casts a 3 × 3 web: anyone starting a turn in it has −{ap} AP',
+  // ADR-0371 п. 44: «Заслін»
+  'brief.cordon':
+    '⚑ Cordon — a generator mid-map; demons come in three waves from the edges. One of two ⚑ is false: a Skylark or a fighter’s sight shows the real one.',
+  'brief.cordonKit': '⛭ For this battle everyone carries a mission-issued Mole and Skylark; your own are not spent.',
   'ctx.relay': 'Link {n} / {need}',
+  'ctx.cordon': '⚑ {n} / {all} · turn {t} / {turns}',
   'tile.pick': 'Pick up shard',
   'tile.pickHint': '{ap} AP · pick up the shard: fighter on the shard’s cell · key C',
   'tile.pickCap': 'Pick up',

@@ -664,6 +664,15 @@ h2 svg.h-icon {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* ADR-0371 п. 40: одинадцять віх у два стовпці — 833–849 px за вікна 768 */
+@media (min-width: 900px) {
+  #scenario-dialog .screen-dialog {
+    max-width: min(96vw, 1180px);
+  }
+  #scenario-dialog .scenario-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .dialog-actions {
   display: flex;
   gap: 8px;

@@ -52,6 +52,7 @@ import {
   makeTracerAnim,
   makeVoiceAnim,
   makeWardAnim,
+  makeRiftKnownAnim,
   makeWebAnim,
   type TracerAnim,
   shakeCoverScale,
@@ -3354,7 +3355,7 @@ describe('п26.6: фланг ворога за пресетом партії —
 });
 
 describe('п23.6: місія інциденту — запуск і завершення', () => {
-  const withIncident = (type: 'порятунок' | 'якір' | 'ретранслятор'): Fixture => {
+  const withIncident = (type: 'порятунок' | 'якір' | 'ретранслятор' | 'заслін' | 'оборона'): Fixture => {
     const f = makeFixture();
     f.party.campaign.incidents.list = [{ id: 'incident1', type, region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 }];
     f.party.campaign.incidents.nextId = 2;
@@ -3406,6 +3407,111 @@ describe('п23.6: місія інциденту — запуск і заверш
     g.battle.launchIncident('incident1');
     g.battle.renderBattle();
     expect(document.getElementById('bctx-relay')!.classList.contains('hidden')).toBe(true);
+  });
+
+  // п84.3 (Т.803; ADR-0371 п. 27, 33–34, 37; EARS 6, 7, 9, 19)
+  describe('п84.3: «Заслін» у бою', () => {
+    // ⚑, які намалювало поле: рамка розриву — «x,y», з «?» — коли він за нею є
+    const flags = (f: Fixture): string[] => {
+      const out: string[] = [];
+      let dash = '';
+      const ctx = new Proxy(
+        {},
+        {
+          get:
+            (_t, p) =>
+            (...a: unknown[]) => {
+              const at = (x: number, y: number): string => Math.floor(x / BCELL) + ',' + Math.floor(y / BCELL);
+              if (p === 'setLineDash') dash = (a[0] as number[]).join();
+              if (p === 'strokeRect' && dash === '4,3') out.push(at(a[0] as number, a[1] as number));
+              if (p === 'fillText' && a[0] === '?') out.push('? ' + at(a[1] as number, a[2] as number));
+            },
+          set: () => true,
+        }
+      ) as unknown as CanvasRenderingContext2D;
+      const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+      const prev = proto.getContext;
+      proto.getContext = () => ctx;
+      try {
+        f.battle.renderBattle();
+      } finally {
+        proto.getContext = prev;
+      }
+      return out.sort();
+    };
+    const k = (c: { x: number; y: number }): string => c.x + ',' + c.y;
+    function cordon(): { f: Fixture; st: GameState } {
+      const f = withIncident('заслін');
+      f.battle.launchIncident('incident1');
+      return { f, st: f.ui.mission!.state };
+    }
+
+    it('пара — по ⚑ зі знаком «?» на клітинку; розрізнена — справжні ⚑ без «?», а доки кадр у черзі, поле старе', () => {
+      const { f, st } = cordon();
+      expect(flags(f)).toEqual([]);
+      endTurn(st);
+      endTurn(st);
+      const w = objectiveOf(st, 'defense')!.waves[0]!;
+      const pair = [k(w.cells![0]!), k(w.fake!)].sort();
+      const doubtful = [...pair, ...pair.map((c) => '? ' + c)].sort();
+      expect(flags(f)).toEqual(doubtful);
+      const fake = { ...w.fake! };
+      delete w.fake; // загін глянув
+      const anim = makeRiftKnownAnim(fake);
+      f.deps.anim.queued = () => [anim];
+      expect(flags(f)).toEqual(doubtful);
+      anim.start = 0; // кадр пішов: хибний гасить він сам
+      const real = flags(f);
+      expect(real).toHaveLength(w.count);
+      expect(real).toContain(k(w.cells![0]!));
+      expect(real.join()).not.toContain('?');
+      expect(real).not.toContain(k(fake));
+    });
+
+    it('лічильник «хвиля / 3 · хід / 8»; доки грає хід демонів — старий; в «Обороні» його немає', () => {
+      const { f, st } = cordon();
+      const chip = document.getElementById('bctx-relay')!;
+      const at = (): string => {
+        f.battle.renderBattle();
+        return chip.textContent!;
+      };
+      expect(at()).toBe('⚑ 1 / 3 · хід 1 / 8');
+      expect(chip.classList.contains('hidden')).toBe(false);
+      st.turn = 3;
+      objectiveOf(st, 'defense')!.waves[0]!.done = true;
+      expect(at()).toBe('⚑ 2 / 3 · хід 3 / 8');
+      objectiveOf(st, 'defense')!.waves.forEach((w) => (w.done = true));
+      st.turn = 9;
+      expect(at()).toBe('⚑ 3 / 3 · хід 8 / 8'); // межі, а не «4 / 3»
+      const g = withIncident('оборона');
+      g.battle.launchIncident('incident1');
+      g.battle.renderBattle();
+      expect(chip.classList.contains('hidden')).toBe(true);
+    });
+
+    it('лічильник чекає, доки відіграє хід демонів', () => {
+      vi.useFakeTimers();
+      try {
+        const { f, st } = cordon();
+        const chip = document.getElementById('bctx-relay')!;
+        f.battle.renderBattle();
+        f.deps.hasRaf = () => true;
+        f.deps.anim.queued = () => [makeWebAnim('end', [])];
+        const prev = st.log.length;
+        endTurn(st);
+        endTurn(st);
+        f.battle.alienTurnDone(prev, '');
+        f.battle.renderBattle();
+        expect(chip.textContent).toBe('⚑ 1 / 3 · хід 1 / 8');
+        f.deps.anim.queued = () => [];
+        expect(f.battle.skipAlienTurn()).toBe(true);
+        f.battle.renderBattle();
+        expect(chip.textContent).toBe('⚑ 1 / 3 · хід 2 / 8');
+        f.battle.close();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('п70.3 (аудит PR #1147): канва бою малює зону й тенета; тенета з кидком у черзі — ні; спалах зони — у черзі', () => {

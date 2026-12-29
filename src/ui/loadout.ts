@@ -69,6 +69,7 @@ export interface MissionBrief {
   title: string;
   region?: RegionId;
   bonus?: number; // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — лише місія зонда
+  kit?: true; // ADR-0371 п. 41: місія видає апарати на бій — рядок про це
 }
 
 export function missionBrief(party: Party, target: BriefTarget): MissionBrief | null {
@@ -85,7 +86,12 @@ export function missionBrief(party: Party, target: BriefTarget): MissionBrief | 
     case 'incident': {
       const inc = party.campaign.incidents.list.find((i) => i.id === target.incidentId);
       if (inc === undefined) return null;
-      return { scene: INCIDENT_SCENE[inc.type], title: incidentTitle(inc.type), region: inc.region };
+      return {
+        scene: INCIDENT_SCENE[inc.type],
+        title: incidentTitle(inc.type),
+        region: inc.region,
+        ...(inc.type === 'заслін' ? { kit: true as const } : {}),
+      };
     }
     case 'seal':
       return { scene: 'seal', title: t('brief.seal'), region: target.region };
@@ -142,6 +148,7 @@ export function briefHtml(b: MissionBrief | null, danger = ''): string {
         '</span> +' +
         b.bonus +
         '</span>') +
+    (b.kit === undefined ? '' : '<span class="lo-kit">' + esc(t('brief.cordonKit')) + '</span>') +
     danger +
     '</div></div>'
   );

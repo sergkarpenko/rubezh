@@ -127,6 +127,7 @@ const INCIDENT_CLASS: Record<IncidentType, string> = INCIDENT_SLUG;
 function incidentGoal(type: IncidentType): string {
   const slug = INCIDENT_SLUG[type];
   if (slug === 'defense') return t('ops.goal.defense', { n: DEFENSE_TURNS });
+  if (slug === 'cordon') return t('ops.goal.cordon', { n: DEFENSE_TURNS }); // ADR-0371
   if (slug === 'sabotage') return t('ops.goal.sabotage', { n: sabotageCharges().length });
   if (slug === 'relay') return t('ops.goal.relay', { n: RELAY_NEED }); // п70.3 (Т.668, ADR-0333)
   // п63.3 (Т.616, ADR-0323): «Уламок Розриву»

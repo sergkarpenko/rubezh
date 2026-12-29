@@ -108,6 +108,7 @@ export const GEO_EN: Dict<typeof GEO_UK> = {
   'ops.goal.sabotage': 'plant {n} charges and evacuate',
   'ops.goal.shard': 'carry the shard to the landing zone',
   'ops.goal.relay': 'hold the relay for {n} turns in a row',
+  'ops.goal.cordon': 'hold the generator for {n} turns, three waves', // ADR-0371 п. 44
   'ops.goal.courier': 'catch and kill the courier',
   'ops.probe': 'Probe-{kind} {no}',
   'ops.shotDown': ' · shot down',

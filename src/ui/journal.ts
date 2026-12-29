@@ -767,7 +767,9 @@ export function battleEventText(
       }),
       cls: '',
     };
-  if (e.type === 'reinforce_warn') return { text: tr('jl.reinforceWarn'), cls: 'lose' };
+  // ADR-0371 п. 45: пара ⚑ «Засліну» — свій рядок; один ⚑ — чинний
+  if (e.type === 'reinforce_warn') return { text: tr(e.twin ? 'jl.riftTwin' : 'jl.reinforceWarn'), cls: 'lose' };
+  if (e.type === 'rift_known') return { text: tr('jl.riftKnown'), cls: 'win' };
   if (e.type === 'reinforce') {
     // Т.319 (#642): видимість — з події (мить появи); старий лог без поля — як досі, за клітинкою
     if (!(e.seen ?? seen(e.pos))) return { text: tr('jl.reinforceFog'), cls: 'lose' };

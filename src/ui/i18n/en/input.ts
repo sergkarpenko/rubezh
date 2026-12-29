@@ -136,6 +136,7 @@ export const INPUT_EN: Dict<typeof INPUT_UK> = {
   'in.mole.done.m': '{name} deployed the Mole. AP {ap}/{maxAp}.',
   'in.mole.done.f': '{name} deployed the Mole. AP {ap}/{maxAp}.',
   'in.trap.hint': 'Rift Trap: stepping on it — a cross-shaped blast {min}–{max}; a shot clears it',
+  'in.riftDoubt': 'A rift? One of the two is false — look with a fighter or a Skylark.', // ADR-0371 п. 44
   'in.trap.far': 'Trap beyond weapon range ({n} cells).',
   'in.trap.line': 'No line of fire to the trap.',
   'in.trap.confirm': '~{p}% · tap the trap again to fire ({mode}).',

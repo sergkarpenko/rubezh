@@ -318,7 +318,7 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   // п70.3 (Т.668, ADR-0333 п. 18): тенета й зв'язок «Ретранслятора» — наявні звуки
   if (e.type === 'web') return ['dash'];
   if (e.type === 'web_caught') return ['ward'];
-  if (e.type === 'relay_link') return ['detect'];
+  if (e.type === 'relay_link' || e.type === 'rift_known') return ['detect']; // ADR-0371: пару ⚑ розрізнено
   if (e.type === 'relay_lost') return ['jam'];
   if (e.type === 'voice_wave') return ['rift', 'hit']; // п30.8 (ADR-0253): «Хвиля Голосу» — чинні звуки (п30.9 звуків не міняв)
   return [];
