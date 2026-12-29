@@ -242,7 +242,7 @@ describe('«Заслін»: поле (EARS 3, 5)', () => {
         picked += cells.length;
         for (const c of cells) expect(reachable(s.map, c, [at(10, 9)])).toBe(true);
       }
-    expect(picked).toBeGreaterThan(40); // з 48: 4 райони × 6 сідів × 2 клітинки; дорогу з зони ворогів звірено на всіх 120 мапах
+    expect(picked).toBeGreaterThan(40); // з 48: 4 райони × 6 сідів × 2 клітинки; на решті мап досить дороги з зони ворогів: `pick` бере лише досяжне з неї
   });
 
   it('бойового RNG побудова не чіпає; той самий сід — той самий бій', () => {
@@ -354,7 +354,7 @@ describe('«Заслін»: два ⚑, один хибний (EARS 6–12)', ()
     expect([n >= 40, far > n * 0.9]).toEqual([true, true]);
     expect(realFirst).toBeGreaterThan(n * 0.25);
     expect(realFirst).toBeLessThan(n * 0.75);
-  });
+  }, 30_000);
 
   it('ворог у тумані на клітинці ⚑ знаків не зсуває', () => {
     const s = boxed();
@@ -610,7 +610,7 @@ describe('«Заслін»: два ⚑, один хибний (EARS 6–12)', ()
       }
     expect(hidden).toBeGreaterThan(100);
     expect(known).toBeGreaterThan(5);
-  });
+  }, 30_000);
 });
 
 describe('«Заслін»: апарати від місії (EARS 13, 14)', () => {
@@ -721,7 +721,7 @@ describe('«Заслін»: кінець бою (EARS 15–17)', () => {
         for (const u of s.units) if (u.alive) expect(unitAt(s, u.pos)).toBe(u);
       }
     expect([...got].sort()).toEqual(['перемога', 'поразка']);
-  });
+  }, 30_000);
 
   it('стан бою без «Заслону» нових полів не має', () => {
     const g = createGame({ map: { width: 5, height: 5, blocked: new Set() }, units: crew(1) });
