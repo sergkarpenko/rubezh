@@ -416,6 +416,8 @@ function reinforceRule(state: GameState, seed: number, region: RegionId, threat:
 // п40.3 (ADR-0277 п. 6): виводок — параметром (на мапі бази району немає: «Остання оборона», assault.ts)
 // п84.2 (ADR-0371 п. 19–20, 32): twin — «Заслін»: розрив може відкритись і там, куди дивиться лише «Жайвір», а поруч із ним
 // `pick` ставить хибну клітинку — своїм генератором, не ближче TWIN_GAPS до справжньої (перша відстань, за якої така є).
+// ADR-0372 п. 1: загін «Засліну» бачить увесь край — розрив на найдальшій від нього клітинці, без хибної: інакше хвиля
+// чекала б далі, і на відкритій мапі бій без жодного ворога вигравався б сам.
 export function waveRule(
   state: GameState,
   seed: number,
@@ -438,17 +440,23 @@ export function waveRule(
     ...(twin ? { twin: true as const } : {}),
     pick: (st, n) => {
       const eyes: GameState = twin ? { ...st, skylarks: undefined } : st;
-      const edge: Vec2[] = [];
-      for (let y = 0; y < st.map.height; y++)
-        for (let x = 0; x < st.map.width; x++) {
-          const c = { x, y };
-          if (x !== 0 && y !== 0 && x !== st.map.width - 1 && y !== st.map.height - 1) continue;
-          if (isImpassable(st.map, c) || unitAt(st, c) || sideSees(eyes, 'player', c) || !reachable(st.map, from, [c])) continue;
-          edge.push(c);
-        }
+      const free = (hidden: boolean): Vec2[] => {
+        const cells: Vec2[] = [];
+        for (let y = 0; y < st.map.height; y++)
+          for (let x = 0; x < st.map.width; x++) {
+            const c = { x, y };
+            if (x !== 0 && y !== 0 && x !== st.map.width - 1 && y !== st.map.height - 1) continue;
+            if (isImpassable(st.map, c) || unitAt(st, c) || (hidden && sideSees(eyes, 'player', c)) || !reachable(st.map, from, [c]))
+              continue;
+            cells.push(c);
+          }
+        return cells;
+      };
+      const unseen = free(true);
+      const edge = twin && unseen.length === 0 ? farthest(st, free(false)) : unseen;
       if (edge.length === 0) return [];
       const rift = edge[int(rng, edge.length)];
-      if (twin) {
+      if (twin && unseen.length > 0) {
         const far = TWIN_GAPS.map((gap) => edge.filter((c) => distance(c, rift) >= gap)).find((cells) => cells.length > 0);
         if (far) rule.fake = { ...far[int(fakeRng, far.length)] };
       }
@@ -473,6 +481,14 @@ export function waveRule(
 }
 const TWIN_GAPS: readonly number[] = [8, 3];
 const TWIN_SALT = 0x9e37_79b9;
+
+// Ті з клітинок, від яких найближчий живий боєць найдалі.
+function farthest(state: GameState, cells: readonly Vec2[]): Vec2[] {
+  const squad = state.units.filter((u) => u.side === 'player' && u.alive && !u.objective);
+  const gap = (c: Vec2): number => Math.min(...squad.map((u) => distance(u.pos, c)));
+  const most = Math.max(...cells.map(gap));
+  return cells.filter((c) => gap(c) === most);
+}
 
 // Стандартний солдат «Рубіжа» (10 HP, 10 AP, точність 0.6, «АР-14 Гарт»).
 export function makeSoldier(id: string, name: string): Unit {
@@ -670,15 +686,15 @@ export const GENERATOR_CELLS: readonly Vec2[] = [
 ];
 const DEFENSE_SALT = 0x3d9e_51b7;
 
-// Генератор «Оборони»: сторона загону, HP 20, броня 1, нерухомий, не стріляє, огляду не має.
-export function makeGenerator(pos: Vec2): Unit {
+// Генератор «Оборони» (HP 20) і «Засліну» (свої HP): сторона загону, броня 1, нерухомий, не стріляє, огляду не має.
+export function makeGenerator(pos: Vec2, hp = GENERATOR_HP): Unit {
   const u = makeUnit({
     id: 'gen',
     side: 'player',
     name: 'Генератор',
     pos: { ...pos },
-    hp: GENERATOR_HP,
-    maxHp: GENERATOR_HP,
+    hp,
+    maxHp: hp,
     firingAccuracy: 0,
     weapon: NO_WEAPON,
   });
@@ -918,8 +934,11 @@ function addRelay(state: GameState, region: RegionId, seed: number, aliens: numb
 // довкола нього вільний, загін — на восьми клітинках поруч, вони ж — зона евакуації. Ворогів на старті немає: три хвилі з двома
 // ⚑ (waveRule, twin), додаткові вороги за розмір загону й «НГ+» — у першій. Кожен боєць має «Крота» й «Жайвора» від місії.
 // Мета й кінець бою — `defense`. Без кидків бойового RNG.
-export const CORDON_WAVES: readonly number[] = [3, 2, 2];
+// Хвилі й HP генератора — ADR-0372 п. 3 (вибір власника): з 3 + 2 + 2 і HP 20 загиблих за бій було менше, ніж у боях, які
+// «Заслін» замінює.
+export const CORDON_WAVES: readonly number[] = [3, 2, 3];
 export const CORDON_WAVES_AFTER: readonly number[] = [1, 3, 5];
+export const CORDON_GENERATOR_HP = 25;
 const CORDON_CLEAR = 2; // клітинок від генератора (Чебишев) без рельєфу
 const CORDON_SALT = 0x84a1_0c37;
 const CORDON_LANDING: readonly Vec2[] = [
@@ -958,7 +977,7 @@ function addCordon(state: GameState, region: RegionId, seed: number, opts: Creat
   squad.forEach((u, i) => {
     u.pos = { ...CORDON_LANDING[i] };
   });
-  const gen = makeGenerator(SHARD_CENTER);
+  const gen = makeGenerator(SHARD_CENTER, CORDON_GENERATOR_HP);
   state.map = clearCenter(state.map);
   state.units = [...squad, gen];
   state.evacZone = CORDON_LANDING.map((c) => ({ ...c }));

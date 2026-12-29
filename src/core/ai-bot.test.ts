@@ -38,6 +38,7 @@ import {
   type HoldMode,
   jetDirection,
   PATROL_QUIET_TURNS,
+  CONVOY_QUIET_TURNS,
   ESCORT_JAM_TURNS,
   RESCUE_STANDOFF,
   scoutEnemyTurn,
@@ -876,6 +877,56 @@ describe('Розвідка бота «Авто» і порятунок без т
       expect(tech(walked).pos).toEqual({ x: 6, y: 18 });
     });
 
+    it('#1360: техномант ходить туди й назад, а вогню немає CONVOY_QUIET_TURNS ходів — теж затор; ходом менше — ні', () => {
+      const pacing = (turns: number) => {
+        const st = jam(turns);
+        st.log = st.log.flatMap((e) => [e, { type: 'move', unitId: 'tech', from: { x: 6, y: 6 }, to: { x: 6, y: 5 } }]);
+        return st;
+      };
+      const st = pacing(CONVOY_QUIET_TURNS);
+      botTurn(st, undefined, 'cover', true);
+      expect(st.units.find((u) => u.id === 's1')!.pos.x).not.toBe(6);
+      expect(tech(st).pos.y).toBeLessThan(5);
+
+      const early = pacing(CONVOY_QUIET_TURNS - 1);
+      botTurn(early, undefined, 'cover', true);
+      expect(early.units.find((u) => u.id === 's1')!.pos).toEqual({ x: 6, y: 1 });
+    });
+
+    it('#1360: техномант на точці — стоїть, хоч інша її клітинка вільна, а AP лишились', () => {
+      const st = rescue([soldier('s1', 8, 2), civ('tech', 2, 2)]);
+      st.objective = { kind: 'escort', id: 'tech', zone };
+      botTurn(st, undefined, 'cover', true);
+      expect(tech(st).pos).toEqual({ x: 2, y: 2 });
+      expect(missionOutcome(st)).toBe('перемога');
+    });
+
+    it('#1360: «Уламок» — боєць замкнув тупик носієві: у заторі сходить зі шляху, і носій доходить', () => {
+      const shard = (turns: number, units = [soldier('s1', 6, 1), soldier('s2', 6, 5)]) => {
+        const st = jam(turns, units);
+        st.units = st.units.filter((u) => u.id !== 'tech');
+        st.objective = { kind: 'shard', pos: { x: 20, y: 20 }, zone: [{ x: 6, y: 0 }], carrier: 's2' };
+        return st;
+      };
+      const st = shard(ESCORT_JAM_TURNS);
+      botTurn(st, undefined, 'cover', true);
+      expect(st.units.find((u) => u.id === 's1')!.pos.x).not.toBe(6);
+      endTurn(st);
+      st.activeSide = 'player';
+      botTurn(st, undefined, 'cover', true);
+      expect(missionOutcome(st)).toBe('перемога');
+
+      const early = shard(ESCORT_JAM_TURNS - 1);
+      botTurn(early, undefined, 'cover', true);
+      expect(early.units.find((u) => u.id === 's1')!.pos).toEqual({ x: 6, y: 1 });
+
+      // носій сам себе не чекає: єдиний прохід закрила пастка — він стріляє по ній, а не стає в дозор
+      const alone = shard(ESCORT_JAM_TURNS, [soldier('s2', 6, 5)]);
+      alone.traps = [{ kind: 'rift', pos: { x: 6, y: 3 }, side: 'alien', by: 'rift', seen: true }];
+      botTurn(alone, undefined, false, true);
+      expect(alone.traps).toBeUndefined();
+    });
+
     // голий бій, що до #1151 стояв до межі 240 півходів — і в бота партії, і в «Авто» гравця з «Позицією»
     it('сід 17, «Захід»: результат до межі — бот партії й «Авто» з «Позицією»', () => {
       const naked = () => {
@@ -950,6 +1001,25 @@ describe('Розвідка бота «Авто» і порятунок без т
         st.units[1].alive = false; // убитий дозором у свій хід
       });
       expect(19 - s1.y).toBeGreaterThan(2 * (19 - s1.x)); // до (19, 5) — угору, а не по діагоналі до зони ворогів (0, 0)
+    });
+
+    // клітинка й сусіди обгороджені стіною: дороги до неї немає й на порожньому полі
+    it('#1360: ланка, куди не веде жодна дорога, — патруль іде далі маршрутом, а не стоїть до ліміту', () => {
+      const ring = [16, 17, 18, 19].flatMap((x) => [x + ',3', x + ',7']).concat(['16,4', '16,5', '16,6']);
+      const s1 = patrolFrom((st) => {
+        st.map = { ...openField, blocked: new Set(ring) };
+        st.units[1].pos = { x: 18, y: 5 };
+        st.units[1].alive = false;
+      });
+      expect(19 - s1.x).toBeGreaterThan(2); // друга ланка — зона ворогів (0, 0)
+
+      const st = game(); // і без «Позиції»: розвідка, а не патруль
+      st.map = { ...openField, blocked: new Set(ring) };
+      st.enemyZone = [{ x: 18, y: 5 }];
+      st.evacZone = [{ x: 0, y: 0 }]; // друга ланка
+      st.units[1].alive = false;
+      botTurn(st, undefined, false, true);
+      expect(19 - st.units[0].pos.x).toBeGreaterThan(2);
     });
 
     it('аудит PR #731: ворог стріляв і пішов поза огляд — його клітинки бот не знає (до зони ворогів, не до (19, 5))', () => {
@@ -1226,7 +1296,7 @@ describe('Еталон боїв бота: відбитки журналу', () =
     'порятунок@1': ['перемога 6 5ae5a43a', 'перемога 7 89c38c96'],
     'порятунок@2': ['перемога 7 12b153fa', 'перемога 9 40bff21e'],
     'порятунок@3': ['перемога 7 3fca2b73', 'перемога 7 523deb15'],
-    ескорт: ['перемога 5 fdaeda64', 'перемога 5 82ef0e5f'],
+    ескорт: ['перемога 5 fdaeda64', 'перемога 5 88b76e61'],
     диверсія: ['перемога 37 1dbadf41', 'перемога 21 bd256c10'],
     Брама: ['перемога 17 5dd10090', 'перемога 27 ac965a58'],
     Серце: ['перемога 61 8c07bd80', 'перемога 25 77e3918a'],
@@ -1247,7 +1317,7 @@ describe('Еталон боїв бота: відбитки журналу', () =
     порятунок: ['перемога 7 a5d31e71', 'перемога 8 91bc2fa3', 'поразка 9 3f1dbbe4', 'перемога 7 9fcf3df2'],
     якір: ['поразка 6 a4e29611', 'евакуйовано 13 b3ea9b2a', 'поразка 20 a625dd24', 'евакуйовано 6 afef86e4'],
     оборона: ['перемога 16 4f08ec0d', 'перемога 16 1d3fb449', 'перемога 16 1d3fb449', 'перемога 16 1d3fb449'],
-    ескорт: ['перемога 5 bb544559', 'поразка 2 1234c49d', 'перемога 5 ecf20c6a', 'перемога 5 ecf20c6a'],
+    ескорт: ['перемога 5 7ff8ebcf', 'поразка 2 1234c49d', 'перемога 5 ecf20c6a', 'перемога 5 ecf20c6a'],
     гніздо: ['поразка 18 d61cc9a2', 'триває 80 affa4922', 'триває 80 f7efe2d2', 'евакуйовано 13 9c57a154'],
     диверсія: ['перемога 23 7329572c', 'поразка 14 37ac5fcd', 'поразка 12 48676c71', 'евакуйовано 4 d8e0a087'],
     // п51.2 (Т.487): новий інцидент; п51.5 (Т.490): `courierHunt` — без дозору (четверта політика, як бот партії) кур'єра
@@ -1257,8 +1327,8 @@ describe('Еталон боїв бота: відбитки журналу', () =
     уламок: ['перемога 9 069910ac', 'перемога 9 9527cc07', 'перемога 9 9527cc07', 'перемога 11 4784d36d'],
     // п70.2 (Т.667, ADR-0333): «Ретранслятор» (загроза 110, з п70.3 — і Ткач); політику бота уточнює п70.5
     ретранслятор: ['поразка 6 0801d701', 'евакуйовано 16 98ad4610', 'перемога 18 8a96e6ad', 'перемога 16 cc6610a5'],
-    // п84.2 (Т.802, ADR-0371): «Заслін» — ядро без політики бота (хвилі з двома ⚑, апарати); політику бота уточнює п84.4
-    заслін: ['перемога 16 0387b519', 'поразка 12 e6dea95c', 'поразка 12 3bb73cd4', 'перемога 16 664f82a3'],
+    // п84.2 (Т.802, ADR-0371): «Заслін» — хвилі з двома ⚑, апарати від місії; п84.4 (Т.804, ADR-0372): політика бота, хвилі 3 + 2 + 3
+    заслін: ['перемога 16 18eeae96', 'поразка 14 cd1107ac', 'поразка 14 b9512e60', 'перемога 15 2b129117'],
     печать: ['поразка 10 63964370', 'евакуйовано 12 174d426e', 'перемога 41 1d61219d', 'перемога 21 2a05be6b'],
     'штурм району': ['поразка 12 a6dee091', 'поразка 12 4e990fde', 'поразка 14 eca810a5', 'евакуйовано 11 282e877f'],
     ритуал: ['поразка 12 06ed7680', 'поразка 12 4be32a81', 'поразка 12 72733aae', 'перемога 11 10aa6eef'],

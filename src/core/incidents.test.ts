@@ -24,6 +24,7 @@ import {
   courierAllowed,
   shardAllowed,
   relayAllowed,
+  cordonAllowed,
   completeIncident,
   createIncidents,
   incidentsTick,
@@ -181,7 +182,7 @@ describe('incidents: incidents', () => {
           ticks(on, 47);
           const { threat, incidents: inc } = on.campaign;
           const nest = nestAllowed(inc, threat, d);
-          const allow = [sabotageAllowed(threat), courierAllowed(threat), shardAllowed(threat), relayAllowed(threat)] as const;
+          const allow = [sabotageAllowed, courierAllowed, shardAllowed, relayAllowed, cordonAllowed].map((f) => f(threat));
           const r = rollIncident(seed, d, createRegions(), nest, true, ...allow);
           rolled += r === null ? 0 : r.second ? 2 : 1;
           ticks(on, 1);

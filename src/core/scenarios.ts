@@ -19,7 +19,7 @@ import { deserializeParty, serializeParty, type Party } from './save';
 import { canEnterSiege } from './siege';
 import { finaleOpen } from './third-goal';
 
-export type ScenarioId = 'kinds' | 'shard' | 'arsenal' | 'assault' | 'gate' | 'edge' | 'ace' | 'heart' | 'source' | 'avatar';
+export type ScenarioId = 'kinds' | 'shard' | 'arsenal' | 'assault' | 'gate' | 'edge' | 'ace' | 'heart' | 'source' | 'avatar' | 'cordon';
 
 export interface Scenario {
   id: ScenarioId;
@@ -108,7 +108,9 @@ export const SCENARIOS: readonly Scenario[] = [
     // п73.5 (бот бере «Рунника», ADR-0340): сід 17 — 33-тя → 41-ша (семеро боєготових, загроза 32)
     // п83.5 (Т.793, пастки в місіях, ADR-0368): на сіді 17 «Уламка» за 60 діб немає; скан 1–60 — сіди 41 (12-та), 25, 28 (20-та),
     // 30 (26-та), 50 (32-га), 55 (33-тя), 21 (34-та), 14 (35-та), 31 (36-та), 36 (41-ша, семеро боєготових), 24 (60-та) — сід 36 (доба та сама)
-    seed: 36,
+    // п84.4 (Т.804, «Заслін» — десятий тип кидка, ADR-0371): на сіді 36 «Уламка» за 60 діб немає; скан 1–100, семеро чи восьмеро
+    // боєготових — сіди 16 і 30 (25-та), 81 і 87 (27-ма), 20 (28-ма), 84 (34-та), 64 (35-та), 4 і 83 (38-ма), 31 (41-ша) — сід 31 (доба та сама)
+    seed: 31,
     preset: NORM,
     incidents: true,
     until: (p) => p.campaign.incidents.list.some((i) => i.type === 'уламок'),
@@ -264,6 +266,17 @@ export const SCENARIOS: readonly Scenario[] = [
     second: true,
     third: true,
     until: (p) => canEnterBetrayal(p.campaign) && canEnterSiege(p.campaign),
+  },
+  {
+    id: 'cordon',
+    title: 'Заслін',
+    desc: 'В «Операціях» — інцидент «Заслін»: генератор посеред мапи, три хвилі демонів (27-ма доба)',
+    // п84.4 (Т.804, ADR-0371 п. 28, 40): скан 1–60 «норми» — «Заслін» за 60 діб у 43 сідів, з 5-ї до 55-ї доби; сід 22 — восьмеро
+    // боєготових, інцидент один, «Промзона» (стіни ховають край мапи, тож ⚑ два)
+    seed: 22,
+    preset: NORM,
+    incidents: true,
+    until: (p) => p.campaign.incidents.list.some((i) => i.type === 'заслін'),
   },
 ];
 

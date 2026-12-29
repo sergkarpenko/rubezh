@@ -487,7 +487,7 @@ describe('Т.58: пояснення невдалого «Продовжити»,
 });
 
 describe('Т.218: «Сценарії для перевірки» — посилання в рядку версії і вікно віх', () => {
-  it('посилання відкриває вікно з десятьма віхами (п30.7 — «Після «Серця»», Т.623 — десять), фокус — на першій; «Скасувати» закриває без дії', () => {
+  it('посилання відкриває вікно з одинадцятьма віхами (п30.7 — «Після «Серця»», Т.623 — десять, Т.804 — «Заслін»), фокус — на першій; «Скасувати» закриває без дії', () => {
     const deps = makeDeps();
     createScreens(deps).showStart();
     expect(document.querySelector('.start-version #btn-start-scenarios')?.textContent).toBe('Сценарії');
@@ -505,6 +505,7 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       'heart',
       'source',
       'avatar',
+      'cordon', // останньою, як на макеті картки п84.1 (вибір 3)
     ]);
     expect(items[4].querySelector('.scenario-title')?.textContent).toBe('Перед Брамою');
     expect(document.activeElement).toBe(items[0]);

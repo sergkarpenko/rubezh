@@ -51,6 +51,7 @@ import {
   launchMole,
   shootTrap,
   knownTrapAt,
+  doubtfulRifts,
   pendingRiftSpots,
   webHolds,
   sideSees,
@@ -104,7 +105,7 @@ import {
 } from './ai-utils';
 import { aiStep } from './ai';
 import { throwWeb } from './loot';
-import { objectiveOf, type ObjectiveKind } from './objective';
+import { objectiveOf, objectiveWaves, type ObjectiveKind } from './objective';
 import { ALIEN_SPAWN, RIFT_TRAP_KINDS, RIFT_TRAP_SQUAD_GAP, SQUAD_SPAWN, missionOutcome } from './mission';
 
 // п53.10 (Т.512; звіт архітектури 14.12, п. 5): боєць бота без видимого ворога — за метою бою, таблицею замість
@@ -266,8 +267,10 @@ function civilianStep(state: GameState, u: Unit): boolean {
 // п29.4 (ADR-0238): техномант «Ескорту» — найкоротшим шляхом до вільної клітинки точки евакуації (рівна довжина —
 // порядок зони), але не відриваючись від загону: іде до найдальшої клітинки шляху, від якої до найближчого живого
 // бійця не більше ESCORT_RANGE (клітинка точки — завжди можна); такої немає — чекає. #1151: у заторі без видимого
-// ворога (`escortJammed`) — і без бійця поруч.
+// ворога (`convoyJammed`) — і без бійця поруч. #1360: на точці — стоїть: решту AP він витрачав на дорогу до іншої її
+// клітинки, а коли сусідні зайняли бійці — обходом, геть із точки, і бій стояв до ліміту півходів.
 function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
+  if (zone.some((z) => z.x === u.pos.x && z.y === u.pos.y)) return false;
   let best: Vec2[] | null = null;
   const seen = fog(state);
   for (const c of zone) {
@@ -279,12 +282,19 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
   const fighters = state.units.filter((x) => x.side === 'player' && x.alive && !x.civilian && !x.objective);
   const path = best.slice(0, u.ap);
   const inZone = (c: Vec2) => zone.some((z) => z.x === c.x && z.y === c.y);
-  const alone = visibleEnemies(state, 'player').length === 0 && escortJammed(state, u.id);
+  const alone = visibleEnemies(state, 'player').length === 0 && convoyJammed(state, u.id);
   const near = (c: Vec2) => alone || fighters.some((f) => distance(f.pos, c) <= ESCORT_RANGE);
   let n = path.length;
   while (n > 0 && !inZone(path[n - 1]) && !near(path[n - 1])) n--;
   if (n === 0) return false;
   return botMove(state, u, path.slice(0, n));
+}
+
+// #1353: боєць, що має відступити, стоїть на незакладеному заряді, а ворога не видно, — спершу закладає. Інакше він
+// приходив на заряд без AP, наступним ходом відступав — і так по колу до ліміту півходів.
+function planting(state: GameState, u: Unit): boolean {
+  const why = plantBlock(state, u);
+  return (why === null || why === 'ap') && visibleEnemies(state, 'player').length === 0;
 }
 
 // п33.4 (ADR-0265 п. 5): крок бійця в «Диверсії». true/false — як у soldierStep; null — звичайна логіка бою
@@ -449,26 +459,39 @@ function civilianLane(state: GameState, civ: Unit[], zone: Vec2[], seen: SeenCel
 // журналом бою): бійці на його шляху сходять з нього, решта стоїть у дозорі, а техномант іде сам, без бійця поруч
 // (`escortStep`); перший його крок затор знімає. Лише тоді: супровід «Порятунку» (rescueStandoff) у кожному бою
 // «Ескорту» давав 34,8 % перемог голих боїв проти 56,2 %.
+// #1360: так само — носій уламка («Уламок»). І CONVOY_QUIET_TURNS ходів без вогню — затор, хоч би той, кого ведуть, і
+// ходив: у вузьких проходах загін щоходу закривав то одну дорогу, то іншу, і техномант ходив між ними; такий затор
+// знімає лише вогонь. У партіях бота довшої тиші в боях, що доходять кінця, немає (docs/steps/T.804.md).
 export const ESCORT_JAM_TURNS = 3;
+export const CONVOY_QUIET_TURNS = 8;
 const JAM_ENDS: readonly string[] = ['shot', 'grenade', 'jet', 'barrel_shot', 'voice_wave']; // вогонь будь-якої сторони
-function escortJammed(state: GameState, id: string): boolean {
+function convoyJammed(state: GameState, id: string): boolean {
   let turns = 0;
+  let limit = ESCORT_JAM_TURNS;
   for (let i = state.log.length - 1; i >= 0; i--) {
     const e = state.log[i];
-    if (JAM_ENDS.includes(e.type) || (e.type === 'move' && e.unitId === id)) return false;
-    if (e.type === 'turn' && e.side === 'player' && ++turns > ESCORT_JAM_TURNS) return true;
+    if (JAM_ENDS.includes(e.type)) return false;
+    if (e.type === 'move' && e.unitId === id) limit = CONVOY_QUIET_TURNS;
+    if (e.type === 'turn' && e.side === 'player' && ++turns > limit) return true;
   }
   return false;
 }
 
-// Крок бійця в заторі «Ескорту»; null — затору немає або зійти зі шляху нікуди (звичайна логіка).
-function escortUnjam(state: GameState, u: Unit): boolean | null {
-  const e = objectiveOf(state, 'escort');
-  const t = e ? state.units.find((x) => x.id === e.id && x.alive) : undefined;
-  if (!e || !t || !escortJammed(state, t.id)) return null;
+// Кого веде загін і куди: техномант «Ескорту» чи носій уламка; немає — undefined.
+function convoyOf(state: GameState): { vip: Unit; zone: Vec2[] } | undefined {
+  const o = objectiveOf(state, 'escort') ?? objectiveOf(state, 'shard');
+  const id = o?.kind === 'escort' ? o.id : o?.carrier;
+  const vip = state.units.find((x) => x.id === id && x.alive);
+  return o && vip && { vip, zone: o.zone };
+}
+
+// Крок бійця в заторі «Ескорту» чи «Уламка»; null — затору немає, це сам носій або зійти зі шляху нікуди (звичайна логіка).
+function convoyUnjam(state: GameState, u: Unit): boolean | null {
+  const c = convoyOf(state);
+  if (!c || c.vip === u || !convoyJammed(state, c.vip.id)) return null;
   const seen = fog(state);
-  const lane = civilianLane(state, [t], e.zone, seen);
-  const inWay = (c: Vec2) => lane.has(c.x + ',' + c.y);
+  const lane = civilianLane(state, [c.vip], c.zone, seen);
+  const inWay = (p: Vec2) => lane.has(p.x + ',' + p.y);
   if (!inWay(u.pos)) return holdStep(state, u);
   for (const r of reachable(state, u.pos, Math.floor(u.ap / MOVE_AP_PER_CELL), undefined, seen)) {
     if (!inWay(r.pos)) return botMove(state, u, r.path) || holdStep(state, u);
@@ -631,12 +654,32 @@ function scoutRoute(state: GameState, u: Unit, m: ScoutMemo, patrol: boolean): V
   return patrol ? [...seen, enemyZone, landing] : [enemyZone, landing, ...seen];
 }
 
+// #1360: до ланки не веде жодна дорога, хоч би на полі не було ні юнітів, ні помічених пасток, — напарник чи пастка тут ні
+// до чого. Так буває з останньою відомою позицією ворога, що стояв посеред води (дрон): загін чекав до ліміту півходів.
+function deadEnd(state: GameState, u: Unit, cells: Vec2[]): boolean {
+  const bare: GameState = { ...state, units: [u] };
+  delete bare.traps;
+  return bestPathToNeighbors(bare, u, cells, 1) === null;
+}
+
 // Клітинки поточної ланки; боєць уже біля них — наступна ланка (один перехід за дію).
 function scoutTarget(state: GameState, u: Unit, m: ScoutMemo, patrol: boolean): Vec2[] {
   const route = scoutRoute(state, u, m, patrol);
   const near = (cells: Vec2[]) => cells.some((c) => distance(u.pos, c) <= ARRIVE_DIST);
   if (near(route[m.leg % route.length])) m.leg++;
   return route[m.leg % route.length];
+}
+
+// Куди веде маршрут розвідки і шлях туди в межах budget (null — зараз не пройти); ланку без дороги пропускає.
+function scoutLeg(state: GameState, u: Unit, m: ScoutMemo, patrol: boolean, budget: number) {
+  const go = () => {
+    const to = scoutTarget(state, u, m, patrol);
+    return { to, step: bestPathToNeighbors(state, u, to, budget, fog(state)) };
+  };
+  const leg = go();
+  if (leg.step !== null || !deadEnd(state, u, leg.to)) return leg;
+  m.leg++;
+  return go();
 }
 
 // п37.3 (ADR-0273, 285 (г), (е)): тактика бота партії понад «Авто» гравця — поля політики `tactics` (`CAMPAIGN_POLICY`).
@@ -782,15 +825,37 @@ function larkRoad(state: GameState, u: Unit): { pos: Vec2; weight: number }[] {
   return road.filter((pos) => distance(u.pos, pos) >= RIFT_TRAP_SQUAD_GAP).map((pos) => ({ pos, weight: 1 }));
 }
 
+// п84.4 (ADR-0371 п. 26, EARS 25): «Заслін» — апарат туди, звідки видно найбільше клітинок ⚑ зі знаком «?»: побачена одна
+// розкриває обидві. Апарат має кожен, а пар за бій не більше трьох, тож бот пускає його щоразу — хоч би ворога вже видно
+// чи попередній апарат ще висить.
+function larkRift(state: GameState, rifts: readonly Vec2[], carriers: readonly Unit[]): { unit: Unit; pos: Vec2 } | null {
+  let best: { unit: Unit; pos: Vec2 } | null = null;
+  let most = 0;
+  for (let y = 0; y < state.map.height; y++)
+    for (let x = 0; x < state.map.width; x++) {
+      const pos = { x, y };
+      const unit = isBlocked(state.map, pos) ? undefined : carriers.find((u) => distance(u.pos, pos) <= SKYLARK_RANGE);
+      if (!unit) continue;
+      const opens = rifts.filter((c) => inViewRange(state, pos, SKYLARK_VISION, c) && hasLineOfSight(state, pos, c, 'player')).length;
+      if (opens <= most) continue;
+      best = { unit, pos };
+      most = opens;
+    }
+  return best;
+}
+
 // Клітинка запуску й хто запускає: найбільша вага клітинок, які відкриє апарат; рівність — порядок `larkCells`, боєць —
 // перший за порядком юнітів, хто дістає. null — запускати нікому чи нема куди.
 export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
+  const carriers = state.units.filter((u) => u.side === 'player' && u.alive && u.ap >= SKYLARK_AP && state.items?.[u.id]?.skylark);
+  if (carriers.length === 0) return null;
+  const rifts = doubtfulRifts(state);
+  if (rifts.length > 0) return larkRift(state, rifts, carriers);
+  if (visibleEnemies(state, 'player').length > 0) return null;
   const kind = state.objective?.kind;
   const road = kind !== undefined && RIFT_TRAP_KINDS.includes(kind);
   if (state.homeZone || (kind !== undefined && !road && !LARK_KINDS.includes(kind))) return null;
   if ((state.skylarks ?? []).some((s) => s.side === 'player')) return null;
-  const carriers = state.units.filter((u) => u.side === 'player' && u.alive && u.ap >= SKYLARK_AP && state.items?.[u.id]?.skylark);
-  if (carriers.length === 0) return null;
   const cells = road ? larkRoad(state, carriers[0]) : larkCells(state);
   let best: { unit: Unit; pos: Vec2 } | null = null;
   let most = LARK_MIN;
@@ -814,16 +879,20 @@ export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
 // дорогу. Клітинка важить тим більше, чим раніше на неї стануть, а спільна для кількох доріг — їхню суму. У вибуху, з
 // ланцюгом бочок, немає своїх; міни — не впритул одна до одної: чужий вибух нищить міну. Загін знає лише видимих ворогів,
 // ⚑ і зону ворогів (туман чесний, ADR-0081). Без RNG; рівність — порядок доріг. Числа — вимір, docs/steps/T.793.md.
+// п84.4 (ADR-0371, EARS 25): «Заслін» — лише від розриву, який загін уже знає: доки ⚑ два чи жодного, хвиля йде звідки завгодно.
 export const MOLE_SPREAD = 6;
 const MOLE_QUIET: readonly ObjectiveKind[] = ['defense', 'hold', 'voice']; // і бій без мети
 export function moleSpot(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
   if (!state.items?.[u.id]?.mole || u.ap < MOLE_AP) return null;
   if (enemies.some((e) => bestShootMode(state, u, e)) || (u.weapon.jet && jetDirection(state, u, enemies))) return null;
   const walkers = enemies.filter((e) => !e.anchor && !e.node && e.kind !== 'queen');
-  const from = [...walkers.map((e) => e.pos), ...pendingRiftSpots(state, 'player')];
+  const doubt = doubtfulRifts(state);
+  const rifts = pendingRiftSpots(state, 'player').filter((c) => !doubt.some((d) => distance(d, c) === 0));
+  const from = [...walkers.map((e) => e.pos), ...rifts];
   const kind = state.objective?.kind;
   const blind = from.length === 0;
-  if (blind && kind !== undefined && !MOLE_QUIET.includes(kind)) return null;
+  const cordon = objectiveWaves(state).some((w) => w.twin);
+  if (blind && (cordon || (kind !== undefined && !MOLE_QUIET.includes(kind)))) return null;
   if (blind) from.push((state.enemyZone ?? ALIEN_SPAWN)[0]);
   const own = state.units.filter((x) => x.alive && x.side === u.side);
   const post = kind === 'defense' || kind === 'relay' ? alienPatrol(state)[0] : null;
@@ -944,7 +1013,7 @@ function soldierStep(
     useMedkit(state, u.id, u.id);
     return true;
   }
-  if (evac && retreating(state, u, evac)) {
+  if (evac && retreating(state, u, evac) && !planting(state, u)) {
     const r = retreatStep(state, u);
     if (r !== null) return r;
   }
@@ -958,7 +1027,7 @@ function soldierStep(
     memo.lastSeen = { ...pickTarget(state, u, enemies, tactics).pos };
   }
   // п82.5: «Жайвір» — перед рухом і дозором, щоб показаного ворога бачив уже весь загін; запускає той, хто дістає
-  const lark = enemies.length === 0 ? larkSpot(state) : null;
+  const lark = larkSpot(state);
   if (lark) {
     launchSkylark(state, lark.unit.id, lark.pos);
     return true;
@@ -1023,7 +1092,7 @@ function soldierStep(
     // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
     if (hunkered(state, u, tactics)) return holdStep(state, u);
     if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
-    const unjam = escortUnjam(state, u); // #1151
+    const unjam = convoyUnjam(state, u); // #1151, #1360
     if (unjam !== null) return unjam;
     const standoff = rescueStandoff(state, u); // п37.2 (251 (б)): клітинки евакуації — цивільним
     if (standoff !== null) return standoff;
@@ -1045,8 +1114,7 @@ function soldierStep(
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
       if (memo && !state.homeZone && role !== 'guard' && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
         const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL);
-        const to = scoutTarget(state, u, memo, true);
-        const step = bestPathToNeighbors(state, u, to, budget, fog(state));
+        const { to, step } = scoutLeg(state, u, memo, true, budget);
         if (step && botMove(state, u, step)) return true;
         const freed = step ? null : trapStep(state, u, beside(to), fog(state));
         if (freed !== null) return freed;
@@ -1057,9 +1125,12 @@ function soldierStep(
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     // п26.3: з розвідкою (крім «Порятунку») — маршрут виходу з тупика (scoutTarget); перша ланка — та сама зона.
     const route = memo ?? (blind ? scoutMemo(state) : null);
-    const zone = route && role !== 'convoy' && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
-    const step = bestPathToNeighbors(state, u, zone, u.ap, fog(state));
-    if (step === null) return trapStep(state, u, beside(zone), fog(state)) ?? false;
+    const seek = () => {
+      const to = seekZone(state, u);
+      return { to, step: bestPathToNeighbors(state, u, to, u.ap, fog(state)) };
+    };
+    const { to, step } = route && role !== 'convoy' && !hunt ? scoutLeg(state, u, route, false, u.ap) : seek();
+    if (step === null) return trapStep(state, u, beside(to), fog(state)) ?? false;
     return botMove(state, u, step) || holdStep(state, u);
   }
   const target = pickTarget(state, u, enemies, tactics);

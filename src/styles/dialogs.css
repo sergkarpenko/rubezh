@@ -664,6 +664,12 @@ h2 svg.h-icon {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* Т.804: одинадцять віх — шостий ряд; німецькою на 899 × 900 вікно горталось на 12 px */
+@media (min-width: 720px) and (max-width: 899.98px) {
+  .scenario-item {
+    padding-block: 6px;
+  }
+}
 /* ADR-0371 п. 40: одинадцять віх у два стовпці — 833–849 px за вікна 768 */
 @media (min-width: 900px) {
   #scenario-dialog .screen-dialog {

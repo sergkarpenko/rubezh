@@ -10,6 +10,7 @@ import { aliensTurn, autoBattle, botTurn, type EvacPolicy } from './ai-bot';
 import { createMission, makeAnchor, makeCivilian, missionOutcome, type Mission } from './mission';
 import { missionTargets } from './geo';
 import { createRoster, fireSoldier, missionSquad, readySoldiers } from './squad';
+import { objectiveOf } from './objective';
 import { DEFAULT_PARTY_POLICY, TICKS_PER_DAY, partyBotMissionStep, simulateParty } from './party-bot';
 import { createParty } from './save';
 
@@ -332,6 +333,45 @@ describe('Т.140: межі умов відступу і вибору кліти�
     ]);
     botTurn(right, { woundedAtOrBelow: 0.5 });
     expect(right.evacuated![0].pos).toEqual({ x: 3, y: 2 });
+  });
+});
+
+describe('#1353: поранений на незакладеному заряді «Диверсії»', () => {
+  const scene = (ap: number, foe = { x: 19, y: 19 }) => {
+    const g = field([
+      makeUnit({ id: 's1', side: 'player', pos: { x: 12, y: 2 }, hp: 3 }),
+      makeUnit({ id: 'a1', side: 'alien', pos: foe, hp: 100, maxHp: 100 }),
+    ]);
+    g.objective = {
+      kind: 'sabotage',
+      charges: [
+        { x: 12, y: 2 },
+        { x: 2, y: 17 },
+      ],
+      planted: [false, false],
+      fuse: 5,
+    };
+    g.units[0].ap = ap;
+    return g;
+  };
+  const planted = (g: GameState) => objectiveOf(g, 'sabotage')!.planted;
+
+  it('ворога не видно — спершу закладає, далі відступає; AP замало — чекає на заряді', () => {
+    const g = scene(6);
+    botTurn(g, { woundedAtOrBelow: 0.5 });
+    expect(planted(g)).toEqual([true, false]);
+    expect(g.units[0].pos.x).toBeLessThan(12); // решта AP — до зони висадки
+
+    const tired = scene(1);
+    botTurn(tired, { woundedAtOrBelow: 0.5 });
+    expect(tired.units[0].pos).toEqual({ x: 12, y: 2 });
+  });
+
+  it('ворога видно — відступає одразу', () => {
+    const g = scene(6, { x: 16, y: 2 });
+    botTurn(g, { woundedAtOrBelow: 0.5 });
+    expect(planted(g)).toEqual([false, false]);
+    expect(g.units[0].pos.x).toBeLessThan(12);
   });
 });
 

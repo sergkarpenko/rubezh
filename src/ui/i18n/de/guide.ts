@@ -68,6 +68,9 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.shard.title': 'Splitter und Flimmerer',
   'scenario.shard.desc': 'Zwischenfall „Splitter des Risses“ in den Operationen: Im Kampf ist ein Flimmerer sicher (Tag 41)',
   'scenario.shard.short': 'Zwischenfall „Splitter des Risses“ in den Operationen',
+  'scenario.cordon.title': 'Riegel',
+  'scenario.cordon.desc': 'Zwischenfall „Riegel“ in den Operationen: Generator in der Kartenmitte, drei Dämonenwellen (Tag 27)',
+  'scenario.cordon.short': 'Zwischenfall „Riegel“ in den Operationen',
   'scenario.arsenal.title': 'Volles Arsenal',
   'scenario.arsenal.desc':
     'Die Protokolle „Bö“, „Hagel“ und „Nadel“ sind fertig, eine Sonde ist gelandet — das Ausrüstungsfenster (Tag 32)',

@@ -960,15 +960,38 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   let turnStripPlace = '';
+  let turnStripAsk = '';
+  let turnStripMoved = false;
   function placeTurnStrip(box: HTMLElement): void {
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     if (cv === null) return;
     const field = openField(cv, ui.limits);
     const fit = document.getElementById('bfit');
     const reserve = fit !== null && !fit.hidden ? fit.offsetWidth + 12 : 0;
-    const left = field.left + 8 + 'px';
-    const top = field.top + 8 + 'px';
-    const max = Math.max(120, field.width - 16 - reserve) + 'px';
+    const right = field.left + field.width - 8 - reserve;
+    const room = (x: number, to: number) => Math.max(120, to - x) + 'px';
+    const corner = { x: field.left + 8, y: field.top + 8 };
+    const cell = (pos: Vec2) => {
+      const c = cellRectCss(ui.view, pos, BCELL, cv.clientWidth / cv.width);
+      return { x: cv.offsetLeft + c.left, y: cv.offsetTop + c.top, w: c.width, h: c.height };
+    };
+    // ADR-0372 п. 2 (#1365): у кутку смуга закрила б ⚑ — стає на клітинку нижче й правіше й не доходить до правого стовпця:
+    // край мапи видно весь. Розмір — той, що в кутку, і лише коли щось змінилось: після зсуву смуга вужча, і місце
+    // за поточним розміром стрибало б щокадру (аудит PR #1368).
+    const rifts = riftsShown.map(({ pos }) => cell(pos));
+    const ask = [turnStripKey, corner.x, corner.y, right, ...rifts.map((c) => c.x + ' ' + c.y + ' ' + c.w)].join('\n');
+    if (ask !== turnStripAsk) {
+      turnStripAsk = ask;
+      turnStripPlace = '';
+      box.style.maxWidth = room(corner.x, right);
+      const [w, h] = [box.offsetWidth, box.offsetHeight];
+      turnStripMoved = rifts.some((c) => c.x < corner.x + w && c.x + c.w > corner.x && c.y < corner.y + h && c.y + c.h > corner.y);
+    }
+    const inner = cell({ x: 1, y: 1 });
+    const at = turnStripMoved ? { x: Math.max(corner.x, inner.x + 4), y: Math.max(corner.y, inner.y + 4) } : corner;
+    const left = at.x + 'px';
+    const top = at.y + 'px';
+    const max = room(at.x, turnStripMoved ? Math.min(right, cell({ x: (ui.mission?.state.map.width ?? 1) - 1, y: 0 }).x - 4) : right);
     const place = left + ' ' + top + ' ' + max;
     if (place === turnStripPlace && box.style.left === left) return;
     turnStripPlace = place;
@@ -1370,7 +1393,6 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     renderEnemyMenu(mission);
     followMover(mission.state);
     renderFitButton();
-    if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле» — її місце відоме
     if (ui.battleResult !== null) placeResult(); // п43.3: вікно результату — за розміром канви
   }
 
@@ -1584,6 +1606,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       day
     );
     drawRifts(ctx, st);
+    if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле»; ADR-0372: і після ⚑ цього кадру
     // точка евакуації «Ескорту» — рамкою
     const obj = st.objective;
     if (obj?.kind === 'escort') drawEscortZone(ctx, obj.zone, BCELL);

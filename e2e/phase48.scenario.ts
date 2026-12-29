@@ -31,7 +31,8 @@ async function open(page: Page): Promise<void> {
 // п55.7 (Т.532, ADR-0301 п. 2): «Налаштування» — з першим розділом «Мова · Language» (макет t526/mock-lang.jpg): 451 / 507 + 2 px
 const SETTINGS_H: Record<string, number> = { '1366x768': 487, '375x667': 551 }; // Т.705 (ADR-0348): шість тем — два ряди кнопок
 // Т.623: 375 × 667 — 1340 (10 віх замість 9; вікно прокручується пальцем, як і досі); п84.3 (ADR-0371 п. 40): від 900 px — три стовпці, 721 → 607
-const SCENARIOS_H: Record<string, number> = { '1366x768': 607, '1024x768': 607, '375x667': 1340 };
+// Т.804: одинадцята віха, «Заслін», — ще один пункт на телефоні (+117), у чинному четвертому ряду трьох стовпців
+const SCENARIOS_H: Record<string, number> = { '1366x768': 607, '1024x768': 607, '375x667': 1457 };
 
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },
@@ -146,7 +147,7 @@ for (const w of WINDOWS) {
           full: items.every((it) => (it.title || '').length > 0 && (it.getAttribute('aria-label') ?? '').includes(it.title)),
         };
       });
-      expect(m.items, 'пунктів «Сценаріїв»').toBe(10); // Т.623: 10 віх (було 9)
+      expect(m.items, 'пунктів «Сценаріїв»').toBe(11); // Т.804: одинадцята — «Заслін»
       expect(m.imgs.length, 'мініатюра в кожному пункті').toBe(m.items);
       for (const i of m.imgs) {
         expect(i.ok, 'сцену завантажено').toBe(true);
@@ -162,7 +163,7 @@ for (const w of WINDOWS) {
   });
 }
 
-// п84.3 (Т.803; ADR-0371 п. 40, EARS 24): «Сценарії» — три стовпці від 900 px, два — від 720, без прокрутки; одинадцята віха п84.4 має місце
+// п84.3 (Т.803; ADR-0371 п. 40, EARS 24): «Сценарії» — три стовпці від 900 px, два — від 720, без прокрутки; Т.804 — трьома мовами
 for (const [width, height, cols] of [
   [1366, 768, 3],
   [1194, 834, 3],
@@ -171,25 +172,28 @@ for (const [width, height, cols] of [
   [899, 900, 2],
   [834, 1194, 2],
 ] as const)
-  test(`п84.3: «Сценарії» на ${width} × ${height} — стовпців ${cols}, без прокрутки`, async ({ browser }) => {
-    const page = await browser.newPage({ viewport: { width, height } });
-    const errors = watchErrors(page);
-    await open(page);
-    await page.locator('#btn-start-scenarios').click();
-    await expect(page.locator('.scenario-item').first()).toBeVisible();
-    const m = await page.evaluate(() => {
-      const d = document.getElementById('scenario-dialog')!;
-      const box = d.querySelector('.screen-dialog')!.getBoundingClientRect();
-      return {
-        cols: getComputedStyle(d.querySelector('.scenario-list')!).gridTemplateColumns.split(' ').length,
-        scroll: [d.scrollHeight - d.clientHeight, d.scrollWidth - d.clientWidth],
-        inside: box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth,
-        cut: [...d.querySelectorAll<HTMLElement>('.scenario-item')].filter((i) => i.scrollWidth > i.clientWidth).length,
-      };
-    });
-    expect(m).toEqual({ cols, scroll: [0, 0], inside: true, cut: 0 });
-    expect(errors).toEqual([]);
-    await page.close();
+  test(`п84.3: «Сценарії» на ${width} × ${height} — стовпців ${cols}, без прокрутки, трьома мовами`, async ({ browser }) => {
+    for (const lang of ['uk', 'en', 'de']) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      const errors = watchErrors(page);
+      await page.addInitScript((l) => localStorage.setItem('rubezh.settings.lang', l), lang);
+      await open(page);
+      await page.locator('#btn-start-scenarios').click();
+      await expect(page.locator('.scenario-item').first()).toBeVisible();
+      const m = await page.evaluate(() => {
+        const d = document.getElementById('scenario-dialog')!;
+        const box = d.querySelector('.screen-dialog')!.getBoundingClientRect();
+        return {
+          cols: getComputedStyle(d.querySelector('.scenario-list')!).gridTemplateColumns.split(' ').length,
+          scroll: [d.scrollHeight - d.clientHeight, d.scrollWidth - d.clientWidth],
+          inside: box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth,
+          cut: [...d.querySelectorAll<HTMLElement>('.scenario-item')].filter((i) => i.scrollWidth > i.clientWidth).length,
+        };
+      });
+      expect(m, lang).toEqual({ cols, scroll: [0, 0], inside: true, cut: 0 });
+      expect(errors).toEqual([]);
+      await page.close();
+    }
   });
 
 // п48.5 (Т.469, #857): мітка слота — за часом пристрою. Мітку в сховищі підміняємо на відому; зона — контекст браузера.
