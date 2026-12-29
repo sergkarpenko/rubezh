@@ -261,7 +261,7 @@ main#layout {
 .op-incident.relay .op-ico {
   color: rgb(var(--blue-70));
 }
-/* ADR-0371 п. 39: «Заслін» — світлий, як значок на мапі */
+/* ADR-0371 п. 39: «Заслін» — світле чорнило теми: кістяного кольору значка (#E8E4D8) у палітрах тем немає */
 .op.op-incident.cordon {
   border-left-color: rgb(var(--ink-94a));
 }

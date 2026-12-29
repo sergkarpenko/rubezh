@@ -1095,6 +1095,8 @@ describe('toolbar: gear-p29-10', () => {
       expect([figures(f, 'mole'), figures(f, 'rift')]).toEqual([['4,9'], ['3,9']]);
       st.traps = [mine(3, 9), rift(3, 9)]; // порядок у стані не важить: міна — поверх знака
       expect(scales()).toEqual(['scale(1.12,1.12)', 'scale(0.55,0.55)']);
+      st.traps = [mine(3, 9), rift(3, 10)]; // сусідні клітинки — не пара
+      expect(scales()).toEqual([]);
       st.traps = [mine(3, 9), rift(3, 9, false)]; // непомічена пастка себе не видає
       expect(scales()).toEqual([]);
     });
@@ -1117,7 +1119,13 @@ describe('toolbar: gear-p29-10', () => {
         click(f, c);
         expect([f.binfo(), f.ui.tapCell]).toEqual([hint, c]);
       }
+      st.map = { ...st.map, blocked: new Set(['2,8', '2,9', '2,10', '3,8', '3,10', '4,8', '4,9', '4,10']) }; // дороги до ⚑ немає
+      hover(f, 9, 9);
+      click(f, real);
+      expect(f.binfo()).toBe(hint);
       delete (wave as { fake?: unknown }).fake;
+      click(f, real);
+      expect(f.binfo()).toBe('Туди не дістатись.');
       hover(f, 9, 9);
       hover(f, real.x, real.y);
       expect(f.binfo()).not.toBe(hint);

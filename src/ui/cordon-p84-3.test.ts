@@ -9,8 +9,8 @@ import { createGeoGame } from '../core/geo';
 import { CORDON_THREAT, type IncidentType } from '../core/incidents';
 import { DEFENSE_TURNS, createIncidentMission, makeSoldier, type Mission } from '../core/mission';
 import { objectiveWaves } from '../core/objective';
-import { RIFT_KNOWN_MS, animsFromEvents, makeRiftKnownAnim, shownRifts, type RiftFlag } from '../core/render-core';
-import { INCIDENT_COLORS, drawIncidentSprite, drawRiftMarker } from '../render';
+import { RIFT_KNOWN_MS, animsFromEvents, makeRiftKnownAnim, makeTrapAnim, shownRifts, type RiftFlag } from '../core/render-core';
+import { INCIDENT_COLORS, drawIncidentSprite, drawRiftMarker, drawTraps } from '../render';
 import { drawAnimFrame } from '../render-fx';
 import { battleSounds } from './audio';
 import { INCIDENT_WIN, briefingLines } from './battle';
@@ -85,6 +85,34 @@ describe('п84.3: тексти «Засліну»', () => {
   });
 });
 
+// ADR-0371 п. 44, 46 — дослівно
+it('англійські й німецькі рядки — як у таблиці ADR', () => {
+  const want = {
+    en: [
+      '⚑ Cordon — a generator mid-map; demons come in three waves from the edges. One of two ⚑ is false: a Skylark or a fighter’s sight shows the real one.',
+      '⛭ For this battle everyone carries a mission-issued Mole and Skylark; your own are not spent.',
+      '⚑ Two rifts at the map edge — one is false',
+      '⚑ The false rift is gone: the wave comes from the other',
+      'A rift? One of the two is false — look with a fighter or a Skylark.',
+      '<b>Cordon</b> — from threat 15: a generator mid-map, three waves. One of two ⚑ is false — a Skylark shows the real one.',
+    ],
+    de: [
+      '⚑ Riegel — Generator in der Kartenmitte, Dämonen kommen in drei Wellen vom Rand. Eines von zwei ⚑ ist falsch: Lerche oder Blick eines Kämpfers zeigt das echte.',
+      '⛭ Für diesen Kampf trägt jeder Maulwurf und Lerche aus dem Einsatzbestand; eigene werden nicht verbraucht.',
+      '⚑ Zwei Risse am Kartenrand — einer ist falsch',
+      '⚑ Der falsche Riss ist weg: Die Welle kommt aus dem anderen',
+      'Ein Riss? Einer der beiden ist falsch — mit Kämpfer oder Lerche nachsehen.',
+      '<b>Riegel</b> — ab Bedrohung 15: Generator in der Mitte, drei Wellen. Eines von zwei ⚑ ist falsch — die Lerche zeigt das echte.',
+    ],
+  };
+  for (const l of ['en', 'de'] as const) {
+    setLang(l);
+    const help = t('help.cordon', { threat: CORDON_THREAT });
+    expect([t('brief.cordon'), t('brief.cordonKit'), t('jl.riftTwin'), t('jl.riftKnown'), t('in.riftDoubt'), help]).toEqual(want[l]);
+  }
+  expect(t('help.nest')).toContain('auch wenn Wachen bleiben.');
+});
+
 describe('п84.3: ⚑ зі знаком «?»', () => {
   it('клітинки «?» — пара, поки її не розрізнено, рядками мапи; решта боїв — нічого', () => {
     const s: GameState = mission('заслін').state;
@@ -149,6 +177,7 @@ describe('п84.3: кадр розкриття пари', () => {
       const r = rec();
       drawAnimFrame(r.ctx, { ...makeRiftKnownAnim(at(19, 6)), start: 0 }, RIFT_KNOWN_MS * share, 48, 4);
       expect(r.ops.some((o) => o[0] === 'fillText' && o[1] === '?')).toBe(true);
+      expect(r.ops.filter((o) => o[0] === 'strokeRect')).toEqual([['strokeRect', 19 * 48 + 3, 6 * 48 + 3, 42, 42]]);
       return r.ops.find((o) => o[0] === 'set globalAlpha')![1];
     };
     expect([alpha(0.25), alpha(0.75)]).toEqual([0.75, 0.25]);
@@ -161,5 +190,20 @@ it('п84.3: значок на мапі міста — міна з шістьма
   expect(INCIDENT_COLORS['заслін']).toBe('#E8E4D8');
   expect(r.ops.filter((o) => o[0] === 'arc')).toHaveLength(2);
   const rays = r.ops.slice(r.ops.map((o) => o[0]).lastIndexOf('arc')).filter((o) => o[0] === 'lineTo');
-  expect(rays).toHaveLength(6);
+  expect(new Set(rays.map((o) => `${Math.round(o[1] as number)},${Math.round(o[2] as number)}`)).size).toBe(6);
+});
+
+it('п84.3 (#1352): кадр появи чи зникнення знака на парі — у тому самому розмірі, що й на полі', () => {
+  const scale = (field: Parameters<typeof drawTraps>[1], trap: 'rift' | 'mole', gone?: true): Op[] => {
+    drawTraps(rec().ctx, field, 48);
+    const r = rec();
+    drawAnimFrame(r.ctx, { ...makeTrapAnim(trap, at(3, 9), gone && { gone }), start: 0 }, 100, 48, 4);
+    return r.ops.filter((o) => o[0] === 'scale');
+  };
+  const mine = { kind: 'mole', pos: at(3, 9) } as const;
+  const sign = { kind: 'rift', pos: at(3, 9) } as const;
+  expect(scale([mine], 'rift')).toEqual([['scale', 1.12, 1.12]]);
+  expect(scale([sign], 'mole', true)).toEqual([['scale', 0.55, 0.55]]);
+  expect(scale([{ kind: 'mole', pos: at(3, 10) }], 'rift')).toEqual([]);
+  expect(scale([], 'rift')).toEqual([]);
 });
