@@ -36,7 +36,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.time':
     'Time: <b>T</b> — {tickIcon}“+1 tick (30 min)”, <b>space</b> — {eventIcon}“To Event”, <b>D</b> — {dayIcon}“+1 Day”; probes are found only while time runs. “To Event” stops at the first event, “+1 Day” — at a probe, an assault or an incident.',
   'help.next': '<b>“Next step”</b> (N) suggests what to do next.',
-  'help.geoTabs': 'On touch screens up to 1100 px (phone, iPad in portrait) the geoscape is split into tabs at the bottom.',
+  'help.geoTabs':
+    'Touch up to 1100 px (phone, iPad in portrait): tabs at the bottom; swipe sideways for tabs and, before a sortie, fighters.',
   'help.tutorial': '<b>Tutorial</b> — hints on the first events of a game; turn it off in Settings.',
   'help.scenarios':
     '<b>“Scenarios”</b> (the version line on the start screen) — {n} late-game milestones played by the bot; your saves stay unchanged.',

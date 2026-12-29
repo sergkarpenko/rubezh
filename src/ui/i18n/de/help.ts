@@ -37,7 +37,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.time':
     'Zeit: <b>T</b> — {tickIcon}„+1 Takt (30 Min.)“, <b>Leertaste</b> — {eventIcon}„Zum Ereignis“, <b>D</b> — {dayIcon}„+1 Tag“; Sonden findet man nur, während die Zeit läuft. „Zum Ereignis“ hält beim ersten Ereignis, „+1 Tag“ — bei Sonde, Sturm oder Zwischenfall.',
   'help.next': '<b>„Nächster Schritt“</b> (N) schlägt vor, was als Nächstes zu tun ist.',
-  'help.geoTabs': 'Auf Touchscreens bis 1100 px (Telefon, iPad hochkant) ist die Geoszene unten in Reiter geteilt.',
+  'help.geoTabs':
+    'Touch bis 1100 px (Telefon, iPad hochkant): Reiter unten; seitlich wischen wechselt sie und vor dem Einsatz die Kämpfer.',
   'help.tutorial': '<b>Tutorial</b> — Hinweise zu den ersten Ereignissen einer Partie; abschaltbar in den Einstellungen.',
   'help.scenarios':
     '<b>„Szenarien“</b> (Versionszeile im Startbild) — {n} späte Meilensteine vom Bot; deine Spielstände bleiben unverändert.',

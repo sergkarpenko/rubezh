@@ -7,45 +7,16 @@
 // - EARS 8: рух униз гортає сторінку, вкладка та сама; EARS 11: картка району (змах із мапи й із самої картки), меню мапи,
 //   картка приміщення; EARS 13: вікна OVERLAY_IDS і журнал; EARS 15: «менше руху»; EARS 16: два змахи без паузи;
 // - EARS 19: по картці навчання — нічого, повз неї — перемикає; кожен блок із власною прокруткою має `touch-action`.
-// EARS 12 (картина бази) і решта вікон плану, вікно висадки — п85.3; межі часу й кута — src/ui/swipe.test.ts.
-// Палець веде без пауз: утримання 0,5 с у навантаженому CI спрацювало б хибно. Гру не змінює.
+// п85.3 (Т.812): решта вікон плану — 320 × 568, 360 × 800, 375 × 667, 568 × 320, 956 × 440 (телефон боком — EARS 3) і
+//   1080 × 810; 1194 × 834 — вкладок немає; EARS 12 — картина бази на 320 і 360 px; EARS 13 — бій; EARS 15 — «Анімація»
+//   руху не вимикає; EARS 17 — висота сторінки, як після тапу; EARS 19 — навчання після змаху там само, де після тапу.
+// Вікно висадки — e2e/swipe-loadout.scenario.ts; межі часу й кута — src/ui/swipe.test.ts. Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
 import { OVERLAY_IDS } from '../src/ui/overlays';
+import { finger, middle, nothing, openTab, still, tab, type Point } from './finger';
 import { watchErrors } from './lang-gates';
 import { openGame, stateSave } from './mid-campaign';
 
-type Point = readonly [x: number, y: number];
-
-interface Finger {
-  touch(type: 'touchStart' | 'touchMove' | 'touchEnd', ...pts: Point[]): Promise<void>;
-  // від точки на (dx, dy) за вісім рухів; hold — подивитись на сторінку, поки палець ще на екрані
-  swipe(from: Point, dx: number, dy?: number, hold?: () => Promise<void>): Promise<void>;
-}
-
-async function finger(page: Page): Promise<Finger> {
-  const cdp = await page.context().newCDPSession(page);
-  const touch: Finger['touch'] = async (type, ...pts) => {
-    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
-  };
-  return {
-    touch,
-    async swipe([x, y], dx, dy = 3, hold) {
-      await touch('touchStart', [x, y]);
-      for (let i = 1; i <= 8; i++) await touch('touchMove', [x + (dx * i) / 8, y + (dy * i) / 8]);
-      await hold?.();
-      await touch('touchEnd');
-    },
-  };
-}
-
-const tab = (page: Page): Promise<string | undefined> => page.evaluate(() => document.body.dataset.geoTab);
-const openTab = (page: Page, id: string): Promise<void> =>
-  page.evaluate((id) => {
-    document.getElementById('geo-tab-' + id)!.click();
-    scrollTo(0, 0);
-  }, id);
-// рух скінчився: клас знято (його ставить упізнаний змах)
-const still = (page: Page): Promise<void> => expect(page.locator('html')).not.toHaveClass(/swipe-run/);
 // сторінка: на скільки гортається вбік, скільки прокручено, чи лишились на панелях стилі жесту
 const look = (page: Page) =>
   page.evaluate(() => {
@@ -53,21 +24,6 @@ const look = (page: Page) =>
     const styles = [...document.querySelectorAll('#layout [data-gt]')].map((p) => p.getAttribute('style') ?? '').join('');
     return { side: d.scrollWidth - d.clientWidth, x: scrollX, y: Math.round(scrollY), styles };
   });
-// змаху немає: клас дивимось, поки палець ще на екрані, — перемикання видно лише за 0,2 с після відпускання
-async function nothing(page: Page, f: Finger, from: Point, dx: number, label: string): Promise<void> {
-  const was = await tab(page);
-  let cls = 'не міряно';
-  await f.swipe(from, dx, 3, async () => {
-    cls = await page.evaluate(() => document.documentElement.className);
-  });
-  expect(cls, label).not.toMatch(/swipe-run|не міряно/);
-  expect(await tab(page), label).toBe(was);
-}
-const middle = (page: Page, sel: string): Promise<Point> =>
-  page.evaluate((sel) => {
-    const r = document.querySelector(sel)!.getBoundingClientRect();
-    return [r.left + r.width / 2, r.top + r.height / 2] as const;
-  }, sel);
 const CLEAN = { side: 0, x: 0, y: 0, styles: '' };
 
 for (const win of [
@@ -373,5 +329,161 @@ test.describe('п85.2: рух униз і «менше руху» — 375 × 667
     });
     expect(styles, '«менше руху» — панелі на місці').toBe('');
     expect(await tab(page), 'перемкнуто одразу').toBe('base');
+  });
+});
+
+// Решта вікон плану фази. y — звідки палець: під шапкою й над смугою вкладок; боком смуга — стовпчик праворуч
+for (const [width, height] of [
+  [320, 568],
+  [360, 800],
+  [375, 667],
+  [568, 320],
+  [956, 440],
+  [1080, 810],
+] as const) {
+  test.describe(`п85.3: змах гортає вкладки — ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: Math.min(width, height) < 500 });
+
+    test('туди й назад: сусідня поруч, вкладка й висота сторінки — як після тапу', async ({ page }) => {
+      const errors = watchErrors(page);
+      await openGame(page, stateSave('12s'), 'uk');
+      const nav = (await page.locator('#geo-tabs').boundingBox())!;
+      expect(nav.height > nav.width, 'смуга стовпчиком — лише телефон боком').toBe(height < 500);
+      const f = await finger(page);
+      const tall = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight);
+      const high: Record<string, number> = {};
+      for (const id of ['map', 'squad', 'base']) {
+        await openTab(page, id);
+        high[id] = await tall();
+      }
+      await openTab(page, 'map');
+      const dx = Math.min(150, width * 0.4);
+      const panel = { map: '#geo-panel', squad: 'section.panel[data-gt="squad"]', base: '#base-panel' };
+      const y = height * 0.62;
+      for (const [from, to] of [
+        ['map', 'squad'],
+        ['squad', 'base'],
+        ['base', 'squad'],
+        ['squad', 'map'],
+      ] as const) {
+        const dir = (from === 'map' || to === 'base' ? 1 : -1) as 1 | -1;
+        // картина бази на 320 і 360 px спершу гортається сама — ставимо її до краю в бік змаху
+        await page.evaluate(() => document.querySelector('.bv-scroll')?.scrollTo(0, 0));
+        const seen = { next: NaN, side: NaN };
+        await f.swipe([width * (dir === 1 ? 0.7 : 0.3), y], -dir * dx, 3, async () => {
+          seen.next = (await page.locator(panel[to]).boundingBox())!.x;
+          seen.side = (await look(page)).side;
+        });
+        await expect.poll(() => tab(page), { message: `${from} → ${to}` }).toBe(to);
+        await still(page);
+        expect(await look(page), `${from} → ${to}`).toEqual(CLEAN);
+        expect(await tall(), `висота «${to}»`).toBe(high[to]);
+        expect(seen.side, 'під час руху сторінка вбік не гортається').toBe(0);
+        const at = (await page.locator(panel[to]).boundingBox())!.x;
+        expect(Math.abs(seen.next - (at + dir * (width - dx))), `${to} поруч`).toBeLessThanOrEqual(1);
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 800],
+] as const) {
+  test.describe(`п85.3: картина бази, ширша за екран, — ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('змах спершу гортає картину, від її краю — перемикає вкладку', async ({ page }) => {
+      await openGame(page, stateSave('12s'), 'uk');
+      await openTab(page, 'base');
+      const f = await finger(page);
+      const picture = (): Promise<{ left: number; room: number }> =>
+        page.evaluate(() => {
+          const e = document.querySelector('.bv-scroll')!;
+          return { left: Math.round(e.scrollLeft), room: e.scrollWidth - e.clientWidth };
+        });
+      const [cx, cy] = await middle(page, '.bv-scroll');
+      const { room } = await picture();
+      expect(room, 'картина ширша за екран').toBeGreaterThan(10);
+      await page.evaluate(() => document.querySelector('.bv-scroll')!.scrollTo(0, 0));
+      // ліворуч — картина до правого краю, панель на місці, вкладка та сама
+      await nothing(page, f, [cx + 55, cy], -110, 'картина гортається, панель — ні');
+      expect(await picture()).toEqual({ left: room, room });
+      await nothing(page, f, [cx - 55, cy], 110, 'і назад');
+      expect((await picture()).left).toBe(0);
+      expect(await tab(page)).toBe('base');
+      // картина вже біля лівого краю: змах праворуч — попередня вкладка
+      await f.swipe([cx - 55, cy], 110);
+      await expect.poll(() => tab(page), { message: 'від краю картини' }).toBe('squad');
+      await still(page);
+      expect(await look(page)).toEqual(CLEAN);
+    });
+  });
+}
+
+test.describe('п85.3: iPad боком, ширший за 1100 px, — 1194 × 834', () => {
+  test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+
+  test('вкладок немає — змах не робить нічого', async ({ page }) => {
+    await openGame(page, stateSave('12s'), 'uk');
+    await expect(page.locator('#geo-tabs')).toBeHidden();
+    const f = await finger(page);
+    for (const y of [300, 500, 700]) await nothing(page, f, [800, y], -200, `y ${y}`);
+    expect(await look(page)).toEqual(CLEAN);
+  });
+});
+
+test.describe('п85.3: бій, «Анімація», навчання — 440 × 956', () => {
+  test.use({ viewport: { width: 440, height: 956 }, hasTouch: true, isMobile: true });
+
+  test('перемикач «Анімація» гри руху панелей не вимикає; у бою змах вкладок не міняє', async ({ page }) => {
+    await openGame(page, stateSave('12s'), 'uk', { 'rubezh.settings.ambient': '0' });
+    const f = await finger(page);
+    let moved = 0;
+    await f.swipe([330, 560], -150, 3, async () => {
+      moved = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('#geo-panel')!).transform).e);
+    });
+    expect(moved).toBe(-150);
+    await expect.poll(() => tab(page)).toBe('squad');
+    await still(page);
+    await openTab(page, 'map');
+    await page.evaluate(() => document.querySelector<HTMLElement>('[id^="btn-mission-"]')!.click());
+    await page.locator('#btn-deploy').tap();
+    await expect(page.locator('#battle')).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/geo-tabbed/);
+    for (const y of [300, 500]) await nothing(page, f, [330, y], -150, `бій, y ${y}`);
+    expect(await page.evaluate(() => [document.documentElement, document.body].map((e) => getComputedStyle(e).touchAction))).toEqual([
+      'auto',
+      'auto',
+    ]);
+  });
+
+  test('навчання після змаху — там само, де після тапу по смузі', async ({ page }) => {
+    const card = page.locator('#tut-card');
+    const start = async (): Promise<void> => {
+      await page.goto('./');
+      await page.evaluate(() => {
+        localStorage.clear();
+        localStorage.setItem('rubezh.settings.story', 'off');
+      });
+      await page.reload();
+      const help = page.locator('#btn-help-close');
+      if (await help.isVisible()) await help.tap();
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#btn-new-game-start').tap();
+      await expect(card).toBeVisible();
+    };
+    const now = async (): Promise<unknown> => [await card.isVisible(), await card.innerText(), await card.boundingBox()];
+    await start();
+    await page.locator('#geo-tab-squad').tap();
+    await expect.poll(() => tab(page)).toBe('squad');
+    const tapped = await now();
+    await start();
+    const box = (await card.boundingBox())!;
+    await (await finger(page)).swipe([330, box.y > 400 ? 300 : 760], -150);
+    await expect.poll(() => tab(page)).toBe('squad');
+    await still(page);
+    expect(await now()).toEqual(tapped);
   });
 });

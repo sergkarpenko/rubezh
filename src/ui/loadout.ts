@@ -4,6 +4,7 @@
 // закривають вікно без бою (рішення власника п20.4 «А. Як запропоновано»). Штурм бази вікна не має.
 // ADR-0354: картки — каруселлю: видно одну, стрілки гортають загін. ADR-0356: на картці — фігура бійця із зонами: око,
 // броня, здобич, зброя, модуль; під нею — пояс витратників і рядок назви; зона відкриває плитки вибору поверх картки.
+// п85.3 (ADR-0373): загін гортає і змах пальцем убік — `swipe` каже розпізнавачу (src/ui/swipe.ts), що їде й яку стрілку тиснути.
 // Без графіки (іконки зброї — п20.5). Дані ядра → HTML; DOM чіпає лише контролер нижче.
 import type { Unit } from '../core/combat';
 import { chosenSquad, careerOf, hospitalTicks, readySoldiers } from '../core/squad';
@@ -44,6 +45,7 @@ import { itemIconHtml } from './item-icon';
 import { itemTileHtml, itemTileLabel } from './item-toggle';
 import { portraitHtml } from './portrait';
 import { faceButtonHtml } from './roles';
+import type { SwipeDir, SwipeStage, SwipeSurface } from './swipe';
 import figureUrl from '../../assets/operative-figure.webp';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -678,10 +680,10 @@ export function loadoutHtml(
 }
 
 // Лінії від зон до частин фігури: розміри картки — за CSS вікна, тож координати — з готової розкладки
-function drawLines(box: HTMLElement): void {
-  const stage = box.querySelector('.lo-card.on .lo-stage');
+function drawLines(card: Element | null): void {
+  const stage = card?.querySelector('.lo-stage');
   const svg = stage?.querySelector('.lo-lines');
-  if (stage === null || svg === null || svg === undefined) return;
+  if (!stage || !svg) return;
   const at = stage.getBoundingClientRect();
   const fig = stage.querySelector('.lo-figure')!.getBoundingClientRect();
   svg.innerHTML = [...stage.querySelectorAll<HTMLElement>('.lo-zone')]
@@ -694,6 +696,37 @@ function drawLines(box: HTMLElement): void {
       return `<line x1="${from}" y1="${r.top + r.height / 2 - at.top}" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="2.5"/>`;
     })
     .join('');
+}
+
+// ADR-0373 (вибір власника «А. Сусідня поруч», п. 24): за пальцем їде картка бійця всередині `.lo-cards`, поруч — картка
+// сусіда (вона вже лежить у тій самій клітинці сітки, лише невидима), з карткою — відкриті плитки вибору
+const CARD_GAP = 6; // px між картками, поки вони їдуть
+function cardStage(cards: HTMLElement, sheet: HTMLElement | null, dir: SwipeDir): SwipeStage {
+  const all = [...cards.querySelectorAll<HTMLElement>('.lo-card')];
+  const at = all.findIndex((c) => c.classList.contains('on'));
+  const cur = all[at];
+  const next = all[(at + dir + all.length) % all.length];
+  const box = cards.getBoundingClientRect();
+  const tiles = sheet?.getBoundingClientRect();
+  const width = box.width + CARD_GAP;
+  drawLines(next);
+  next.style.visibility = 'visible';
+  return {
+    width,
+    put(d) {
+      cur.style.transform = `translateX(${d}px)`;
+      next.style.transform = `translateX(${d + dir * width}px)`;
+      if (sheet === null || tiles === undefined) return;
+      // плитки лежать поза `.lo-cards`: обрізаємо по її краях, щоб не налазили на стрілки
+      const right = Math.max(0, tiles.right + d - box.right);
+      const left = Math.max(0, box.left - tiles.left - d);
+      sheet.style.transform = `translateX(${d}px)`;
+      sheet.style.clipPath = `inset(-24px ${right}px 0px ${left}px)`;
+    },
+    end() {
+      for (const e of [cur, next, sheet]) e?.removeAttribute('style');
+    },
+  };
 }
 
 export interface LoadoutDeps {
@@ -709,6 +742,7 @@ export interface LoadoutDeps {
 export interface Loadout {
   open(go: () => void, target?: BriefTarget): void; // відкрити перед боєм; «Висадити загін» — go(); target — смуга брифінгу
   close(): void;
+  swipe(target: Element): SwipeSurface | null; // п85.3: поверхня змаху під пальцем; null — змаху тут немає
 }
 
 export function createLoadout(deps: LoadoutDeps): Loadout {
@@ -722,6 +756,8 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   let sheet: PickZone | undefined; // ADR-0356: чиї плитки вибору відкрито
 
   let seen: string | undefined; // чию картку намальовано останньою
+
+  const shownCard = (): Element | null => deps.box.querySelector('.lo-card.on');
 
   function show(id: string | undefined): void {
     shown = id;
@@ -777,7 +813,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     },
     true
   );
-  window.addEventListener('resize', () => drawLines(deps.box));
+  window.addEventListener('resize', () => drawLines(shownCard()));
 
   // п58.2: загін — обрані у вікні, у порядку ростеру (висадка й ролі — як у бою)
   const squadNow = (): Unit[] => readySoldiers(deps.getParty().roster).filter((s) => picked.includes(s.id));
@@ -927,7 +963,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     const party = deps.getParty();
     const squad = squadNow();
     paint(loadoutHtml(party, squad, target === null ? null : missionBrief(party, target), { shown, touched, open: sheet }));
-    drawLines(deps.box);
+    drawLines(shownCard());
     if (shown !== seen) revealBust();
     seen = shown;
     const at = squad.find((s) => s.id === shown);
@@ -995,5 +1031,17 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     deps.box.innerHTML = '';
   }
 
-  return { open, close };
+  // ADR-0373 п. 3, 17, 23: змах бере все вікно, крім ряду бюстів (він гортається сам), і тисне стрілку; з одним бійцем
+  // стрілки вимкнено — змаху немає. Вікно під іншим вікном сюди не доходить: ціль дотику — те, що зверху
+  function swipe(target: Element): SwipeSurface | null {
+    const cards = deps.box.querySelector<HTMLElement>('.lo-cards');
+    if (cards === null || !deps.box.contains(target) || target.closest('.lo-pickrow') !== null || squadNow().length < 2) return null;
+    return {
+      size: cards.getBoundingClientRect().width,
+      go: (dir) => () => document.getElementById(dir === 1 ? 'btn-lo-next' : 'btn-lo-prev')?.click(),
+      stage: (dir) => cardStage(cards, deps.box.querySelector('.lo-sheet'), dir),
+    };
+  }
+
+  return { open, close, swipe };
 }
