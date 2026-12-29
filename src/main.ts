@@ -1342,8 +1342,9 @@ if (typeof document !== 'undefined') {
     onTab: () => {
       if (app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false); // п28.3: вкладка закриває журнал
     },
-    // п85.2 (ADR-0373 п. 13, 16): змах гортає вкладки, поки над ними нічого немає; картку району й меню мапи закриває
-    swipeBlocked: () => overlayOpen() || logModalOpen() || (app.party !== null && inAirCombat(app.party)),
+    // п85.2 (ADR-0373 п. 13, 16): змах гортає вкладки, поки над ними нічого немає (повітряний бій — теж вікно, `air-field`);
+    // картку району й меню мапи закриває
+    swipeBlocked: () => overlayOpen() || logModalOpen(),
     onSwipe: () => {
       closeRegionCard();
       closeMapMenu();

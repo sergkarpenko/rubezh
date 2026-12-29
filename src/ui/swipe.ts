@@ -146,7 +146,6 @@ export function attachSwipe(deps: SwipeDeps): void {
   let moving: Run | null = null;
   let locked = false;
   let eatUntil = 0;
-  let own = false; // `click()`, яким змах натискає кнопку сам
 
   const zoomed = (): boolean => (window.visualViewport?.scale ?? 1) > 1.01;
   const syncZoom = (): void => void document.body.classList.toggle('page-zoomed', zoomed());
@@ -189,12 +188,7 @@ export function attachSwipe(deps: SwipeDeps): void {
       moving = null;
       stage?.end();
       root.classList.remove('swipe-run');
-      own = true;
-      try {
-        go?.();
-      } finally {
-        own = false;
-      }
+      go?.();
     };
     if (stage === null) return done();
     const from = s.go === null ? dx * RUBBER : dx;
@@ -240,11 +234,11 @@ export function attachSwipe(deps: SwipeDeps): void {
   });
   // ADR-0373 п. 22: Safari попри `touch-action` може забрати впізнаний жест собі (WebKit 232545, 203335)
   document.addEventListener('touchmove', (ev) => locked && ev.cancelable && ev.preventDefault(), { passive: false });
-  // кнопки, на якій почався змах, він не натискає
+  // кнопки, на якій почався змах, він не натискає; `.click()` коду й клавіатура (detail 0, як у double-tap.ts) — діють
   window.addEventListener(
     'click',
     (ev) => {
-      if (own || performance.now() >= eatUntil) return;
+      if (ev.detail === 0 || performance.now() >= eatUntil) return;
       eatUntil = 0;
       ev.preventDefault();
       ev.stopPropagation();

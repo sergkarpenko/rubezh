@@ -65,7 +65,7 @@ export interface GeoTabsDeps {
   onChange?(): void;
   // п28.3: тап по кнопці смуги — до перемикання (розгорнутий значком журнал закривається, ADR-0228 п. 10)
   onTab?(): void;
-  // п85.2 (ADR-0373 п. 16, 23): коли змах вкладок не гортає (вікна, журнал, повітряний бій) і що він закриває разом із
+  // п85.2 (ADR-0373 п. 16, 23): коли змах вкладок не гортає (вікна, журнал) і що він закриває разом із
   // перемиканням (картка району, меню мапи — тап по смузі закриває їх на `pointerdown`)
   swipeBlocked?(): boolean;
   onSwipe?(): void;
@@ -130,7 +130,7 @@ function sideStage(from: GeoTabId, to: GeoTabId | undefined, dir: SwipeDir, meas
       return { p, left: r.left, top: r.top + window.scrollY, w: r.width, h: r.height, display: getComputedStyle(p).display };
     });
     document.body.dataset.geoTab = from;
-    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' }); // коротша вкладка підтягнула сторінку
+    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' }); // коротша вкладка підтягнула сторінку (Chromium повертає сам)
     for (const { p, left, top, w, h, display } of spots) {
       if (top >= window.innerHeight) continue;
       next.push({ p, was: p.getAttribute('style') });

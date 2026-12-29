@@ -263,12 +263,15 @@ describe('п85.2: шар подій', () => {
     surface = { ...plain(), go: () => () => b.click() };
     swipeBy(-120);
     expect(clicks).toEqual(['btn']); // кнопку сусідньої вкладки натиснуто
-    b.dispatchEvent(new MouseEvent('click', { bubbles: true })); // справжній click від того самого пальця
-    expect(clicks).toEqual(['btn']);
+    const real = (): boolean => b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    b.click(); // код чи Enter одразу після змаху — не його `click`
+    expect(clicks).toEqual(['btn', 'btn']);
+    real(); // від того самого пальця
+    expect(clicks).toEqual(['btn', 'btn']);
     fire('pointerdown', 200);
     fire('pointerup', 203);
-    b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(clicks).toEqual(['btn', 'btn']);
+    real();
+    expect(clicks).toEqual(['btn', 'btn', 'btn']);
   });
   it('миша, поверхні немає, збільшена сторінка — змаху немає', () => {
     fire('pointerdown', 200, { mouse: true });

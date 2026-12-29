@@ -1,5 +1,5 @@
 // e2e/swipe.scenario.ts — п85.2 (Т.811; ADR-0373): змах пальцем убік гортає вкладки «Мапа · Загін · Вузол». Жести — дотиком
-// через CDP на 440 × 956 і 834 × 1194, пізня партія e2e/mid-campaign.ts:
+// через CDP на 440 × 956 і 834 × 1194 (рух униз, картка приміщення на весь екран, «менше руху» — 375 × 667), пізня партія:
 // - EARS 1, 5, 17: туди й назад — вкладка, пам'ять, верх сторінки; сусідня поруч під час руху; прокрутки вбік немає ні під
 //   час, ні після (клас `overflow-x: clip` тоді вже знято), стилів на панелях не лишається;
 // - EARS 4, 6: край відскакує, коротка тяга повертається; EARS 9 і 10: смуга 24 px і другий палець змаху не дають;
@@ -79,7 +79,7 @@ for (const win of [
     const right: Point = [win.width * 0.75, win.height * 0.6];
     const left: Point = [win.width * 0.25, win.height * 0.6];
 
-    test('туди й назад, сусідня поруч, край, поріг, смуга краю, другий палець, рух униз', async ({ page }) => {
+    test('туди й назад, сусідня поруч, край, поріг, смуга краю, другий палець', async ({ page }) => {
       const errors = watchErrors(page);
       await openGame(page, stateSave('12s'), 'uk');
       const f = await finger(page);
@@ -233,6 +233,41 @@ for (const win of [
   });
 }
 
+test.describe('п85.2: мапи ще не відкривали — 844 × 390', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('збережена вкладка «Загін»: мапа під час руху тієї самої величини й висоти, що й після', async ({ page }) => {
+    await page.addInitScript((save) => {
+      for (const [k, v] of [
+        ['settings.tutorial', 'off'],
+        ['settings.story', 'off'],
+        ['settings.geo-tab', 'squad'],
+        ['save.1', save],
+      ])
+        localStorage.setItem('rubezh.' + k!, v!);
+    }, stateSave('12s'));
+    await page.goto('./');
+    const help = page.locator('#btn-help-close');
+    if (await help.isVisible()) await help.tap();
+    await page.locator('#btn-start-continue').tap();
+    await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'squad');
+    const geo = (): Promise<number[]> =>
+      page.evaluate(() => {
+        const r = document.getElementById('geo')!.getBoundingClientRect();
+        return [r.top, r.width, r.height].map(Math.round);
+      });
+    const f = await finger(page);
+    let during: number[] = [];
+    await f.swipe([250, 250], 150, 3, async () => {
+      during = await geo();
+    });
+    await expect.poll(() => tab(page)).toBe('map');
+    await still(page);
+    expect(during[1]).toBeGreaterThan(100);
+    expect(during).toEqual(await geo());
+  });
+});
+
 test.describe('п85.2: де змаху немає — 440 × 956', () => {
   test.use({ viewport: { width: 440, height: 956 }, hasTouch: true, isMobile: true });
 
@@ -305,6 +340,20 @@ test.describe('п85.2: рух униз і «менше руху» — 375 × 667
   test('палець униз гортає сторінку; картка приміщення на весь екран вкладки не міняє; «менше руху» — без зсуву', async ({ page }) => {
     await openGame(page, stateSave('12s'), 'uk');
     const f = await finger(page);
+    // з прокрученого донизу «Вузла» коротка тяга до коротшого «Загону» й назад — сторінка там, де була
+    await openTab(page, 'squad');
+    const short = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    await openTab(page, 'base');
+    await page.evaluate(() => scrollTo(0, 9999));
+    const { y } = await look(page);
+    expect(y, '«Вузол» довший за «Загін»').toBeGreaterThan(short);
+    let pulled = y;
+    await f.swipe([120, 400], 60, 2, async () => {
+      pulled = (await look(page)).y;
+      await page.waitForTimeout(150);
+    });
+    await still(page);
+    expect([await tab(page), pulled, (await look(page)).y], 'прокрутка під час тяги й після').toEqual(['base', y, y]);
     await openTab(page, 'squad');
     await f.swipe([200, 500], -20, -150);
     await expect.poll(() => page.evaluate(() => scrollY), { message: 'сторінка гортається пальцем' }).toBeGreaterThan(50);
