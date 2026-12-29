@@ -61,6 +61,7 @@ import {
 import { BLINK_AP, BLINK_RANGE, ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
 import {
+  CORDON_THREAT,
   COURIER_THREAT,
   INCIDENT_CHANCE,
   INCIDENT_TYPES,
@@ -80,6 +81,9 @@ import {
   DEFENSE_WAVE,
   DEFENSE_WAVES_AFTER,
   GENERATOR_ARMOR,
+  CORDON_GENERATOR_HP,
+  CORDON_WAVES,
+  CORDON_WAVES_AFTER,
   GENERATOR_HP,
   NEST_CAP,
   NEST_EVERY,
@@ -197,8 +201,10 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('з імовірністю ' + dec(INCIDENT_CHANCE) + " з'являється інцидент");
     expect(readme).toContain('«Оборона» чи «Ескорт» (по 1/' + (types - 1) + ')');
     expect(readme).toContain('з загрози ' + NEST_THREAT + ', не частіше раз на ' + NEST_GAP_DAYS + ' доби, — ще й «Гніздо»');
-    expect(readme).toContain("(тоді кожен із п'яти — 1/" + types + ')');
-    expect(types).toBe(5); // «п'яти» — словом
+    // Фаза 84: від CORDON_THREAT (нижче за NEST_THREAT) п'ятий тип — «Заслін», тож «Гніздо» — шостий
+    expect(CORDON_THREAT).toBeLessThan(NEST_THREAT);
+    expect(readme).toContain('з загрози ' + CORDON_THREAT + " — ще й «Заслін» (тоді кожен із п'яти — 1/" + types + ')');
+    expect(readme).toContain('(із шістьох — 1/' + (types + 1) + ')');
     expect(readme).toContain('вікно — ' + INCIDENT_WINDOW_MINUTES / 60 + ' год');
     // Аудит PR #635 (Н1): пара інцидентів (п30.1) — у тому самому рядку README
     expect(readme).toContain('1 з ' + 1 / PAIR_CHANCE + ' появ — пара');
@@ -222,6 +228,21 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         DEFENSE_TURNS +
         '-го ходу ворогів'
     );
+  });
+
+  it('«Заслін»: поріг, генератор і хвилі', () => {
+    const [w1, w2, w3] = CORDON_WAVES;
+    const [a1, a2, a3] = CORDON_WAVES_AFTER;
+    expect(readme).toContain(
+      '«Заслін» (із загрози ' +
+        CORDON_THREAT +
+        '): генератор посеред мапи (HP ' +
+        CORDON_GENERATOR_HP +
+        ', броня ' +
+        GENERATOR_ARMOR +
+        ', нерухомий)'
+    );
+    expect(readme).toContain(`три хвилі з країв мапи — ${w1}, ${w2} і ${w3} вороги після ${a1}-го, ${a2}-го й ${a3}-го ходу ворогів`);
   });
 
   it('«Ескорт»: техномант і точка евакуації', () => {
