@@ -235,8 +235,8 @@ describe('п70.2: тенета Ткача', () => {
 
 describe('п70.2: «Ретранслятор» — поява', () => {
   it('дев’ятий тип, поріг 22, у кампанії — з п70.3', () => {
-    expect(INCIDENT_TYPES).toHaveLength(9);
-    expect(INCIDENT_TYPES.at(-1)).toBe('ретранслятор');
+    expect(INCIDENT_TYPES).toHaveLength(10); // п84.2 (ADR-0371): десятий — «Заслін»
+    expect(INCIDENT_TYPES[8]).toBe('ретранслятор');
     expect(RELAY_THREAT).toBe(22);
     expect(RELAY_IN_PLAY).toBe(true);
     expect([relayAllowed(60, false), relayAllowed(21), relayAllowed(22)]).toEqual([false, false, true]);

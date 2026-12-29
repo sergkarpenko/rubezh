@@ -76,7 +76,7 @@ import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
 import { AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
 import type { DifficultyPreset } from './campaign';
-import type { ObjectiveKind, ObjectiveOf } from './objective';
+import { objectiveWaves, type ObjectiveKind, type ObjectiveOf } from './objective';
 
 // п26.4: висадка за сідом — модуль landing.ts (його підміняють UI-тести сторінки, main.ui.test.ts)
 export { missionLanding, mirrorZone };
@@ -414,6 +414,8 @@ function reinforceRule(state: GameState, seed: number, region: RegionId, threat:
 }
 
 // п40.3 (ADR-0277 п. 6): виводок — параметром (на мапі бази району немає: «Остання оборона», assault.ts)
+// п84.2 (ADR-0371 п. 19–20, 32): twin — «Заслін»: розрив може відкритись і там, куди дивиться лише «Жайвір», а поруч із ним
+// `pick` ставить хибну клітинку — своїм генератором, не ближче TWIN_GAPS до справжньої (перша відстань, за якої така є).
 export function waveRule(
   state: GameState,
   seed: number,
@@ -422,26 +424,34 @@ export function waveRule(
   count: number,
   aliens: number,
   warnAfter: number,
-  salt: number
+  salt: number,
+  twin = false
 ): ReinforceRule {
   const rng = mulberry32((seed ^ salt) >>> 0);
+  const fakeRng = mulberry32((seed ^ salt ^ TWIN_SALT) >>> 0);
   const from = state.enemyZone?.[0] ?? ALIEN_SPAWN[0];
-  return {
+  const rule: ReinforceRule = {
     count,
     warnAfter,
     turns: 0,
     done: false,
+    ...(twin ? { twin: true as const } : {}),
     pick: (st, n) => {
+      const eyes: GameState = twin ? { ...st, skylarks: undefined } : st;
       const edge: Vec2[] = [];
       for (let y = 0; y < st.map.height; y++)
         for (let x = 0; x < st.map.width; x++) {
           const c = { x, y };
           if (x !== 0 && y !== 0 && x !== st.map.width - 1 && y !== st.map.height - 1) continue;
-          if (isImpassable(st.map, c) || unitAt(st, c) || sideSees(st, 'player', c) || !reachable(st.map, from, [c])) continue;
+          if (isImpassable(st.map, c) || unitAt(st, c) || sideSees(eyes, 'player', c) || !reachable(st.map, from, [c])) continue;
           edge.push(c);
         }
       if (edge.length === 0) return [];
       const rift = edge[int(rng, edge.length)];
+      if (twin) {
+        const far = TWIN_GAPS.map((gap) => edge.filter((c) => distance(c, rift) >= gap)).find((cells) => cells.length > 0);
+        if (far) rule.fake = { ...far[int(fakeRng, far.length)] };
+      }
       return Array.from({ length: n }, () => ({ ...rift }));
     },
     make: (k, pos) => {
@@ -459,7 +469,10 @@ export function waveRule(
       return u;
     },
   };
+  return rule;
 }
+const TWIN_GAPS: readonly number[] = [8, 3];
+const TWIN_SALT = 0x9e37_79b9;
 
 // Стандартний солдат «Рубіжа» (10 HP, 10 AP, точність 0.6, «АР-14 Гарт»).
 export function makeSoldier(id: string, name: string): Unit {
@@ -629,10 +642,12 @@ export function createIncidentMission(
   else if (inc.type === "кур'єр") addCourier(state, seed);
   else if (inc.type === 'уламок') addShard(state);
   else if (inc.type === 'ретранслятор') addRelay(state, inc.region, seed, aliens, opts.threat ?? 0);
+  else if (inc.type === 'заслін') addCordon(state, inc.region, seed, opts);
   else addAnchor(state, inc.region, seed, aliens);
   if (RIFT_TRAP_KINDS.includes(state.objective!.kind)) layRiftTraps(state, seed);
-  // п29.5: матка — понад склад місії; п51.2: кур'єр теж
-  const shown = inc.type === 'гніздо' || inc.type === "кур'єр" ? aliens + 1 : aliens;
+  // п29.5: матка — понад склад місії; п51.2: кур'єр теж; п84.2 (ADR-0371 п. 47): у «Заслоні» — вороги всіх хвиль
+  const coming = inc.type === 'заслін' ? objectiveWaves(state).reduce((n, w) => n + w.count, 0) : aliens;
+  const shown = inc.type === 'гніздо' || inc.type === "кур'єр" ? aliens + 1 : coming;
   return {
     briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens: shown, minute: geo.minute },
     state,
@@ -897,6 +912,68 @@ function addRelay(state: GameState, region: RegionId, seed: number, aliens: numb
   state.enemyZone = zone.map((c) => ({ ...c }));
   const wave = waveRule(state, seed, missionBrood(region, seed), threat, RELAY_WAVE, aliens, RELAY_WAVE_AFTER, RELAY_SALT);
   state.objective = { kind: 'relay', zone, held: 0, need: RELAY_NEED, waves: [wave] };
+}
+
+// п84.2 (ADR-0371 п. 17–22, 35–36; вибір власника 29.12.2026): «Заслін» — генератор «Оборони» в центрі мапи, квадрат 5 × 5
+// довкола нього вільний, загін — на восьми клітинках поруч, вони ж — зона евакуації. Ворогів на старті немає: три хвилі з двома
+// ⚑ (waveRule, twin), додаткові вороги за розмір загону й «НГ+» — у першій. Кожен боєць має «Крота» й «Жайвора» від місії.
+// Мета й кінець бою — `defense`. Без кидків бойового RNG.
+export const CORDON_WAVES: readonly number[] = [3, 2, 2];
+export const CORDON_WAVES_AFTER: readonly number[] = [1, 3, 5];
+const CORDON_CLEAR = 2; // клітинок від генератора (Чебишев) без рельєфу
+const CORDON_SALT = 0x84a1_0c37;
+const CORDON_LANDING: readonly Vec2[] = [
+  { x: 9, y: 9 },
+  { x: 11, y: 11 },
+  { x: 11, y: 9 },
+  { x: 9, y: 11 },
+  { x: 10, y: 9 },
+  { x: 10, y: 11 },
+  { x: 9, y: 10 },
+  { x: 11, y: 10 },
+];
+
+// Мапа без стін, низьких перешкод, води, бочок і балконів у квадраті довкола SHARD_CENTER.
+function clearCenter(map: GameMap): GameMap {
+  const cut = (cells: ReadonlySet<string>): ReadonlySet<string> =>
+    new Set(
+      [...cells].filter((k) => {
+        const [x, y] = k.split(',').map(Number);
+        return distance({ x, y }, SHARD_CENTER) > CORDON_CLEAR;
+      })
+    );
+  const { low, water, barrels, balconies } = map;
+  return {
+    ...map,
+    blocked: cut(map.blocked),
+    ...(low ? { low: cut(low) } : {}),
+    ...(water ? { water: cut(water) } : {}),
+    ...(barrels ? { barrels: cut(barrels) } : {}),
+    ...(balconies ? { balconies: cut(balconies) } : {}),
+  };
+}
+
+function addCordon(state: GameState, region: RegionId, seed: number, opts: CreateMissionOptions): void {
+  const squad = state.units.filter((u) => u.side === 'player');
+  squad.forEach((u, i) => {
+    u.pos = { ...CORDON_LANDING[i] };
+  });
+  const gen = makeGenerator(SHARD_CENTER);
+  state.map = clearCenter(state.map);
+  state.units = [...squad, gen];
+  state.evacZone = CORDON_LANDING.map((c) => ({ ...c }));
+  let sent = 0;
+  const waves = CORDON_WAVES.map((size, i) => {
+    const count = i === 0 ? size + extraEnemies(squad.length) + (opts.ngEnemies ?? 0) : size;
+    const after = CORDON_WAVES_AFTER[i];
+    const wave = waveRule(state, seed, missionBrood(region, seed), opts.threat ?? 0, count, sent, after, (CORDON_SALT + i) >>> 0, true);
+    sent += count;
+    return wave;
+  });
+  state.objective = { kind: 'defense', id: gen.id, turns: DEFENSE_TURNS, waves };
+  const items = { ...state.items };
+  for (const u of squad) items[u.id] = { ...(items[u.id] ?? { medkit: false, grenade: false }), mole: true, skylark: true, issued: true };
+  state.items = items;
 }
 
 // п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).

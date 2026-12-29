@@ -210,6 +210,7 @@ const NO_ACTOR = [
   'turn',
   'reinforce_warn',
   'reinforce',
+  'rift_known',
   'shield',
   'ward_hit',
   'boss_stage',

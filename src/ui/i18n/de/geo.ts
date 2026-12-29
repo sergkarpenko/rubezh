@@ -87,6 +87,7 @@ export const GEO_DE: Dict<typeof GEO_UK> = {
   'incident.courier': 'Kurier des Risses',
   'incident.shard': 'Splitter des Risses', // п63.2 (ADR-0323 п. 6)
   'incident.relay': 'Relais', // п70.2 (ADR-0333 п. 6)
+  'incident.cordon': 'Riegel', // п84.2 (ADR-0371 п. 44)
   // \u00AD — м'який перенос: у вузькій плашці стрічки бою слово ламається на межі частин (#1158)
   'incidentWord.rescue': 'Zivilisten\u00ADrettung',
   'incidentWord.anchor': 'Anker des Risses',
@@ -97,6 +98,7 @@ export const GEO_DE: Dict<typeof GEO_UK> = {
   'incidentWord.courier': 'Kurier des Risses',
   'incidentWord.shard': 'Splitter des Risses',
   'incidentWord.relay': 'Relais',
+  'incidentWord.cordon': 'Riegel',
   'probe.scout': 'Späher',
   'probe.harvester': 'Sammler',
   'ops.lost': 'Das Spiel ist verloren',
