@@ -445,6 +445,6 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('(HP ' + COURIER_HP + ', броня ' + COURIER_ARMOR + ', не стріляє)');
     expect(readme).toContain('за ≈ ' + COURIER_TURNS + ' ходів');
     expect(readme).toContain(COURIER_ESCAPED);
-    expect(readme).toContain('типу місії (' + MISSION_SCENE_IDS.length + ' сцен)');
+    expect(readme).toContain('типу місії (' + MISSION_SCENE_IDS.length + ' сцена)');
   });
 });

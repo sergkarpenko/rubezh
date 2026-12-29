@@ -58,6 +58,7 @@ export const MISSION_MOTION: Readonly<Record<MissionSceneId, SceneMotion>> = {
   'inc-courier': ['glow rain flash', 62, 40],
   'inc-shard': ['glow fog embers', 80, 55],
   'inc-relay': ['glow rain', 40, 30],
+  'inc-cordon': ['glow rain', 50, 45],
   gate: ['glow fog', 50, 48],
   seal: ['glow rain', 50, 60],
   heart: ['beat flash', 55, 45],

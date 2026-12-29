@@ -4,7 +4,7 @@
 // - «Спорядити» на бійця, загін місії й усіх боєготових (EARS 2–4, 13–14, 16): сейв «Авто» — той самий, що після тих
 //   самих видач по одній ядром у Node; «Повернути» знімає рівно видане й зникає після зміни спорядження чи
 //   перезавантаження; числа на кнопках і на вкладці «Загін» — число видач.
-// - Шкала небезпеки (EARS 6): усі 20 сцен таблиці п. 7 — справжні вікна місій, з легкою чи важкою бронею й без. EARS 7
+// - Шкала небезпеки (EARS 6): 21 сцена таблиці п. 7 — справжні вікна місій, з легкою чи важкою бронею й без. EARS 7
 //   («сцена без рівня — без шкали») вікном гри не відтворити (усі сцени мають рівень) — тримає src/ui/loadout.test.ts.
 // - «Ангар» (EARS 8, 15) і «Кузня» (EARS 9): три слоти за будь-якого складу, числа й бюсти — літералами.
 // - Прокрутка й висоти (EARS 10, п. 12): «Ангар», «Кузня» (і #1240), «Загін» і ряд дій вікна висадки; прокрутку картки
@@ -513,6 +513,7 @@ const LEVELS: Readonly<Record<string, number>> = {
   'inc-courier': 2,
   'inc-shard': 2,
   'inc-relay': 2,
+  'inc-cordon': 2,
   gate: 2,
   seal: 2,
   storm: 2,
@@ -532,6 +533,7 @@ const INCIDENTS: Readonly<Record<string, IncidentType>> = {
   'inc-courier': "кур'єр",
   'inc-shard': 'уламок',
   'inc-relay': 'ретранслятор',
+  'inc-cordon': 'заслін',
 };
 
 interface Scene {
@@ -669,7 +671,7 @@ async function expectDanger(page: Page, scene: string, level: number, lang: Lang
   await expect(shown.locator('svg.on'), label).toHaveCount(level);
 }
 
-test('п79.5: шкала — рівень кожної з 20 сцен таблиці, +1 без броні, не більше 3 (справжні вікна місій)', async ({ page }) => {
+test('п79.5: шкала — рівень кожної з 21 сцени таблиці, +1 без броні, не більше 3 (справжні вікна місій)', async ({ page }) => {
   const errors = watchErrors(page);
   const scenes = { ...geoScenes(), ...campaignScenes() };
   expect(Object.keys(scenes).sort()).toEqual(Object.keys(LEVELS).sort());
