@@ -52,7 +52,7 @@ import { canEnterSiege, enterSiege, siegeActive } from './core/siege';
 import { isBoss } from './core/enemies';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
-import { readyToIssue } from './ui/equip-hints';
+import { gearCount } from './ui/equip-hints';
 import { activeFighter, createPanels, gateCell, inAirCombat } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
@@ -649,7 +649,11 @@ const savePanel = createSavePanel({
 // журналом (drain*), анімацією геосцени (пульс радара) і запуском місії.
 // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): «Запустити місію» і «Атакувати Браму Розриву» відкривають
 // вікно спорядження; бій — кнопкою «Висадити загін». Штурм бази (launchAssault) — бій одразу, як у v0.11.0.
-const profile = createProfile({ box: el('profile-dialog'), getParty: () => activeParty() });
+const profile = createProfile({
+  box: el('profile-dialog'),
+  getParty: () => activeParty(),
+  busy: () => ui.mission !== null || app.gameOver,
+});
 const loadout = createLoadout({
   box: el('loadout-dialog'),
   getParty: () => activeParty(),
@@ -937,7 +941,7 @@ function renderAll(): void {
   // (п28.2 — панель «Операції»); T.39: на «Загоні» — скільки предметів зі складу можна видати зараз (0 — у бою й після
   // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
   app.geoTabs?.setAttention('map', panels.nodeActions());
-  app.geoTabs?.setAttention('squad', ui.mission !== null || app.gameOver ? 0 : readyToIssue(app.party));
+  app.geoTabs?.setAttention('squad', ui.mission !== null || app.gameOver ? 0 : gearCount(app.party));
   // ADR-0364 п. 12: «Ангар» — на «Вузлі», тож і число його дій — те саме, що на заголовку панелі
   app.geoTabs?.setAttention('base', hangarPending(app.party), t('hangar.pending', { n: '' }));
   app.fullBattle?.sync(ui.mission !== null); // ADR-0346: до журналу — на весь екран його колонки немає

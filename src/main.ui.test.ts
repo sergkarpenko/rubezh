@@ -4772,9 +4772,32 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     const badge = (): string | undefined => $('geo-tab-squad').querySelector('.tab-badge')?.textContent ?? undefined;
     expect([badge(), btn('btn-gear-all').textContent]).toEqual(['2', '2']);
     btn('btn-gear-all').click();
-    expect([badge(), btn('btn-gear-all').getAttribute('aria-label')]).toEqual([undefined, 'Повернути на склад щойно видане: 2']);
+    expect([badge(), btn('btn-gear-all').getAttribute('aria-label')]).toEqual([undefined, 'Повернути, як було: 2']);
     btn('btn-gear-all').click();
     expect([badge(), btn('btn-gear-all').textContent]).toEqual(['2', '2']);
+    // ADR-0374 п. 11: заміна на краще — теж у числі обох
+    const better = JSON.parse(base) as {
+      state: { roster: { soldiers: { id: string }[] }; workshop: Record<string, unknown>; campaign: object };
+    };
+    better.state.workshop.equipped = {
+      [better.state.roster.soldiers[0]!.id]: { armor: false, optics: false, medkit: false, grenade: false, weapon: 'mg' },
+    };
+    better.state.workshop.modded = { mg: { mag: 1 } };
+    localStorage.setItem('rubezh.save.1', JSON.stringify(better));
+    btn('btn-load-1').click();
+    expect([badge(), btn('btn-gear-all').textContent, document.querySelectorAll('#roster .s-better').length]).toEqual(['1', '1', 1]);
+    const profile = 'btn-profile-' + better.state.roster.soldiers[0]!.id;
+    const marks = (): number => {
+      btn(profile).click();
+      const n = document.querySelectorAll('#profile-dialog .better').length;
+      btn('btn-profile-close').click();
+      return n + document.querySelectorAll('#roster .better').length;
+    };
+    expect(marks()).toBe(3); // профіль, бюст сітки й картка
+    Object.assign(better.state.campaign, { status: 'поразка', threat: 100, defeatDay: 1 }); // EARS 13: партію завершено — позначок і числа немає
+    localStorage.setItem('rubezh.save.1', JSON.stringify(better));
+    btn('btn-load-1').click();
+    expect([badge(), marks()]).toEqual([undefined, 0]);
     localStorage.setItem('rubezh.save.1', base);
     btn('btn-load-1').click();
   });

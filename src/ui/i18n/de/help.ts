@@ -133,7 +133,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.anchor':
     '<b>Anker des Risses</b>: unbeweglich, schießt nicht, HP {hp}, Panzerung {armor}; ruft alle {every} Dämonenzüge einen Dämon (bis {max} pro Kampf). Anker zerstört — Sieg, auch mit Dämonen übrig.',
   'help.gear':
-    '„Ausrüsten“ gibt Ausrüstung aus dem Lager in leere Plätze aus. Rauten am Missionsnamen zeigen die Gefahr: Sie ist höher, wenn jemand im Trupp keine Panzerung trägt.',
+    '„Ausrüsten“ füllt leere Plätze aus dem Lager und tauscht mit ▲ Markiertes gegen Besseres. Rauten am Missionsnamen zeigen die Gefahr: Sie ist höher, wenn jemand im Trupp keine Panzerung trägt.',
   'help.h.districts': 'Bezirke',
   'help.trust':
     '<b>Vertrauen</b>: −{left} / −{leftHidden} für eine kampflos abgeflogene Sonde (entdeckt / nicht), +{won} pro Sieg, ±{story} per Handlungskarte; Zuschuss folgt dem Vertrauen, bei 0 scheidet der Bezirk aus.',
