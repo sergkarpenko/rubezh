@@ -51,6 +51,7 @@ import {
   createRitualMission,
   createSealMission,
   createStormMission,
+  makeCivilian,
   makeSoldier,
   type Mission,
   missionOutcome,
@@ -68,7 +69,7 @@ import { completeSortie, enterThirdGoal } from './third-goal';
 import { createFinaleMission, createSortieMission } from './beyond';
 import { createParty, type Party } from './save';
 import { makeEnemy } from './enemies';
-import { sideVisibleCells } from './map';
+import { sideVisibleCells, visibleEnemies } from './map';
 import { bestPathToNeighbors, reachable } from './ai-utils';
 import { equipWeapon } from './workshop';
 // Спільні допоміжні функції тестів бота (раніше дублювались у кожному describe, #933).
@@ -654,8 +655,9 @@ describe('п18.6: дозор бота (hold)', () => {
   // #1367: голем без дороги до загону стоїть у дозорі, загін бачить його без пострілу й чекає; `turns` повних своїх ходів
   // поспіль — без вогню
   describe('#1367: взаємний дозор — бій завмер, і загін іде до ворога', () => {
-    const still = (turns: number, weapon = WEAPONS.shotgun, blocked: string[] = []): GameState => {
-      const g = battle([op('s1', at(2, 2), { weapon }), makeEnemy('golem', 'a1', 0, at(2, 11))], openMap(20, 20, blocked));
+    const still = (turns: number, weapon = WEAPONS.shotgun, water: string[] = []): GameState => {
+      const map = { ...openMap(), water: new Set(water) };
+      const g = battle([op('s1', at(2, 2), { weapon }), makeEnemy('golem', 'a1', 0, at(2, 11))], map);
       for (let i = 0; i <= turns; i++) g.log.push({ type: 'turn', turn: i + 2, side: 'player' });
       return g;
     };
@@ -682,8 +684,10 @@ describe('п18.6: дозор бота (hold)', () => {
       expect(turn(still(STALL_TURNS, STEAM_GUN)).pos.y).toBeGreaterThan(2);
     });
 
-    it('дороги до ворога немає — дозор, а не кінець дій', () => {
-      const boxed = turn(still(STALL_TURNS, WEAPONS.shotgun, ['1,11', '3,11', '2,10', '2,12']));
+    it('ворога видно, а дороги до нього немає (навколо вода) — дозор, а не кінець дій', () => {
+      const g = still(STALL_TURNS, WEAPONS.shotgun, ['1,11', '3,11', '2,10', '2,12']);
+      expect(visibleEnemies(g, 'player')).toHaveLength(1);
+      const boxed = turn(g);
       expect(boxed.pos).toEqual(at(2, 2));
       expect(boxed.overwatch).toBe(true);
     });
@@ -835,7 +839,8 @@ describe('Розвідка бота «Авто» і порятунок без т
       // `turns` повних своїх ходів поспіль вогню немає; тупик — від y = 5 до цивільного на y = end
       const jam = (turns: number, s1: Vec2 = at(6, 9), c1: Vec2 = at(6, 12), end = 12) => {
         const wall = Array.from({ length: 40 * (end - 4) }, (_, i) => (i % 40) + ',' + (5 + Math.floor(i / 40)));
-        const st = rescue([soldier('s1', s1.x, s1.y), civ('c1', c1.x, c1.y)], [...wall.filter((k) => !k.startsWith('6,')), `6,${end + 1}`]);
+        const unarmed = { ...makeCivilian(0), pos: c1 }; // id — 'c1'
+        const st = rescue([soldier('s1', s1.x, s1.y), unarmed], [...wall.filter((k) => !k.startsWith('6,')), `6,${end + 1}`]);
         for (let i = 0; i <= turns; i++) st.log.push({ type: 'turn', turn: i + 2, side: 'player' });
         return st;
       };
@@ -864,6 +869,14 @@ describe('Розвідка бота «Авто» і порятунок без т
         const walked = jam(STALL_TURNS, at(20, 2));
         walked.log.push({ type: 'move', unitId: 'c1', from: at(6, 11), to: at(6, 12) });
         expect(turn(walked).s1.pos).not.toEqual(at(20, 2));
+        // удвічі довша тиша — затор, хоч цивільний і ходить; ходом менше — ще ні
+        const pacing = (turns: number) => {
+          const st = jam(turns, at(20, 2));
+          st.log.push({ type: 'move', unitId: 'c1', from: at(6, 11), to: at(6, 12) });
+          return turn(st).s1.pos;
+        };
+        expect(pacing(2 * STALL_TURNS - 1)).not.toEqual(at(20, 2));
+        expect(pacing(2 * STALL_TURNS)).toEqual(at(20, 2));
         expect(turn(jam(STALL_TURNS, at(20, 2), at(2, 2))).s1.pos).not.toEqual(at(20, 2));
       });
 
@@ -876,9 +889,13 @@ describe('Розвідка бота «Авто» і порятунок без т
       });
 
       // аудит PR #1377: дороги немає й без бійців — дозор лишав би пастку в проході до ліміту півходів
-      it('прохід закрила помічена пастка — загін її знімає, а не стоїть у дозорі', () => {
-        const st = jam(STALL_TURNS, at(6, 3));
-        st.traps = [{ kind: 'rift', pos: at(6, 7), side: 'alien', by: 'rift', seen: true }];
+      it.each([
+        [3, 7],
+        [9, 7],
+        [8, 10],
+      ])('прохід закрила помічена пастка — боєць на y = %i знімає її на y = %i, а не стоїть у дозорі', (y, trap) => {
+        const st = jam(STALL_TURNS, at(6, y));
+        st.traps = [{ kind: 'rift', pos: at(6, trap), side: 'alien', by: 'rift', seen: true }];
         turn(st);
         expect(st.log.some((e) => e.type === 'barrel_shot' && e.trap)).toBe(true);
       });

@@ -463,7 +463,8 @@ function civilianLane(state: GameState, civ: Unit[], zone: Vec2[], seen: SeenCel
 // ходив: у вузьких проходах загін щоходу закривав то одну дорогу, то іншу, і техномант ходив між ними; такий затор
 // знімає лише вогонь. У партіях бота довшої тиші в боях, що доходять кінця, немає (docs/steps/T.804.md).
 // #1369: і цивільний «Порятунку», що стоїть, коли бій завмер (`stalled`): боєць, що сходив з його шляху далі за
-// ESCORT_RANGE від нього, того ж ходу вертався тим самим шляхом і щоходу спинявся в єдиному проході.
+// ESCORT_RANGE від нього, того ж ходу вертався тим самим шляхом і щоходу спинявся в єдиному проході. Удвічі довша тиша —
+// затор, хоч би цивільний і ходив (між двома дорогами, як техномант).
 export const ESCORT_JAM_TURNS = 3;
 export const CONVOY_QUIET_TURNS = 8;
 const JAM_ENDS: readonly string[] = ['shot', 'grenade', 'jet', 'barrel_shot', 'voice_wave']; // вогонь будь-якої сторони
@@ -502,11 +503,14 @@ function convoyOf(state: GameState): { vips: Unit[]; zone: Vec2[] } {
 function convoyUnjam(state: GameState, u: Unit): boolean | null {
   const { vips, zone } = convoyOf(state);
   const jammed = (v: Unit) =>
-    objectiveOf(state, 'rescue') ? stalled(state) && quietTurns(state, v.id) > ESCORT_JAM_TURNS : convoyJammed(state, v.id);
+    objectiveOf(state, 'rescue')
+      ? (stalled(state) && quietTurns(state, v.id) > ESCORT_JAM_TURNS) || quietTurns(state) > 2 * STALL_TURNS
+      : convoyJammed(state, v.id);
   if (vips.includes(u) || !vips.some(jammed)) return null;
   const seen = fog(state);
   const lane = civilianLane(state, vips, zone, seen);
-  if (lane.size === 0) return null; // дороги немає й без бійців (помічена пастка) — загін її відкриває (`trapStep`), а не стоїть
+  // дороги немає й без бійців: помічену пастку на ній чи на дорозі до того, кого ведуть, знімають; не пастка — звичайна логіка
+  if (lane.size === 0) return trapStep(state, u, zone, seen) ?? trapStep(state, u, beside(vips.map((v) => v.pos)), seen);
   const inWay = (p: Vec2) => lane.has(p.x + ',' + p.y);
   if (!inWay(u.pos)) return holdStep(state, u);
   // найближча клітинка поза шляхом; далі, ніж за хід (довгий прохід), — у її бік
