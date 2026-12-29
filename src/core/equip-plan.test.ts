@@ -59,10 +59,11 @@ function brief(p: Party, steps: readonly EquipStep[]): string[] {
 }
 
 describe('таблиця кнопки «Спорядити» (EQUIP_BUTTON_RULE)', () => {
-  it('перший прохід — таблиця бота кампанії; легка броня — усім ролям; другий — «Ствол», «Приціл», «Магазин» і «Стрибок»', () => {
+  it('перший прохід — таблиця бота кампанії, крім зброї штурмовика (#1384); легка броня — усім; другий — «Ствол», «Приціл», «Магазин», «Стрибок»', () => {
     const { weaponRoles, weaponMods, lightArmor, brew, loot } = CAMPAIGN_POLICY;
+    expect(weaponRoles?.assault).toBe('launcher'); // бот — «Грім», кнопка — «Гейзер»: ADR-0374 п. 6
     expect(EQUIP_BUTTON_RULE).toEqual({
-      weaponRoles,
+      weaponRoles: { ...weaponRoles, assault: 'jet' },
       weaponMods,
       lightArmor,
       brew,

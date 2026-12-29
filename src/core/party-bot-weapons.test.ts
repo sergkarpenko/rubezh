@@ -7,7 +7,7 @@ import type { SoldierRole } from './career';
 import { readySoldiers } from './squad';
 import { CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, botArmor, botWeapon, partyBotScienceStep, type PartyBotPolicy } from './party-bot';
 import { WEAPONS } from './weapons';
-import { removeLostEquipment } from './workshop';
+import { equipWeapon, removeLostEquipment } from './workshop';
 
 // Лише зброя: без найму вчених, протоколів, предметів і перехоплювачів (ізоляція кроку).
 const W: PartyBotPolicy = { ...DEFAULT_PARTY_POLICY, name: 'w', weapons: true };
@@ -38,6 +38,15 @@ describe('botWeapon: зброя за роллю', () => {
     expect(botArmor(p, CAMPAIGN_POLICY, s)).toBe('light-armor');
     p.research.completed.splice(p.research.completed.indexOf('launcher'), 1);
     expect(botWeapon(p, s, CAMPAIGN_POLICY.weaponRoles)).toBe('mg');
+  });
+
+  // #1384 (ADR-0374 п. 6): «Гейзер» і «Шквал» у штурмовика коштували боту кампанії перемог
+  it('штурмовик у політиці кампанії — «Грім»; без протоколу «Грому» — «Шквал», хоч «Гейзер» і відкрито', () => {
+    const p = party(['assault', null, null], ['shotgun', 'mg', 'launcher', 'jet']);
+    const s = p.roster.soldiers[0];
+    expect(botWeapon(p, s, CAMPAIGN_POLICY.weaponRoles)).toBe('launcher');
+    p.research.completed.splice(p.research.completed.indexOf('launcher'), 1);
+    expect(botWeapon(p, s, CAMPAIGN_POLICY.weaponRoles)).toBe('shotgun');
   });
 
   it('протокол не завершено — null (лишається чинна зброя)', () => {
@@ -93,6 +102,18 @@ describe('partyBotScienceStep: виріб і видача зброї', () => {
     expect(weaponOf(p, 0)).toBe('sniper');
     // «Град» на складі — і видано тому, кому він за роллю (другому новобранцеві)
     expect([weaponOf(p, 1), p.workshop.store.mg]).toEqual(['mg', 0]);
+  });
+
+  it('#1384: штурмовикові з «Гейзером» чи «Шквалом» бот кампанії видає «Грім» зі складу, «Гейзера» не замовляє й не видає', () => {
+    const w = { ...W, weaponRoles: CAMPAIGN_POLICY.weaponRoles };
+    const p = party(['assault', 'assault', 'assault'], ['shotgun', 'mg', 'launcher', 'jet']);
+    Object.assign(p.workshop.store, { jet: 2, shotgun: 1 });
+    p.roster.soldiers.forEach((s, i) => equipWeapon(p.workshop, s, (['jet', 'shotgun', 'jet'] as const)[i]));
+    p.workshop.store.launcher = 2;
+    partyBotScienceStep(p, w);
+    expect([weaponOf(p, 0), weaponOf(p, 1), weaponOf(p, 2)]).toEqual(['launcher', 'launcher', 'jet']);
+    expect(p.workshop.queue.map((o) => o.id)).toEqual(['launcher']); // третьому — замовлення
+    expect([p.workshop.store.jet, p.workshop.store.shotgun, p.workshop.store.launcher]).toEqual([1, 1, 0]);
   });
 
   it('озброєний за роллю — не в дефіциті (аудит PR #533): склад порожній, замовлення немає', () => {
