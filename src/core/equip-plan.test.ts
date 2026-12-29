@@ -1,9 +1,10 @@
 // src/core/equip-plan.test.ts
-// План спорядження (ADR-0362 п. 6): кожен рядок таблиці кнопки «Спорядити», межі режиму «лише порожні слоти» і заміни бота.
+// План спорядження: кожен рядок таблиці кнопки «Спорядити», межі режиму «лише порожні слоти», заміни бота (ADR-0362 п. 6)
+// і кнопка «видає й міняє на краще» (ADR-0374 п. 7–12).
 import { describe, expect, it } from 'vitest';
 import { SOLDIER_ROLES, type SoldierRole } from './career';
 import { mulberry32, type RNG, type Unit } from './combat';
-import { EQUIP_BUTTON_RULE, applyEquipPlan, equipPlan, type EquipPlanOptions, type EquipStep } from './equip-plan';
+import { EQUIP_BUTTON_RULE, applyEquipPlan, equipCount, equipPlan, equipShare, type EquipPlanOptions, type EquipStep } from './equip-plan';
 import { CAMPAIGN_POLICY } from './party-bot';
 import { createParty, type Party } from './save';
 import { squadSize } from './research';
@@ -14,11 +15,13 @@ import {
   LOOT_IDS,
   addStock,
   equipItem,
+  equipKeyItem,
   equipWeapon,
   equipmentOf,
   fitWeaponMod,
   stockOf,
   type ItemId,
+  type ItemSlot,
   type SoldierEquipment,
 } from './workshop';
 
@@ -351,6 +354,19 @@ describe('режим бота «із замінами» (replace)', () => {
     expect(button(p)).toEqual([]);
   });
 
+  it('скасування плану (його вертає applyEquipPlan) повертає й зняте на склад: важку броню й непридатну суміш', () => {
+    const p = crew([null, null], { 'light-armor': 1 });
+    wear(p, 0, 'armor', 'fuse');
+    const state = (): object => structuredClone([p.roster.soldiers, p.workshop.store, p.workshop.equipped]);
+    const before = state();
+    const steps = equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: 2, replace: true });
+    expect(brief(p, steps)).toEqual(['1: −armor, light-armor, −fuse']);
+    const undo = applyEquipPlan(p.workshop, p.roster.soldiers, steps);
+    expect(p.workshop.store).toMatchObject({ armor: 1, 'light-armor': 0, fuse: 1 });
+    applyEquipPlan(p.workshop, p.roster.soldiers, undo);
+    expect(state()).toEqual(before);
+  });
+
   it('groups — лише названі групи слотів', () => {
     const stock = { launcher: 1, mag: 1, optics: 1, jammer: 1, smoke: 1, cloak: 1 };
     const p = crew([null], stock);
@@ -369,5 +385,265 @@ describe('режим бота «із замінами» (replace)', () => {
   it('порожня таблиця: типова зброя ролі, важка броня; ні модулів, ні зілля, ні виробів', () => {
     const p = crew(['assault', null], { shotgun: 1, jet: 1, mg: 1, launcher: 1, armor: 1, 'light-armor': 2, scope: 2, stim: 2, venom: 2 });
     expect(swap(p, { rule: {} })).toEqual(['1: shotgun, armor', '2: mg']);
+  });
+});
+
+describe('кнопка «видає й міняє на краще» (better, ADR-0374 п. 7–12)', () => {
+  const better = (p: Party): EquipStep[] =>
+    equipPlan(p, p.roster.soldiers, { rule: EQUIP_BUTTON_RULE, squad: p.roster.soldiers.length, better: true });
+  const plan = (p: Party): string[] => brief(p, better(p));
+  const share = (p: Party, i: number): string[] => brief(p, equipShare(better(p), p.roster.soldiers[i].id));
+  // Те, що «Повернути» має відновити: спорядження, склад із модулями на зброї й показники бійців; порядок полів — байдуже.
+  const kit = ({ roster, workshop: { store, equipped, modded } }: Party): object =>
+    structuredClone({ soldiers: roster.soldiers, store, equipped, modded });
+
+  it.each([['shotgun'], ['jet'], ['shotgun', 'scope'], ['jet', 'long-barrel']] as ItemId[][])(
+    'штурмовик із %s %s → «Грім»: з «Магазином», далі без модуля, далі з іншим; колишня зброя — на склад своєю копією',
+    (weapon, mod) => {
+      const p = crew(['assault', 'assault', 'assault', 'assault'], { launcher: 1 });
+      p.workshop.modded = { launcher: { scope: 1, mag: 1 } };
+      for (const i of [0, 1, 2, 3]) wear(p, i, weapon, ...(mod ? [mod] : []));
+      const steps = better(p);
+      expect(brief(p, steps)).toEqual(['1: launcher+mag', '2: launcher', '3: launcher+scope']);
+      expect(brief(p, button(p))).toEqual([]);
+      applyEquipPlan(p.workshop, p.roster.soldiers, steps);
+      expect(stockOf(p.workshop, weapon as ForgeWeaponId, mod as WeaponModId | undefined)).toBe(3);
+    }
+  );
+
+  it('інших пар немає: рівне й невиміряне — не краще, хоч воно й за таблицею ролей', () => {
+    const all = Object.fromEntries(ALL_FORGE_WEAPONS.map((w) => [w, 5]));
+    for (const role of [...SOLDIER_ROLES, null])
+      for (const held of ALL_FORGE_WEAPONS) {
+        const p = crew([role], all);
+        wear(p, 0, held);
+        const yes = role === 'assault' && (held === 'shotgun' || held === 'jet');
+        expect({ role, held, plan: plan(p) }).toEqual({ role, held, plan: yes ? ['1: launcher'] : [] });
+      }
+  });
+
+  it('спершу порожні слоти всіх, далі «Грім», що лишився, — штурмовикам за чергою, хоч би що в руках', () => {
+    const p = crew(['assault', 'assault', 'medic'], { launcher: 1, jet: 2 });
+    wear(p, 1, 'shotgun');
+    expect(plan(p)).toEqual(['1: jet', '3: launcher']);
+    p.workshop.store.launcher = 2;
+    expect(plan(p)).toEqual(['1: jet, launcher', '3: launcher']);
+    p.workshop.store.launcher = 3;
+    expect(plan(p)).toEqual(['1: jet, launcher', '2: launcher', '3: launcher']);
+    p.workshop.store.jet = 0;
+    expect(plan(p)).toEqual(['1: launcher', '2: launcher', '3: launcher']); // замість «Гарту»
+  });
+
+  it('звільнену зброю бере наступний із «Гартом», якщо вона йому за таблицею; у його частку вона не входить', () => {
+    const p = crew(['assault', 'assault', 'sniper'], { launcher: 1, 'long-barrel': 1 });
+    wear(p, 0, 'jet');
+    expect(plan(p)).toEqual(['1: launcher, long-barrel', '2: jet']);
+    p.workshop.store['long-barrel'] = 2;
+    expect(plan(p)).toEqual(['1: launcher, long-barrel', '2: jet, long-barrel']);
+    expect(share(p, 0)).toEqual(['1: launcher, long-barrel']);
+    expect(share(p, 1)).toEqual([]); // і модуль на звільнену зброю — теж не його
+    const q = crew(['assault', 'assault'], { launcher: 1 });
+    wear(q, 0, 'shotgun');
+    expect(plan(q)).toEqual(['1: launcher']); // «Шквал» після протоколу «Гейзера» — не за таблицею
+  });
+
+  it('одна копія на складі — в частці одного: повернуту на склад тим самим планом бере наступний, звільнену — поза часткою', () => {
+    const p = crew(['assault', 'assault', 'assault', 'assault'], { launcher: 2, jet: 1 });
+    wear(p, 1, 'jet');
+    expect(plan(p)).toEqual(['1: jet, launcher', '2: launcher', '3: jet', '4: jet']);
+    expect([0, 1, 2, 3].flatMap((i) => share(p, i))).toEqual(['1: launcher', '2: launcher', '3: jet']);
+  });
+
+  it('частка — остання копія, яку боєць бере зі складу: звільнену кращу дістане лише тап загону', () => {
+    const p = crew(['assault', 'assault'], { launcher: 1, jet: 1 });
+    wear(p, 0, 'jet', 'long-barrel');
+    expect(plan(p)).toEqual(['1: launcher', '2: jet, jet+long-barrel']);
+    expect(share(p, 1)).toEqual(['2: jet']);
+    expect(equipCount(better(p))).toBe(2);
+  });
+
+  it('та сама зброя з модулем замість голої: за таблицею, далі «Ствол», «Приціл», «Магазин»; гола — на склад', () => {
+    const p = crew(['sniper', 'sniper', 'sniper', 'sniper'], { sniper: 1 });
+    p.workshop.modded = { sniper: { 'long-barrel': 1, scope: 1 } };
+    for (const i of [0, 1, 2]) wear(p, i, 'sniper');
+    wear(p, 3, 'sniper', 'long-barrel'); // модуля на інший не міняє
+    const steps = better(p);
+    expect(brief(p, steps)).toEqual(['1: sniper+scope', '2: sniper+long-barrel']);
+    applyEquipPlan(p.workshop, p.roster.soldiers, steps);
+    expect(p.workshop.store.sniper).toBe(3);
+    const q = crew(['medic', 'medic', 'medic']);
+    q.workshop.modded = { mg: { mag: 1, scope: 1, 'long-barrel': 1 } };
+    for (const i of [0, 1, 2]) wear(q, i, 'mg');
+    expect(plan(q)).toEqual(['1: mg+mag', '2: mg+long-barrel', '3: mg+scope']);
+  });
+
+  it('окремий модуль — раніше за копію з модулем', () => {
+    const p = crew(['sniper', 'sniper'], { 'long-barrel': 1 });
+    p.workshop.modded = { sniper: { scope: 2 } };
+    wear(p, 0, 'sniper');
+    wear(p, 1, 'sniper');
+    expect(plan(p)).toEqual(['1: long-barrel', '2: sniper+scope']);
+  });
+
+  it('не міняє модуля, важкої броні, виробу (і непридатної «Вибухової суміші»), стимулятора чи щита', () => {
+    const p = crew([null, null], { mag: 1, 'light-armor': 1, cloak: 1, elixir: 1 });
+    wear(p, 0, 'launcher', 'scope', 'armor', 'venom', 'stim');
+    wear(p, 1, 'launcher', 'mag', 'armor', 'fuse', 'shield');
+    expect(plan(p)).toEqual([]);
+    const q = crew(['sniper'], { cloak: 1 });
+    wear(q, 0, 'fuse');
+    expect(plan(q)).toEqual([]);
+  });
+
+  it('решта груп — як без замін: «Вибухова суміш» дістається й штурмовикові, що щойно взяв «Грім»', () => {
+    const p = crew(['assault'], { launcher: 1, fuse: 1, 'light-armor': 1, optics: 1 });
+    wear(p, 0, 'jet');
+    expect(plan(p)).toEqual(['1: launcher, light-armor, optics, fuse']);
+  });
+
+  it('число — підсумок тапу: зброя бійця одна, хоч план міняв її двічі; окремий модуль і кожна інша річ — ще по одній', () => {
+    const p = crew(['assault', 'sniper'], { jet: 1, launcher: 1, mag: 1, optics: 2 });
+    p.workshop.modded = { sniper: { scope: 1 } };
+    const steps = better(p);
+    expect(brief(p, steps)).toEqual(['1: jet, launcher, mag, optics', '2: sniper+scope, optics']);
+    expect(equipCount(steps)).toBe(5);
+    expect(equipCount(equipShare(steps, p.roster.soldiers[0].id))).toBe(3);
+    expect(equipCount([])).toBe(0);
+  });
+
+  it('«Повернути» — план, який вертає applyEquipPlan: колишня зброя тією самою копією, з модулем', () => {
+    const p = crew(['assault', 'assault', 'sniper'], { jet: 1, launcher: 2, mag: 1, 'light-armor': 3, optics: 1 });
+    p.workshop.modded = { sniper: { scope: 1 } };
+    wear(p, 1, 'shotgun', 'scope');
+    wear(p, 2, 'sniper');
+    const before = kit(p);
+    const undo = applyEquipPlan(p.workshop, p.roster.soldiers, better(p));
+    expect(kit(p)).not.toEqual(before);
+    applyEquipPlan(p.workshop, p.roster.soldiers, undo);
+    expect(kit(p)).toEqual(before);
+    expect(equipmentOf(p.workshop, p.roster.soldiers[1].id)).toMatchObject({ weapon: 'shotgun', mod: 'scope' });
+  });
+
+  describe('на випадкових станах', () => {
+    const SEEDS = Array.from({ length: 600 }, (_, i) => i + 1);
+    // Кожен другий стан — «тісний»: майже всі — штурмовики, у частини вже «Гейзер» чи «Шквал», а на складі зброї обмаль, тож
+    // заміни звільняють речі одна одній.
+    const partyOf = (seed: number): Party => {
+      const rng = mulberry32(seed);
+      const p = randomParty(rng);
+      if (seed % 2 === 0) return p;
+      p.roster.soldiers.forEach((s, i) => {
+        if (rng() < 0.8) p.roster.careers[s.id].role = 'assault';
+        if (p.workshop.equipped[s.id]?.weapon === undefined && rng() < 0.5) wear(p, i, rng() < 0.7 ? 'jet' : 'shotgun');
+      });
+      for (const id of [...ALL_FORGE_WEAPONS, ...WEAPON_MOD_IDS]) p.workshop.store[id] = Math.floor(rng() * 2);
+      p.workshop.store.launcher += 1;
+      if (rng() < 0.7) delete p.workshop.modded;
+      return p;
+    };
+    const scene = (seed: number): { p: Party; ready: Unit[]; options: EquipPlanOptions; steps: EquipStep[] } => {
+      const p = partyOf(seed);
+      const ready = readySoldiers(p.roster);
+      const options = { rule: EQUIP_BUTTON_RULE, squad: squadSize(p.research), better: true };
+      return { p, ready, options, steps: equipPlan(p, ready, options) };
+    };
+    // Скільки в партії кожної речі: склад і видане разом; зброя — окремо за модулем на ній.
+    const total = ({ workshop: { store, modded, equipped } }: Party): Record<string, number> => {
+      const n: Record<string, number> = { ...store };
+      const add = (key: string, k = 1): void => void (n[key] = (n[key] ?? 0) + k);
+      for (const [id, mods] of Object.entries(modded ?? {})) for (const [mod, k] of Object.entries(mods)) add(id + '+' + mod, k);
+      for (const { weapon, mod, loot, ...slots } of Object.values(equipped)) {
+        if (weapon !== undefined) add(weapon + (mod ? '+' + mod : ''));
+        if (loot !== undefined) add(loot);
+        for (const [slot, on] of Object.entries(slots)) if (on) add(equipKeyItem(slot as ItemSlot));
+      }
+      return Object.fromEntries(Object.entries(n).filter(([, k]) => k !== 0));
+    };
+
+    it('план партії не міняє; повторний після видачі — порожній; «Повернути» вертає стан до тапу', () => {
+      let swaps = 0;
+      for (const seed of SEEDS) {
+        const { p, ready, options, steps } = scene(seed);
+        const [text, before] = [gear(p), kit(p)];
+        expect(equipPlan(p, ready, options)).toEqual(steps);
+        expect(gear(p)).toBe(text);
+        const undo = applyEquipPlan(p.workshop, ready, steps);
+        expect({ seed, again: equipPlan(p, ready, options) }).toEqual({ seed, again: [] });
+        expect(equipCount(steps)).toBeLessThanOrEqual(steps.length);
+        applyEquipPlan(p.workshop, ready, undo);
+        expect({ seed, kit: kit(p) }).toEqual({ seed, kit: before });
+        swaps += steps.length - equipCount(steps);
+      }
+      expect(swaps).toBeGreaterThan(20); // стани зачіпають і проміжні кроки
+    });
+
+    it('речі не зникають і не беруться в інших; видане змінюється лише парами ADR-0374 п. 7', () => {
+      const seen = new Set<string>();
+      for (const seed of SEEDS) {
+        const { p, ready, steps } = scene(seed);
+        const was = structuredClone(p.workshop.equipped);
+        const bag = total(p);
+        applyEquipPlan(p.workshop, ready, steps);
+        for (const x of steps) {
+          if (!isWeaponMod(x.id)) continue;
+          const { weapon } = p.workshop.equipped[x.soldierId]; // окремий модуль став на цю зброю
+          bag[weapon!] -= 1;
+          bag[x.id] -= 1;
+          bag[weapon + '+' + x.id] = (bag[weapon + '+' + x.id] ?? 0) + 1;
+        }
+        expect({ seed, bag: total(p) }).toEqual({ seed, bag: Object.fromEntries(Object.entries(bag).filter(([, k]) => k !== 0)) });
+        for (const s of p.roster.soldiers) {
+          const old: Partial<SoldierEquipment> = was[s.id] ?? {};
+          const now: Partial<SoldierEquipment> = p.workshop.equipped[s.id] ?? {};
+          const { weapon, mod, ...rest } = old;
+          expect(now).toMatchObject(Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== false)));
+          if (weapon === undefined || (now.weapon === weapon && now.mod === mod)) continue;
+          const role = p.roster.careers[s.id].role;
+          if (now.weapon === weapon) expect(mod).toBeUndefined();
+          else expect([role, now.weapon, weapon === 'shotgun' || weapon === 'jet']).toEqual(['assault', 'launcher', true]);
+          seen.add(now.weapon === weapon ? 'модуль' : weapon + ' → ' + now.weapon);
+        }
+      }
+      expect([...seen].sort()).toEqual(['jet → launcher', 'shotgun → launcher', 'модуль']);
+    });
+
+    it('після видачі кращого за п. 7 на складі немає', () => {
+      for (const seed of SEEDS) {
+        const { p, ready, steps } = scene(seed);
+        applyEquipPlan(p.workshop, ready, steps);
+        const modded = (w: ForgeWeaponId): boolean => WEAPON_MOD_IDS.some((m) => stockOf(p.workshop, w, m) > 0);
+        for (const s of ready) {
+          const { weapon, mod } = p.workshop.equipped[s.id] ?? {};
+          const open =
+            (p.roster.careers[s.id].role === 'assault' &&
+              (weapon === undefined || weapon === 'shotgun' || weapon === 'jet') &&
+              (p.workshop.store.launcher > 0 || modded('launcher'))) ||
+            (weapon !== undefined && mod === undefined && modded(weapon));
+          expect({ seed, id: s.id, open }).toEqual({ seed, id: s.id, open: false });
+        }
+      }
+    });
+
+    it('частка виконується сама, без замін в інших; частки всіх разом беруть зі складу лише те, що там є', () => {
+      let freed = 0;
+      for (const seed of SEEDS) {
+        const { p, ready, options, steps } = scene(seed);
+        const start = structuredClone(p.workshop.store);
+        for (const s of ready) {
+          const q = partyOf(seed);
+          const soldier = q.roster.soldiers.find((u) => u.id === s.id)!;
+          const mine = equipShare(steps, s.id);
+          const others = JSON.stringify(q.roster.soldiers.filter((u) => u !== soldier).map((u) => [u, q.workshop.equipped[u.id]]));
+          applyEquipPlan(q.workshop, [soldier], mine);
+          expect(JSON.stringify(q.roster.soldiers.filter((u) => u !== soldier).map((u) => [u, q.workshop.equipped[u.id]]))).toBe(others);
+          expect({ seed, id: s.id, left: equipShare(equipPlan(q, ready, options), s.id) }).toEqual({ seed, id: s.id, left: [] });
+          freed += steps.filter((x) => x.soldierId === s.id && x.freed).length;
+        }
+        // з останнього до першого: порядок часток не має значення, доки жодна не чекає іншої
+        for (const s of [...ready].reverse()) applyEquipPlan(p.workshop, [s], equipShare(steps, s.id));
+        for (const id of Object.keys(start) as ItemId[]) expect(p.workshop.store[id]).toBeGreaterThanOrEqual(0);
+      }
+      expect(freed).toBeGreaterThan(20);
+    });
   });
 });
