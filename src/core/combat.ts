@@ -1222,7 +1222,7 @@ function riftPair(rift: Vec2, fake: Vec2): Vec2[] {
 
 // ADR-0371 п. 19: щойно загін (боєць чи «Жайвір») бачить будь-яку з двох клітинок ⚑, хибна зникає, а справжня лишається
 // відомою до появи хвилі. Кличе кожне місце, де огляд загону може відкритись: крок і «Стрибок», запуск «Жайвора», постріл
-// і вибух (загиблий більше не закриває лінії), евакуація, кінець ходу. Без RNG; в інших боях хибних клітинок немає.
+// і вибух (загиблий більше не закриває лінії), «Димова шашка», евакуація, кінець ходу. Без RNG; в інших боях хибних клітинок немає.
 export function noteRifts(state: GameState): void {
   for (const w of objectiveWaves(state)) {
     const { cells, fake } = w;
@@ -1773,6 +1773,7 @@ export function throwSmoke(state: GameState, throwerId: string, center: Vec2): V
   items.smoke = false;
   state.smoke = [...(state.smoke ?? []), { cells, left: SMOKE_TURNS, side: u.side }];
   state.log.push({ type: 'smoke', unitId: u.id, center: { ...center }, cells: cells.map((c) => ({ ...c })) });
+  noteRifts(state); // хмара ховає ворога, а невидимий не закриває лінії
   return cells;
 }
 

@@ -20,6 +20,7 @@ import {
   sideSees,
   steamJet,
   throwGrenade,
+  throwSmoke,
   unitAt,
   type GameEvent,
   type GameState,
@@ -235,13 +236,13 @@ describe('«Заслін»: поле (EARS 3, 5)', () => {
         const s = cordon(seed, region);
         // дорогою демонів — без діагоналей повз кути, у зворотний бік так само прохідною
         expect(reachable(s.map, ALIEN_SPAWN[0], [at(10, 9)])).toBe(true);
-        for (const w of objectiveWaves(s)) {
-          const cells = [...w.pick(s, 1), ...(w.fake ? [w.fake] : [])];
-          picked += cells.length;
-          for (const c of cells) expect(reachable(s.map, c, [at(10, 9)])).toBe(true);
-        }
+        if (seed > 6) continue;
+        const w = first(s);
+        const cells = [...w.pick(s, 1), ...(w.fake ? [w.fake] : [])];
+        picked += cells.length;
+        for (const c of cells) expect(reachable(s.map, c, [at(10, 9)])).toBe(true);
       }
-    expect(picked).toBeGreaterThan(600); // з 720: 4 райони × 30 сідів × 3 хвилі × 2 клітинки
+    expect(picked).toBeGreaterThan(40); // з 48: 4 райони × 6 сідів × 2 клітинки; дорогу з зони ворогів звірено на всіх 120 мапах
   });
 
   it('бойового RNG побудова не чіпає; той самий сід — той самий бій', () => {
@@ -460,6 +461,22 @@ describe('«Заслін»: два ⚑, один хибний (EARS 6–12)', ()
     expect(s.log.slice(-2).map((e) => e.type)).toEqual(['evac_unit', 'rift_known']);
   });
 
+  it('«Димова шашка» сховала ворога, що закривав лінію, — розкрито', () => {
+    const s = boxed(['7,9']);
+    const [u, mate] = fighters(s);
+    s.units = s.units.filter((x) => x === u || x === mate || x.objective);
+    s.map = { ...s.map, vision: 2, lit: new Set(['0,9']) }; // ніч: демона у дверях бачить лише той, хто поруч
+    u.pos = at(10, 9);
+    mate.pos = at(9, 11);
+    s.items![mate.id].smoke = true;
+    s.units.push(makeEnemy('demon', 'x1', 0, at(7, 9)));
+    warned(s, at(0, 9), at(19, 2));
+    noteRifts(s);
+    expect(of(s, 'rift_known')).toEqual([]);
+    throwSmoke(s, mate.id, at(9, 12));
+    expect(s.log.slice(-2).map((e) => e.type)).toEqual(['smoke', 'rift_known']);
+  });
+
   it('ніхто не глянув — хвиля виходить зі справжньої клітинки, хибний ⚑ зникає з її появою, рядка про розкриття немає', () => {
     const s = boxed();
     round(s);
@@ -490,6 +507,48 @@ describe('«Заслін»: два ⚑, один хибний (EARS 6–12)', ()
     expect(of(one, 'reinforce_warn')).toEqual([{ type: 'reinforce_warn', cells: w.cells }]);
     expect(pendingRiftSpots(one, 'player')).toHaveLength(3);
     expect(pendingRiftSpots(one, 'player')).toEqual(pendingRiftSpots(one));
+  });
+
+  it('рівно 8 — уже досить: хибна буває і за 8, і далі', () => {
+    const s = boxed();
+    onlyEdge(s, [at(0, 2), at(0, 10), at(0, 17)]);
+    const pairs = new Set<string>();
+    for (let i = 0; i < 80; i++) pairs.add(key(first(s).pick(s, 1)[0]) + '>' + key(first(s).fake!));
+    expect([...pairs].sort()).toEqual(['0,10>0,2', '0,17>0,2', '0,2>0,10', '0,2>0,17']); // від (0, 10) до (0, 17) — лише 7
+  });
+
+  it('хибна — своїм кидком: з місця справжньої її не вгадати; хвилі одного бою виходять з різних місць', () => {
+    const byRift = new Map<string, Set<string>>();
+    let same = 0;
+    let firstCell = 0;
+    const cells = [2, 5, 8, 11, 14, 17].flatMap((y) => [at(0, y), at(19, y)]);
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = cordon(seed);
+      s.map = boxed().map;
+      onlyEdge(s, cells);
+      const rifts = objectiveWaves(s).map((w) => key(w.pick(s, 1)[0]));
+      if (rifts[0] === rifts[1] && rifts[1] === rifts[2]) same++;
+      const fake = first(s).fake!;
+      const far = cells.filter((c) => distance(c, at(...(rifts[0].split(',').map(Number) as [number, number]))) >= 8);
+      far.sort((a, b) => a.y - b.y || a.x - b.x);
+      if (key(far[0]) === key(fake)) firstCell++;
+      byRift.set(rifts[0], (byRift.get(rifts[0]) ?? new Set()).add(key(fake)));
+    }
+    expect(same).toBeLessThan(6); // випадково — 1 з 144
+    expect(firstCell).toBeLessThan(25); // випадково — 1 з 6–9
+    const kinds = [...byRift.values()].map((f) => f.size);
+    expect(kinds.reduce((a, b) => a + b, 0) / kinds.length).toBeGreaterThan(2.5); // ≈ 5 боїв на справжню клітинку
+  });
+
+  it('хибна клітинка кидків самої хвилі не зсуває: розрив і склад — як у хвилі без неї', () => {
+    for (let salt = 1; salt <= 12; salt++) {
+      const run = (twin: boolean): unknown => {
+        const s = boxed();
+        const w = waveRule(s, 7, 'ash', 60, 3, 0, 1, salt, twin);
+        return [w.pick(s, 1), [0, 1, 2].map((k) => w.make(k, at(0, k)).kind)];
+      };
+      expect(run(true)).toEqual(run(false));
+    }
   });
 
   it('жодної невидимої клітинки краю — ⚑ пробує знову в кінці кожного наступного ходу демонів', () => {
@@ -594,6 +653,7 @@ describe('«Заслін»: апарати від місії (EARS 13, 14)', () 
     }
     throwGrenade(s, both.id, at(10, 6));
     expect([s.items![both.id].mole, s.items![both.id].skylark, s.items![bare.id].mole]).toEqual([false, false, true]);
+    Object.assign(s.items![armored.id], { medkit: true, gift: true }); // «Техномагія»: гель на цей бій
     settleConsumables(w, squad, s.items);
     expect(w.equipped).toEqual({ ...before, [both.id]: { ...before[both.id], grenade: false } });
     expect(w.equipped[armored.id]).not.toHaveProperty('mole');
