@@ -56,12 +56,15 @@ export const EQUIP_BUTTON_RULE: EquipRule = {
   extraLoot: ['blink'],
 };
 
-/** Крок плану — одна дія ядра над бійцем: видача зі складу (`off` — зняти на склад, лише в режимі `replace`). */
+/** Крок плану — одна дія ядра над бійцем: видача зі складу (`off` — зняти на склад: режим `replace` і скасування). */
 export interface EquipStep {
   soldierId: string;
   id: Exclude<ItemId, FighterItemId>;
   mod?: WeaponModId; // зброя з модулем зі складу — одна видача
   off?: true;
+  // ADR-0374 п. 10: зброя, якої до плану на складі немає (її звільнить заміна в іншого бійця), і модуль на неї — поза
+  // часткою бійця (`equipShare`)
+  freed?: true;
 }
 
 // Групи слотів — бот видає їх у різних місцях свого кроку. `weapon` — зброя і модулі; `gear` — броня, око, гель, граната,
@@ -76,6 +79,9 @@ export interface EquipPlanOptions {
   // Режим бота «із замінами»: інша зброя «Кузні» — на рольову, інша броня — на ту, що за таблицею, виріб, який бійцеві
   // нічого не дає, — на склад. Немає — лише порожні слоти й «Гарт»: виданого план не чіпає.
   replace?: boolean;
+  // Режим кнопки «видає й міняє на краще» (ADR-0374 п. 7–8): «Грім», що лишився, — штурмовикам, копія з модулем — замість
+  // голої. З `replace` не поєднується: то інше правило, ботове.
+  better?: boolean;
 }
 
 type EquipParty = Pick<Party, 'roster' | 'research' | 'workshop'>;
@@ -125,6 +131,10 @@ export function lootFits(eq: SoldierEquipment | undefined, id: LootItemId): bool
   return id !== 'fuse' || eq?.grenade === true || eq?.weapon === 'launcher';
 }
 
+// ADR-0374 п. 7–8: що штурмовикові міняють на «Грім» (`undefined` — «Гарт»). За виміром бота це єдина заміна однієї зброї
+// «Кузні» іншою, що дала користь, тож таблиця ролей тут не міра: нова пара — лише після переміру.
+const LAUNCHER_BEATS: readonly (ForgeWeaponId | undefined)[] = [undefined, 'shotgun', 'jet'];
+
 // Чернетка плану: копії складу, виданого й бійців, на яких кроки одразу й виконуються, — кожен наступний бачить решту складу.
 interface Draft extends EquipPlanOptions {
   party: EquipParty;
@@ -132,6 +142,7 @@ interface Draft extends EquipPlanOptions {
   soldiers: readonly Unit[];
   first: readonly Unit[]; // перші `squad` бійців
   steps: EquipStep[];
+  given: Map<string, EquipStep>; // боєць → зброя, яку він тримає з цього плану
 }
 
 function copyEach<T extends object>(rec: Readonly<Record<string, T>>): Record<string, T> {
@@ -148,6 +159,7 @@ function draftOf(party: EquipParty, soldiers: readonly Unit[], options: EquipPla
     soldiers: units,
     first: units.slice(0, options.squad),
     steps: [],
+    given: new Map(),
   };
 }
 
@@ -171,14 +183,40 @@ function inStock(d: Draft, id: ItemId): boolean {
   return d.workshop.store[id] > 0;
 }
 
-// Зі складу — спершу зброя з модулем за таблицею, далі без модуля, далі з іншим модулем (лише кнопка).
+// Чи всі копії цієї зброї, що лежали на складі до плану, вже в руках бійців: тоді ще одна — звільнена заміною.
+function onlyFreed(d: Draft, id: ForgeWeaponId, mod: WeaponModId | undefined): boolean {
+  const taken = [...d.given.values()].filter((x) => x.id === id && x.mod === mod).length;
+  return taken >= stockOf(d.party.workshop, id, mod);
+}
+
+// Копія зброї зі складу: спершу з модулем за таблицею, далі без модуля (`bare`), далі з іншим модулем (лише кнопка).
+function takeWeapon(d: Draft, soldier: Unit, id: ForgeWeaponId, bare = true): boolean {
+  const mods = [botWeaponMod(d.rule, id), undefined, ...(d.rule.extraMods ?? [])].filter((mod) => bare || mod !== undefined);
+  const at = mods.findIndex((mod) => stockOf(d.workshop, id, mod) > 0);
+  if (at < 0) return false;
+  addStep(d, soldier, { id, mod: mods[at], ...(onlyFreed(d, id, mods[at]) ? { freed: true as const } : {}) });
+  d.given.set(soldier.id, d.steps[d.steps.length - 1]);
+  return true;
+}
+
 function planWeapon(d: Draft, soldier: Unit): void {
   const want = botWeapon(d.party, soldier, d.rule.weaponRoles);
   const held = worn(d, soldier)?.weapon;
   if (want === null || held === want || (held !== undefined && !d.replace)) return;
-  const mods = [botWeaponMod(d.rule, want), undefined, ...(d.rule.extraMods ?? [])];
-  const at = mods.findIndex((mod) => stockOf(d.workshop, want, mod) > 0);
-  if (at >= 0) addStep(d, soldier, { id: want, mod: mods[at] });
+  takeWeapon(d, soldier, want);
+}
+
+// ADR-0374 п. 8, другий прохід: «Грім», що лишився після порожніх слотів усіх, — штурмовикові; «Гарт» без «Грому» бере
+// зброю за таблицею, яку звільнили заміни перед ним.
+function planLauncher(d: Draft, soldier: Unit): void {
+  const swap = botRole(d.party, soldier) === 'assault' && LAUNCHER_BEATS.includes(worn(d, soldier)?.weapon);
+  if (!swap || !takeWeapon(d, soldier, 'launcher')) planWeapon(d, soldier);
+}
+
+// ADR-0374 п. 7: та сама зброя з модулем замість голої — після окремих модулів, тож лише коли жоден із них не став.
+function planModdedCopy(d: Draft, soldier: Unit): void {
+  const eq = worn(d, soldier);
+  if (eq?.weapon !== undefined && eq.mod === undefined) takeWeapon(d, soldier, eq.weapon, false);
 }
 
 // Модуль — на зброю «Кузні» без модуля: перший зі складу з тих, що назве `pick` для цієї зброї.
@@ -186,13 +224,15 @@ function planMod(d: Draft, soldier: Unit, pick: (weapon: ForgeWeaponId) => (Weap
   const eq = worn(d, soldier);
   if (eq?.weapon === undefined || eq.mod !== undefined) return;
   const id = pick(eq.weapon).find((mod) => mod !== undefined && inStock(d, mod));
-  if (id !== undefined) addStep(d, soldier, { id });
+  if (id !== undefined) addStep(d, soldier, { id, ...(d.given.get(soldier.id)?.freed ? { freed: true as const } : {}) });
 }
 
 function planWeapons(d: Draft): void {
   for (const s of d.soldiers) planWeapon(d, s);
+  if (d.better) for (const s of d.soldiers) planLauncher(d, s);
   for (const s of d.soldiers) planMod(d, s, (weapon) => [botWeaponMod(d.rule, weapon)]);
   for (const s of d.soldiers) planMod(d, s, (weapon) => (d.rule.extraMods ?? []).filter((mod) => moduleFits(weapon, mod)));
+  if (d.better) for (const s of d.soldiers) planModdedCopy(d, s);
 }
 
 // п29.11 (ADR-0245): інша броня на бійці (роль змінилась чи політика легкої броні) знімається на склад лише тоді, коли
@@ -255,15 +295,47 @@ export function equipPlan(party: EquipParty, soldiers: readonly Unit[], options:
 }
 
 /**
- * Виконати план чинними діями ядра по одній, у його порядку. Кроки бійців, яких немає в `soldiers`, пропускаються: частка
- * одного бійця в плані загону — той самий план із переліком з одного бійця. Це правда лише для плану без `replace`: там
- * річ одному бійцеві може звільнити заміна в іншого. Склад, що змінився після плану, — відмова ядра посеред видачі, тож план
- * рахувати перед самим виконанням.
+ * Частка бійця — кроки плану, які він може виконати сам, без замін в інших (ADR-0374 п. 10): її виконує кнопка бійця, за нею ж
+ * позначки на його картці. Зброя — остання копія, яку план бере йому зі складу, без проміжних: проміжну план міг віддати
+ * іншому. У плані без замін це всі кроки бійця.
  */
-export function applyEquipPlan(workshop: WorkshopState, soldiers: readonly Unit[], steps: readonly EquipStep[]): void {
+export function equipShare(steps: readonly EquipStep[], soldierId: string): EquipStep[] {
+  const own = steps.filter((x) => x.soldierId === soldierId && !x.freed);
+  const weapon = own.filter((x) => isForgeWeapon(x.id)).pop();
+  return own.filter((x) => x === weapon || !isForgeWeapon(x.id));
+}
+
+/**
+ * Скільки речей дістануть бійці від плану (ADR-0374 п. 11): підсумок, а не кроки — зброя бійця одна, хоч би скільки разів
+ * план її міняв; окремий модуль і кожна інша річ — ще по одній. Для плану кнопки: у ньому немає `off`.
+ */
+export function equipCount(steps: readonly EquipStep[]): number {
+  return new Set(steps.map((x) => x.soldierId + ':' + (isForgeWeapon(x.id) ? 'weapon' : x.id))).size;
+}
+
+// Крок, що скасує `step`: знята зброя вертається тією самою копією, з модулем; решта — зняти видане чи видати зняте.
+function undoStep(workshop: WorkshopState, step: EquipStep): EquipStep {
+  const { soldierId, id, off } = step;
+  const eq = equipmentOf(workshop, soldierId);
+  if (isForgeWeapon(id) && eq?.weapon !== undefined) return { soldierId, id: eq.weapon, mod: eq.mod };
+  return off ? { soldierId, id } : { soldierId, id, off: true };
+}
+
+/**
+ * Виконати план чинними діями ядра по одній, у його порядку. Кроки бійців, яких немає в `soldiers`, пропускаються; самій
+ * кнопці бійця давати його частку (`equipShare`), а не план загону: у плані із замінами річ одному звільняє заміна в іншого.
+ * Склад, що змінився після плану, — відмова ядра посеред видачі, тож план рахувати перед самим виконанням.
+ *
+ * Повертає план «Повернути» (ADR-0374 п. 12): виконаний одразу так само, він відновлює спорядження, склад і показники бійців.
+ */
+export function applyEquipPlan(workshop: WorkshopState, soldiers: readonly Unit[], steps: readonly EquipStep[]): EquipStep[] {
   const byId = new Map(soldiers.map((s) => [s.id, s]));
+  const undo: EquipStep[] = [];
   for (const step of steps) {
     const soldier = byId.get(step.soldierId);
-    if (soldier !== undefined) applyStep(workshop, soldier, step);
+    if (soldier === undefined) continue;
+    undo.unshift(undoStep(workshop, step));
+    applyStep(workshop, soldier, step);
   }
+  return undo;
 }
