@@ -959,6 +959,20 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     box.style.width = w + 'px';
   }
 
+  // ADR-0372 п. 2 (#1365): смуга в кутку at закриває ⚑ — вона стає на клітинку нижче й правіше, і край мапи видно весь
+  function clearOfRifts(cv: HTMLCanvasElement, box: HTMLElement, at: Vec2): Vec2 {
+    const cell = (pos: Vec2) => cellRectCss(ui.view, pos, BCELL, cv.clientWidth / cv.width);
+    const x = at.x - cv.offsetLeft;
+    const y = at.y - cv.offsetTop;
+    const hides = riftsShown.some(({ pos }) => {
+      const c = cell(pos);
+      return c.left < x + box.offsetWidth && c.left + c.width > x && c.top < y + box.offsetHeight && c.top + c.height > y;
+    });
+    if (!hides) return at;
+    const inner = cell({ x: 1, y: 1 });
+    return { x: Math.max(at.x, cv.offsetLeft + inner.left + 4), y: Math.max(at.y, cv.offsetTop + inner.top + 4) };
+  }
+
   let turnStripPlace = '';
   function placeTurnStrip(box: HTMLElement): void {
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
@@ -966,9 +980,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const field = openField(cv, ui.limits);
     const fit = document.getElementById('bfit');
     const reserve = fit !== null && !fit.hidden ? fit.offsetWidth + 12 : 0;
-    const left = field.left + 8 + 'px';
-    const top = field.top + 8 + 'px';
-    const max = Math.max(120, field.width - 16 - reserve) + 'px';
+    const at = clearOfRifts(cv, box, { x: field.left + 8, y: field.top + 8 });
+    const left = at.x + 'px';
+    const top = at.y + 'px';
+    const max = Math.max(120, field.left + field.width - at.x - 8 - reserve) + 'px';
     const place = left + ' ' + top + ' ' + max;
     if (place === turnStripPlace && box.style.left === left) return;
     turnStripPlace = place;
@@ -1370,7 +1385,6 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     renderEnemyMenu(mission);
     followMover(mission.state);
     renderFitButton();
-    if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле» — її місце відоме
     if (ui.battleResult !== null) placeResult(); // п43.3: вікно результату — за розміром канви
   }
 
@@ -1584,6 +1598,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       day
     );
     drawRifts(ctx, st);
+    if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле»; ADR-0372: і після ⚑ цього кадру
     // точка евакуації «Ескорту» — рамкою
     const obj = st.objective;
     if (obj?.kind === 'escort') drawEscortZone(ctx, obj.zone, BCELL);

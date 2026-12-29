@@ -100,7 +100,7 @@ describe('«Жайвір» бота: коли', () => {
     for (const kind of Object.keys(kinds) as ObjectiveKind[]) {
       const st = scene();
       st.turn = 4;
-      st.objective = { kind, charges: [ENEMY], planted: [false] } as unknown as GameState['objective'];
+      st.objective = { kind, charges: [ENEMY], planted: [false], waves: [] } as unknown as GameState['objective'];
       expect(larkSpot(st) !== null, kind).toBe(allowed.includes(kind));
     }
     const base = scene({ s1: lark() }, { homeZone: [HOME] });

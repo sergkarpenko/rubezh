@@ -60,7 +60,7 @@ export const RELAY_THREAT = 22; // п70.2 (ADR-0333 п. 5)
 export const RELAY_IN_PLAY = true;
 export const CORDON_THREAT = 15; // п84.2 (ADR-0371 п. 16)
 // п84.2 (ADR-0371 п. 30): прапорець «Заслону» в кампанії — вимкнено до п84.4 (вигляд, політика бота й баланс).
-export const CORDON_IN_PLAY = false;
+export const CORDON_IN_PLAY = true;
 const BASE_TYPES = 4; // «Порятунок», «Якір», «Оборона», «Ескорт» — завжди
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)

@@ -806,6 +806,44 @@ describe('battle: флоу місії (запуск/закриття/завер�
     }
   });
 
+  it('ADR-0372 п. 2: смуга закрила б ⚑ — стає на клітинку нижче й правіше; ⚑ збоку, внизу чи зник — у кутку', () => {
+    const f = makeFixture({ hasRaf: () => true });
+    f.battle.launch(firstTarget(f));
+    const cv = document.getElementById('battle') as HTMLCanvasElement;
+    const size = (el: HTMLElement, w: number, h: number): void => {
+      for (const [k, v] of [
+        ['clientWidth', w],
+        ['clientHeight', h],
+        ['offsetWidth', w],
+        ['offsetHeight', h],
+      ] as const)
+        Object.defineProperty(el, k, { configurable: true, value: v });
+    };
+    size(cv, 640, 640); // 32 px на клітинку
+    const box = document.getElementById('bturn')!;
+    size(box, 180, 28); // у кутку: 8…188 × 8…36 — клітинки 0…5 двох верхніх рядів
+    const st = f.ui.mission!.state;
+    const strip = (...cells: Vec2[]): string[] => {
+      st.reinforce = { count: cells.length, warnAfter: 1, turns: 1, done: false, cells } as unknown as GameState['reinforce'];
+      f.battle.autoAlienTurn(null);
+      f.battle.renderBattle();
+      return [box.style.left, box.style.top, box.style.maxWidth];
+    };
+    const corner = strip();
+    expect(corner.slice(0, 2)).toEqual(['8px', '8px']);
+    const inner = strip({ x: 3, y: 0 });
+    expect(inner.slice(0, 2)).toEqual(['36px', '36px']);
+    expect(parseFloat(corner[2]) - parseFloat(inner[2])).toBe(28); // правого краю поля не переходить
+    expect(strip({ x: 0, y: 1 })).toEqual(inner);
+    expect(strip({ x: 19, y: 0 }, { x: 5, y: 0 })).toEqual(inner);
+    for (const at of [
+      { x: 6, y: 0 },
+      { x: 0, y: 2 },
+      { x: 3, y: 19 },
+    ])
+      expect(strip(at), JSON.stringify(at)).toEqual(corner);
+  });
+
   it('Т.117: пропуск плашки «діють» — черга анімацій скидається, одразу підсумок; без плашки і в авто-бої пропуску немає', () => {
     vi.useFakeTimers();
     try {

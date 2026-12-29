@@ -161,10 +161,12 @@ describe('п75.6: видача виробів загонові', () => {
 
 it('п75.6: партія кампанії — виріб замовлено, викувано й видано; «Стрибка» бот не бере («Авто» ним не користується)', () => {
   expect(CAMPAIGN_POLICY.loot).toEqual(['cloak', 'rune', 'web', 'fuse', 'venom']); // порядок — частина виміру Т.725: рідкісна здобич першою
+  const made = (id: string): string[] => [`order ${id}`, `produced ${id}`, `equip ${id}`];
   let last: Readonly<Party> | null = null;
   simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, incidents: true, onTick: (p) => (last = p) });
   const log = (last as unknown as Party).workshop.log.flatMap((e) => ('id' in e && isLootItem(e.id) ? [e.type + ' ' + e.id] : []));
   // п82.5 («Жайвір» у бота, ADR-0366): інша траєкторія — суміш раніше за отруту, і її двічі видано наново (до п82.5 — отрута, тоді суміш)
   // п83.5 («Кріт» у бота й пастки, ADR-0368): суміш видано наново раз
-  expect(log).toEqual(['order fuse', 'produced fuse', 'equip fuse', 'order venom', 'produced venom', 'equip venom', 'equip fuse']);
+  // п84.4 (місія «Заслін» у грі, ADR-0372): суміш не видають наново, отруту після втрати викувано вдруге
+  expect(log).toEqual([...made('fuse'), ...made('venom'), ...made('venom')]);
 }, 30_000);

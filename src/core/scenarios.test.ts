@@ -11,10 +11,11 @@ import { SORTIES, canEnterThirdGoal, enterThirdGoal, finaleOpen, sortieOpen } fr
 import { SCENARIOS, aceEngages, buildScenarioSave, landedKinds, scenarioParty, scenarioSave, type ScenarioId } from './scenarios';
 
 describe('Т.218: сценарії для перевірки (SCENARIOS)', () => {
-  it('десять віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»», п30.10 — «Перед джерелом», Т.623 — «Уламок», «Ас», «Зрада чи облога»)', () => {
+  it('одинадцять віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»», п30.10 — «Перед джерелом», Т.623 — «Уламок», «Ас», «Зрада чи облога», Т.804 — «Заслін»)', () => {
     expect(SCENARIOS.map((s) => s.id)).toEqual([
       'kinds',
       'shard',
+      'cordon',
       'arsenal',
       'assault',
       'gate',
@@ -63,6 +64,9 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     expect(a.campaign.third?.victoryDay).toBe(geoDay(a.geo));
     const s = scenarioParty('shard');
     expect(s.campaign.incidents.list.filter((i) => i.type === 'уламок')).toHaveLength(1);
+    const c = scenarioParty('cordon'); // Т.804: інцидент один — головна кнопка «Операцій» веде саме в нього
+    expect(c.campaign.incidents.list.map((i) => i.type)).toEqual(['заслін']);
+    expect(readySoldiers(c.roster).length).toBeGreaterThanOrEqual(5);
     // аудит PR #1079: головна «Перехопити» піднімає Аса, і погоня доходить до повітряного бою (не до посадки зонда)
     expect(aceEngages(scenarioParty('ace'))).toBe(true);
   }, 30_000);

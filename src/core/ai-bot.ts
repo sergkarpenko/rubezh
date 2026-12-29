@@ -51,6 +51,7 @@ import {
   launchMole,
   shootTrap,
   knownTrapAt,
+  doubtfulRifts,
   pendingRiftSpots,
   webHolds,
   sideSees,
@@ -104,7 +105,7 @@ import {
 } from './ai-utils';
 import { aiStep } from './ai';
 import { throwWeb } from './loot';
-import { objectiveOf, type ObjectiveKind } from './objective';
+import { objectiveOf, objectiveWaves, type ObjectiveKind } from './objective';
 import { ALIEN_SPAWN, RIFT_TRAP_KINDS, RIFT_TRAP_SQUAD_GAP, SQUAD_SPAWN, missionOutcome } from './mission';
 
 // п53.10 (Т.512; звіт архітектури 14.12, п. 5): боєць бота без видимого ворога — за метою бою, таблицею замість
@@ -824,15 +825,37 @@ function larkRoad(state: GameState, u: Unit): { pos: Vec2; weight: number }[] {
   return road.filter((pos) => distance(u.pos, pos) >= RIFT_TRAP_SQUAD_GAP).map((pos) => ({ pos, weight: 1 }));
 }
 
+// п84.4 (ADR-0371 п. 27, EARS 25): «Заслін» — апарат туди, звідки видно найбільше клітинок ⚑ зі знаком «?»: побачена одна
+// розкриває обидві. Апарат має кожен, а пар за бій не більше трьох, тож бот пускає його щоразу — хоч би ворога вже видно
+// чи попередній апарат ще висить.
+function larkRift(state: GameState, rifts: readonly Vec2[], carriers: readonly Unit[]): { unit: Unit; pos: Vec2 } | null {
+  let best: { unit: Unit; pos: Vec2 } | null = null;
+  let most = 0;
+  for (let y = 0; y < state.map.height; y++)
+    for (let x = 0; x < state.map.width; x++) {
+      const pos = { x, y };
+      const unit = isBlocked(state.map, pos) ? undefined : carriers.find((u) => distance(u.pos, pos) <= SKYLARK_RANGE);
+      if (!unit) continue;
+      const opens = rifts.filter((c) => inViewRange(state, pos, SKYLARK_VISION, c) && hasLineOfSight(state, pos, c, 'player')).length;
+      if (opens <= most) continue;
+      best = { unit, pos };
+      most = opens;
+    }
+  return best;
+}
+
 // Клітинка запуску й хто запускає: найбільша вага клітинок, які відкриє апарат; рівність — порядок `larkCells`, боєць —
 // перший за порядком юнітів, хто дістає. null — запускати нікому чи нема куди.
 export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
+  const carriers = state.units.filter((u) => u.side === 'player' && u.alive && u.ap >= SKYLARK_AP && state.items?.[u.id]?.skylark);
+  if (carriers.length === 0) return null;
+  const rifts = doubtfulRifts(state);
+  if (rifts.length > 0) return larkRift(state, rifts, carriers);
+  if (visibleEnemies(state, 'player').length > 0) return null;
   const kind = state.objective?.kind;
   const road = kind !== undefined && RIFT_TRAP_KINDS.includes(kind);
   if (state.homeZone || (kind !== undefined && !road && !LARK_KINDS.includes(kind))) return null;
   if ((state.skylarks ?? []).some((s) => s.side === 'player')) return null;
-  const carriers = state.units.filter((u) => u.side === 'player' && u.alive && u.ap >= SKYLARK_AP && state.items?.[u.id]?.skylark);
-  if (carriers.length === 0) return null;
   const cells = road ? larkRoad(state, carriers[0]) : larkCells(state);
   let best: { unit: Unit; pos: Vec2 } | null = null;
   let most = LARK_MIN;
@@ -856,16 +879,20 @@ export function larkSpot(state: GameState): { unit: Unit; pos: Vec2 } | null {
 // дорогу. Клітинка важить тим більше, чим раніше на неї стануть, а спільна для кількох доріг — їхню суму. У вибуху, з
 // ланцюгом бочок, немає своїх; міни — не впритул одна до одної: чужий вибух нищить міну. Загін знає лише видимих ворогів,
 // ⚑ і зону ворогів (туман чесний, ADR-0081). Без RNG; рівність — порядок доріг. Числа — вимір, docs/steps/T.793.md.
+// п84.4 (ADR-0371, EARS 25): «Заслін» — лише від розриву, який загін уже знає: доки ⚑ два чи жодного, хвиля йде звідки завгодно.
 export const MOLE_SPREAD = 6;
 const MOLE_QUIET: readonly ObjectiveKind[] = ['defense', 'hold', 'voice']; // і бій без мети
 export function moleSpot(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
   if (!state.items?.[u.id]?.mole || u.ap < MOLE_AP) return null;
   if (enemies.some((e) => bestShootMode(state, u, e)) || (u.weapon.jet && jetDirection(state, u, enemies))) return null;
   const walkers = enemies.filter((e) => !e.anchor && !e.node && e.kind !== 'queen');
-  const from = [...walkers.map((e) => e.pos), ...pendingRiftSpots(state, 'player')];
+  const doubt = doubtfulRifts(state);
+  const rifts = pendingRiftSpots(state, 'player').filter((c) => !doubt.some((d) => distance(d, c) === 0));
+  const from = [...walkers.map((e) => e.pos), ...rifts];
   const kind = state.objective?.kind;
   const blind = from.length === 0;
-  if (blind && kind !== undefined && !MOLE_QUIET.includes(kind)) return null;
+  const cordon = objectiveWaves(state).some((w) => w.twin);
+  if (blind && (cordon || (kind !== undefined && !MOLE_QUIET.includes(kind)))) return null;
   if (blind) from.push((state.enemyZone ?? ALIEN_SPAWN)[0]);
   const own = state.units.filter((x) => x.alive && x.side === u.side);
   const post = kind === 'defense' || kind === 'relay' ? alienPatrol(state)[0] : null;
@@ -1000,7 +1027,7 @@ function soldierStep(
     memo.lastSeen = { ...pickTarget(state, u, enemies, tactics).pos };
   }
   // п82.5: «Жайвір» — перед рухом і дозором, щоб показаного ворога бачив уже весь загін; запускає той, хто дістає
-  const lark = enemies.length === 0 ? larkSpot(state) : null;
+  const lark = larkSpot(state);
   if (lark) {
     launchSkylark(state, lark.unit.id, lark.pos);
     return true;

@@ -14,7 +14,7 @@ import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
-import { isMissionScene, missionSceneUrl } from './mission-scene';
+import { INCIDENT_SCENE, isMissionScene, missionSceneUrl } from './mission-scene';
 import { LANGS, lang, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
 import { flagSvg } from './flags';
@@ -185,6 +185,7 @@ export const PRESET_TEXT: Readonly<Record<DifficultyPreset, string>> = {
 export const SCENARIO_SCENES: Record<ScenarioId, string> = {
   kinds: 'first-probe',
   shard: 'inc-shard', // Т.623: сцени місій (assets/missions/) — коли сцени сюжетної картки немає
+  cordon: INCIDENT_SCENE['заслін'],
   arsenal: 'rift-anatomy',
   assault: 'siege-assault',
   gate: 'gate-key',
@@ -208,7 +209,7 @@ export function scenarioShortText(s: { id: ScenarioId }): string {
   return t(`scenario.${s.id}.short`);
 }
 
-// Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з Т.623 — десять).
+// Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з Т.804 — одинадцять).
 export function scenarioDialogHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
