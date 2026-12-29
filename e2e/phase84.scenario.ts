@@ -603,7 +603,7 @@ const P841 = [
   { width: 440, height: 956, touch: true, mobile: true, lines: 1 },
   { width: 956, height: 440, touch: true, mobile: true, lines: 1 },
   // 320 × 568 — два рядки, як на аркуші `p84-1/sheet-5-counter.jpg`, що бачив власник; речення ADR-0371 п. 37 «один» з ним
-  // не сходиться (Issue)
+  // не сходиться (#1370)
   { width: 320, height: 568, touch: true, mobile: true, lines: 2 },
   { width: 360, height: 640, touch: true, mobile: true, lines: 2 },
   { width: 375, height: 667, touch: true, mobile: true, lines: 2 },
