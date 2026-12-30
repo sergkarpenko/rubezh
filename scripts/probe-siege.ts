@@ -1,6 +1,7 @@
 // scripts/probe-siege.ts — probe «Облоги міста» (п40.5, ADR-0277 п. 10): партія бот-гравцем CAMPAIGN_POLICY з інцидентами
 // до третьої перемоги, далі «Облога міста» (опції second, third, siege). Поза CI, як probe-betrayal.ts; детерміновано.
-//   node scripts/run-ts.mjs scripts/probe-siege.ts -- --seeds 100 --presets легкий,норма,складний [--from 1] [--bot G|J]
+//   node scripts/run-ts.mjs scripts/probe-siege.ts -- --seeds 100 --presets легкий,норма,складний [--from 1] [--bot G|J] [--after]
+// --after — «Облога» після виграної «Зради» (Т.824, рядок ADR-0375; частки — серед партій, що «Зраду» виграли).
 // Вивід — markdown-таблиця (частки — серед партій з третьою перемогою), звіт — docs/reports/p40.5-balance.md.
 import type { DifficultyPreset } from '../src/core/campaign';
 import { simulateParty } from '../src/core/party-bot';
@@ -16,6 +17,7 @@ const from = Number(arg('from', '1'));
 const presets = arg('presets', 'легкий,норма,складний').split(',') as DifficultyPreset[];
 const maxDays = Number(arg('days', '400'));
 const policy = probePolicy();
+const betrayal = process.argv.includes('--after');
 const pct = (n: number, d: number): string => (d === 0 ? '—' : ((100 * n) / d).toFixed(1));
 const avg = (n: number, d: number): string => (d === 0 ? '—' : (n / d).toFixed(2));
 function median(xs: number[]): string {
@@ -50,6 +52,7 @@ for (const preset of presets) {
       incidents: true,
       second: true,
       third: true,
+      betrayal,
       siege: true,
       maxDays,
       onTick: (p) => (last = p),

@@ -3,7 +3,7 @@
 // з --hold, «Тримати місто» (enterHoldCity) з тієї самої перемоги. Поза CI, як probe-third.ts; детерміновано.
 //   node scripts/run-ts.mjs scripts/probe-ngplus.ts -- --seeds 120 --presets норма [--from 1] [--tier 1] [--hold] [--hold-days 200]
 //     [--dump <тека>] [--load <тека>] [--bot G|J]
-// --dump пише партії третьої перемоги (serializeParty, <пресет>-<сід>.json), --load бере їх замість кампанії — щоб
+// --dump пише партії третьої перемоги (serializeParty, <пресет>-<сід>.json, бота J — <пресет>-<сід>-J.json), --load бере їх замість кампанії — щоб
 // порівнювати числа щабля на тих самих ветеранах без повторного прогону кампанії (рядок «кампанія» — з файлів).
 // Вивід — markdown-таблиця: партій з третьою перемогою; для кожного щабля — партій, перемога / поразка / банкрутство /
 // горизонт, медіана діб до перемоги; з --hold — медіана й мінімум діб «Тримати місто» і частка горизонту.
@@ -32,6 +32,7 @@ const dump = arg('dump', '');
 const load = arg('load', '');
 if (dump) mkdirSync(dump, { recursive: true });
 const policy = { ...probePolicy(), story: 'rule' as const };
+const bot = arg('bot', 'G') === 'G' ? '' : '-' + arg('bot', 'G'); // партії двох ботів у спільній теці — різні файли
 const pct = (n: number, d: number): string => (d === 0 ? '—' : ((100 * n) / d).toFixed(1));
 function median(xs: number[]): string {
   if (xs.length === 0) return '—';
@@ -66,7 +67,7 @@ for (const preset of presets) {
   const held: number[] = [];
   let holdHorizon = 0;
   for (let seed = from; seed < from + seeds; seed++) {
-    const file = (dir: string): string => `${dir}/${preset}-${seed}.json`;
+    const file = (dir: string): string => `${dir}/${preset}-${seed}${bot}.json`;
     let p: Party;
     if (load) {
       if (!existsSync(file(load))) continue; // без третьої перемоги файлу немає

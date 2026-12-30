@@ -170,6 +170,19 @@ describe('п30.8: бій фіналу — Аватар Голосу і супр�
     }
   });
 
+  // п87.2 (ADR-0375 EARS 6): супровід — не в сейві, а з таблиці рівня на старті бою
+  it('партія, збережена перед джерелом, бере чинне число супроводу за рівнем', () => {
+    for (const preset of ['легкий', 'норма', 'складний'] as const) {
+      const p = sortiesWon();
+      p.campaign.preset = preset;
+      const m = createFinaleMission(deserializeParty(serializeParty(p)), { squad: squad() });
+      const crew = m.state.units.filter((u) => u.side === 'alien' && !isBoss(u));
+      expect(crew.filter((u) => u.kind !== 'swarm').length + (crew.some((u) => u.kind === 'swarm') ? 1 : 0)).toBe(
+        FINALE_ESCORT_BY_PRESET[preset]
+      );
+    }
+  });
+
   it('загін загинув — поразка; Аватар і супровід мертві — перемога', () => {
     const p = sortiesWon();
     const m = createFinaleMission(p, { squad: squad() });

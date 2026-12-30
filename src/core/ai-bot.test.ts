@@ -1378,7 +1378,9 @@ describe('Еталон боїв бота: відбитки журналу', () =
         ] as const
       ).map(([hold, tactics]) => {
         const m = noTraps(make(veterans()));
-        const r = autoBattle(m.state, MAX_HALF_TURNS, undefined, hold, true, tactics);
+        // п87.2: з 12 супровідниками перша політика бере «Серце» на 97-му півході — межа 80 обрізала б перемогу
+        const limit = name === 'Серце' ? 120 : MAX_HALF_TURNS;
+        const r = autoBattle(m.state, limit, undefined, hold, true, tactics);
         return `${r.outcome} ${r.halfTurns} ${fnv(JSON.stringify(m.state.log))}`;
       });
       expect(out).toEqual(VETERAN_GOLDEN[name]);
@@ -1411,7 +1413,7 @@ describe('Еталон боїв бота: відбитки журналу', () =
     ескорт: ['перемога 5 fdaeda64', 'перемога 5 88b76e61'],
     диверсія: ['перемога 37 1dbadf41', 'перемога 21 bd256c10'],
     Брама: ['перемога 17 5dd10090', 'перемога 27 ac965a58'],
-    Серце: ['триває 80 b947f08a', 'поразка 16 b4367131'], // п87.2: без межі 80 перший бій — перемога на 97-му півході, не тупик
+    Серце: ['перемога 97 3ec98707', 'поразка 16 b4367131'],
     фінал: ['перемога 29 b8316bfc', 'поразка 22 36fd0a04'],
   };
 

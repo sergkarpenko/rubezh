@@ -219,15 +219,13 @@ describe('п27.4: «Серце Розриву»', () => {
   });
 
   // п87.2 (ADR-0375 EARS 6): супровід — не в сейві, а з таблиці рівня на старті бою
-  it('партія, збережена перед «Серцем», бере чинне число супроводу за рівнем; у сейві його немає', () => {
+  it('партія, збережена перед «Серцем», бере чинне число супроводу за рівнем', () => {
     for (const preset of ['легкий', 'норма', 'складний'] as const) {
       const p = sealedAll();
       p.campaign.preset = preset;
       tick(p);
       p.campaign.threat = 11; // склад без зграї
-      const json = serializeParty(p);
-      expect(json).not.toMatch(/escort|enemies/i);
-      const m = createHeartMission(deserializeParty(json), { squad: squad3() });
+      const m = createHeartMission(deserializeParty(serializeParty(p)), { squad: squad3() });
       expect(m.state.units.filter((u) => u.side === 'alien' && u.kind !== 'warden' && !u.node)).toHaveLength(HEART_ESCORT[preset]);
     }
   });

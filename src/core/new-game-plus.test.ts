@@ -379,30 +379,31 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
   });
 
   // п87.2 (ADR-0375 EARS 9): найбільші бої гри — 16 ворогів і Вартовий у «Серці», 13 і Аватар у джерелі; сід бою — з хвилини.
-  it('«Серце» й Аватар на «складному» НГ+3 з пʼятьма бійцями: усі — на вільних клітинках, досяжних із висадки, понад зону — кільцями', () => {
+  // Перші хвилини кожного переліку — з кишенею біля кільця: без перевірки досяжності в `overflowCells` ворог став би в неї.
+  // Трутні зграї — лише вільні прохідні клітинки: досяжності `swarmCells` не обіцяє.
+  it('«Серце» й Аватар на «складному» НГ+3 з пʼятьма бійцями: усі — на вільних клітинках, понад зону — кільцями, крім трутнів — досяжні', () => {
     const cheb = (a: Vec2, b: Vec2): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    const minutes = Array.from({ length: 40 }, (_, i) => 6000 + i * 37);
     const h = sortiesWon(3);
     h.campaign.preset = 'складний';
     const f = thirdVictory(3);
     f.campaign.preset = 'складний';
     f.campaign.status = 'триває';
     f.campaign.third = { sorties: SORTIES }; // три вилазки виграно, фінал знову відкритий
-    for (let i = 0; i < 40; i++) {
-      h.geo.minute = 6000 + i * 37;
-      f.geo.minute = 9000 + i * 37;
-      const heart = createHeartMission(h, { squad: squad(5) });
-      const finale = createFinaleMission(f, { squad: squad(5) });
-      expect([slots(heart), slots(finale)]).toEqual([13 + 1 + 2, 10 + 1 + 2]);
-      for (const [m, center] of [
-        [heart, GATE_ZONE_CENTER],
-        [finale, BEYOND_SPAWN[0]],
-      ] as const) {
+    for (const [p, create, center, slotCount, pockets] of [
+      [h, createHeartMission, GATE_ZONE_CENTER, 13 + 1 + 2, [6603, 7479, 9318]],
+      [f, createFinaleMission, BEYOND_SPAWN[0], 10 + 1 + 2, [8139, 10077, 10404]],
+    ] as const)
+      for (const minute of [...pockets, ...minutes]) {
+        p.geo.minute = minute;
+        const m = create(p, { squad: squad(5) });
+        expect(slots(m), `хвилина ${minute}`).toBe(slotCount);
         expectDistinctPassable(m);
-        const foes = aliens(m);
-        for (const u of foes) expect(reachable(m.state.map, m.state.units[0]!.pos, [u.pos])).toBe(true);
-        // зграя сідає навколо свого місця окремо, тож кільця звіряють решту: зона 3 × 3, далі — 5 × 5 і 7 × 7
-        for (const u of foes) if (u.kind !== 'swarm') expect(cheb(u.pos, center)).toBeLessThanOrEqual(3);
+        for (const u of aliens(m)) {
+          if (u.kind === 'swarm') continue; // зграя сідає навколо свого місця окремо
+          expect(reachable(m.state.map, m.state.units[0]!.pos, [u.pos]), `хвилина ${minute}, ${u.id}`).toBe(true);
+          expect(cheb(u.pos, center)).toBeLessThanOrEqual(3); // зона 3 × 3, далі — кільця 5 × 5 і 7 × 7
+        }
       }
-    }
   });
 });
