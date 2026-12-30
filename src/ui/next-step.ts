@@ -211,7 +211,7 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   const toOrder = ITEM_IDS.filter((id) => canOrderNew(party, id));
   const fresh = toOrder.find((id) => !CONSUMABLES.includes(id) || !everProduced(party, id));
   if (fresh !== undefined) return { text: NEXT_STEP.order, target: order(fresh) };
-  if (readyToIssue(party) > 0) return { text: NEXT_STEP.issue, target: { id: GEAR_ALL_ID } };
+  if (readyToIssue(party)) return { text: NEXT_STEP.issue, target: { id: GEAR_ALL_ID } };
   // Т.80: модуль на складі — одразу після «видайте» (рішення власника 20.11.2026)
   // п19.4: кнопки перехоплювачів — у середній колонці (без вкладки): ціль — картка першого, кому треба
   const gun = gunModuleFighter(party);

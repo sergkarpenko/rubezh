@@ -12,6 +12,8 @@ import { REGION_IDS } from '../core/regions';
 import { createParty, type Party } from '../core/save';
 import { enterSecondGoal } from '../core/second-goal';
 import { NEXT_STEP, nextStepPrefix, nextStep, nextStepText, renderNextStep, showStepTarget } from './next-step';
+import { equipWeapon } from '../core/workshop';
+import { gearCount } from './equip-hints';
 
 const GEO = { inBattle: false, gameOver: false };
 // п27.3 (ADR-0222): у новій партії лабораторія простоює — «найміть техноманта» нижче лише за «рухайте час»;
@@ -283,6 +285,16 @@ describe('Т.80: гарматний модуль на складі — «вст�
     p.intercept.fighters[0].status = 'на базі';
     p.intercept.fighters[0].gunModule = true;
     expect(text(p)).toBe(NEXT_STEP.time);
+  });
+  it('на складі лише краще за видане — не «видайте»; модуль у порожнє гніздо — «видайте» (ADR-0374 п. 11)', () => {
+    const p = party42();
+    p.workshop.store.mg = 1;
+    equipWeapon(p.workshop, p.roster.soldiers[0], 'mg');
+    p.workshop.modded = { mg: { mag: 1 } };
+    expect(gearCount(p)).toBe(1);
+    expect(text(p)).toBe(NEXT_STEP.time);
+    p.workshop.store.mag = 1;
+    expect(text(p)).toBe(NEXT_STEP.issue);
   });
   it('порядок: «видайте» → «встановіть» → «ремонт» → «поповніть»', () => {
     const p = party42();

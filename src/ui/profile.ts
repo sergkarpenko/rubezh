@@ -95,11 +95,11 @@ function cardHtml(id: string, name: string, c: SoldierCareer | undefined, info: 
 }
 const bioHtml = (c: SoldierCareer): string => '<p class="pf-bio">' + attr(bioText(c.bio)) + '</p>';
 
-export function profileHtml(party: Party, s: Unit): string {
+export function profileHtml(party: Party, s: Unit, busy = false): string {
   const c = careerOf(party.roster, s.id);
   const close = attr(t('common.close'));
   const info =
-    statsHtml(party, s, c) + (c ? pathHtml(c) + bioHtml(c) : '') + gearStripHtml(party, s.id, rosterPlan(party)) + gearHtml(party, s);
+    statsHtml(party, s, c) + (c ? pathHtml(c) + bioHtml(c) : '') + gearStripHtml(party, s.id, rosterPlan(party, busy)) + gearHtml(party, s);
   return cardHtml(
     s.id,
     s.name,
@@ -141,7 +141,8 @@ interface Profile {
   mourn(fallen: readonly Fallen[], done: () => void): void; // картки пам'яті по черзі; done — після останньої
   mourning(): boolean;
 }
-export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Profile {
+// busy — бій чи кінець партії: позначок «краще» немає (ADR-0374 EARS 13)
+export function createProfile(deps: { box: HTMLElement; getParty(): Party; busy?(): boolean }): Profile {
   const { box } = deps;
   let opener = '';
   let onHire: (() => void) | null = null;
@@ -184,7 +185,7 @@ export function createProfile(deps: { box: HTMLElement; getParty(): Party }): Pr
     open(id, from) {
       const party = deps.getParty();
       const s = party.roster.soldiers.find((x) => x.id === id);
-      if (s !== undefined) show(profileHtml(party, s), id, from, null);
+      if (s !== undefined) show(profileHtml(party, s, deps.busy?.()), id, from, null);
     },
     openRecruit(from, hire) {
       const party = deps.getParty();

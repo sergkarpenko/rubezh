@@ -1647,6 +1647,19 @@ button.itm-tile {
   border: 1px solid rgb(var(--am-82));
   background: none;
 }
+/* ADR-0374 п. 10: ▲ над рискою зброї — на складі є краща */
+.gear-strip > .better {
+  position: relative;
+}
+.gear-strip > .better::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: calc(50% - 3px);
+  border: 3px solid transparent;
+  border-top: 0;
+  border-bottom-color: rgb(var(--am-82));
+}
 /* під бюстом ростера і на плитці «хто летить» — поверх, висоти ряду не додає */
 #roster .soldier > .gear-strip {
   position: absolute;
@@ -1674,6 +1687,32 @@ button.itm-tile.gear-avail {
 }
 #roster .eq-row .gear-avail > .itm-icon {
   margin: -1px; /* полів у плитки ростера немає — рамка заходить на край картинки */
+}
+/* ADR-0374 п. 10: ▲ «на складі є краща зброя» — у кутку зони й плитки вікна висадки і праворуч від зброї в «Загоні».
+   Тло — з теми: на світлій бурштин темний, і чорна плашка його ховала б */
+.lo-better,
+.s-better {
+  padding: 1px 3px;
+  border-radius: 6px;
+  background: rgb(var(--nk-14) / 0.85);
+  color: rgb(var(--am-82));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.lo-better {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  pointer-events: none;
+}
+/* поруч зі зброєю: проміжок ряду (8 px) — навпіл */
+.s-better {
+  margin-left: -4px;
+}
+.lo-tiles button.lo-weapon.better {
+  border-color: rgb(var(--am-82));
+  box-shadow: 0 0 0 1px rgb(var(--am-82));
 }
 /* ADR-0362 п. 9: «Спорядити» / «Повернути» */
 button.gear-btn {

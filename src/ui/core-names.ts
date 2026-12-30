@@ -5,7 +5,7 @@
 
 import { hasKey, pooled, t, type Pool } from './i18n';
 import type { ItemId, WorkshopOrder } from '../core/workshop';
-import type { WeaponId } from '../core/weapons';
+import type { WeaponId, WeaponModId } from '../core/weapons';
 import { TROPHY_KINDS, ENEMY_KINDS, ENEMY_NAMES, type EnemyKind } from '../core/enemies';
 import { CHAMPION_BROOD_MULT, ENEMY_BROODS, broodCarrier, type BroodId } from '../core/broods';
 import { WEAPONS } from '../core/weapons';
@@ -21,6 +21,9 @@ import { lowerNoun } from './text';
 // як `itemName` / `projectName` ядра
 const known = (key: string, id: string): string => (hasKey(key) ? t(key) : id);
 export const itemText = (id: ItemId): string => known(`item.${id}`, id);
+// Копія зброї: назва, а з модулем — «зброя · модуль»
+export const weaponCopyText = (p: { id: WeaponId; mod?: WeaponModId }): string =>
+  weaponText(p.id) + (p.mod !== undefined ? ' · ' + itemText(p.mod) : '');
 export const weaponText = (id: WeaponId): string => known(`weapon.${id}`, id);
 export const projectText = (id: ProjectId): string => known(`project.${id}`, id);
 export const enemyText = (kind: EnemyKind): string => t(`enemy.${kind}`);

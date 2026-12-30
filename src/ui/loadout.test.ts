@@ -2,7 +2,7 @@
 // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): вікно «Спорядження перед вильотом» — вміст і контролер.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
-import { itemName, type SoldierEquipment } from '../core/workshop';
+import { equipWeapon, itemName, type SoldierEquipment } from '../core/workshop';
 import { chosenSquad, missionSquad } from '../core/squad';
 import { RIFLE } from '../core/combat';
 import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
@@ -1048,7 +1048,7 @@ describe('«Спорядити» у вікні висадки', () => {
     btn('btn-lo-next').click();
     btn('btn-gear-' + b!.id).click();
     expect(party.workshop.equipped).toEqual({ [b!.id]: expect.objectContaining({ medkit: true, grenade: false }) });
-    expect(btn('btn-gear-' + b!.id).title).toBe('Повернути на склад щойно видане: 1');
+    expect(btn('btn-gear-' + b!.id).title).toBe('Повернути, як було: 1');
     expect(squad()).toBe('Спорядити2');
     btn('btn-gear-' + b!.id).click();
     expect([party.workshop.equipped, party.workshop.store.medkit]).toEqual([{}, 2]);
@@ -1078,6 +1078,77 @@ describe('«Спорядити» у вікні висадки', () => {
     tap();
     expect([squad(), party.workshop.store.medkit]).toEqual(['Повернути', 0]);
     document.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 90, clientY: 90 })); // зняти вартового
+  });
+});
+
+// ADR-0374 (EARS 1, 5–7, 10, 14): ▲ на зоні й на кращій копії, кнопка бійця з самою заміною, «Повернути»
+describe('«на складі є краще» у вікні висадки', () => {
+  const HINT = 'На складі є краще: Гранатомет «Грім» · Магазин';
+  const marks = (): string[] => [...document.querySelectorAll('.lo-better')].map((e) => e.closest('button')!.id);
+
+  it('штурмовик зі «Шквалом»: ▲ на зоні й на плитці «Грому» з «Магазином», а не голого; заміна й «Повернути» — кнопкою бійця', () => {
+    party.research.completed.push('launcher', 'shotgun');
+    const [a, b, c] = chosenSquad(party.roster, 3);
+    Object.assign(party.roster.careers[a!.id]!, { role: 'assault', xp: 2 });
+    for (const s of [b, c]) Object.assign(party.roster.careers[s!.id]!, { role: 'sniper', xp: 2 });
+    party.workshop.store.shotgun = 1;
+    equipWeapon(party.workshop, a!, 'shotgun');
+    createLoadout(deps).open(vi.fn());
+    expect([marks(), btn('btn-gear-' + a!.id)]).toEqual([[], null]);
+    party.workshop.store.launcher = 1;
+    party.workshop.modded = { launcher: { mag: 1 } };
+    createLoadout(deps).open(vi.fn());
+    const zone = btn(zoneId('weapon', a!.id));
+    expect(marks()).toEqual([zone.id]);
+    expect([zone.title.endsWith('. ' + HINT), zone.getAttribute('aria-label')!.endsWith('. ' + HINT)]).toEqual([true, true]);
+    expect(zone.classList.contains('gear-avail')).toBe(false); // пунктир — лише порожнє
+    expect(document.querySelector('.lo-pick .gear-strip > .better')!.className).toBe('on better');
+    zone.click();
+    const best = 'btn-lo-w-' + a!.id + '-launcher-mag';
+    expect(marks()).toEqual([zone.id, best]);
+    expect([...document.querySelectorAll('.lo-weapon.better')].map((e) => e.id)).toEqual([best]);
+    expect(btn(best).getAttribute('aria-label')).toBe('Гранатомет «Грім» · Магазин. ' + HINT);
+    expect(btn(best).title.endsWith('. ' + HINT)).toBe(true);
+    expect(btn('btn-lo-w-' + a!.id + '-launcher').getAttribute('aria-label')).toBe('Гранатомет «Грім»');
+    expect(btn('btn-gear-' + a!.id).title).toBe('Видати бійцеві зі складу й замінити на краще: 1');
+    btn('btn-gear-' + a!.id).click();
+    expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'launcher', mod: 'mag' });
+    expect([party.workshop.store.shotgun, marks(), btn('btn-gear-' + a!.id).title]).toEqual([1, [], 'Повернути, як було: 1']);
+    btn('btn-gear-' + a!.id).click();
+    expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'shotgun' });
+    expect([party.workshop.modded, marks()]).toEqual([{ launcher: { mag: 1 } }, [zone.id]]);
+  });
+
+  it('кнопка бійця — лише те, що є на складі зараз: гель видає, а «Шквал», який звільнить інший, — ні (EARS 14)', () => {
+    party.research.completed.push('launcher', 'shotgun');
+    const [a, b, c] = chosenSquad(party.roster, 3);
+    for (const s of [a, b, c]) Object.assign(party.roster.careers[s!.id]!, { role: s === c ? 'sniper' : 'assault', xp: 2 });
+    party.workshop.store.shotgun = 1;
+    equipWeapon(party.workshop, a!, 'shotgun');
+    Object.assign(party.workshop.store, { launcher: 1, medkit: 3 });
+    createLoadout(deps).open(vi.fn());
+    expect(btn('btn-gear-squad').textContent).toBe('Спорядити5'); // «Грім» першому, його «Шквал» другому, три гелі
+    btn('btn-lo-next').click();
+    expect(btn('btn-gear-' + b!.id).title).toBe('Видати бійцеві зі складу й замінити на краще: 1');
+    btn('btn-gear-' + b!.id).click();
+    expect(party.workshop.equipped[b!.id]).toMatchObject({ medkit: true });
+    expect(party.workshop.equipped[b!.id]!.weapon).toBeUndefined();
+    expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'shotgun', medkit: false });
+  });
+
+  it('модуль лише на зброю-заміну: зона «Модуль» — порожня без пунктиру, смужка — бурштинова; кнопка бійця ставить обидва', () => {
+    party.research.completed.push('launcher', 'shotgun');
+    const [a, b, c] = chosenSquad(party.roster, 3);
+    for (const s of [a, b, c]) Object.assign(party.roster.careers[s!.id]!, { role: s === a ? 'assault' : 'sniper', xp: 2 });
+    party.workshop.store.shotgun = 1;
+    equipWeapon(party.workshop, a!, 'shotgun');
+    Object.assign(party.workshop.store, { launcher: 1, mag: 1 });
+    createLoadout(deps).open(vi.fn());
+    const zone = btn(zoneId('mod', a!.id));
+    expect([zone.className, zone.title]).toEqual(['lo-zone empty', 'Модуль: на складі нічого']);
+    expect(document.querySelector('.lo-pick .gear-strip > [data-slot="mod"]')!.className).toBe('up');
+    btn('btn-gear-' + a!.id).click();
+    expect(party.workshop.equipped[a!.id]).toMatchObject({ weapon: 'launcher', mod: 'mag' });
   });
 });
 
