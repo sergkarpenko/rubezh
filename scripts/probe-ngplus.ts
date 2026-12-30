@@ -2,7 +2,7 @@
 // з інцидентами проходить три мети; після третьої перемоги — «Нова гра+» (createNewGamePlus, щаблі до --tier) і,
 // з --hold, «Тримати місто» (enterHoldCity) з тієї самої перемоги. Поза CI, як probe-third.ts; детерміновано.
 //   node scripts/run-ts.mjs scripts/probe-ngplus.ts -- --seeds 120 --presets норма [--from 1] [--tier 1] [--hold] [--hold-days 200]
-//     [--dump <тека>] [--load <тека>]
+//     [--dump <тека>] [--load <тека>] [--bot G|J]
 // --dump пише партії третьої перемоги (serializeParty, <пресет>-<сід>.json), --load бере їх замість кампанії — щоб
 // порівнювати числа щабля на тих самих ветеранах без повторного прогону кампанії (рядок «кампанія» — з файлів).
 // Вивід — markdown-таблиця: партій з третьою перемогою; для кожного щабля — партій, перемога / поразка / банкрутство /
@@ -11,10 +11,11 @@ import type { DifficultyPreset } from '../src/core/campaign';
 import { heldDays } from '../src/core/campaign';
 import { geoDay } from '../src/core/geo';
 import { createNewGamePlus } from '../src/core/new-game-plus';
-import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
+import { simulateParty } from '../src/core/party-bot';
 import { deserializeParty, serializeParty, type Party } from '../src/core/save';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { enterHoldCity } from '../src/core/third-goal';
+import { probePolicy } from './probe-bots';
 
 function arg(name: string, def: string): string {
   const i = process.argv.indexOf('--' + name);
@@ -30,7 +31,7 @@ const maxDays = Number(arg('days', '300'));
 const dump = arg('dump', '');
 const load = arg('load', '');
 if (dump) mkdirSync(dump, { recursive: true });
-const policy = { ...CAMPAIGN_POLICY, story: 'rule' as const };
+const policy = { ...probePolicy(), story: 'rule' as const };
 const pct = (n: number, d: number): string => (d === 0 ? '—' : ((100 * n) / d).toFixed(1));
 function median(xs: number[]): string {
   if (xs.length === 0) return '—';

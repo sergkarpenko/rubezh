@@ -178,7 +178,7 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(p.geo.log.filter((e) => e.type === 'heart_open')).toHaveLength(1);
   });
 
-  it('бій — за правилами Брами, HEART_ENEMIES (10 з п73.5) ворогів: вісім у зоні 3 × 3, девʼятий і десятий поза нею (heartOverflowCells); з пʼятим бійцем — і одинадцятий', () => {
+  it('бій — за правилами Брами, HEART_ENEMIES (12 з п87.2) ворогів: вісім у зоні 3 × 3, решта поза нею (heartOverflowCells); з пʼятим бійцем — на одного більше', () => {
     const p = sealedAll();
     tick(p);
     p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies.test.ts)
@@ -189,8 +189,13 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(cells.size).toBe(8);
     // п29.5 (ADR-0239): склад — без Вартового й вузлів (вони — у bosses.test.ts)
     const crew = (st: typeof m.state) => st.units.filter((x) => x.side === 'alien' && x.kind !== 'warden' && !x.node);
-    // п73.5 (ADR-0343): девʼятий і десятий — уже з трьома бійцями поза зоною, на перших клітинках кільця 5 × 5
-    const near = heartOverflowCells(m.state.map, 2, [...GATE_SPAWN, ...GATE_EXTRA_CELLS, WARDEN_CELL, ...squad3().map((u) => u.pos)]);
+    // п73.5 (ADR-0343), п87.2 (ADR-0375): девʼятий — дванадцятий уже з трьома бійцями поза зоною, на перших клітинках кільця 5 × 5
+    const near = heartOverflowCells(m.state.map, HEART_ENEMIES - 8, [
+      ...GATE_SPAWN,
+      ...GATE_EXTRA_CELLS,
+      WARDEN_CELL,
+      ...squad3().map((u) => u.pos),
+    ]);
     const small = crew(m.state).map((u) => u.pos.x + ',' + u.pos.y);
     expect(small.filter((c) => cells.has(c))).toHaveLength(8);
     expect(small).toEqual(expect.arrayContaining(near.map((c) => c.x + ',' + c.y)));
@@ -201,15 +206,34 @@ describe('п27.4: «Серце Розриву»', () => {
     const taken = new Set(aliens.map((u) => u.pos.x + ',' + u.pos.y));
     expect(taken.size).toBe(HEART_ENEMIES + 1);
     expect([...taken].filter((c) => cells.has(c))).toHaveLength(8); // зона — уся
-    const over = heartOverflowCells(big.state.map, 3, [...GATE_SPAWN, ...GATE_EXTRA_CELLS, WARDEN_CELL, ...five.map((u) => u.pos)]);
+    const over = heartOverflowCells(big.state.map, HEART_ENEMIES + 1 - 8, [
+      ...GATE_SPAWN,
+      ...GATE_EXTRA_CELLS,
+      WARDEN_CELL,
+      ...five.map((u) => u.pos),
+    ]);
     for (const c of over) {
-      expect(taken.has(c.x + ',' + c.y)).toBe(true); // девʼятий — одинадцятий — перші клітинки кільця 5 × 5
+      expect(taken.has(c.x + ',' + c.y)).toBe(true); // девʼятий — тринадцятий — перші клітинки кільця 5 × 5
       expect(Math.max(Math.abs(c.x - GATE_ZONE_CENTER.x), Math.abs(c.y - GATE_ZONE_CENTER.y))).toBe(2);
     }
   });
 
-  it('п32.5 (ADR-0264), п73.5 (ADR-0343): супровід «Серця» за пресетом — 6 / 10 / 11 (+1 з пʼятим бійцем); клітинки понад зону — досяжні, детерміновані', () => {
-    expect(HEART_ESCORT).toEqual({ легкий: 6, норма: 10, складний: 11 });
+  // п87.2 (ADR-0375 EARS 6): супровід — не в сейві, а з таблиці рівня на старті бою
+  it('партія, збережена перед «Серцем», бере чинне число супроводу за рівнем; у сейві його немає', () => {
+    for (const preset of ['легкий', 'норма', 'складний'] as const) {
+      const p = sealedAll();
+      p.campaign.preset = preset;
+      tick(p);
+      p.campaign.threat = 11; // склад без зграї
+      const json = serializeParty(p);
+      expect(json).not.toMatch(/escort|enemies/i);
+      const m = createHeartMission(deserializeParty(json), { squad: squad3() });
+      expect(m.state.units.filter((u) => u.side === 'alien' && u.kind !== 'warden' && !u.node)).toHaveLength(HEART_ESCORT[preset]);
+    }
+  });
+
+  it('п32.5 (ADR-0264), п87.2 (ADR-0375): супровід «Серця» за пресетом — 6 / 12 / 13 (+1 з пʼятим бійцем); клітинки понад зону — досяжні, детерміновані', () => {
+    expect(HEART_ESCORT).toEqual({ легкий: 6, норма: 12, складний: 13 });
     expect(heartEscort()).toBe(HEART_ENEMIES); // без пресета — «норма»
     const five = (): Unit[] => [...squad3(), makeSoldier('s4', 'Ліна'), makeSoldier('s5', 'Ігор')];
     for (const preset of ['легкий', 'норма', 'складний'] as const) {

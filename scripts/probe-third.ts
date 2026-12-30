@@ -1,14 +1,15 @@
 // scripts/probe-third.ts — probe третьої мети (п30.10, ADR-0255): партія бот-гравцем CAMPAIGN_POLICY з інцидентами
 // проходить першу й другу мету і після перемоги над «Серцем» іде в третю (опції second і third) — три вилазки
 // «по той бік» і фінал «джерело Голосу». Поза CI, як probe-second.ts; детерміновано (сіди from..from+N-1).
-//   node scripts/run-ts.mjs scripts/probe-third.ts -- --seeds 60 --presets легкий,норма,складний [--from 1] [--story rule]
+//   node scripts/run-ts.mjs scripts/probe-third.ts -- --seeds 60 --presets легкий,норма,складний [--from 1] [--story rule] [--bot G|J]
 // Вивід — markdown-таблиця: партій з перемогою над «Серцем»; серед них частки третьої перемоги / поразки /
 // банкрутства / горизонту, загроза на вході (медіана), медіана діб третьої мети, бої вилазок і фіналу на партію,
 // ходи понад ліміт, втрати бійців у третій меті.
 import type { DifficultyPreset } from '../src/core/campaign';
-import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
+import { simulateParty } from '../src/core/party-bot';
 import type { StoryBotRule } from '../src/core/story';
 import type { Party } from '../src/core/save';
+import { probePolicy } from './probe-bots';
 
 function arg(name: string, def: string): string {
   const i = process.argv.indexOf('--' + name);
@@ -18,7 +19,7 @@ const seeds = Number(arg('seeds', '30'));
 const from = Number(arg('from', '1'));
 const story = arg('story', 'rule') as StoryBotRule;
 if (!['rule', 'first', 'second', 'third'].includes(story)) throw new Error(`--story ${story}: rule | first | second | third`);
-const policy = { ...CAMPAIGN_POLICY, story };
+const policy = { ...probePolicy(), story };
 const presets = arg('presets', 'легкий,норма,складний').split(',') as DifficultyPreset[];
 const maxDays = Number(arg('days', '300'));
 const pct = (n: number, d: number): string => (d === 0 ? '—' : ((100 * n) / d).toFixed(1));
