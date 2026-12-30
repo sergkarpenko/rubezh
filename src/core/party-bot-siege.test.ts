@@ -34,13 +34,14 @@ beforeEach(() => {
   battles.length = 0;
 });
 
-// Партія після третьої перемоги (сід 4, «легкий» — та сама, що в party-bot-betrayal.test.ts; до п59.2 — сід 2); копія — через сейв
+// Партія після третьої перемоги (сід 15, «легкий» — та сама, що в party-bot-betrayal.test.ts; до п59.2 — сід 2); копія — через сейв
 // п70.3 (Т.668, Ткач і «Ретранслятор», ADR-0333): у сіду 7 шестеро, на фінали загону бракує; скан 1–16 «легкого» — фінали
 // починаються в сідів 4 (одинадцятеро), 13, 14, 15 — сід 4
+// #1384 («Грім» штурмовикові в бота, ADR-0374 п. 6): у сіду 4 шестеро, на фінали загону бракує — сід 15 (дванадцятеро)
 let won = '';
 beforeAll(() => {
-  const p = createParty(4, 'легкий');
-  const r = simulateParty(4, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
+  const p = createParty(15, 'легкий');
+  const r = simulateParty(15, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
   expect(r.outcome).toBe('перемога');
   won = serializeParty(p);
 }, 120_000);

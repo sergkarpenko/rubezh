@@ -2062,9 +2062,9 @@ describe('Бот: модулі зброї, «Гейзер», броня, шаш�
   });
 
   describe('п37.3: політика кампанії', () => {
-    it('CAMPAIGN_POLICY — модулі, «Гейзер» штурмовику, тактика шашки й струменя; протоколи — наприкінці переліку', () => {
+    it('CAMPAIGN_POLICY — модулі, «Грім» штурмовику (#1384), тактика шашки й струменя; протоколи — наприкінці переліку', () => {
       expect(CAMPAIGN_POLICY.weaponMods).toEqual({ sniper: 'scope', mg: 'mag', launcher: 'mag' });
-      expect(CAMPAIGN_POLICY.weaponRoles?.assault).toBe('jet');
+      expect(CAMPAIGN_POLICY.weaponRoles?.assault).toBe('launcher');
       expect(CAMPAIGN_POLICY.tactics).toEqual({
         ...ALL,
         beamDodge: true,

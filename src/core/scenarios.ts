@@ -285,12 +285,14 @@ export const SCENARIOS: readonly Scenario[] = [
 // п67.5, байт у байт; щогла й форсаж гравцеві доступні в будь-якій вісі з «Кузні».
 // п75.6 (Т.725, ADR-0352): і без виробів зі здобичі — з тієї самої причини; трофеї шести нових типів у віхах є.
 // п82.5 (Т.784, ADR-0366), п83.5 (Т.793, ADR-0368): і без «Жайвора» й «Крота» — так само; гравець кує їх у «Кузні» будь-якої віхи.
+// #1384 (Т.819): «Гейзер» штурмовикові — як до зміни бота кампанії, з тієї самої причини.
 const SCENARIO_POLICY = {
   ...CAMPAIGN_POLICY,
   interceptorsUpTo: 2,
   loot: undefined,
   skylarks: undefined,
   moles: undefined,
+  weaponRoles: { ...CAMPAIGN_POLICY.weaponRoles, assault: 'jet' as const },
   workshopOrders: CAMPAIGN_POLICY.workshopOrders.filter((id) => id !== 'sensor-mast' && id !== 'afterburner'),
 };
 
