@@ -483,4 +483,10 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain(COURIER_ESCAPED);
     expect(readme).toContain('типу місії (' + MISSION_SCENE_IDS.length + ' сцена)');
   });
+  // ADR-0374 (Т.820): «Спорядити» міняє видане на краще — uk / en / de
+  it('Фаза 86: краще на складі — uk / en / de', () => {
+    expect(readme).toContain('тим самим тапом міняє видане на краще: штурмовикові «Грім» замість «Шквалу» чи «Гейзера»');
+    expect(readmeEn).toContain('swaps gear marked ▲ for better');
+    expect(readmeDe).toContain('tauscht mit ▲ Markiertes gegen Besseres');
+  });
 });
