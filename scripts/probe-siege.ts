@@ -1,10 +1,12 @@
 // scripts/probe-siege.ts — probe «Облоги міста» (п40.5, ADR-0277 п. 10): партія бот-гравцем CAMPAIGN_POLICY з інцидентами
 // до третьої перемоги, далі «Облога міста» (опції second, third, siege). Поза CI, як probe-betrayal.ts; детерміновано.
-//   node scripts/run-ts.mjs scripts/probe-siege.ts -- --seeds 100 --presets легкий,норма,складний [--from 1]
-// Вивід — markdown-таблиця (частки — серед партій з третьою перемогою), звіт — docs/reports/p40.5-balance.md.
+//   node scripts/run-ts.mjs scripts/probe-siege.ts -- --seeds 100 --presets легкий,норма,складний [--from 1] [--bot G|J] [--after]
+// --after — «Облога» після виграної «Зради» (Т.824, рядок ADR-0375; частки — серед партій, що «Зраду» виграли).
+// Вивід — markdown-таблиця (частки — серед партій з третьою перемогою; з --after — див. вище), звіт — docs/reports/p40.5-balance.md.
 import type { DifficultyPreset } from '../src/core/campaign';
-import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
+import { simulateParty } from '../src/core/party-bot';
 import type { Party } from '../src/core/save';
+import { probePolicy } from './probe-bots';
 
 function arg(name: string, def: string): string {
   const i = process.argv.indexOf('--' + name);
@@ -14,6 +16,8 @@ const seeds = Number(arg('seeds', '30'));
 const from = Number(arg('from', '1'));
 const presets = arg('presets', 'легкий,норма,складний').split(',') as DifficultyPreset[];
 const maxDays = Number(arg('days', '400'));
+const policy = probePolicy();
+const betrayal = process.argv.includes('--after');
 const pct = (n: number, d: number): string => (d === 0 ? '—' : ((100 * n) / d).toFixed(1));
 const avg = (n: number, d: number): string => (d === 0 ? '—' : (n / d).toFixed(2));
 function median(xs: number[]): string {
@@ -24,7 +28,7 @@ function median(xs: number[]): string {
 }
 
 console.log(
-  '| пресет | партій | Аватар | загроза на вході (мед.) | «Місто втримано», % | поразка, % | банкрутство, % | горизонт, % | «Штурмів району» боїв / виграно / пропущено на партію | штурмів бази / програно на партію | «Останніх оборон» на партію | загроза в кінці (мед.) |'
+  `| пресет | партій | ${betrayal ? '«Зраду» виграно' : 'Аватар'} | загроза на вході (мед.) | «Місто втримано», % | поразка, % | банкрутство, % | горизонт, % | «Штурмів району» боїв / виграно / пропущено на партію | штурмів бази / програно на партію | «Останніх оборон» на партію | загроза в кінці (мед.) |`
 );
 console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 for (const preset of presets) {
@@ -44,10 +48,11 @@ for (const preset of presets) {
   for (let seed = from; seed < from + seeds; seed++) {
     let last: Readonly<Party> | null = null;
     const r = simulateParty(seed, preset, {
-      policy: CAMPAIGN_POLICY,
+      policy,
       incidents: true,
       second: true,
       third: true,
+      betrayal,
       siege: true,
       maxDays,
       onTick: (p) => (last = p),

@@ -2,11 +2,20 @@
 // надбавка ворогів у кожному бою, множник загрози, сейв v8 і детермінізм.
 import { describe, expect, it } from 'vitest';
 import { NG_PLUS_MAX, NG_PLUS_THREAT_PCT, campaignTick, ngEnemies, ngThreatDelta, ngTier, type CampaignState } from './campaign';
-import { ASSAULT_ENEMIES, GATE_ENEMIES, completeGate, createAssault, createGateMission, createHeartMission, heartEscort } from './assault';
+import {
+  ASSAULT_ENEMIES,
+  GATE_ENEMIES,
+  GATE_ZONE_CENTER,
+  completeGate,
+  createAssault,
+  createGateMission,
+  createHeartMission,
+  heartEscort,
+} from './assault';
 import { completeHeart, completeSeal, enterSecondGoal } from './second-goal';
 import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, completeFinale, completeSortie, enterThirdGoal } from './third-goal';
-import { createFinaleMission, createSortieMission } from './beyond';
-import { INCIDENT_ALIENS, createIncidentMission, createMission, createSealMission, makeSoldier, type Mission } from './mission';
+import { BEYOND_SPAWN, createFinaleMission, createSortieMission } from './beyond';
+import { INCIDENT_ALIENS, createIncidentMission, createMission, createSealMission, makeSoldier, reachable, type Mission } from './mission';
 import { createGeoGame } from './geo';
 import { SWARM_SIZE } from './enemies';
 import { REGION_IDS } from './regions';
@@ -367,5 +376,34 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
     const fm = createFinaleMission(h, { squad: squad(5) });
     expect(slots(fm)).toBe(FINALE_ESCORT + 1 + 2);
     expectDistinctPassable(fm);
+  });
+
+  // п87.2 (ADR-0375 EARS 9): найбільші бої гри — 16 ворогів і Вартовий у «Серці», 13 і Аватар у джерелі; сід бою — з хвилини.
+  // Перші хвилини кожного переліку — з кишенею біля кільця: без перевірки досяжності в `overflowCells` ворог став би в неї.
+  // Трутні зграї — лише вільні прохідні клітинки: досяжності `swarmCells` не обіцяє.
+  it('«Серце» й Аватар на «складному» НГ+3 з пʼятьма бійцями: усі — на вільних клітинках, понад зону — кільцями, крім трутнів — досяжні', () => {
+    const cheb = (a: Vec2, b: Vec2): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    const minutes = Array.from({ length: 40 }, (_, i) => 6000 + i * 37);
+    const h = sortiesWon(3);
+    h.campaign.preset = 'складний';
+    const f = thirdVictory(3);
+    f.campaign.preset = 'складний';
+    f.campaign.status = 'триває';
+    f.campaign.third = { sorties: SORTIES }; // три вилазки виграно, фінал знову відкритий
+    for (const [p, create, center, slotCount, pockets] of [
+      [h, createHeartMission, GATE_ZONE_CENTER, 13 + 1 + 2, [6603, 7479, 9318]],
+      [f, createFinaleMission, BEYOND_SPAWN[0], 10 + 1 + 2, [8139, 10077, 10404]],
+    ] as const)
+      for (const minute of [...pockets, ...minutes]) {
+        p.geo.minute = minute;
+        const m = create(p, { squad: squad(5) });
+        expect(slots(m), `хвилина ${minute}`).toBe(slotCount);
+        expectDistinctPassable(m);
+        for (const u of aliens(m)) {
+          if (u.kind === 'swarm') continue; // зграя сідає навколо свого місця окремо
+          expect(reachable(m.state.map, m.state.units[0]!.pos, [u.pos]), `хвилина ${minute}, ${u.id}`).toBe(true);
+          expect(cheb(u.pos, center)).toBeLessThanOrEqual(3); // зона 3 × 3, далі — кільця 5 × 5 і 7 × 7
+        }
+      }
   });
 });

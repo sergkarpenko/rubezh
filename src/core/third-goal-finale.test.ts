@@ -153,9 +153,9 @@ describe('п30.8: бій фіналу — Аватар Голосу і супр�
   });
 
   // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід Аватара за пресетом партії — 5 / 6 / 7
-  // Т.493 (ADR-0292): «складний» 7 → 6; п70.5 (ADR-0334): 6 → 7; п73.5 (ADR-0343): 5 / 7 / 8
-  it('п37.5: супровід Аватара за пресетом — finaleEscort 5 / 7 / 8 (+1 з пʼятим бійцем), детерміновано', () => {
-    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 7, складний: 8 });
+  // Т.493 (ADR-0292): «складний» 7 → 6; п70.5 (ADR-0334): 6 → 7; п73.5 (ADR-0343): 5 / 7 / 8; п87.2 (ADR-0375): 5 / 9 / 10
+  it('п37.5: супровід Аватара за пресетом — finaleEscort 5 / 9 / 10 (+1 з пʼятим бійцем), детерміновано', () => {
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 9, складний: 10 });
     expect(finaleEscort()).toBe(FINALE_ESCORT); // без пресета — «норма»
     const places = (u: Unit[]) =>
       u.filter((x) => x.side === 'alien' && !isBoss(x) && x.kind !== 'swarm').length +
@@ -167,6 +167,19 @@ describe('п30.8: бій фіналу — Аватар Голосу і супр�
       expect(places(m.state.units)).toBe(finaleEscort(preset));
       expect(places(createFinaleMission(p, { squad: squad(5) }).state.units)).toBe(finaleEscort(preset) + 1);
       expect(JSON.stringify(createFinaleMission(p, { squad: squad() }).state.units)).toBe(JSON.stringify(m.state.units));
+    }
+  });
+
+  // п87.2 (ADR-0375 EARS 6): супровід — не в сейві, а з таблиці рівня на старті бою
+  it('партія, збережена перед джерелом, бере чинне число супроводу за рівнем', () => {
+    for (const preset of ['легкий', 'норма', 'складний'] as const) {
+      const p = sortiesWon();
+      p.campaign.preset = preset;
+      const m = createFinaleMission(deserializeParty(serializeParty(p)), { squad: squad() });
+      const crew = m.state.units.filter((u) => u.side === 'alien' && !isBoss(u));
+      expect(crew.filter((u) => u.kind !== 'swarm').length + (crew.some((u) => u.kind === 'swarm') ? 1 : 0)).toBe(
+        FINALE_ESCORT_BY_PRESET[preset]
+      );
     }
   });
 

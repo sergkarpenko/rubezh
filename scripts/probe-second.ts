@@ -6,13 +6,15 @@
 // п30.6 (ADR-0251): `--story rule|first|second|third` — правило бота на картках з вибором (розвилки, доктрина,
 // покровитель, угоди), `--from N` — перший сід (два процеси на різних діапазонах); стовпчик «перша мета, %» — частка
 // перемог над Брамою серед усіх партій; рядок під таблицею — лічильник рішень бота.
+// Т.824 (ADR-0375 п. 7): `--bot G|J` — бот із «Громом» (типово) чи з «Гейзером» у штурмовика (scripts/probe-bots.ts).
 // Вивід — markdown-таблиця: партій з першою перемогою, загроза й райони, що вийшли, на вході; частки «Серце» /
 // поразка / банкрутство / горизонт серед них; медіана діб другої мети; печаті, бої «Серця».
 import type { DifficultyPreset } from '../src/core/campaign';
-import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
+import { simulateParty } from '../src/core/party-bot';
 import type { StoryBotRule } from '../src/core/story';
 import { REGION_IDS } from '../src/core/regions';
 import type { Party } from '../src/core/save';
+import { probePolicy } from './probe-bots';
 
 function arg(name: string, def: string): string {
   const i = process.argv.indexOf('--' + name);
@@ -22,7 +24,7 @@ const seeds = Number(arg('seeds', '30'));
 const from = Number(arg('from', '1'));
 const story = arg('story', 'rule') as StoryBotRule;
 if (!['rule', 'first', 'second', 'third'].includes(story)) throw new Error(`--story ${story}: rule | first | second | third`);
-const policy = { ...CAMPAIGN_POLICY, story };
+const policy = { ...probePolicy(), story };
 const presets = arg('presets', 'легкий,норма,складний').split(',') as DifficultyPreset[];
 const maxDays = Number(arg('days', '240'));
 const pct = (n: number, d: number): string => (d === 0 ? '—' : ((100 * n) / d).toFixed(1));
