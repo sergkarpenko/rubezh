@@ -66,8 +66,7 @@
 @media (pointer: coarse) and (min-width: 900px) and (min-height: 481px) {
   body:not(.battle-full) #layout.in-battle #btoolbar {
     align-self: flex-start;
-    height: min(100cqw - 74px, 100cqh, 960px);
-    min-height: min-content;
+    height: min(100cqw - var(--tb-two, 74px), 100cqh, 960px); /* --tb-two — два стовпчики, поле вужче (responsive.css) */
   }
 }
 /* «щільні панелі» (п. 9): клас battle-dense на body ставить src/ui/dense-battle.ts, коли звичайний вигляд вищий за вікно.

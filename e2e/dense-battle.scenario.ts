@@ -155,6 +155,7 @@ test.describe('iPad, вузьке вікно', () => {
     await assault(page, 13);
     await expectDense(page, '768 × 920', 13);
     await page.setViewportSize({ width: 768, height: 1200 }); // понад поріг ADR-0261 п. 4 — один стовпчик, поле ширшає
+    await expect.poll(async () => (await measure(page)).field[0], { message: 'поле на ширину одного стовпчика' }).toBe(610);
     const tall = await measure(page);
     expect(tall).toMatchObject({ dense: true, tiles: 13, columns: 1, field: [610, 610] });
     expect(tall.onHint, 'плитки на підказці').toBeLessThanOrEqual(0);
@@ -177,6 +178,14 @@ test.describe('iPad, де бій уміщається', () => {
     const low = await measure(page);
     expect(low).toMatchObject({ dense: false, tiles: 12, columns: 1, keys: 0, caps: 12 });
     expect(low.tilesBelow, '1024 × 768: остання плитка нижче поля').toBeLessThanOrEqual(1);
+    // 13 плиток двома стовпчиками: поле вужче, стовпчики — на його висоту
+    await page.goto('./?lang=uk').then(() => page.locator('#btn-start-continue').click());
+    await page.setViewportSize({ width: 900, height: 600 });
+    await assault(page, 13);
+    const two = await measure(page);
+    expect(two).toMatchObject({ tiles: 13, columns: 2, keys: 0, caps: 13 });
+    expect(two.tileMin).toBeGreaterThanOrEqual(43.9);
+    expect(two.tilesBelow, '900 × 600: остання плитка нижче поля').toBeLessThanOrEqual(1);
   });
 });
 
