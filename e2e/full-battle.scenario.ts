@@ -374,9 +374,9 @@ for (const [width, height] of [
   });
 }
 
-// #1039: вміст вищий за вікно (низьке вікно iPad поруч з іншим; на 768 × 780 «щільні панелі» вже вміщаються, ADR-0377 п. 9) — коротша підказка не вкорочує сторінку, прогорнуте поле стоїть під пальцем
+// #1039: вміст вищий за вікно (низьке вікно iPad; на 768 × 780 і 640 × 660 «щільні панелі» вже вміщаються, ADR-0377 п. 9) — коротша підказка не вкорочує сторінку, прогорнуте поле стоїть під пальцем
 test('п81.3: iPad у низькому вікні — поле на місці, коли підказка коротшає', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 640, height: 660 }, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({ viewport: { width: 610, height: 612 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await quiet(page);
   await enter(page);
