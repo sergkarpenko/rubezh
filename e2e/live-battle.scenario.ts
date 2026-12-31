@@ -104,7 +104,9 @@ const BATTLES = {
   // п73.5 (Т.696, бот бере «Рунника»): «shots» 12 → 34 тіки (скан 0–40: пологі обидва й перемога — лише 34)
   shots: { scenario: 'kinds', ticks: 34, waitTurns: 1 },
   // підкріплення з'являється на видимій клітинці на початку 4-го ходу загону (постріли — як у скані)
-  appear: { scenario: 'gate', ticks: 84, appearTurn: 4 },
+  // п88.2 (Т.829, ADR-0376: «Гейзер» стріляє): «gate» 84 тіки — появи не видно (скан 0–460 — жодної); скан: «arsenal» — 62
+  // тіки, «kinds» — 67 і 74
+  appear: { scenario: 'arsenal', ticks: 62, appearTurn: 4 },
   // перший постріл — на 2-му ході, ціль ліворуч від бійця (типово боєць дивиться праворуч — гейт повороту)
   left: { scenario: 'kinds', ticks: 5 },
 } as const satisfies Record<string, { scenario: ScenarioId; ticks: number; appearTurn?: number; waitTurns?: number }>;

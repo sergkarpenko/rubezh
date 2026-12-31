@@ -1290,8 +1290,18 @@ describe('toolbar: gear-p29-10', () => {
       );
       expect(dirs.length).toBeGreaterThan(1);
       const at = (d: { x: number; y: number }) => ({ x: u.pos.x + d.x, y: u.pos.y + d.y });
-      click(f, at(dirs[0]));
-      expect(f.binfo()).toContain('Струмінь — ');
+      // ADR-0376 п. 7: клітинок у підтвердженні — за струменем (зі «Стволом» — 4), а не за далекістю пострілу
+      dirs.sort((a, b) => jetCells(st, u.pos, b, 9).length - jetCells(st, u.pos, a, 9).length);
+      expect(jetCells(st, u.pos, dirs[0], 9).length).toBeGreaterThan(4);
+      for (const [weapon, cells] of [
+        [weaponWith('jet', 'long-barrel'), 'Струмінь — 4 клітинки'],
+        [WEAPONS.jet, 'Струмінь — 3 клітинки'],
+      ] as const) {
+        u.weapon = { ...weapon };
+        f.ui.tapCell = null;
+        click(f, at(dirs[0]));
+        expect(f.binfo()).toContain(cells);
+      }
       ops.length = 0;
       f.battle.renderBattle();
       expect(ops).toContain('strokeStyle=rgba(125,249,255,0.85)');

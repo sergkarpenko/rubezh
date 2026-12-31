@@ -397,7 +397,7 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
       for (const minute of [...pockets, ...minutes]) {
         p.geo.minute = minute;
         const m = create(p, { squad: squad(5) });
-        // біля повного кільця зграї може бракувати клітинки — тоді трутнів двоє, а місце складу те саме (`swarmCells`)
+        // біля повного кільця зграї може бракувати клітинки — тоді трутнів менше трьох, а місце складу те саме (`swarmCells`, #1397)
         expect(Math.ceil(slots(m)), `хвилина ${minute}`).toBe(slotCount);
         expectDistinctPassable(m);
         for (const u of aliens(m)) {
