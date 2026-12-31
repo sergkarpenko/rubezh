@@ -67,8 +67,8 @@ export function bestPathToNeighbors(state: GameState, u: Unit, cells: Vec2[], bu
 }
 
 // Шлях до клітинки поруч із ціллю, обрізаний до наявних AP.
-export function pathToward(state: GameState, u: Unit, target: Unit, seen?: SeenCells): Vec2[] | null {
-  return bestPathToNeighbors(state, u, [target.pos], u.ap, seen);
+export function pathToward(state: GameState, u: Unit, target: Unit): Vec2[] | null {
+  return bestPathToNeighbors(state, u, [target.pos], u.ap);
 }
 
 // Клітинка, до якої юніт дійде за steps кроків (обхід у ширину), і шлях до неї.

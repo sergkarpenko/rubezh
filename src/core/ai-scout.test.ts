@@ -3,8 +3,11 @@
 // (без scout) — як до п26.3.
 
 import { describe, expect, it } from 'vitest';
-import { createGame, endTurn, makeUnit, OVERWATCH_AP_COST, type GameState, type Unit } from './combat';
-import { autoBattle, botTurn, DemoSteps, PATROL_QUIET_TURNS, type HoldMode } from './ai-bot';
+import { createGame, distance, endTurn, makeUnit, OVERWATCH_AP_COST, type GameEvent, type GameState, type Unit, type Vec2 } from './combat';
+import { makeTurret } from './assault';
+import { autoBattle, botTurn, DemoSteps, PATROL_QUIET_TURNS, STUCK_TURNS, type HoldMode } from './ai-bot';
+import { makeEnemy } from './enemies';
+import { WEAPONS } from './weapons';
 import { createGeoGame } from './geo';
 import { REGION_IDS } from './regions';
 import { createIncidentMission, makeSoldier } from './mission';
@@ -148,4 +151,242 @@ describe("п26.3: DemoSteps з «Позицією» = autoBattle(…, 'cover', t
       expect(drv.halfTurnsDone).toBe(res.halfTurns);
     });
   }
+});
+
+// ADR-0377 (#1376, #1398, #1402): два виходи бою, що стоїть, — понад STUCK_TURNS своїх ходів.
+const at = (x: number, y: number): Vec2 => ({ x, y });
+const own = (id: string, pos: Vec2, extra: Partial<Parameters<typeof makeUnit>[0]> = {}): Unit =>
+  makeUnit({ id, side: 'player', pos, hp: 16, maxHp: 16, ...extra });
+
+describe('ADR-0377 п. 5: пошук — тиша понад 12 своїх ходів', () => {
+  // Два зали; маршрут розвідки (зона ворогів — зона висадки) весь у верхньому, засідник — у нижньому, вхід туди — справа.
+  const W = 16;
+  const wall = Array.from({ length: W - 1 }, (_, x) => x + ',4');
+  const halls = { width: W, height: 9, blocked: new Set(wall) };
+  const ambusher = (): Unit => {
+    const a = makeEnemy('demon', 'a1', 0, at(1, 7));
+    a.ambush = true;
+    a.overwatch = true;
+    return a;
+  };
+  const hall = (extra: Partial<Parameters<typeof createGame>[0]> = {}): GameState =>
+    createGame({
+      map: halls,
+      units: [own('s1', at(1, 1)), ambusher()],
+      enemyZone: [at(13, 1)],
+      evacZone: [at(1, 1)],
+      cover: true,
+      rng: () => 0, // кожен постріл — влучання
+      ...extra,
+    });
+  const lower = (st: GameState): boolean => st.units[0].pos.y > 4;
+  const rounds = (st: GameState, n: number, hold: HoldMode): void => Array.from({ length: n }).forEach(() => round(st, hold, true));
+
+  for (const hold of ['cover', false] as const)
+    it(`засідник осторонь маршруту, «Позиція» ${hold ? 'увімкнена' : 'вимкнена'}: загін знаходить його й бій закінчується`, () => {
+      const st = hall();
+      const early = hall();
+      rounds(early, STUCK_TURNS + 1, hold);
+      expect(lower(early)).toBe(false); // до порога — лише маршрут
+      const r = autoBattle(st, 240, undefined, hold, true);
+      expect(r.outcome).toBe('перемога');
+      expect(r.halfTurns).toBeLessThan(60);
+      const drv = new DemoSteps(240, hold); // «Авто» гравця — той самий бій
+      const demo = hall();
+      for (let i = drv.step(demo); !i.over; i = drv.step(demo));
+      expect(JSON.stringify(demo.log)).toBe(JSON.stringify(st.log));
+    });
+
+  it('штурм бази з «Позицією»: 13 тихих ходів — дозор на місці, з 14-го — пошук із AP на дозор', () => {
+    const st = hall({ homeZone: [at(1, 1)] });
+    rounds(st, STUCK_TURNS + 1, 'cover');
+    expect(st.units[0].pos).toEqual(at(1, 1));
+    expect(st.log.some((e) => e.type === 'move' && e.unitId === 's1')).toBe(false);
+    botTurn(st, undefined, 'cover', true);
+    expect(st.units[0].pos).not.toEqual(at(1, 1));
+    expect(st.units[0].overwatch).toBe(true);
+    const done = hall({ homeZone: [at(1, 1)] });
+    expect(autoBattle(done, 240, undefined, 'cover', true).outcome).toBe('перемога');
+    const old = hall({ homeZone: [at(1, 1)] });
+    expect(autoBattle(old, 240, undefined, 'cover').outcome).toBe('триває'); // без розвідки пам'яті немає — стоїть, як стояв
+  });
+
+  it('без «Позиції» пошук іде на всі AP — далі, ніж із нею', () => {
+    const steps = (hold: HoldMode): number => {
+      const st = hall({ homeZone: [at(1, 1)] });
+      rounds(st, STUCK_TURNS + 1, 'cover');
+      const from = st.log.length;
+      botTurn(st, undefined, hold, true);
+      return st.log.slice(from).filter((e) => e.type === 'move' && e.unitId === 's1').length;
+    };
+    expect(steps('cover')).toBeGreaterThan(0);
+    expect(steps(false)).toBe(steps('cover') + OVERWATCH_AP_COST);
+  });
+
+  it('усе досяжне вже бачено — перелік починається знову: загін обходить обидва зали далі', () => {
+    // засідник у кишені без шляху й лінії огляду — знайти його не можна
+    const pocket = ['0,5', '1,5', '2,5', '0,8', '2,6', '2,7', '2,8', '0,6', '0,7', '1,8'];
+    const st = hall({ map: { ...halls, blocked: new Set([...wall, ...pocket]) } });
+    const visits: boolean[] = [];
+    for (let i = 0; i < 90; i++) {
+      round(st, 'cover', true);
+      if (visits.at(-1) !== lower(st)) visits.push(lower(st));
+    }
+    expect(visits.filter((v) => v).length).toBeGreaterThan(1); // у нижньому залі — не раз
+  });
+
+  // «Оборона» — загін стереже; «Ескорт» — веде (техномант уже на точці); Вартовий на другій стадії — своя логіка (ADR-0239)
+  it.each([
+    ['«Оборона»', (st: GameState) => void (st.objective = { kind: 'defense', id: 'v', turns: 99, waves: [] })],
+    ['«Ескорт»', (st: GameState) => void (st.objective = { kind: 'escort', id: 'v', zone: [at(13, 1)] })],
+    [
+      'Вартовий на другій стадії',
+      (st: GameState) => void st.units.push(Object.assign(makeEnemy('warden', 'w', 0, at(1, 8)), { raged: true })),
+    ],
+  ])('пошуку немає: %s', (_, set) => {
+    const vip = own('v', at(13, 1), { hp: 12 });
+    vip.objective = true;
+    const st = hall({ units: [own('s1', at(1, 1)), vip, ambusher()] });
+    set(st);
+    for (let i = 0; i < STUCK_TURNS + 8; i++) {
+      round(st, 'cover', true);
+      expect(lower(st)).toBe(false);
+    }
+  });
+
+  it('турель не шукає', () => {
+    const st = hall({ units: [makeTurret(0, at(1, 1)), ambusher()], homeZone: [at(1, 1)] });
+    rounds(st, STUCK_TURNS + 4, 'cover');
+    expect(st.units[0].pos).toEqual(at(1, 1));
+  });
+});
+
+describe('ADR-0377 п. 6: зближення — марний вогонь понад 12 своїх ходів', () => {
+  const field = { width: 24, height: 11, blocked: new Set<string>() };
+  // s1 дістає голема, а заклинач стоїть за ним; промахи — кожен постріл загону марний. Вороги не ходять (round).
+  const duel = (roll: () => number, extra: Partial<Parameters<typeof createGame>[0]> = {}): GameState =>
+    createGame({
+      map: field,
+      units: [own('s1', at(2, 5)), makeEnemy('golem', 'a1', 0, at(9, 5)), makeEnemy('caster', 'a2', 0, at(11, 7))],
+      cover: true,
+      rng: roll,
+      ...extra,
+    });
+  const MISS = 0.999;
+  const rounds = (st: GameState, n: number, hold: HoldMode = 'cover'): void =>
+    Array.from({ length: n }).forEach(() => round(st, hold, true));
+  const targets = (st: GameState, from: number): string[] =>
+    st.log.slice(from).flatMap((e) => (e.type === 'shot' && e.shooterId === 's1' ? [e.targetId] : []));
+
+  it('13 марних ходів — стріляє в найближчого з місця; 14-го — підходить до заклинача, лишивши AP на постріл, і стріляє в нього', () => {
+    const st = duel(() => MISS);
+    rounds(st, STUCK_TURNS + 1);
+    expect(st.units[0].pos).toEqual(at(2, 5));
+    expect(new Set(targets(st, 0))).toEqual(new Set(['a1']));
+    const from = st.log.length;
+    botTurn(st, undefined, 'cover', true);
+    expect(distance(st.units[0].pos, at(11, 7))).toBeLessThan(9);
+    expect(new Set(targets(st, from))).toEqual(new Set(['a2']));
+    expect(st.log.slice(from).findIndex((e) => e.type === 'move')).toBeLessThan(st.log.slice(from).findIndex((e) => e.type === 'shot'));
+  });
+
+  it('без розвідки — як було: стоїть і стріляє в найближчого', () => {
+    const st = duel(() => MISS);
+    for (let i = 0; i < STUCK_TURNS + 4; i++) round(st, 'cover', false);
+    expect(st.units[0].pos).toEqual(at(2, 5));
+  });
+
+  // Лічба марного вогню: act — після шостого свого ходу; скинула — на 14-му ході загін ще стоїть, де стояв.
+  it.each<[string, boolean, (st: GameState) => unknown]>([
+    ['ворог загинув', true, (st) => st.log.push({ type: 'death', unitId: 'a3' } as GameEvent)],
+    ['ворог став слабшим, ніж будь-коли', true, (st) => (st.units[1].hp -= 1)],
+    ['загинув боєць загону', false, (st) => st.log.push({ type: 'death', unitId: 's9' } as GameEvent)],
+  ])('%s — лічба з нуля: %s', (_, reset, act) => {
+    const gone = (u: Unit): Unit => Object.assign(u, { alive: false, hp: 0 });
+    const st = duel(() => MISS);
+    st.units.push(gone(makeEnemy('demon', 'a3', 0, at(23, 10))), gone(own('s9', at(0, 0))));
+    rounds(st, 6);
+    act(st);
+    rounds(st, STUCK_TURNS + 1 - 6);
+    botTurn(st, undefined, 'cover', true);
+    expect(st.units[0].pos.x === 2).toBe(reset);
+  });
+
+  it('вилікуваний ворог і рана, не глибша за давню, — той самий марний вогонь', () => {
+    const st = duel(() => MISS);
+    const golem = st.units[1];
+    golem.hp -= 3; // поранено до першої лічби
+    rounds(st, 1);
+    golem.hp = golem.maxHp;
+    rounds(st, 6);
+    golem.hp -= 3;
+    rounds(st, STUCK_TURNS + 1 - 7);
+    botTurn(st, undefined, 'cover', true);
+    expect(st.units[0].pos.x).toBeGreaterThan(2);
+  });
+
+  // Ворога видно, пострілу немає: «Позиція» тримає дозор, а подія журналу щоходу — вогонь загону чи ні.
+  it.each<[string, boolean, object]>([
+    ['граната', true, { type: 'grenade', unitId: 's1' }],
+    ['струмінь', true, { type: 'jet', unitId: 's1' }],
+    ['постріл по бочці', true, { type: 'barrel_shot', shooterId: 's1' }],
+    ['постріл бійця', true, { type: 'shot', shooterId: 's1' }],
+    ['спрацювала міна', false, { type: 'grenade', unitId: 's1', mine: true }],
+    ['постріл по пастці', false, { type: 'barrel_shot', shooterId: 's1', trap: true }],
+    ['граната ворога', false, { type: 'grenade', unitId: 'a1' }],
+    ['ворог стріляв по бочці', false, { type: 'barrel_shot', shooterId: 'a1' }],
+  ])('вогонь загону: %s — %s', (_, fire, event) => {
+    const st = duel(() => MISS, { units: [own('s1', at(2, 5), { weapon: WEAPONS.shotgun }), makeEnemy('golem', 'a1', 0, at(14, 5))] });
+    for (let i = 0; i <= STUCK_TURNS; i++) {
+      round(st, 'cover', true);
+      st.log.push(event as GameEvent);
+    }
+    expect(st.units[0].pos).toEqual(at(2, 5));
+    round(st, 'cover', true); // лічить подію останнього ходу
+    round(st, 'cover', true);
+    expect(st.units[0].pos.x > 2).toBe(fire);
+  });
+
+  it('заклинача не видно — ціль і підхід до звичайної цілі; турель стріляє, як стріляла', () => {
+    const st = duel(() => MISS, {
+      units: [
+        own('s1', at(2, 5)),
+        makeTurret(0, at(9, 10)),
+        makeEnemy('golem', 'a1', 0, at(9, 5)),
+        makeEnemy('caster', 'a2', 0, at(23, 10)),
+      ],
+    });
+    rounds(st, STUCK_TURNS + 1);
+    const from = st.log.length;
+    botTurn(st, undefined, 'cover', true);
+    expect(st.units[0].pos.x).toBeGreaterThan(2);
+    expect(new Set(targets(st, from))).toEqual(new Set(['a1']));
+    expect(st.units[1].pos).toEqual(at(9, 10));
+    expect(st.log.slice(from).some((e) => e.type === 'shot' && e.shooterId !== 's1' && e.targetId === 'a1')).toBe(true);
+  });
+
+  it('уже впритул до цілі — спершу постріл, а не хід навколо неї', () => {
+    const st = duel(() => MISS, { units: [own('s1', at(2, 5)), makeEnemy('golem', 'a1', 0, at(3, 5))] });
+    rounds(st, STUCK_TURNS + 1);
+    const from = st.log.length;
+    botTurn(st, undefined, 'cover', true);
+    expect(st.log[from]).toMatchObject({ type: 'shot', shooterId: 's1', targetId: 'a1' });
+  });
+
+  it('ворога у свій хід не видно — пошук одразу, не чекаючи порога тиші; «Оборона» — дозор, як був', () => {
+    const run = (guard: boolean): Vec2 => {
+      const st = duel(() => MISS, { homeZone: [at(2, 5)] }); // без порога тиші штурм тримав би дозор на місці
+      if (guard) {
+        st.units.push(Object.assign(own('v', at(1, 9)), { objective: true }));
+        st.objective = { kind: 'defense', id: 'v', turns: 99, waves: [] };
+      }
+      rounds(st, STUCK_TURNS + 1);
+      st.units = st.units.filter((u) => u.side === 'player'); // вороги зникли з огляду
+      st.units.push(makeEnemy('golem', 'a1', 0, at(23, 0)));
+      botTurn(st, undefined, 'cover', true);
+      return st.units[0].pos;
+    };
+    expect(run(false)).not.toEqual(at(2, 5));
+    expect(run(true)).toEqual(at(2, 5));
+  });
 });

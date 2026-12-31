@@ -88,7 +88,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, knownUnitAt, visibleEnemies, type SeenCells } from './map';
+import { addVisibleCells, findPath, knownUnitAt, sideVisibleCells, visibleEnemies, type SeenCells } from './map';
 import {
   MODE_PRIORITY,
   better,
@@ -99,7 +99,6 @@ import {
   coverStep,
   movedThisTurn,
   nearestEnemy,
-  pathToward,
   reachable,
 } from './ai-utils';
 import { aiStep } from './ai';
@@ -618,17 +617,26 @@ function bossHunt(state: GameState): Vec2[] {
 // без нього — байт-у-байт як до п26.3.
 export const PATROL_QUIET_TURNS = 3; // кандидат ADR-0213 п. 12: патруль «Позиції» після 3 своїх ходів без контакту
 const ARRIVE_DIST = 2; // ланку маршруту пройдено — боєць не далі 2 клітинок від її клітинки
+// ADR-0377 п. 5–6: два виходи бою, що стоїть, — коли міра більша за STUCK_TURNS своїх ходів. «Тиша» (`quiet`) — пошук:
+// боєць іде туди, де загін у цьому бою ще не був оглядом (`seen`). «Марний вогонь» (`futile`) — зближення: загін стріляє, а
+// жоден ворог не гине й не слабшає (його лікує заклинач). У боях, що доходять кінця, обидві міри майже ніколи не більші за
+// 12 (чотири бої зі 152 082, docs/steps/T.833.md), тож звичайного бою поріг не чіпає.
+export const STUCK_TURNS = 12;
 interface ScoutMemo {
   lastSeen: Vec2 | null;
   quiet: number;
   contact: boolean;
   leg: number;
+  seen: Set<string>;
+  futile: number;
+  lowest: Map<string, number>; // найменше здоров'я кожного ворога в цьому бою
+  logAt: number; // докуди журнал бою вже полічено
 }
 const scoutMemos = new WeakMap<GameState, ScoutMemo>();
 function scoutMemo(state: GameState): ScoutMemo {
   let m = scoutMemos.get(state);
   if (!m) {
-    m = { lastSeen: null, quiet: 0, contact: false, leg: 0 };
+    m = { lastSeen: null, quiet: 0, contact: false, leg: 0, seen: new Set(), futile: 0, lowest: new Map(), logAt: 0 };
     scoutMemos.set(state, m);
   }
   return m;
@@ -640,6 +648,45 @@ function scoutTurnEnd(state: GameState): void {
   if (!m) return;
   m.quiet = m.contact ? 0 : m.quiet + 1;
   m.contact = false;
+  addVisibleCells(state, 'player', m.seen);
+  futileTurnEnd(state, m);
+}
+
+// Марний вогонь (ADR-0377 «Контекст» п. 7) — лічба наприкінці свого ходу за подіями від попередньої лічби: загинув ворог — 0;
+// інакше хтось із ворогів став слабшим, ніж будь-коли в цьому бою, — з нуля, і хід із вогнем загону (зокрема дозором у хід
+// ворогів) додає 1. Спрацювання міни й постріл по пастці — не вогонь по ворогу.
+function futileTurnEnd(state: GameState, m: ScoutMemo): void {
+  const of = (id: string, side: Unit['side']): boolean => state.units.some((x) => x.id === id && x.side === side);
+  const events = state.log.slice(m.logAt);
+  m.logAt = state.log.length;
+  const fired = events.some((e) => {
+    if (e.type === 'shot') return of(e.shooterId, 'player');
+    if (e.type === 'barrel_shot') return !e.trap && of(e.shooterId, 'player');
+    if (e.type === 'grenade') return !e.mine && of(e.unitId, 'player');
+    return e.type === 'jet' && of(e.unitId, 'player');
+  });
+  const foes = state.units.filter((x) => x.side === 'alien' && x.alive);
+  const weaker = foes.some((x) => x.hp < (m.lowest.get(x.id) ?? x.maxHp));
+  for (const x of foes) m.lowest.set(x.id, Math.min(x.hp, m.lowest.get(x.id) ?? x.maxHp));
+  const killed = events.some((e) => e.type === 'death' && of(e.unitId, 'alien'));
+  if (killed || weaker) m.futile = 0;
+  if (fired && !killed) m.futile++;
+}
+
+// Пошук (ADR-0377 п. 5): до найближчої досяжної клітинки, якої загін у цьому бою ще не бачив, — з «Позицією» лишаючи AP на
+// дозор. Усе досяжне бачено — перелік починається знову з того, що видно зараз. null — іти нікуди (звичайна логіка).
+// Де стоїть ворог, бот не знає: туман чесний.
+function searchStep(state: GameState, u: Unit, m: ScoutMemo, hold: HoldMode): boolean | null {
+  const budget = hold ? Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL) : u.ap;
+  if (u.overwatch || budget <= 0) return holdStep(state, u);
+  const cells = reachable(state, u.pos, state.map.width * state.map.height, undefined, fog(state));
+  const unseen = () => cells.find((r) => !m.seen.has(r.pos.x + ',' + r.pos.y));
+  let goal = unseen();
+  if (!goal) {
+    m.seen = sideVisibleCells(state, 'player');
+    goal = unseen();
+  }
+  return goal ? botMove(state, u, goal.path.slice(0, budget)) || holdStep(state, u) : null;
 }
 
 // п37.2 (ADR-0273, 251 (в)): хід ворогів теж контакт — обмін вогнем дозору чи постріл ворога по загону (події
@@ -748,14 +795,22 @@ function beamSafety(state: GameState, u: Unit, enemies: Unit[], tactics: BotTact
 
 // Хід з укриттям до цілі (`coverStep`); з `beamDodge` — лише клітинки поза спільним променем, а немає жодної такої —
 // той самий вибір без прапора (аудит PR п37.4, С1: `coverStep` з `keep` без кандидатів віддає жадібний шлях без укриття).
-function beamCoverStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], seen: SeenCells, tactics: BotTactics): Vec2[] | null {
-  const greedy = pathToward(state, u, target, seen);
+function beamCoverStep(
+  state: GameState,
+  u: Unit,
+  target: Unit,
+  enemies: Unit[],
+  seen: SeenCells,
+  tactics: BotTactics,
+  budget = u.ap
+): Vec2[] | null {
+  const greedy = bestPathToNeighbors(state, u, [target.pos], budget, seen);
   const safe = beamSafety(state, u, enemies, tactics);
   if (safe) {
-    const step = coverStep(state, u, target, enemies, greedy, u.ap, safe, undefined, seen);
+    const step = coverStep(state, u, target, enemies, greedy, budget, safe, undefined, seen);
     if (step !== greedy) return step; // знайдено безпечну клітинку з укриттям (чи null — ходити не можна)
   }
-  return coverStep(state, u, target, enemies, greedy, u.ap, undefined, undefined, seen);
+  return coverStep(state, u, target, enemies, greedy, budget, undefined, undefined, seen);
 }
 
 // п37.4 (281 (а), ADR-0273: «Авто» гравця): «Ескорт» з «Позицією» — дозор лише бійцеві попереду техноманта (ближче до
@@ -1128,6 +1183,11 @@ function soldierStep(
     const blind = !hunt && state.units.some((w) => w.kind === 'warden' && w.alive && w.raged === true);
     const kind = state.objective?.kind;
     const role = kind === undefined ? 'seek' : QUIET_ROLE[kind]; // п53.10 (Т.512)
+    // ADR-0377 п. 5–6: бій стоїть — шукати, і з «Позицією», і в штурмі бази; без видимого ворога й після марного вогню
+    if (memo && role === 'seek' && !hunt && !blind && Math.max(memo.quiet, memo.futile) > STUCK_TURNS) {
+      const found = searchStep(state, u, memo, hold);
+      if (found !== null) return found;
+    }
     if (!hunt && !blind && (role === 'guard' || (memo ? hold && role !== 'convoy' : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
@@ -1152,12 +1212,19 @@ function soldierStep(
     if (step === null) return trapStep(state, u, beside(to), fog(state)) ?? false;
     return botMove(state, u, step) || holdStep(state, u);
   }
-  const target = pickTarget(state, u, enemies, tactics);
+  // ADR-0377 п. 6: вогонь марний — зближення: спершу заклинач, що лікує, підхід до цілі перед пострілом, без дозору «Позиції»
+  const press = memo !== null && memo.futile > STUCK_TURNS && !u.turret;
+  const casters = press ? enemies.filter((e) => e.kind === 'caster') : [];
+  const target = casters.length > 0 ? nearestEnemy(u, casters) : pickTarget(state, u, enemies, tactics);
   // п29.5 (ADR-0239): ціль — лише Вартовий під щитом (вузла з пострілом немає): не стріляти даремно — до вузла
   if (wardenShielded(state, target)) {
     const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap, fog(state));
     if (step && botMove(state, u, step)) return true;
     return u.turret ? false : (trapStep(state, u, beside(shieldNodes(state)), fog(state)) ?? holdStep(state, u));
+  }
+  if (press && distance(u.pos, target.pos) > 1 && !movedThisTurn(state, u) && !hunkered(state, u, tactics)) {
+    const path = beamCoverStep(state, u, target, enemies, fog(state), tactics, u.ap - bestModeAp(u.weapon));
+    if (path && botMove(state, u, path)) return true;
   }
   // ADR-0376 п. 9: «Гейзер» — струмінь, коли ворог на лінії без своїх і AP вистачає; інакше — як боєць із «Гартом»
   const jet = u.weapon.jet;
@@ -1196,7 +1263,7 @@ function soldierStep(
   }
   if (u.turret) return false; // п18.4: турель не підходить до цілі
   if (hunkered(state, u, tactics)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
-  if (holdsPosition(state, u, target, hold, tactics)) return holdWithCover(state, u, enemies, hold, tactics);
+  if (!press && holdsPosition(state, u, target, hold, tactics)) return holdWithCover(state, u, enemies, hold, tactics);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
