@@ -1,13 +1,14 @@
 // src/core/weapons.test.ts
 // Тести модуля (ADR-0299): злито з weapons, weapons-p29-8.
 
-import { botTurn } from './ai-bot';
 import { completeAssault } from './assault';
 import {
   RIFLE,
   calculateHitChance,
   createGame,
+  endTurn,
   makeUnit,
+  moveUnit,
   mulberry32,
   resolveAttack,
   roleActionBlock,
@@ -39,6 +40,7 @@ import {
   WEAPON_IDS,
   isForgeWeapon,
   ALL_FORGE_WEAPONS,
+  BARREL_JET_RANGE,
   BARREL_RANGE,
   HEAVY_WEAPONS,
   LAUNCHER,
@@ -269,6 +271,30 @@ describe('weapons: weapons', () => {
       expect(q.roster.soldiers[1].weapon.name).toBe('стара назва «Гарта»');
     });
 
+    it('ADR-0376 EARS 11: «Гейзер» зі сейва v1.24.0 (без пострілу, довжина й шкода — у зброї) — з новим правилом', () => {
+      const p = createParty(42);
+      const s = p.roster.soldiers[0];
+      done(p.research, 'jet');
+      stock(p.workshop, 'jet', 1);
+      p.workshop.store['long-barrel'] = 1;
+      equipWeapon(p.workshop, s, 'jet');
+      fitWeaponMod(p.workshop, s, 'long-barrel');
+      const data = JSON.parse(serializeParty(p));
+      const mode = { apCost: 99, accuracyMod: 0, shots: 0 };
+      data.state.roster.soldiers[0].weapon = {
+        name: STEAM_GUN.name,
+        damage: [4, 7],
+        range: 4, // зі «Стволом»
+        modes: { snap: mode, aimed: mode, auto: mode },
+        only: [],
+        jet: { apCost: 4 },
+        mod: 'long-barrel',
+      };
+      const q = deserializeParty(JSON.stringify(data));
+      expect(q.roster.soldiers[0].weapon).toEqual(weaponWith('jet', 'long-barrel'));
+      expect(JSON.parse(serializeParty(q)).version).toBe(data.version);
+    });
+
     it('сейв v4 без полів зброї: у кожного «Гарт», склад зброї порожній, протоколи зброї не досліджено', () => {
       const p = createParty(42);
       const data = JSON.parse(serializeParty(p));
@@ -338,7 +364,7 @@ describe('weapons: weapons', () => {
 
 // (колишній файл тесту)
 // п29.8 (ADR-0242; ADR-0235 п. 19, п. 22, EARS 11, 14, 15): гранатомет «Грім» (снаряд по площі, 3 на бій, і постріл
-// «Гарта»), паромет «Гейзер» (струмінь по лінії, без пострілу й дозору), модулі до зброї (приціл, магазин, ствол),
+// «Гарта»), паромет «Гейзер» (струмінь по лінії і постріл «Гарта», ADR-0376), модулі до зброї (приціл, магазин, ствол),
 // протоколи й вироби «Кузні», склад зброї з модулем, загиблий, сейв v8 з необов'язковими полями.
 describe('weapons: weapons-p29-8', () => {
   const minRoll: RNG = () => 0;
@@ -360,14 +386,11 @@ describe('weapons: weapons-p29-8', () => {
       expect(isForgeWeapon('rifle')).toBe(false);
     });
 
-    it('числа — рішення власника: «Грім» 10 / 3 снаряди / 6 AP і постріл «Гарта»; «Гейзер» 3 кл., 4–7, 4 AP', () => {
+    it('числа — рішення власника: «Грім» 10 / 3 снаряди / 6 AP і постріл «Гарта»; «Гейзер» 3 кл., 4–7, 4 AP і постріл «Гарта»', () => {
       expect(LAUNCHER.launcher).toEqual({ range: 10, ammo: 3, apCost: 6 });
       expect(LAUNCHER.modes).toEqual(RIFLE.modes);
       expect(LAUNCHER.range).toBe(RIFLE.range);
-      expect(STEAM_GUN.range).toBe(3);
-      expect(STEAM_GUN.damage).toEqual([4, 7]);
-      expect(STEAM_GUN.jet).toEqual({ apCost: 4 });
-      expect(STEAM_GUN.only).toEqual([]);
+      expect(STEAM_GUN).toEqual({ ...RIFLE, name: 'Паромет «Гейзер»', jet: { apCost: 4, range: 3, damage: [4, 7] } });
     });
   });
 
@@ -469,26 +492,45 @@ describe('weapons: weapons-p29-8', () => {
       expect(jetCells(st, at(8, 8), at(1, 1), 3)).toEqual([at(9, 9)]);
       expect(jetCells(st, at(5, 5), at(2, 0), 3)).toEqual([]);
       expect(jetCells(st, at(5, 5), at(0, 0), 3)).toEqual([]);
-      expect(weaponWith('jet', 'long-barrel').range).toBe(4);
+      expect([BARREL_JET_RANGE, weaponWith('jet', 'long-barrel')]).toEqual([
+        1,
+        { ...STEAM_GUN, mod: 'long-barrel', jet: { apCost: 4, range: 4, damage: [4, 7] } }, // дальність пострілу — та сама
+      ]);
+      expect(STEAM_GUN.jet?.range).toBe(3); // каталог цілий
     });
 
-    it('відмови без зміни стану: чужа зброя, AP, нікуди йти; пострілу й дозору «Гейзер» не має', () => {
+    it('відмови без зміни стану: чужа зброя, AP, нікуди йти', () => {
       const s = op('p0', at(0, 0), STEAM_GUN);
       const a = foe('a0', at(1, 1));
       const st = battle([s, a, op('p1', at(5, 5))]);
       expect(() => steamJet(st, 'p0', at(-1, 0))).toThrow('нікуди');
       expect(() => steamJet(st, 'p1', at(1, 0))).toThrow('не має струменя');
-      expect(() => resolveAttack(st, 'p0', 'a0', 'snap')).toThrow('не має режиму');
-      expect(() => setOverwatch(st, 'p0')).toThrow('не стріляє з дозору');
       s.ap = 3;
       expect(() => steamJet(st, 'p0', at(1, 1))).toThrow('Недостатньо очок дій');
       expect(st.log).toEqual([]);
     });
 
-    it('бот загону з «Гейзером» не стає в дозор і не падає (з п29.11 — `jetStep`, тести — ai-bot.test.ts)', () => {
-      const st = battle([op('p0', at(0, 0), STEAM_GUN), foe('a0', at(19, 19))]);
-      expect(() => botTurn(st, undefined, true)).not.toThrow();
-      expect(st.units[0].overwatch).toBe(false);
+    // ADR-0376, EARS 1: числа пострілу й дозору — «Гарта», а не струменя
+    it('постріл кожним режимом і дозор — подія в подію, як у «Гарта»; струмінь зі «Стволом» дістає четверту клітинку', () => {
+      for (const mode of ['snap', 'aimed', 'auto'] as const) {
+        const shoot = (weapon: Weapon) => {
+          const st = battle([op('p0', at(2, 2), weapon), foe('a0', at(13, 2))], openMap(), mulberry32(7));
+          resolveAttack(st, 'p0', 'a0', mode);
+          return [st.log, st.units.map((u) => [u.ap, u.hp])];
+        };
+        expect(shoot(STEAM_GUN), mode).toEqual(shoot(RIFLE));
+      }
+      const watch = (weapon: Weapon) => {
+        const st = battle([op('p0', at(2, 2), weapon), foe('a0', at(8, 8))], openMap(), mulberry32(7));
+        setOverwatch(st, 'p0');
+        endTurn(st);
+        moveUnit(st, 'a0', [at(8, 7), at(8, 6)]);
+        return st.log;
+      };
+      expect(watch(STEAM_GUN).some((e) => e.type === 'shot' && e.shooterId === 'p0')).toBe(true);
+      expect(watch(STEAM_GUN)).toEqual(watch(RIFLE));
+      const st = battle([op('p0', at(2, 2), weaponWith('jet', 'long-barrel')), foe('a0', at(6, 2)), foe('a1', at(7, 2))]);
+      expect(steamJet(st, 'p0', at(1, 0)).affected).toEqual(['a0']);
     });
   });
 

@@ -49,7 +49,8 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'fx.mode.snap': 'Snap',
   'fx.mode.aimed': 'Aimed',
   'fx.mode.auto': 'Burst',
-  'fx.jet': 'Jet {range} cells along a line: damage {min}–{max} to everyone, allies too; reduced by armor; {ap} AP',
+  'fx.jet':
+    'Jet {range} cells along a line: damage {min}–{max} to everyone, allies too; reduced by armor; {ap} AP; regular shot as the AR-14 ‘Temper’',
   'fx.launcher':
     'Area shell (cross): damage {min}–{max} to everyone, allies too; range {range}, {ap} AP, {ammo} per battle; regular shot as the AR-14 ‘Temper’',
   'fx.allModes': 'all three modes',
@@ -59,7 +60,7 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'fx.weaponMods': 'Scope, magazine and barrel at the Forge: one mod per weapon',
   'fx.mod.scope': '+{n} shot accuracy',
   'fx.mod.mag': '+1 round per ‘Hail’ burst or +1 ‘Thunder’ shell',
-  'fx.mod.barrel': '+{n} range; ‘Geyser’ jet +1 cell',
+  'fx.mod.barrel': '+{n} range; ‘Geyser’: jet +1 cell only',
   'fx.stim': 'Free action: +{n} AP this turn; one per battle',
   'fx.shield': 'Absorbs the first hit of any damage; one per battle',
   'fx.elixir': 'Stimulant (+{n} AP for 0 AP) and Shield together; one per battle',

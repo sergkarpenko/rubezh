@@ -309,9 +309,9 @@ export function heavyTileView(sel: Unit | undefined): HeavyTileView {
     const hint = t('hv.jetHint', {
       ap: j.apCost,
       weapon: weaponNameText(sel.weapon.name),
-      range: sel.weapon.range,
-      min: sel.weapon.damage[0],
-      max: sel.weapon.damage[1],
+      range: j.range,
+      min: j.damage[0],
+      max: j.damage[1],
     });
     return { label: t('hv.jet'), icon: 'jet', ap: j.apCost, reason: sel.ap < j.apCost ? t('role.reason.ap') : null, hint };
   }
@@ -1741,9 +1741,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     }
     if (ui.itemMode === 'jet' && ui.tapCell && sel && playerTurnActive()) {
       const dir = jetDir(sel.pos, ui.tapCell);
+      const reach = sel.weapon.jet?.range ?? 0;
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = 'rgba(125,249,255,0.85)';
-      for (const c of dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range))
+      for (const c of dir === null ? [] : jetCells(st, sel.pos, dir, reach))
         strokeOnDay(ctx, day, () => ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5));
       ctx.setLineDash([]);
     }

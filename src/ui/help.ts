@@ -1143,7 +1143,7 @@ const gearItems = (...ids: ItemIconId[]): string =>
   ids.map((id) => gearPic(itemText(id), itemIconHtml(id, 16, 'itm-icon help-ico', true))).join('');
 function gearHtml(): string {
   const l = WEAPONS.launcher;
-  const j = WEAPONS.jet;
+  const jet = WEAPONS.jet.jet;
   return (
     '<div><h3>' +
     t('help.h.gear') +
@@ -1157,7 +1157,10 @@ function gearHtml(): string {
           ap: l.launcher?.apCost ?? 0,
         })
     ) +
-    li(gearWeapon('jet') + t('help.jet', { name: weaponText('jet'), range: j.range, damage: j.damage.join('–'), ap: j.jet?.apCost ?? 0 })) +
+    li(
+      gearWeapon('jet') +
+        t('help.jet', { name: weaponText('jet'), range: jet?.range ?? 0, damage: jet?.damage.join('–') ?? '', ap: jet?.apCost ?? 0 })
+    ) +
     li(gearItems('scope', 'mag', 'long-barrel') + t('help.mods')) +
     li(
       gearItems('light-armor', 'armor') +

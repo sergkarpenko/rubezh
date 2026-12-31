@@ -627,8 +627,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
   function clickJet(st: GameState, sel: Unit, cell: Vec2): void {
     if (battle.animating()) return;
+    const jet = sel.weapon.jet;
     const dir = jetDir(sel.pos, cell);
-    const cells = dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range);
+    const cells = dir === null || jet === undefined ? [] : jetCells(st, sel.pos, dir, jet.range);
     if (cells.length === 0) {
       battle.binfo(t('in.jet.pick'));
       return;

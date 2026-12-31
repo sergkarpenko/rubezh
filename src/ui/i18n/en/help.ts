@@ -273,7 +273,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.launcher':
     '<b>{name}</b> (the Lab’s Arsenal tab): the “Shell” tile or H — a shell over a cross-shaped area, {ammo} per battle, at a visible cell up to {range} cells away, {ap} AP; hits your own too.',
   'help.jet':
-    '<b>{name}</b>: the “Jet” tile or H — steam {range} cells in one of eight directions, {damage} to everyone on the line, {ap} AP; no other fire mode.',
+    '<b>{name}</b>: the “Jet” tile or H — steam {range} cells in one of eight directions, {damage} to everyone on the line, {ap} AP; shot and overwatch as the ‘Temper’.',
   'help.mods': '<b>Mods</b> from the Forge — scope, magazine, barrel: one per Forge weapon, fitted before the sortie or with Equip.',
   'help.armor':
     '<b>Armor</b> — one per fighter: light +{hp} HP and +{ap} AP, heavy −{heavy} per hit and −{penalty} AP. Squad card portraits show a shield with the armor value.',

@@ -49,7 +49,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'fx.mode.snap': 'Schnell',
   'fx.mode.aimed': 'Gezielt',
   'fx.mode.auto': 'Salve',
-  'fx.jet': 'Strahl {range} Felder in einer Linie: Schaden {min}–{max} an allen, auch Verbündeten; Panzerung mindert; {ap} AP',
+  'fx.jet':
+    'Strahl {range} Felder in einer Linie: Schaden {min}–{max} an allen, auch Verbündeten; Panzerung mindert; {ap} AP; normaler Schuss wie AR-14 „Härte“',
   'fx.launcher':
     'Flächengeschoss (Kreuz): Schaden {min}–{max} an allen, auch Verbündeten; Reichweite {range}, {ap} AP, {ammo} pro Kampf; normaler Schuss wie AR-14 „Härte“',
   'fx.allModes': 'alle drei Modi',
@@ -59,7 +60,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'fx.weaponMods': 'Zielfernrohr, Magazin und Lauf in der Schmiede: ein Modul pro Waffe',
   'fx.mod.scope': '+{n} Treffsicherheit des Schusses',
   'fx.mod.mag': '+1 Schuss pro Salve des „Hagel“ oder +1 Geschoss des „Donner“',
-  'fx.mod.barrel': '+{n} Reichweite; Strahl des „Geysir“ +1 Feld',
+  'fx.mod.barrel': '+{n} Reichweite; „Geysir“: nur Strahl +1 Feld',
   'fx.stim': 'Freie Aktion: +{n} AP in diesem Zug; eines pro Kampf',
   'fx.shield': 'Fängt den ersten Treffer beliebigen Schadens ab; einer pro Kampf',
   'fx.elixir': 'Stimulans (+{n} AP für 0 AP) und Schild zusammen; eines pro Kampf',

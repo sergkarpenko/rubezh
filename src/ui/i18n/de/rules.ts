@@ -9,7 +9,6 @@ export const RULES_DE: Dict<typeof RULES_UK> = {
   'rule.watch.civilian': 'Ein Zivilist kann nicht in Lauerstellung gehen',
   'rule.watch.anchor': 'Der Anker kann nicht in Lauerstellung gehen',
   'rule.watch.generator': 'Der Generator kann nicht in Lauerstellung gehen',
-  'rule.watch.weapon': '{weapon} kann nicht aus der Lauerstellung feuern',
   'rule.watch.ap': 'Zu wenig Aktionspunkte für die Lauerstellung',
   'rule.move.adjacent': 'Der Schritt ist nicht benachbart (4 Richtungen erlaubt)',
   'rule.move.outside': 'Der Schritt führt aus der Karte hinaus',

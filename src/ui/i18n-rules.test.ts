@@ -59,9 +59,7 @@ describe('п55.4в: відмови дій бою', () => {
     expect(ruleUiText({ code: 'role.other', params: { action: 'assault', roleOf: 'assault' } })).toBe(
       '‘Dash’ is the Assault role’s action'
     );
-    expect(ruleUiText({ code: 'watch.weapon', params: { weapon: WEAPONS.jet.name } })).toBe(
-      'The ‘Geyser’ steam gun cannot fire from overwatch'
-    ); // лапки — лише в назві зброї, без подвійних
+    expect(ruleUiText({ code: 'jet.none', params: { weapon: WEAPONS.launcher.name } })).toBe('The ‘Thunder’ grenade launcher has no jet'); // лапки — лише в назві зброї, без подвійних
     expect(ruleUiText({ code: 'skylark.used', params: { name: 'Олена' } })).toBe('Olena: the Skylark has already been launched.');
     expect(errorText(new Error('Невідомий юніт: x'))).toBe('Невідомий юніт: x'); // інваріант — як є
   });

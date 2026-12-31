@@ -178,7 +178,7 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(p.geo.log.filter((e) => e.type === 'heart_open')).toHaveLength(1);
   });
 
-  it('бій — за правилами Брами, HEART_ENEMIES (12 з п87.2) ворогів: вісім у зоні 3 × 3, решта поза нею (heartOverflowCells); з пʼятим бійцем — на одного більше', () => {
+  it('бій — за правилами Брами, HEART_ENEMIES (13 з п88.2) ворогів: вісім у зоні 3 × 3, решта поза нею (heartOverflowCells); з пʼятим бійцем — на одного більше', () => {
     const p = sealedAll();
     tick(p);
     p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies.test.ts)
@@ -189,7 +189,7 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(cells.size).toBe(8);
     // п29.5 (ADR-0239): склад — без Вартового й вузлів (вони — у bosses.test.ts)
     const crew = (st: typeof m.state) => st.units.filter((x) => x.side === 'alien' && x.kind !== 'warden' && !x.node);
-    // п73.5 (ADR-0343), п87.2 (ADR-0375): девʼятий — дванадцятий уже з трьома бійцями поза зоною, на перших клітинках кільця 5 × 5
+    // п73.5 (ADR-0343), п88.2 (ADR-0376): девʼятий — тринадцятий уже з трьома бійцями поза зоною, на перших клітинках кільця 5 × 5
     const near = heartOverflowCells(m.state.map, HEART_ENEMIES - 8, [
       ...GATE_SPAWN,
       ...GATE_EXTRA_CELLS,
@@ -230,8 +230,8 @@ describe('п27.4: «Серце Розриву»', () => {
     }
   });
 
-  it('п32.5 (ADR-0264), п87.2 (ADR-0375): супровід «Серця» за пресетом — 6 / 12 / 13 (+1 з пʼятим бійцем); клітинки понад зону — досяжні, детерміновані', () => {
-    expect(HEART_ESCORT).toEqual({ легкий: 6, норма: 12, складний: 13 });
+  it('п32.5 (ADR-0264), п88.2 (ADR-0376): супровід «Серця» за пресетом — 6 / 13 / 14 (+1 з пʼятим бійцем); клітинки понад зону — досяжні, детерміновані', () => {
+    expect(HEART_ESCORT).toEqual({ легкий: 6, норма: 13, складний: 14 });
     expect(heartEscort()).toBe(HEART_ENEMIES); // без пресета — «норма»
     const five = (): Unit[] => [...squad3(), makeSoldier('s4', 'Ліна'), makeSoldier('s5', 'Ігор')];
     for (const preset of ['легкий', 'норма', 'складний'] as const) {

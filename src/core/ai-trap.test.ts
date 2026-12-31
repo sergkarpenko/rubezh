@@ -24,6 +24,7 @@ import { PATROL_QUIET_TURNS, autoBattle, botTurn, larkSpot, type BotTactics, typ
 import { bestPathToNeighbors, reachable } from './ai-utils';
 import { makeEnemy } from './enemies';
 import { findPath } from './map';
+import { NO_WEAPON } from './mission';
 import { WEAPONS } from './weapons';
 
 const at = (x: number, y: number): Vec2 => ({ x, y });
@@ -37,6 +38,7 @@ function battle(units: Unit[], traps: Trap[] = [trap(GAP)], extra: Partial<Param
   const map: GameMap = { width: 20, height: 20, blocked: new Set(WALL) };
   const s = createGame({ map, units, rng: mulberry32(7), startingSide: 'player', enemyZone: [at(17, 5)], ...extra });
   s.traps = traps;
+  if (units.some((u) => u.civilian)) s.evacZone = [at(17, 5)]; // цивільні йдуть до точки евакуації за проходом
   return s;
 }
 const unit = (s: GameState, id: string): Unit => s.units.find((u) => u.id === id)!;
@@ -44,6 +46,7 @@ type Shot = Extract<GameEvent, { type: 'barrel_shot' }>;
 const shots = (s: GameState): Shot[] => s.log.filter((e): e is Shot => e.type === 'barrel_shot' && e.trap === true);
 const sprung = (s: GameState): number => s.log.filter((e) => e.type === 'grenade' && e.trap).length;
 const wield = (id: keyof typeof WEAPONS): Partial<Unit> => ({ weapon: { ...WEAPONS[id] } });
+const UNARMED: Partial<Unit> = { civilian: true, weapon: NO_WEAPON }; // «зброя без пострілу» — лише в цивільного
 // Ходи загону без ходів ворога (їх на полі не видно): до події чи до межі.
 function turns(s: GameState, n: number, args: [EvacPolicy?, HoldMode?, boolean?, BotTactics?] = []): void {
   for (let i = 0; i < n; i++) {
@@ -106,8 +109,18 @@ describe('помічена пастка в єдиному проході', () =>
     expect(shots(s).length).toBeGreaterThan(0);
   });
 
-  it('«Гейзер» без пострілу: є кому вистрілити — чекає; у загоні лишився сам — іде на пастку, інакше бій стояв би', () => {
-    const s = battle([op('s1', at(6, 5), wield('jet')), op('s2', at(3, 15), wield('sniper')), far()]);
+  it('«Гейзер» стріляє по пастці сам, як боєць із «Гартом» (ADR-0376 п. 9)', () => {
+    const fire = (id: 'jet' | 'rifle'): GameState => {
+      const s = battle([op('s1', at(6, 5), { ...wield(id), firingAccuracy: 0.9 }), far()]);
+      botTurn(s);
+      return s;
+    };
+    expect([shots(fire('jet')).length > 0, sprung(fire('jet'))]).toEqual([true, 0]);
+    expect(fire('jet').log).toEqual(fire('rifle').log);
+  });
+
+  it('цивільний: є кому вистрілити — чекає; у загоні лишився сам — іде на пастку, інакше бій стояв би', () => {
+    const s = battle([op('s1', at(6, 5), UNARMED), op('s2', at(3, 15), wield('sniper')), far()]);
     s.units[1].ap = 0;
     botTurn(s);
     expect([unit(s, 's1').pos, sprung(s)]).toEqual([at(6, 5), 0]);
@@ -118,12 +131,12 @@ describe('помічена пастка в єдиному проході', () =>
     expect(unit(s, 's1').pos.x).toBeGreaterThan(8); // AP лишились — іде далі
   });
 
-  it('«Гейзер» сам закрив вузький прохід: свій дістає пастку повз нього — стріляє той; не дістає — «Гейзер» іде на неї', () => {
-    const fight = (gunAt: Vec2, jetFirst: boolean, more: string[] = []): GameState => {
-      const jet = op('s1', at(7, 5), wield('jet'));
+  it('цивільний сам закрив вузький прохід: свій дістає пастку повз нього — стріляє той; не дістає — цивільний іде на неї', () => {
+    const fight = (gunAt: Vec2, guestFirst: boolean, more: string[] = []): GameState => {
+      const guest = op('s1', at(7, 5), UNARMED);
       const gun = op('s2', gunAt, { firingAccuracy: 0.9 });
       const node = foe('a', at(17, 14), { hp: 4, maxHp: 4, anchor: true });
-      const s = battle([...(jetFirst ? [jet, gun] : [gun, jet]), node]);
+      const s = battle([...(guestFirst ? [guest, gun] : [gun, guest]), node]);
       s.map = { ...s.map, blocked: new Set([...WALL, ...more]) };
       const rule = { kind: 'anchor', id: 'a', every: 99, max: 0, turns: 0, called: 0, rng: mulberry32(1) };
       s.objective = rule as unknown as GameState['objective'];
@@ -131,24 +144,24 @@ describe('помічена пастка в єдиному проході', () =>
       return s;
     };
     const lane = [4, 5, 6, 7].flatMap((x) => [x + ',4', x + ',6']); // коридор в одну клітинку — рядок 5
-    for (const jetFirst of [true, false]) {
-      const past = fight(at(5, 7), jetFirst);
-      expect([shots(past).length > 0, sprung(past)], String(jetFirst)).toEqual([true, 0]);
-      expect([shots(fight(at(3, 5), jetFirst, lane)).length, sprung(fight(at(3, 5), jetFirst, lane))]).toEqual([0, 1]);
+    for (const guestFirst of [true, false]) {
+      const past = fight(at(5, 7), guestFirst);
+      expect([shots(past).length > 0, sprung(past)], String(guestFirst)).toEqual([true, 0]);
+      expect([shots(fight(at(3, 5), guestFirst, lane)).length, sprung(fight(at(3, 5), guestFirst, lane))]).toEqual([0, 1]);
     }
   });
 
-  it('«Гейзер» просто на прямій між стрільцем і пасткою — жде: стрілець обійде його й вистрілить', () => {
+  it('цивільний просто на прямій між стрільцем і пасткою — жде: стрілець обійде його й вистрілить', () => {
     for (const [id, x] of [
       ['rifle', 3],
       ['shotgun', 5],
     ] as const) {
-      const s = battle([op('s1', at(6, 5), wield('jet')), op('s2', at(x, 5), { ...wield(id), firingAccuracy: 0.9 }), far()]);
+      const s = battle([op('s1', at(6, 5), UNARMED), op('s2', at(x, 5), { ...wield(id), firingAccuracy: 0.9 }), far()]);
       botTurn(s);
       expect([shots(s).length > 0, sprung(s)], id).toEqual([true, 0]);
     }
     // турель нерухома й до пастки не підійде — чекати нема на кого
-    const alone = battle([op('s1', at(6, 5), wield('jet')), op('s2', at(2, 9), { turret: true }), far()]);
+    const alone = battle([op('s1', at(6, 5), UNARMED), op('s2', at(2, 9), { turret: true }), far()]);
     botTurn(alone);
     expect(sprung(alone)).toBe(1);
   });
@@ -166,8 +179,8 @@ describe('помічена пастка в єдиному проході', () =>
     expect(shots(past).length).toBeGreaterThan(0);
   });
 
-  it('стрілець за непрохідною, але прозорою смугою до пастки не дійде й звідти не дістає — «Гейзер» іде на неї сам', () => {
-    const s = battle([op('s1', at(6, 2), wield('jet')), op('s2', at(0, 5)), far()]);
+  it('стрілець за непрохідною, але прозорою смугою до пастки не дійде й звідти не дістає — цивільний іде на неї сам', () => {
+    const s = battle([op('s1', at(6, 2), UNARMED), op('s2', at(0, 5)), far()]);
     s.map = { ...s.map, low: new Set([...Array(20).keys()].map((y) => '1,' + y)) };
     unit(s, 's2').ap = 0;
     turns(s, 2);
@@ -178,7 +191,7 @@ describe('помічена пастка в єдиному проході', () =>
     const s = battle(
       [
         op('s1', at(4, 5), { firingAccuracy: 0.95 }),
-        op('s2', at(4, 6), wield('jet')),
+        op('s2', at(4, 6), UNARMED),
         foe('a1', at(10, 5), { hp: 1, maxHp: 1 }),
         foe('z', at(17, 14), { hp: 4, maxHp: 4, anchor: true }),
       ],
@@ -201,17 +214,17 @@ describe('помічена пастка в єдиному проході', () =>
     expect(shots(s).length).toBeGreaterThan(0);
   });
 
-  it('дорога довша за AP — іде, скільки стане, і стрілець, і «Гейзер»', () => {
-    for (const id of ['shotgun', 'jet'] as const) {
-      const s = battle([op('s1', at(0, 19), wield(id)), foe('z', at(19, 0))]);
+  it('дорога довша за AP — іде, скільки стане, і стрілець, і цивільний', () => {
+    for (const [id, who] of Object.entries({ стрілець: wield('shotgun'), цивільний: UNARMED })) {
+      const s = battle([op('s1', at(0, 19), who), foe('z', at(19, 0))]);
       unit(s, 's1').ap = 5;
       botTurn(s);
       expect(distance(unit(s, 's1').pos, at(0, 19)), id).toBe(5);
     }
   });
 
-  it('два «Гейзери» один за одним: задній жде, поки передній не зійде на пастку', () => {
-    const s = battle([op('s1', at(6, 5), wield('jet')), op('s2', at(7, 5), wield('jet')), far()]);
+  it('двоє цивільних один за одним: задній жде, поки передній не зійде на пастку', () => {
+    const s = battle([op('s1', at(6, 5), UNARMED), op('s2', at(7, 5), UNARMED), far()]);
     s.map = { ...s.map, blocked: new Set([...WALL, '5,5', '6,4', '6,6', '7,4', '7,6']) };
     botTurn(s);
     expect(s.log.find((e) => e.type === 'move')).toMatchObject({ unitId: 's2', to: GAP });
@@ -244,14 +257,14 @@ describe('помічена пастка в єдиному проході', () =>
     };
     expect(fires(at(9, 5))).toBe(true); // шлях за пасткою для бота вільний
     expect(fires(at(8, 12), '8,12')).toBe(false); // як і обхідна дорога
-    // «Гейзер» теж не знає, що стрільцеві дорогу (коридор і просто поле) закрив невидимий ворог, — жде
+    // цивільний теж не знає, що стрільцеві дорогу (коридор і просто поле) закрив невидимий ворог, — жде
     const lane = [0, 1, 2, 3].flatMap((x) => [x + ',4', x + ',6']);
     for (const [ghost, walls] of [
       [at(2, 5), lane],
       [at(4, 5), []],
     ] as const) {
       const s = battle([
-        op('s1', at(6, 2), wield('jet')),
+        op('s1', at(6, 2), UNARMED),
         op('s2', at(0, 5), { weapon: { ...WEAPONS.rifle, range: 3 } }),
         makeEnemy('shadow', 'a1', 0, ghost),
       ]);
@@ -273,7 +286,7 @@ describe('помічена пастка в єдиному проході', () =>
     expect([shots(s).length, sprung(s)]).toEqual([0, 0]);
   });
 
-  it('видима ціль за проходом поза дальністю: «Гейзер» жде, «Шквал» знімає пастку', () => {
+  it('видима ціль за проходом поза дальністю: «Шквал» знімає пастку, «Гейзер» стріляє в ціль', () => {
     const s = battle([
       op('s2', at(4, 5), wield('jet')),
       op('s1', at(5, 6), wield('shotgun')),
@@ -281,13 +294,8 @@ describe('помічена пастка в єдиному проході', () =>
     ]);
     botTurn(s);
     expect(shots(s)[0]).toMatchObject({ shooterId: 's1', pos: GAP });
-    expect([unit(s, 's2').pos, sprung(s)]).toEqual([at(4, 5), 0]);
-  });
-
-  it('самотній «Гейзер» з видимою ціллю за проходом — на пастку', () => {
-    const s = battle([op('s1', at(6, 5), wield('jet')), foe('a1', at(14, 5), { hp: 200, maxHp: 200 })]);
-    botTurn(s);
-    expect(sprung(s)).toBe(1);
+    expect(s.log.some((e) => e.type === 'shot' && e.shooterId === 's2' && e.targetId === 'a1')).toBe(true);
+    expect(sprung(s)).toBe(0);
   });
 
   it('до цілі боєць іде раз на хід: хто вже ходив, по пастці на її дорозі не стріляє', () => {

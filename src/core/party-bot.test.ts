@@ -662,7 +662,7 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
       lightArmor: ['assault', 'sniper', 'medic', 'runesmith', 'none'], // п29.11: легка броня всім, «Грім» — медикам, рунникам (п73.5) і бійцям без ролі
       weaponRoles: { medic: 'launcher', runesmith: 'launcher', none: 'launcher', assault: 'launcher' }, // #1384: «Грім» штурмовику (п37.3 — «Гейзер»)
       weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
-      tactics: { smokeAllies: true, jetLine: true },
+      tactics: { smokeAllies: true },
       equip: true,
       fireScientistsWhenDone: true,
       reserveTrophies: true,
@@ -791,7 +791,7 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
       loot: undefined, // п75.6: і без виробів зі здобичі — партія та сама, що до них
       lightArmor: undefined,
       weaponRoles: undefined,
-      tactics: { smokeAllies: true, jetLine: true }, // п37.4: без променя й підривника — з ними сід 79 виграє на 47-й
+      tactics: { smokeAllies: true }, // п37.4: без променя й підривника — з ними сід 79 виграє на 47-й
     };
     const r = simulateParty(91, 'складний', { policy: before });
     expect([r.outcome, r.endDay, r.gateAttempts, r.assaults]).toEqual(['поразка', 56, 5, 3]); // п73.5 — сід 91, 56-та, 5 спроб; п70.3 — сід 65, 63-тя, 6 спроб; п69.4 — сід 17, 43-тя, 6 спроб; п67.5 — сід 193, 99-та, 8 спроб; п66.5 — сід 58, 65-та, 7 спроб; п63.3 — сід 30, 72-га, 9 спроб; п59.2 — сід 28, 66-та, 9 спроб; п37.2 — сід 79, 55-та, 7 спроб; п30.3 — сід 152, 68-ма, 8 спроб; п30.2 — сід 382, 66-та, 2 спроби; п29.9 (важка броня) — 56-та, 5 спроб; п29.3 — 55-та, 6; п29.2 — сід 101, 52-га, 5 спроб; п27.2 — сід 111, 43-тя, 4 спроби; п26.4 — сід 191, 52-га, 6 спроб; п25.5: сід 45, 78-ма, 5 спроб; п22.6: сід 9 «норма» — 38-ма, 4 спроби; п22.8 — сід 20, 32-га, 2; п23.3 — сід 97, 65-та, 5

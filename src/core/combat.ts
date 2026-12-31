@@ -54,9 +54,9 @@ export interface Weapon {
   // режимів дорівнюють дозволеному (дозор бере `modes.snap`).
   only?: ShotMode[];
   // п29.8 (ADR-0242): «Грім» — постріл по площі (хрест гранати) на дальність `range`, `ammo` снарядів на бій; «Гейзер» —
-  // струмінь пари на `range` клітинок по лінії, шкода `damage`. Модуль зброї (`mod`): приціл — `accBonus` до точності.
+  // струмінь пари на `jet.range` клітинок по лінії, шкода `jet.damage` (`range` і `damage` зброї — її постріл). Модуль зброї (`mod`): приціл — `accBonus` до точності.
   launcher?: { range: number; ammo: number; apCost: number };
-  jet?: { apCost: number };
+  jet?: { apCost: number; range: number; damage: [number, number] };
   accBonus?: number;
   mod?: WeaponModId;
 }
@@ -1262,11 +1262,6 @@ function nearestFreeEdge(state: GameState, c: Vec2, taken: ReadonlySet<string>, 
   return best;
 }
 
-// п29.8 (ADR-0242): чи стає юніт із цією зброєю в дозор — зброя має хоч один режим пострілу (не «Гейзер»).
-export function canWatch(w: Weapon): boolean {
-  return w.only === undefined || w.only.length > 0;
-}
-
 // Заступа: резервація AP за один хід до початку ходу ворога.
 export function setOverwatch(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
@@ -1275,7 +1270,6 @@ export function setOverwatch(state: GameState, unitId: string): void {
   if (u.objective) throw new RuleError('watch.generator'); // п29.4 (ADR-0238)
   if (u.kind === 'bomber') throw new Error('Підривник не стає в дозор'); // п29.2 (ADR-0236 п. 3)
   if (u.kind === 'caster') throw new Error('Заклинач не стає в дозор'); // п29.3 (ADR-0237 п. 2)
-  if (!canWatch(u.weapon)) throw new RuleError('watch.weapon', { weapon: u.weapon.name }); // п29.8: «Гейзер»
   if (u.overwatch) return;
   if (u.ap < OVERWATCH_AP_COST) throw new RuleError('watch.ap');
   u.ap -= OVERWATCH_AP_COST;
@@ -1946,7 +1940,7 @@ export function jetCells(state: GameState, from: Vec2, dir: Vec2, range: number)
   return out;
 }
 
-// Струмінь «Гейзера»: AP зброї, шкода зброї — один кидок RNG на всіх, хто на клітинках струменя (і своїм); броня
+// Струмінь «Гейзера»: AP, довжина й шкода — струменя, а не пострілу (`weapon.jet`); один кидок RNG на всіх, хто на клітинках струменя (і своїм); броня
 // цілі — мінус, як від пострілу (не менше 1); далі «Щит», щит Вартового, «Оберіг» — як у вибуху. Убивства — лише
 // по іншій стороні. Бочок не підпалює. Подія jet — після смертей. Порушення — throw, стан не змінюється.
 export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage: number; affected: string[] } {
@@ -1956,12 +1950,12 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
   if (!j) throw new RuleError('jet.none', { weapon: u.weapon.name });
   if (u.ap < j.apCost) throw new RuleError('jet.ap');
   if (Math.abs(dir.x) > 1 || Math.abs(dir.y) > 1 || (dir.x === 0 && dir.y === 0)) throw new Error('Напрямок струменя — один із восьми');
-  const cells = jetCells(state, u.pos, dir, u.weapon.range);
+  const cells = jetCells(state, u.pos, dir, j.range);
   if (cells.length === 0) throw new RuleError('jet.noRoom');
   u.ap -= j.apCost;
   unveil(state, u); // п75.3
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, cells));
-  const [dmin, dmax] = u.weapon.damage;
+  const [dmin, dmax] = j.damage;
   const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1));
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
   const takes = new Map(

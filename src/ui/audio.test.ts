@@ -28,7 +28,7 @@ import {
 } from './audio';
 import { GOLEM_CANNON } from '../core/enemies';
 import type { ResearchEvent } from '../core/research';
-import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
+import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE, STEAM_GUN } from '../core/weapons';
 
 describe('audio: audio', () => {
   const evB = (e: Partial<GameEvent> & { type: GameEvent['type'] }): GameEvent => e as GameEvent;
@@ -209,11 +209,12 @@ describe('audio: audio-p27', () => {
   const on = { read: () => '1', write: () => {} };
 
   describe('п27.6: подія → звук за стрільцем, дією й подією міста', () => {
-    it('постріл оперативника — за зброєю «Кузні»; «Гарт» і без даних — звук режиму, як до п27.6', () => {
+    it('постріл оперативника — за зброєю «Кузні»; «Гарт», «Гейзер» і без даних — звук режиму', () => {
       expect(shotSound('snap', op(SHOTGUN))).toBe('shot-shotgun');
       expect(shotSound('aimed', op(SNIPER_RIFLE))).toBe('shot-sniper');
       expect(shotSound('auto', op(MACHINE_GUN))).toBe('shot-mg');
       expect(shotSound('aimed', op(RIFLE))).toBe('shot-aimed');
+      for (const m of ['snap', 'aimed', 'auto'] as const) expect(shotSound(m, op(STEAM_GUN))).toBe(shotSound(m, op(RIFLE))); // ADR-0376 EARS 1
       expect(shotSound('auto')).toBe('shot-auto');
       expect(shotSound('snap', op(RIFLE, true))).toBe('turret');
     });

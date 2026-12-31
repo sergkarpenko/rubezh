@@ -447,7 +447,7 @@ describe('постріл по пастці й чужий вибух (EARS 6, 14)
     unit(s, 'p0').ap = 0;
     refuse(s, at(6, 2), 'Недостатньо очок дій');
     unit(s, 'p0').ap = 10;
-    unit(s, 'p0').weapon = WEAPONS.jet;
+    unit(s, 'p0').weapon = WEAPONS.sniper; // лише «прицільний»
     refuse(s, at(6, 2), 'не має режиму');
     const on = scene();
     on.units.push(foe('a0', at(6, 2)));

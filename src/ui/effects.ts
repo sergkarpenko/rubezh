@@ -204,8 +204,8 @@ function keyEffect(id: KeyProjectId): string {
 const MODE_KEY = { snap: 'fx.mode.snap', aimed: 'fx.mode.aimed', auto: 'fx.mode.auto' } as const satisfies Record<ShotMode, Key>;
 export function weaponEffect(id: WeaponId): string {
   const w = WEAPONS[id];
-  // п29.8 (ADR-0242): «Гейзер» — струмінь замість пострілу; «Грім» — снаряди по площі понад постріл «Гарта»
-  if (w.jet) return t('fx.jet', { range: w.range, min: w.damage[0], max: w.damage[1], ap: w.jet.apCost });
+  // п29.8 (ADR-0242), ADR-0376 п. 13: «Гейзер» — струмінь, «Грім» — снаряди по площі, обидва понад постріл «Гарта»
+  if (w.jet) return t('fx.jet', { range: w.jet.range, min: w.jet.damage[0], max: w.jet.damage[1], ap: w.jet.apCost });
   if (w.launcher)
     return t('fx.launcher', {
       min: GRENADE_DAMAGE[0],
