@@ -274,18 +274,45 @@ describe('ADR-0377 п. 5: пошук — тиша понад 12 своїх хо�
     expect(r.halfTurns).toBeLessThan(100);
   });
 
-  // «Стоп», перестрілка в ходах гравця, знову «Авто»: контакт був — тиша з нуля, дозор на місці
-  it.each<[string, boolean, object[]]>([
-    ['перестрілка', false, [{ type: 'shot', shooterId: 'a1', targetId: 's1' }]],
-    ['контакту не було', true, [{ type: 'shot', shooterId: 's1', targetId: 's1' }]],
-  ])('ходи гравця після «Стоп»: %s — пошук одразу: %s', (_, search, events) => {
+  // «Стоп», ходи гравця, знову «Авто» (новий драйвер): перестрілка в них — контакт, тиша з нуля — і коли до порога ще не дійшло
+  it.each<[string, number, number, object[]]>([
+    ['перестрілка після 13 тихих ходів', STUCK_TURNS + 1, STUCK_TURNS + 1, [{ type: 'shot', shooterId: 'a1', targetId: 's1' }]],
+    ['перестрілка після 11', STUCK_TURNS - 1, STUCK_TURNS + 1, [{ type: 'shot', shooterId: 's1', targetId: 'a1' }]],
+    ['контакту не було після 13', STUCK_TURNS + 1, 0, [{ type: 'shot', shooterId: 's1', targetId: 's1' }]],
+  ])('ходи гравця після «Стоп»: %s (%i) — ще %i ходів дозору', (_, before, wait, events) => {
     const st = hall({ homeZone: [at(1, 1)] });
-    rounds(st, STUCK_TURNS + 1, 'cover');
+    rounds(st, before, 'cover');
     endTurn(st);
     st.log.push(...(events as GameEvent[]));
     endTurn(st);
-    botTurn(st, undefined, 'cover', true);
-    expect(st.units[0].pos.x > 1).toBe(search);
+    const auto = new DemoSteps(240, 'cover');
+    for (let n = 0; n < 2 * wait;) if (!auto.step(st).acted) n++;
+    expect(st.units[0].pos).toEqual(at(1, 1));
+    for (let n = 0; n < 1;) if (!auto.step(st).acted) n++;
+    expect(st.units[0].pos).not.toEqual(at(1, 1));
+  });
+
+  // «Нетрі»: дозорця в темряві загін не бачить і під вогнем; постріл посеред свого ходу пошуку не спиняє
+  it('постріл невидимого дозорця у свій хід — загін шукає далі', () => {
+    const lit = new Set(Array.from({ length: 6 * 9 }, (_, i) => 9 + (i % 6) + ',' + Math.floor(i / 6)));
+    const watcher = makeEnemy('demon', 'a1', 0, at(24, 7));
+    watcher.ambush = true;
+    watcher.overwatch = true;
+    const st = hall({
+      map: { width: 26, height: 9, blocked: new Set(), vision: 8, lit },
+      units: [own('s1', at(1, 1)), own('s2', at(1, 2)), watcher],
+      homeZone: [at(1, 1)],
+      rng: () => 0.999,
+    });
+    rounds(st, STUCK_TURNS + 1, 'cover');
+    const turns = Array.from({ length: 3 }, () => {
+      const from = st.log.length;
+      watcher.overwatch = true; // порожній хід ворога дозору не поновлює
+      round(st, 'cover', true);
+      return st.log.slice(from);
+    });
+    expect(turns[1].concat(turns[2]).some((e) => e.type === 'shot' && e.shooterId === 'a1')).toBe(true);
+    for (const t of turns) expect(t.some((e) => e.type === 'move')).toBe(true);
   });
 
   it('турель не шукає', () => {

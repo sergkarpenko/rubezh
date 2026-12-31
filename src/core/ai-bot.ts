@@ -682,14 +682,13 @@ function firefight(state: GameState, e: GameState['log'][number]): { enemy: Unit
   return enemy && own ? { enemy, own } : null;
 }
 
-// Бій стоїть (ADR-0377 п. 5–6). Перестрілка в ходах, які гравець після «Стоп» провів сам, — теж контакт: тиша з нуля. У
-// безперервному бою бота й «Авто» її вже полічено (видимий ворог, `scoutEnemyTurn`).
-function stuck(state: GameState, m: ScoutMemo): boolean {
-  if (m.quiet > STUCK_TURNS && state.log.slice(m.logAt).some((e) => firefight(state, e))) {
-    m.quiet = 0;
-    m.leg = 0;
-  }
-  return Math.max(m.quiet, m.futile) > STUCK_TURNS;
+// «Авто» увімкнули знову після «Стоп»: перестрілка в ходах, які гравець провів сам (журнал від останньої лічби), — теж контакт
+// (ADR-0377 п. 5): тиша й маршрут — з нуля.
+function scoutResume(state: GameState): void {
+  const m = scoutMemos.get(state);
+  if (!m || !state.log.slice(m.logAt).some((e) => firefight(state, e))) return;
+  m.quiet = 0;
+  m.leg = 0;
 }
 
 // Пошук (ADR-0377 п. 5): до найближчої досяжної клітинки, якої загін у цьому бою ще не бачив, — з «Позицією» лишаючи AP на
@@ -1209,7 +1208,7 @@ function soldierStep(
     const kind = state.objective?.kind;
     const role = kind === undefined ? 'seek' : QUIET_ROLE[kind]; // п53.10 (Т.512)
     // ADR-0377 п. 5–6: бій стоїть — шукати, і з «Позицією», і в штурмі бази; без видимого ворога й після марного вогню
-    if (memo && role === 'seek' && !hunt && !blind && stuck(state, memo)) {
+    if (memo && role === 'seek' && !hunt && !blind && Math.max(memo.quiet, memo.futile) > STUCK_TURNS) {
       const found = searchStep(state, u, memo, hold);
       if (found !== null) return found;
     }
@@ -1641,6 +1640,7 @@ export class DemoSteps {
         this.over = true;
         return { acted: false, over: true };
       }
+      if (this.halfTurns === 0) scoutResume(state);
       this.inTurn = true;
       this.logFrom = state.log.length;
       this.idx = 0;
