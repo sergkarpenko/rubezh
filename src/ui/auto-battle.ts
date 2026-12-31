@@ -33,7 +33,7 @@ export interface AutoBattleDeps {
   pushAnims(anims: readonly Anim[]): void; // ставимо анімації дії в чергу AnimEngine
   onStart?: () => void; // Т.46: авто-бій справді стартує (гейти пройдено) — зняти зведений режим вводу
   hasRaf: boolean; // без rAF (тестове середовище) анімації не ставляться (П6.8)
-  visibleCells?: () => ReadonlySet<string>; // П14.4: туман для чисел пошкоджень (без нього — без фільтра)
+  sightsFrom(prevLen: number): readonly ReadonlySet<string>[]; // П14.4: туман для чисел пошкоджень
   maxHalfTurns?: number; // ліміт півходів (прецедент демо 240; тести звужують)
   onAlienTurn?: (from: number | null) => void; // Т.116: хід демонів почався (null) або скінчився — події логу від from
   onStop?: () => void; // Т.116: авто-бій зупинено (будь-якою причиною)
@@ -155,7 +155,7 @@ export class AutoBattleDriver {
       ? animsFromEvents(
           mission.state.log.slice(prevLen),
           mission.state.units,
-          this.deps.visibleCells?.(),
+          this.deps.sightsFrom(prevLen),
           hpBefore,
           mission.state.map.vision,
           hiddenIds(mission.state, 'player'), // п29.3: невидимий привид

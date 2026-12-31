@@ -23,6 +23,7 @@ export interface AlienTurnSummary {
   shots: number; // постріли демонів по загону
   hits: number;
   blasts: number; // вибухи підривників
+  larkShot: boolean; // ADR-0379 п. 11: Око стріляло по «Жайвору» — рядка «не атакували» немає
   unveiled: readonly string[]; // імена привидів, що вистрілили з невидимості
   wounded: readonly { id: string; hp: number; line: string; objective: boolean }[]; // живі, у порядку влучань
   dead: readonly { id: string; line: string; objective: boolean }[]; // objective — генератор «Оборони», не боєць
@@ -39,6 +40,7 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
   const damage = new Map<string, number>(); // втрати HP оперативників, у порядку влучань
   const deadUnits: Unit[] = [];
   const unveiled: string[] = []; // п29.3: привиди, що вистрілили з невидимості
+  const larkShot = events.some((e) => e.type === 'barrel_shot' && e.lark === true);
   let blasts = 0; // п29.2 (ADR-0236 п. 8; аудит PR #611): вибухи підривників — шкода загону без пострілу
   const watch: { id: string; hit: boolean; line: string }[] = [];
   for (const e of events) {
@@ -100,12 +102,12 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
     (u) => u.side === 'alien' && u.alive && visible.has(u.pos.x + ',' + u.pos.y) && !hiddenFrom({ units }, u, 'player')
   ).length;
   const lines: string[] = [];
-  if (shots > 0 || blasts === 0) lines.push(shots === 0 ? t('fb.noAttack') : t('fb.shots', { n: shots, hits }));
+  if (shots > 0 || (blasts === 0 && !larkShot)) lines.push(shots === 0 ? t('fb.noAttack') : t('fb.shots', { n: shots, hits }));
   if (blasts > 0) lines.push(t('fb.blasts', { n: blasts }));
   for (const n of unveiled) lines.push(t('fb.unveil', { name: unitNameText(n) }));
   lines.push(...wounded.map((w) => w.line), ...dead.map((d) => d.line), ...watch.map((w) => w.line));
   lines.push(t('fb.seen', { n: seen }));
-  return { shots, hits, blasts, unveiled, wounded, dead, watch, seen, lines };
+  return { shots, hits, blasts, larkShot, unveiled, wounded, dead, watch, seen, lines };
 }
 
 // Рядки підсумку (Т.33) — підпис смуги для читача екрана і тестів.
@@ -132,7 +134,8 @@ function bust(kind: string, id: string, mark: string, title: string, portrait: (
 // Видима частина смуги підсумку (aria-hidden): значки з числами й бюсти; рядки — окремо, прихованим підписом.
 export function turnStripHtml(s: AlienTurnSummary, portrait: (id: string) => string): string {
   const parts: string[] = [];
-  if (s.shots > 0 || s.blasts === 0) parts.push(chip('shots', '⌖', s.shots === 0 ? '0' : s.hits + '/' + s.shots, s.lines[0]));
+  if (s.shots > 0 || (s.blasts === 0 && !s.larkShot))
+    parts.push(chip('shots', '⌖', s.shots === 0 ? '0' : s.hits + '/' + s.shots, s.lines[0]));
   if (s.blasts > 0) parts.push(chip('blasts', '✹', String(s.blasts), t('fb.blasts', { n: s.blasts })));
   if (s.unveiled.length > 0)
     parts.push(chip('unveil', '◌', String(s.unveiled.length), s.unveiled.map((n) => t('fb.unveil', { name: unitNameText(n) })).join('\n')));

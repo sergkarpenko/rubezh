@@ -1,7 +1,7 @@
 // src/core/render-core.test.ts
 // Тести модуля (ADR-0299): злито з render-core, render-core.t430.
 
-import { makeUnit, type GameEvent, type Trap, type Unit } from './combat';
+import { SKYLARK_TURNS, makeUnit, type GameEvent, type Trap, type Unit } from './combat';
 import { makeEnemy } from './enemies';
 import { WORLD_H, WORLD_W, createGeoGame, type GeoEvent } from './geo';
 import { HANGARS } from './intercept';
@@ -29,10 +29,14 @@ import {
   ANIM_MAX_FRAME_STEP_MS,
   BOOM_MS,
   type WebAnim,
+  SIGHT_MS,
   SKYLARK_MS,
+  endedSkylarks,
   makeWebAnim,
   THROW_MS,
   makeThrowAnim,
+  makeSkylarkAnim,
+  shownSights,
   shownSkylarks,
   shownTraps,
   makeTrapAnim,
@@ -594,6 +598,81 @@ describe('render-core: render-core', () => {
       expect(shownSkylarks([], [{ ...fade!, start: 0 }])).toEqual([]);
       expect(shownSkylarks([up], [wait, fly!])).toEqual([]); // запуск у черзі — не кінець
       for (const a of [calmAnim(fly!), quietFx(fly!)]) expect(a).toMatchObject({ calm: true, at });
+    });
+
+    it('ADR-0379: збитий «Жайвір» — промінь Ока й падіння з числом, яке він мав; після падіння пачка бачить уже без нього', () => {
+      const s1 = unit('s1', 'player', 2, 2);
+      const eye = { ...unit('e1', 'alien', 9, 3), kind: 'eye' as const };
+      const at = { x: 6, y: 3 };
+      const hit = (pos: { x: number; y: number }, ok: boolean): GameEvent => ({
+        type: 'barrel_shot',
+        shooterId: 'e1',
+        pos,
+        mode: 'aimed',
+        hit: ok,
+        lark: true,
+      });
+      const down: GameEvent = { type: 'skylark_end', pos: at, shot: true };
+      const [miss, beam, fall] = animsFromEvents([hit(at, false), hit(at, true), down], [s1, eye]);
+      expect([miss, beam]).toMatchObject([
+        { kind: 'tracer', to: at, hit: false },
+        { kind: 'tracer', from: eye.pos, to: at, hit: true, enemyKind: 'eye' },
+      ]);
+      expect(fall).toMatchObject({ kind: 'skylark', at, shot: { from: eye.pos }, sfx: [down] });
+      // апарат видно до кінця його кадру черги — з числом, з яким його малювали; за відліком — останній хід
+      expect(shownSkylarks([], [beam!, fall!], undefined, [{ pos: at, left: 2 }])).toEqual([{ pos: at, left: 2 }]);
+      expect(shownSkylarks([], [makeSkylarkAnim(at)], undefined, [{ pos: at, left: 2 }])).toEqual([{ pos: at, left: 1 }]);
+      expect(shownSkylarks([], [{ ...fall!, start: 0 }], undefined, [{ pos: at, left: 2 }])).toEqual([]);
+      // хід скінчено, поки апарат ще летить: до кінця запуску — жодної фігури на цілі, далі — одна, з повним числом
+      const fly = { ...animsFromEvents([{ type: 'skylark', unitId: 's1', pos: at }], [s1])[0]!, start: 0 };
+      expect(shownSkylarks([], [fly, beam!, fall!])).toEqual([]);
+      expect(shownSkylarks([], [fly, makeSkylarkAnim(at)], undefined, [{ pos: at, left: 1 }])).toHaveLength(1); // там уже висів інший
+      expect(shownSkylarks([], [beam!, fall!])).toEqual([{ pos: at, left: SKYLARK_TURNS }]);
+      expect(shownSkylarks([], [fall!, fly])).toHaveLength(1); // новий над тією самою клітинкою — після кінця старого
+      // огляд пачки: до кінця першого апарата, другого й після них; клітинка стрільця видна лише до першого
+      const cells = (...c: string[]): ReadonlySet<string> => new Set(c);
+      const second: GameEvent = { type: 'skylark_end', pos: { x: 5, y: 3 }, shot: true };
+      const log = [hit(at, true), down, hit({ x: 5, y: 3 }, true), second, { ...hit({ x: 4, y: 3 }, true) }];
+      const fog = animsFromEvents(log, [s1, eye], [cells('9,3', '6,3'), cells('8,3', '5,3'), cells('4,3')]).filter(
+        (a) => a.kind === 'tracer'
+      );
+      expect(fog.map((a) => [a.from.x, a.fog === true])).toEqual([
+        [9, false],
+        [8, true],
+        [4, true],
+      ]);
+      expect(animsFromEvents(log, [s1, eye], cells('9,3')).flatMap((a) => (a.kind === 'tracer' ? [a.from.x] : []))).toEqual([9, 9, 9]);
+      expect(endedSkylarks(log)).toEqual([at, { x: 5, y: 3 }]);
+    });
+
+    it('ADR-0379: Погляд Розриву — кадр появи й кінця; з поля знак є рівно між ними, число — нове від початку ходу демонів', () => {
+      const c = { ...unit('c1', 'alien', 9, 3), kind: 'caster' as const };
+      const at = { x: 6, y: 3 };
+      const open: GameEvent = { type: 'rift_sight', unitId: 'c1', pos: at };
+      const none = new Set<string>(); // заклинач і клітинка в тумані — знак однаково видно
+      const [on, off, shot] = animsFromEvents(
+        [open, { type: 'rift_sight_end', pos: at }, { type: 'rift_sight_end', pos: at, shot: true }],
+        [c],
+        none
+      );
+      expect(on).toMatchObject({ kind: 'sight', by: 'c1', at, dur: SIGHT_MS, sfx: [open] });
+      expect(off).toMatchObject({ kind: 'sight', at });
+      expect([off, shot].map((a) => a?.kind === 'sight' && [a.by, a.shot])).toEqual([
+        [undefined, undefined],
+        [undefined, true],
+      ]);
+      const sign = { by: 'c1', pos: at, left: 1 };
+      const other = { by: 'c2', pos: { x: 1, y: 1 }, left: 2 };
+      expect(shownSights([sign, other], [on!])).toEqual([{ pos: other.pos, left: 2 }]);
+      expect(shownSights([sign], [], [{ pos: at, left: 2 }])).toEqual([{ pos: at, left: 1 }]);
+      expect(shownSights([other], [shot!], [{ pos: at, left: 2 }])).toEqual([
+        { pos: other.pos, left: 2 },
+        { pos: at, left: 2 },
+      ]);
+      expect(shownSights([], [on!, shot!])).toEqual([]);
+      expect(shownSights([], [shot!])).toEqual([{ pos: at, left: SKYLARK_TURNS }]);
+      expect(shownSights([], [{ ...off!, start: 0 }], [{ pos: at, left: 1 }])).toEqual([]);
+      for (const a of [calmAnim(on!), quietFx(on!)]) expect(a).toMatchObject({ calm: true, at });
     });
 
     it('ADR-0368: «Кріт» їде від бійця; пастку помічено й знято, міну знищено — кадр на місці; вибухи міни й пастки — без кидка', () => {

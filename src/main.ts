@@ -89,7 +89,7 @@ import { AnimEngine, ANIM_MAX_FRAME_STEP_MS, calmAnim, makeGeoScanAnim, makeGeoS
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
 import { createParty, progressSnapshot, type Party } from './core/save';
-import { hiddenFrom, seenEnemies } from './core/combat';
+import { seenEnemies } from './core/combat';
 import { advisorFacts } from './ui/advisor';
 import { createTutorial, tutorialComplete, type TutorialFacts } from './ui/tutorial';
 import { allowancePct, campaignTick, ngTier, salaryPct, type DifficultyPreset } from './core/campaign';
@@ -220,19 +220,11 @@ function repaintScene(): void {
   else panels.renderGeo();
 }
 
-// п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить
-function unitSeen(id: string): boolean {
-  const st = ui.mission?.state;
-  const u = st?.units.find((x) => x.id === id);
-  if (st === undefined || u === undefined) return true;
-  return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
-}
-
 // п61.3 (Т.595, ADR-0318): репліки бою — хмарка над мовцем у #battle-stage і рядок у журналі бою; тумблер «Репліки»
 const barks = createBarkView({
   state: () => ui.mission?.state ?? null,
   seed: () => activeParty().seed,
-  seen: (id) => ui.mission !== null && unitSeen(id),
+  seen: (id) => ui.mission !== null && battle.unitSeen(id),
   place: (id) => {
     const u = ui.mission?.state.units.find((x) => x.id === id);
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
@@ -275,8 +267,8 @@ const journalUI = createJournal({
   workshopLog: () => activeParty().workshop.log, // П11.6: події цеху → журнал («База»)
   unitName,
   isMelee: (id) => ui.mission?.state.units.find((x) => x.id === id)?.kind === 'hound', // п17.5: «(кігті)»
-  cellSeen: (p) => battle.visibleCells().has(p.x + ',' + p.y), // п26.5: поява з розриву в тумані — без імені
-  unitSeen, // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
+  cellSeen: (p, at) => battle.cellSeen(p, at), // п26.5: поява з розриву в тумані — без імені
+  unitSeen: (id, at) => battle.unitSeen(id, at), // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
   battleBarks: (log, from, to) => barks.lines(log, from, to), // п61.3: репліки — рядками плитки бою
   onGeoEvent: (e) => {
     if (!hasRaf || app.party === null) return;
@@ -608,7 +600,7 @@ const autoBattle = new AutoBattleDriver({
   pushAnims: (anims) => anim.push(...motion(anims)),
   onStart: () => input.disarm(), // Т.46: зведений постріл чи витратник авто-бій знімає
   hasRaf,
-  visibleCells: battle.visibleCells, // П14.4: туман для чисел пошкоджень авто-бою
+  sightsFrom: battle.sightsFrom, // П14.4: туман для чисел пошкоджень авто-бою
   onAlienTurn: (from) => battle.autoAlienTurn(from), // Т.116: плашка і підсумок ходу демонів в авто-бої
   onStop: () => battle.autoStopped(),
 });

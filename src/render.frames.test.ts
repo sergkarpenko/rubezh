@@ -21,6 +21,7 @@ import {
   JAM_COLOR,
   SMOKE_COLOR,
   drawJammedMark,
+  drawRiftSight,
   drawSkylark,
   drawSkylarkZone,
   initSkylark,
@@ -100,6 +101,7 @@ import {
   pendingAppear,
   makeWebAnim,
   makeTrapAnim,
+  makeSightAnim,
   makeSkylarkAnim,
   THROW_MS,
   quietFx,
@@ -1253,6 +1255,76 @@ describe('render.frames: render.p29-10', () => {
       expect([shadowX(calmAnim(up), 0.25), alpha(calmAnim(up), 0.25), alpha(calmAnim(down), 0.25)]).toEqual([px(8), 0.25, 0.75]);
     });
 
+    it('ADR-0379: збитий «Жайвір» падає вниз і перекидається, промінь та іскри гаснуть; не виходить за край поля; «менше руху» — без дороги', () => {
+      const down = (x: number, y: number): Anim => makeSkylarkAnim({ x, y }, undefined, { from: { x: 2, y: 2 } });
+      const call = (a: Anim, t: number, m: string): unknown[][] =>
+        draw(a, t)
+          .calls.filter((c) => c.m === m)
+          .map((c) => c.args);
+      const spot = (a: Anim, t: number): number[] => call(a, t, 'translate').at(-1) as number[];
+      const [x0, y0] = [8 * 48 + 24, 5 * 48 + 24];
+      expect(spot(down(8, 5), 0)).toEqual([x0, y0 - 9]);
+      expect(spot(down(8, 5), 1)).toEqual([x0 + 16, y0 + 24]);
+      expect(call(down(8, 5), 1, 'rotate')).toEqual([[0.55]]);
+      expect(spot(calmAnim(down(8, 5)), 0)).toEqual([x0 + 16, y0 + 24]);
+      expect(call(down(8, 5), 0.2, 'fillText').map((a) => a[0])).toEqual(['✕']);
+      const beam = (t: number): boolean => call(down(8, 5), t, 'moveTo').some((a) => a[0] === 2 * 48 + 24 && a[1] === 2 * 48 + 24);
+      expect([beam(0), beam(0.5), beam(0.7)]).toEqual([true, true, false]);
+      const sparks = (t: number): boolean => draw(down(8, 5), t).sets.some((s) => s.p === 'strokeStyle' && s.v === '#ffd36b');
+      expect([sparks(0.1), sparks(0.7)]).toEqual([true, false]);
+      const [w, h] = [20 * 48, 20 * 48];
+      const last = spot(down(19, 19), 1);
+      expect([last[0]! <= w - 30, last[1]! <= h - 24]).toEqual([true, true]);
+    });
+
+    it('ADR-0379: Погляд Розриву розкривається над клітинкою, кінець — гасне, від пострілу — з іскрами; «менше руху» — лише прозорість', () => {
+      const spotX = 8 * 48 + 24;
+      const open = makeSightAnim({ x: 8, y: 5 }, { by: 'c1' });
+      const off = makeSightAnim({ x: 8, y: 5 });
+      const hexR = (a: Anim, t: number): number => {
+        const [x, y] = draw(a, t).calls.find((c) => c.m === 'moveTo')!.args as number[];
+        return Math.round(Math.hypot(x! - spotX, y! - (5 * 48 + 14)) * 10) / 10;
+      };
+      const alpha = (a: Anim, t: number): unknown => draw(a, t).sets.find((s) => s.p === 'globalAlpha')?.v;
+      const sparks = (a: Anim): boolean => draw(a, 0.3).sets.some((s) => s.p === 'strokeStyle' && s.v === '#ffd36b');
+      expect([hexR(open, 0), hexR(open, 1), hexR(off, 1)]).toEqual([5.1, 17, 5.1]);
+      expect([alpha(open, 0.25), alpha(off, 0.25)]).toEqual([0.25, 0.75]);
+      expect([hexR(calmAnim(open), 0.25), hexR(calmAnim(off), 0.75), alpha(calmAnim(open), 0.25)]).toEqual([17, 17, 0.25]);
+      expect([sparks(open), sparks(off), sparks(makeSightAnim({ x: 8, y: 5 }, { shot: true }))]).toEqual([false, false, true]);
+    });
+
+    it('ADR-0379: знак — шестикутник, око й число пурпуровим; біля верхнього краю не зрізано; з «Жайвором» на тій самій клітинці числа нарізно', () => {
+      const look = (y: number, paired?: boolean): { hex: number[]; num: unknown[]; ink: boolean } => {
+        const r = ctxRec();
+        drawRiftSight(r.ctx, { x: 3, y }, 48, 2, paired);
+        const lines = r.calls.filter((c) => c.m === 'lineTo').map((c) => c.args as number[]);
+        expect(lines).toHaveLength(5);
+        const ys = [...lines, r.calls.find((c) => c.m === 'moveTo')!.args as number[]].map((p) => p[1]!);
+        return {
+          hex: [Math.min(...ys), Math.max(...ys)],
+          num: r.calls.find((c) => c.m === 'fillText')!.args,
+          ink: r.sets.some((s) => s.p === 'strokeStyle' && s.v === '#d07bff'),
+        };
+      };
+      const mid = look(4);
+      expect([mid.hex.map(Math.round), mid.ink]).toEqual([[4 * 48 + 14 - 17, 4 * 48 + 14 + 17], true]);
+      expect(look(0).hex[0]).toBeGreaterThan(0);
+      const edge = ctxRec();
+      drawRiftSight(edge.ctx, { x: 0, y: 3 }, 48, 2, true);
+      expect(Math.min(...edge.calls.filter((c) => c.m === 'lineTo').map((c) => c.args[0] as number))).toBeGreaterThan(0);
+      const lark = ctxRec();
+      drawSkylark(lark.ctx, { x: 3, y: 4 }, 48, 1, 960);
+      const larkX = lark.calls.find((c) => c.m === 'fillText')!.args[1] as number;
+      expect(mid.num.slice(0, 2)).toEqual(['2', larkX]);
+      expect(larkX - (look(4, true).num[1] as number)).toBeGreaterThan(16); // два кружки радіуса 8 — поруч
+      const zone = (side?: 'alien'): unknown[] => {
+        const z = ctxRec();
+        drawSkylarkZone(z.ctx, new Set(['1,1']), 48, 0, side);
+        return z.sets.filter((s) => s.p === 'strokeStyle').map((s) => s.v);
+      };
+      expect([zone(), zone('alien')]).toEqual([['rgba(84,224,255,0.85)'], ['rgba(208,123,255,0.85)']]);
+    });
+
     it('ADR-0368: «Кріт» їде від бійця буром уперед; знак пастки проступає й гасне; «менше руху» — без дороги', () => {
       const goal = { x: 8, y: 2 };
       const px = (x: number): number => x * 48 + 24;
@@ -1476,6 +1548,9 @@ describe('render.frames: render.p29-10', () => {
       expect(battleSounds(ev({ type: 'jam' }))).toEqual(['jam']);
       expect(battleSounds(ev({ type: 'skylark' }))).toEqual(['skylark']); // ADR-0366 п. 18
       expect(battleSounds(ev({ type: 'skylark_end' }))).toEqual(['skylark-end']);
+      // ADR-0379: Око стріляє своїм променем, збитий апарат, знак і його кінець
+      expect(battleSounds(ev({ type: 'skylark_end', shot: true }))).toEqual(['skylark-down']);
+      expect([battleSounds(ev({ type: 'rift_sight' })), battleSounds(ev({ type: 'rift_sight_end' }))]).toEqual([['sight'], ['trap-off']]);
       const mine = ['mole', 'trap_seen', 'trap_cleared', 'mole_lost'] as const; // ADR-0368: знищену міну чути самим вибухом
       expect(mine.map((type) => battleSounds(ev({ type })))).toEqual([['mole'], ['trap'], ['trap-off'], []]);
       expect(battleSounds(ev({ type: 'ward' }))).toEqual(['ward']);

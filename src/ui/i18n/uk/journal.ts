@@ -97,6 +97,12 @@ export const JOURNAL_UK = {
   'jl.trapBlast': '◬ Пастка Розриву спрацювала в ({x}, {y}): {hits}',
   'jl.trapShot': '{name} → Пастка Розриву ({mode}): {res}',
   'jl.trapCleared': '◬ Пастку Розриву знято',
+  // ADR-0379 п. 17: Око по «Жайвору» й Погляд Розриву
+  'jl.larkShot': '{name} → «Жайвір» ({mode}): {res}',
+  'jl.larkDown': '⌖ «Жайвора» збито над ({x}, {y})',
+  'jl.sight': '◬ {name} відкриває Погляд Розриву над ({x}, {y})',
+  'jl.sightShot': '{name} → Погляд Розриву ({mode}): {res}',
+  'jl.sightEnd': '◬ Погляд Розриву згас',
   'jl.jamNone': 'видимих цілей немає',
   'jl.jam': '⌁ {name} вмикає глушник: {who}',
   'jl.jammed': '⌁ {name} заглушено — пропускає хід',

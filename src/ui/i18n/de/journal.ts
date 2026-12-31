@@ -93,6 +93,12 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.trapBlast': '◬ Eine Rissfalle löst bei ({x}, {y}) aus: {hits}',
   'jl.trapShot': '{name} → Rissfalle ({mode}): {res}',
   'jl.trapCleared': '◬ Die Rissfalle ist entschärft',
+  // ADR-0379 п. 17: Око по «Жайвору» й Погляд Розриву
+  'jl.larkShot': '{name} → Lerche ({mode}): {res}',
+  'jl.larkDown': '⌖ Die Lerche wird über ({x}, {y}) abgeschossen',
+  'jl.sight': '◬ {name} öffnet eine Risssicht über ({x}, {y})',
+  'jl.sightShot': '{name} → Risssicht ({mode}): {res}',
+  'jl.sightEnd': '◬ Die Risssicht ist fort',
   'jl.jamNone': 'keine sichtbaren Ziele',
   'jl.jam': '⌁ {name} schaltet den Störsender ein: {who}',
   'jl.jammed': '⌁ {name} gestört — setzt einen Zug aus',

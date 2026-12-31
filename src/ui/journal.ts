@@ -72,8 +72,8 @@ export interface JournalDeps {
   workshopLog(): readonly WorkshopEvent[]; // П11.6: події цеху (ADR-0058)
   unitName(id: string): string; // назва юніта бою для тексту пострілів
   isMelee?(id: string): boolean; // п17.5: стрілець б'є впритул (гончак) — у дужках «кігті», а не режим
-  cellSeen?(p: { x: number; y: number }): boolean; // п26.5: клітинку видно загону (поява з розриву в тумані — «ворог»)
-  unitSeen?(id: string): boolean; // п29.3 (аудит PR #612): юніта видно загону (не в тумані й не невидимий привид)
+  cellSeen?(p: { x: number; y: number }, at: number): boolean; // at — місце події в журналі бою; п26.5: клітинку видно загону (поява з розриву в тумані — «ворог»)
+  unitSeen?(id: string, at: number): boolean; // п29.3 (аудит PR #612): юніта видно загону (не в тумані й не невидимий привид)
   onGeoEvent(e: GeoEvent): void; // П7.5 (ADR-0032): анімації перехоплення з geo-подій
   // П11.7 (ADR-0059): звуки — там, де журнал уже бачить подію (без дублювання
   // умов); опціональні, щоб ізоляція звуку лишалась тривіальною (критерій 1).
@@ -546,7 +546,14 @@ export function createJournal(deps: JournalDeps): Journal {
     const barks = deps.battleBarks?.(log, seenBattleLog, log.length);
     for (; seenBattleLog < log.length; seenBattleLog++) {
       const e = log[seenBattleLog];
-      let msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen, deps.unitSeen);
+      const at = seenBattleLog;
+      let msg = battleEventText(
+        e,
+        deps.unitName,
+        deps.isMelee,
+        (p) => deps.cellSeen?.(p, at) ?? true,
+        (id) => deps.unitSeen?.(id, at) ?? true
+      );
       // п29.3 (аудит PR #612): шкоду 0 після «Оберегу» — «оберіг», а не «щит» (витратник бійця)
       if (e.type === 'ward_hit') warded.add(e.unitId);
       if (msg !== null && warded.size > 0 && (e.type === 'shot' || e.type === 'grenade' || e.type === 'jet')) {
@@ -760,7 +767,8 @@ export function battleEventText(
   // п26.4 (ADR-0216): постріл по бочці, ⚑ підкріплення і поява з розриву
   if (e.type === 'barrel_shot')
     return {
-      text: tr(e.trap ? 'jl.trapShot' : 'jl.barrelShot', {
+      // ADR-0379 п. 17: Око по «Жайвору», боєць по Погляду Розриву
+      text: tr(e.trap ? 'jl.trapShot' : e.lark ? 'jl.larkShot' : e.sight ? 'jl.sightShot' : 'jl.barrelShot', {
         name: name(e.shooterId),
         mode: modeText(e.mode),
         res: e.hit ? tr('jl.hit') : tr('jl.miss'),
@@ -837,7 +845,14 @@ export function battleEventText(
   if (e.type === 'smoke_end') return { text: tr('jl.smokeEnd'), cls: '' };
   // ADR-0366 п. 23: запускає лише боєць загону
   if (e.type === 'skylark') return { text: tr('jl.skylark', { name: name(e.unitId), x: e.pos.x, y: e.pos.y }), cls: '' };
-  if (e.type === 'skylark_end') return { text: tr('jl.skylarkEnd'), cls: '' };
+  if (e.type === 'skylark_end')
+    return e.shot ? { text: tr('jl.larkDown', { x: e.pos.x, y: e.pos.y }), cls: 'lose' } : { text: tr('jl.skylarkEnd'), cls: '' };
+  // ADR-0379 п. 13, 17: рядки знака гравець бачить завжди; заклинача, якого загін не бачить, не названо
+  if (e.type === 'rift_sight') {
+    const who = unitSeen(e.unitId) ? name(e.unitId) : tr('jl.foe');
+    return { text: tr('jl.sight', { name: who, x: e.pos.x, y: e.pos.y }), cls: 'lose' };
+  }
+  if (e.type === 'rift_sight_end') return { text: tr('jl.sightEnd'), cls: e.shot ? 'win' : '' };
   // ADR-0368 п. 31, 47: свої міни гравець знає й у тумані; непоміченої пастки події не називають
   if (e.type === 'mole') return { text: tr('jl.mole', { name: name(e.unitId), x: e.pos.x, y: e.pos.y }), cls: '' };
   if (e.type === 'mole_lost') return { text: tr('jl.moleLost', { x: e.pos.x, y: e.pos.y }), cls: '' };

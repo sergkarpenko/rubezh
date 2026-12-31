@@ -53,6 +53,7 @@ import {
   JAM_RADIUS,
   SKYLARK_AP,
   SKYLARK_RANGE,
+  SKYLARK_VISION,
   launchSkylark,
   MOLE_AP,
   MOLE_RANGE,
@@ -60,6 +61,8 @@ import {
   knownTrapAt,
   doubtfulRifts,
   shootTrap,
+  riftSightAt,
+  shootRiftSight,
   GRENADE_DAMAGE,
   WEB_AP,
   WEB_TURNS,
@@ -115,6 +118,9 @@ export function samePath(a: Vec2[] | null, b: Vec2[] | null): boolean {
   return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
 }
 
+// Клітинки, по яких стріляють самих: бочка, пастка, Погляд Розриву (ADR-0379)
+type CellTarget = 'barrel' | 'trap' | 'sight';
+const SHOOT_CELL = { barrel: shootBarrel, trap: shootTrap, sight: shootRiftSight } as const;
 // Апарати загону, які запускають на клітинку: «Жайвір» (ADR-0366) і «Кріт» (ADR-0368)
 type Device = 'skylark' | 'mole';
 const DEVICE = {
@@ -365,8 +371,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
     // ADR-0368 п. 41: видимий ворог на пастці — вище; без режиму пострілу тап — підказка й шлях на неї (clickMove)
-    if (ui.fireMode !== null && ui.itemMode !== 'precise' && knownTrapAt(st, sel.side, cell) !== undefined) {
-      clickCellTarget(st, sel, cell, ui.fireMode, 'trap');
+    const mark = ui.fireMode === null ? null : cellMark(st, sel, cell);
+    if (ui.fireMode !== null && mark !== null) {
+      clickCellTarget(st, sel, cell, ui.fireMode, mark);
       return;
     }
     clickMove(st, sel, cell);
@@ -670,8 +677,16 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     clickCellTarget(st, sel, cell, ui.fireMode, 'barrel');
   }
 
-  // Бочка чи помічена «Пастка Розриву» (ADR-0368 п. 33) у режимі пострілу: дальність, лінія, далі — підтвердження й постріл
-  function clickCellTarget(st: GameState, sel: Unit, cell: Vec2, mode: ShotMode, at: 'barrel' | 'trap'): void {
+  // Помічена «Пастка Розриву» чи (ADR-0379 п. 13: остання ціль на клітинці) Погляд Розриву, який зніме постріл; «Точний
+  // постріл» — лише по ворогу
+  function cellMark(st: GameState, sel: Unit, cell: Vec2): 'trap' | 'sight' | null {
+    if (ui.itemMode === 'precise') return null;
+    if (knownTrapAt(st, sel.side, cell) !== undefined) return 'trap';
+    return riftSightAt(st, cell) ? 'sight' : null;
+  }
+
+  // Бочка, помічена «Пастка Розриву» (ADR-0368 п. 33) чи Погляд Розриву (ADR-0379 п. 13) у режимі пострілу: дальність, лінія, далі — підтвердження й постріл
+  function clickCellTarget(st: GameState, sel: Unit, cell: Vec2, mode: ShotMode, at: CellTarget): void {
     if (battle.animating()) return;
     if (distance(sel.pos, cell) > sel.weapon.range) {
       battle.binfo(t(`in.${at}.far`, { n: sel.weapon.range }));
@@ -731,9 +746,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return;
   }
 
-  // ADR-0368 п. 41: підказка поміченої «Пастки Розриву»; ADR-0371 п. 44: ⚑ зі знаком «?»; '' — ні того, ні того
+  // ADR-0368 п. 41: підказка поміченої «Пастки Розриву»; ADR-0371 п. 44: ⚑ зі знаком «?»; ADR-0379 п. 17: Погляд Розриву; '' — нічого з цього
   function cellHint(st: GameState, sel: Unit, cell: Vec2): string {
     if (doubtfulRifts(st).some((c) => sameCell(c, cell))) return t('in.riftDoubt');
+    if (riftSightAt(st, cell)) return t('in.sight.hint', { r: SKYLARK_VISION });
     if (knownTrapAt(st, sel.side, cell) === undefined) return '';
     return t('in.trap.hint', { min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1] });
   }
@@ -831,21 +847,23 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   }
 
   // п26.5 (ADR-0217): постріл по бочці чи пастці — як fireAt: зведений режим знято, анімації з подій логу
-  function fireAtCell(sel: Unit, cell: Vec2, mode: ShotMode, at: 'barrel' | 'trap'): void {
+  function fireAtCell(sel: Unit, cell: Vec2, mode: ShotMode, at: CellTarget): void {
     const st = ui.mission!.state;
     ui.fireMode = null;
     ui.tapCell = null;
     ui.aimCell = null;
     try {
       const prevLen = st.log.length;
-      const res = (at === 'trap' ? shootTrap : shootBarrel)(st, sel.id, cell, mode);
+      const res = SHOOT_CELL[at](st, sel.id, cell, mode);
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
         battle.binfo(
           t(`in.${at}.done`, {
             name: unitNameText(sel.name),
             mode: modeText(mode),
-            res: res.hit ? t(at === 'trap' ? 'in.trap.cleared' : 'in.barrel.boom') : t(`in.${at}.miss`),
+            res: t(
+              res.hit ? (at === 'barrel' ? 'in.barrel.boom' : 'in.trap.cleared') : at === 'barrel' ? 'in.barrel.miss' : 'in.trap.miss'
+            ),
             ap: sel.ap,
             maxAp: sel.maxAp,
           })
@@ -882,9 +900,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const foe = seen ? foeAt(st0, cell) : undefined; // у тумані — не ціль, і пастки під собою не ховає (аудит PR #1347)
       // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
       const barrel = foe === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
-      const trap = foe === undefined && ui.itemMode !== 'precise' && knownTrapAt(st0, sel.side, cell) !== undefined; // ADR-0368
+      const mark = foe === undefined && cellMark(st0, sel, cell) !== null; // ADR-0368, ADR-0379
       const valid =
-        (trap || ((foe !== undefined || barrel) && seen)) &&
+        (mark || ((foe !== undefined || barrel) && seen)) &&
         distance(sel.pos, cell) <= sel.weapon.range &&
         hasLineOfSight(ui.mission.state, sel.pos, cell, sel.side);
       const next: Vec2 | null = valid ? cell : null;

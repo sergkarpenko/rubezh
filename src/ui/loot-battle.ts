@@ -77,6 +77,14 @@ export const moleCells = (st: GameState, sel: Unit): Set<string> => cellsWhere(s
 // Клітинки, які «Жайвір» бачить (чи побачить) над pos, — тим самим правилом, що й туман сторони
 export const skylarkZone = (st: GameState, pos: Vec2): Set<string> => computeVisibleCells(st, pos, 'player', SKYLARK_VISION);
 
+// ADR-0379 п. 13: клітинки, які демони бачать через Погляд Розриву над pos, — правилом їхнього туману. Демона, якого загін
+// не бачить, тінь у зоні не видає (ADR-0006): клітинки за ним показано, ніби його немає
+export function riftSightZone(st: GameState, pos: Vec2): Set<string> {
+  const seen = new Set(seenEnemies(st, 'player'));
+  const units = st.units.filter((u) => u.side === 'player' || seen.has(u));
+  return computeVisibleCells({ ...st, units }, pos, 'alien', SKYLARK_VISION);
+}
+
 // Прев'ю бонусу: «Отрута рою» — до першого влучного пострілу, «Вибухова суміш» — до першого вибуху; вжито чи немає — ''.
 export function lootNote(st: GameState, sel: Unit | undefined, id: 'venom' | 'fuse'): string {
   const it = sel === undefined ? undefined : st.items?.[sel.id];

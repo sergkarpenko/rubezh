@@ -120,6 +120,7 @@ import {
   SKYLARK_AP,
   MOLE_AP,
   knownTrapAt,
+  riftSightAt,
   RIFT_TRAP_SIGHT,
   SMOKE_AP_COST,
   hasLineOfSight,
@@ -139,7 +140,7 @@ import {
   type Unit,
   type Vec2,
 } from '../core/combat';
-import { blinkCells, moleCells, placeTactics, skylarkCells, skylarkZone } from './loot-battle';
+import { blinkCells, moleCells, placeTactics, riftSightZone, skylarkCells, skylarkZone } from './loot-battle';
 import { TILE_KEY, fireModeHint, plantHint } from './toolbar';
 import { reachableCells, sideVisibleCells } from '../core/map';
 import { geoDay } from '../core/geo';
@@ -155,6 +156,7 @@ import {
   drawNightTerrain,
   drawPathPreview,
   drawReachZone,
+  drawRiftSight,
   drawSkylark,
   drawSkylarkZone,
   drawTraps,
@@ -191,7 +193,9 @@ import {
   pendingHp,
   pendingWard,
   pendingCloak,
+  endedSkylarks,
   endingSkylarks,
+  shownSights,
   shownSkylarks,
   shownTraps,
   shownRifts,
@@ -394,6 +398,9 @@ export interface BattleUI {
   animating(): boolean; // Т.121: грає анімація бою (черга непорожня) — порожня клітинка поля мовчить
   selectedUnit(): Unit | undefined;
   visibleCells(): Set<string>;
+  sightsFrom(prevLen: number): ReadonlySet<string>[]; // ADR-0379: огляд пачки подій — для animsFromEvents; [0] — на її початку
+  cellSeen(p: Vec2, at: number): boolean; // клітинку видно загону на подію at журналу бою
+  unitSeen(id: string, at?: number): boolean;
   displayedAlienAt(cell: Vec2): Unit | undefined; // П14.4: демон у клітинці за відображуваною позицією
   renderBattle(): void;
   previewShield(): boolean; // п24.5: на останньому кадрі в прев'ю ходу був щиток укриття
@@ -599,7 +606,7 @@ export function validBarrelTargets(state: GameState, shooter: Unit, vis: Readonl
 }
 
 // ADR-0368 п. 33, 41: клітинки, по яких стріляють самих, — видимі бочки й помічені «Пастки Розриву»; видимий ворог на пастці має
-// перевагу: постріл — по ньому
+// перевагу: постріл — по ньому. ADR-0379 п. 13: і Погляди Розриву, які постріл знімає
 export function validCellTargets(state: GameState, shooter: Unit, vis: ReadonlySet<string>): Vec2[] {
   const traps = (state.traps ?? []).filter(
     ({ kind, pos }) =>
@@ -609,7 +616,11 @@ export function validCellTargets(state: GameState, shooter: Unit, vis: ReadonlyS
       hasLineOfSight(state, shooter.pos, pos, shooter.side) &&
       !validFireTargets(state, shooter, vis).some((u) => atCell(u.pos, pos))
   );
-  return [...validBarrelTargets(state, shooter, vis), ...traps.map((x) => x.pos)];
+  const sights = (state.skylarks ?? []).filter(
+    ({ pos }) =>
+      riftSightAt(state, pos) && distance(shooter.pos, pos) <= shooter.weapon.range && hasLineOfSight(state, shooter.pos, pos, shooter.side)
+  );
+  return [...validBarrelTargets(state, shooter, vis), ...[...traps, ...sights].map((x) => x.pos)];
 }
 
 // п73.3 (ADR-0340 п. 18): режими, де тап по своєму — ціль, а не вибір бійця (ADR-0366 п. 10: «Жайвір» зависає й над ним); режими дії ролі — світять плитку «Роль»
@@ -712,7 +723,7 @@ function actionCell(a: Anim): Vec2 | undefined {
   if (a.kind === 'tracer' || a.kind === 'shell') return a.to; // #1209: снаряд — одразу туди, де буде вибух
   if (a.kind === 'throw') return a.from; // Т.715: спершу кидач, далі — вибух
   if (a.kind === 'boom' || a.kind === 'appear' || (a.kind === 'skylark' && a.launch !== undefined)) return a.at;
-  if (a.kind === 'trap') return a.at;
+  if (a.kind === 'trap' || (a.kind === 'sight' && a.by !== undefined)) return a.at; // ADR-0379: новий знак, а не його кінець
   if (a.kind === 'jet') return a.cells.at(-1);
   if (a.kind === 'voice') return a.fog === true ? a.targets[0] : a.at; // бос у тумані — лише вражені: де він, вид не каже (ADR-0006)
   return undefined;
@@ -1053,18 +1064,33 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // застосовані миттєво, лог лише читається і не змінюється).
   // П14.4: видимість (туман, ADR-0006) передається у перетворювач — числа
   // пошкоджень породжуються лише для видимих цілей.
+  // ADR-0366 EARS 6, ADR-0379 п. 11: огляд до кінця кожного «Жайвора» пачки й після останнього — збитий Оком далі не світить
+  function sightsFrom(prevLen: number): ReadonlySet<string>[] {
+    const ended = endedSkylarks(ui.mission?.state.log.slice(prevLen) ?? []);
+    return [...ended, null].map((_, k) => visibleCells(ended.slice(k)));
+  }
+
+  // Огляд загону на подію at журналу бою — разом із «Жайворами», що згасли не раніше за неї (ADR-0366 EARS 6, ADR-0379 п. 11)
+  const cellSeen = (p: Vec2, at: number): boolean => sightsFrom(at)[0].has(p.x + ',' + p.y);
+  // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить; без at — зараз
+  function unitSeen(id: string, at?: number): boolean {
+    const st = ui.mission?.state;
+    const u = st?.units.find((x) => x.id === id);
+    if (st === undefined || u === undefined || u.side === 'player') return true;
+    return (at === undefined ? visibleCells().has(u.pos.x + ',' + u.pos.y) : cellSeen(u.pos, at)) && !hiddenFrom(st, u, 'player');
+  }
+
   function enqueueBattleAnims(prevLen: number): void {
     const mission = ui.mission;
     if (!mission) return;
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
     const veiled = takeVeiledBefore(mission.state); // п31.6
     if (!deps.hasRaf()) return;
-    const ended = mission.state.log.slice(prevLen).flatMap((e) => (e.type === 'skylark_end' ? [e.pos] : []));
     deps.anim.push(
       animsFromEvents(
         mission.state.log.slice(prevLen),
         mission.state.units,
-        visibleCells(ended),
+        sightsFrom(prevLen),
         hpBefore,
         mission.state.map.vision,
         hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
@@ -1282,7 +1308,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const ambUnits = drawUnits(ctx, st, vis, fa);
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
     for (const cloud of shownSmoke(st.smoke ?? [], deps.anim.queued())) drawSmokeCloud(ctx, cloud.cells, BCELL);
-    for (const s of skylarksNow(st)) drawSkylark(ctx, s.pos, BCELL, s.left, world.width); // ADR-0366: над усіма
+    const larks = skylarksNow(st);
+    const paired = (p: Vec2): boolean => larks.some((l) => atCell(l.pos, p));
+    for (const s of sightsNow(st)) drawRiftSight(ctx, s.pos, BCELL, s.left, paired(s.pos)); // ADR-0379 п. 20
+    for (const s of larks) drawSkylark(ctx, s.pos, BCELL, s.left, world.width); // ADR-0366: над усіма
 
     drawAnimLayer(ctx, world, st, fa);
 
@@ -1319,9 +1348,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
   // ADR-0366 п. 12: так само ходи «Жайворів» — доки грає хід демонів, число ще старе
   let larksLeft: ReadonlyMap<string, number> = new Map();
-  function skylarksNow(st: GameState): ReturnType<typeof shownSkylarks> {
-    if (plate?.acting !== true) larksLeft = new Map((st.skylarks ?? []).map((s) => [s.by, s.left]));
-    return shownSkylarks(st.skylarks ?? [], deps.anim.queued(), larksLeft);
+  let larksShown: ReturnType<typeof shownSkylarks> = [];
+  function skylarksNow(st: GameState): typeof larksShown {
+    const own = (st.skylarks ?? []).filter((s) => s.side === 'player');
+    if (plate?.acting !== true) larksLeft = new Map(own.map((s) => [s.by, s.left]));
+    return (larksShown = shownSkylarks(own, deps.anim.queued(), larksLeft, larksShown));
+  }
+  // ADR-0379 п. 13, 20: знаки демонів — той самий запис стану зі стороною демонів; видно завжди, і в тумані
+  let sightsShown: ReturnType<typeof shownSights> = [];
+  function sightsNow(st: GameState): typeof sightsShown {
+    const signs = (st.skylarks ?? []).filter((s) => s.side === 'alien');
+    return (sightsShown = shownSights(signs, deps.anim.queued(), sightsShown));
   }
   // ADR-0368 п. 23, 41: міни загону й помічені пастки — видно й у тумані
   let trapsShown: ReturnType<typeof shownTraps> = [];
@@ -1624,6 +1661,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     for (const web of shownWebs(st.webs ?? [], deps.anim.queued(), true)) drawOwnWeb(ctx, web, BCELL); // п75.4: сітки бійців
     // ADR-0366 п. 18: що бачить «Жайвір» — пунктиром
     for (const s of skylarksNow(st)) drawSkylarkZone(ctx, skylarkZone(st, s.pos), BCELL, day);
+    // ADR-0379 п. 13, 20: що бачать демони через знак — пурпуровим; туману зона не знімає
+    for (const s of sightsNow(st)) drawSkylarkZone(ctx, riftSightZone(st, s.pos), BCELL, day, 'alien');
     if (obj?.kind === 'nest') drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
@@ -2748,6 +2787,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     finish,
     checkOutcome,
     resultPending: () => resultPending,
+    sightsFrom,
+    cellSeen,
+    unitSeen,
     enqueueAnims: enqueueBattleAnims,
     alienTurnDone,
     dismissTurnPlate,

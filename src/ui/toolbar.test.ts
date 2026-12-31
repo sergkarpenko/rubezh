@@ -44,14 +44,14 @@ import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId }
 import { advanceTime, missionTargets, geoDay } from '../core/geo';
 import { WEAPONS, weaponWith } from '../core/weapons';
 import { BLINK_AP, BLINK_RANGE, makeEnemy } from '../core/enemies';
-import { blinkBlock, blinkCells, moleCells, placeTactics, skylarkBlock, skylarkCells, skylarkZone } from './loot-battle';
+import { blinkBlock, blinkCells, moleCells, placeTactics, riftSightZone, skylarkBlock, skylarkCells, skylarkZone } from './loot-battle';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
 import { makeBoomAnim, makeTracerAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { OWN_WEB_COLOR, initPixelSprites } from '../render';
 import { CLOAK_COLOR, WEB_COLOR } from '../render-units';
 import type { LootItemId } from '../core/workshop';
-import { createBattleUI, heavyTileView, jetDir, tacticReason, type BattleDeps, type BattleUIState } from './battle';
+import { createBattleUI, heavyTileView, jetDir, tacticReason, validCellTargets, type BattleDeps, type BattleUIState } from './battle';
 import { createInput } from './input';
 import { campaignTick } from '../core/campaign';
 import { completeGate } from '../core/assault';
@@ -1195,6 +1195,230 @@ describe('toolbar: gear-p29-10', () => {
       expect(figures(f, 'mole')).toEqual(['5,9']);
       f.queue.shift();
       expect(figures(f, 'mole')).toEqual([]);
+    });
+  });
+
+  // ADR-0379 п. 11, 13, 17, 20; EARS 3, 9
+  describe('п90.3: Погляд Розриву й збитий «Жайвір» у бою', () => {
+    // поле без стін, загін у стовпчик ліворуч, єдиний ворог — заклинач у далекому кутку; знак — на досяжній пострілом клітинці
+    const at = { x: 6, y: 9 };
+    function withSight(): { f: Fixture; st: GameState; u: Unit; foe: Unit } {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      st.map = {
+        ...st.map,
+        blocked: new Set(),
+        low: new Set(),
+        barrels: undefined,
+        water: undefined,
+        vision: undefined,
+        balconies: undefined,
+      };
+      st.units = st.units.filter((x) => x.side === 'player');
+      st.units.forEach((x, i) => (x.pos = { x: 0, y: 8 + i }));
+      const foe = makeEnemy('caster', 'a96', 0, { x: 19, y: 19 });
+      st.units.push(foe);
+      st.skylarks = [{ pos: { ...at }, side: 'alien', by: foe.id, left: 2 }];
+      const u = st.units[0]!;
+      u.ap = 10;
+      f.ui.selectedId = u.id;
+      f.battle.renderBattle();
+      return { f, st, u, foe };
+    }
+    const hover = (f: Fixture, c: { x: number; y: number }): void =>
+      f.input.battleCanvasHover({ clientX: c.x * 48 + 24, clientY: c.y * 48 + 24 } as MouseEvent);
+    const drawn = (f: Fixture): string[] => {
+      ops.length = 0;
+      f.battle.renderBattle();
+      return ops;
+    };
+    const [OWN, FOE] = ['setLineDash(7,5)', 'setLineDash(5,4)']; // пунктир зони апарата загону й знака демонів
+    const count = (list: string[], o: string): number => list.filter((x) => x === o).length;
+    const number = (list: string[]): string[] => list.filter((o) => /^fillText\([12],/.test(o)).map((o) => o[9]!);
+    const HINT = 'Погляд Розриву: демони бачать у радіусі 4; постріл знімає';
+
+    it('знак демонів — своїм виглядом, із числом і пунктиром зони, і в тумані; туману зона не знімає', () => {
+      const { f, st } = withSight();
+      expect([count(drawn(f), FOE), count(ops, OWN), number(ops)]).toEqual([1, 0, ['2']]);
+      const seen = f.battle.visibleCells().size;
+      st.map = { ...st.map, vision: 3 };
+      st.skylarks![0]!.pos = { x: 15, y: 4 };
+      expect(sideSees(st, 'player', { x: 15, y: 4 })).toBe(false);
+      expect([count(drawn(f), FOE), number(ops)]).toEqual([1, ['2']]);
+      expect(f.battle.visibleCells().has('15,4')).toBe(false);
+      expect(f.battle.visibleCells().size).toBeLessThan(seen);
+      st.skylarks!.push({ pos: { x: 4, y: 4 }, side: 'player', by: st.units[1]!.id, left: 1 });
+      expect([count(drawn(f), FOE), count(ops, OWN), number(ops).sort()]).toEqual([1, 1, ['1', '2']]);
+      // «Жайвір» над тією самою клітинкою — число знака ліворуч від його числа, а не під ним
+      const x = (n: number): number => Number(ops.find((o) => o.startsWith(`fillText(${n},`))!.split(',')[1]);
+      expect(x(2)).toBeGreaterThan(x(1));
+      st.skylarks![0]!.pos = { x: 4, y: 4 };
+      drawn(f);
+      expect(x(1) - x(2)).toBe(30);
+    });
+
+    it('зона знака — огляд демонів; демона в тумані її тінь не видає, видимий тінь кидає', () => {
+      const { st } = withSight();
+      st.map = { ...st.map, vision: 3 };
+      const sign = { x: 6, y: 9 };
+      expect(riftSightZone(st, sign).size).toBe(81);
+      const demon = makeEnemy('demon', 'a97', 0, { x: 7, y: 9 });
+      st.units.push(demon);
+      expect([sideSees(st, 'player', demon.pos), riftSightZone(st, sign).size]).toEqual([false, 81]);
+      const clear = { ...st, map: { ...st.map, vision: undefined } }; // новий об'єкт: кеш огляду не знає про vision
+      expect([sideSees(clear, 'player', demon.pos), riftSightZone(clear, sign).has('9,9')]).toEqual([true, false]);
+      // боєць, якого демони не бачать, їхнього огляду не закриває: клітинки за ним — у зоні
+      const own = {
+        ...st,
+        skylarks: undefined,
+        units: [
+          { ...st.units[0]!, pos: { x: 7, y: 9 } },
+          { ...st.units[1]!, pos: { x: 19, y: 1 } },
+        ],
+      };
+      expect(riftSightZone(own, sign).has('9,9')).toBe(true);
+    });
+
+    it('підказка — наведенням і тапом; над бійцем загону й під видимим ворогом — ні', () => {
+      const { f, st, foe } = withSight();
+      hover(f, at);
+      expect(f.binfo()).toBe(HINT);
+      hover(f, { x: 9, y: 12 });
+      expect(f.binfo()).not.toBe(HINT);
+      click(f, at);
+      expect([f.binfo(), f.ui.tapCell]).toEqual([HINT, at]);
+      const own = st.units[2]!;
+      st.skylarks![0]!.pos = { ...own.pos };
+      hover(f, { x: 9, y: 12 });
+      hover(f, own.pos);
+      expect(f.binfo()).not.toBe(HINT);
+      click(f, own.pos);
+      expect(f.ui.selectedId).toBe(own.id);
+      st.skylarks![0]!.pos = { ...at };
+      foe.pos = { ...at };
+      f.battle.renderBattle();
+      hover(f, { x: 9, y: 12 });
+      hover(f, at);
+      expect(f.binfo()).not.toBe(HINT);
+    });
+
+    it('у режимі пострілу знак — ціль: рамка, шанс, підтвердження, другий тап стріляє; влучив — знака немає, кадр і рядок', () => {
+      const { f, st, u } = withSight();
+      const frame = 'strokeStyle=' + TARGET_FRAME_COLOR;
+      expect(count(drawn(f), frame)).toBe(0);
+      key(f, 'Digit2');
+      expect(count(drawn(f), frame)).toBeGreaterThan(0);
+      hover(f, at);
+      expect(f.ui.aimCell).toEqual(at);
+      expect(drawn(f).some((o) => /^fillText\(~\d+/.test(o))).toBe(true);
+      click(f, at);
+      expect(f.binfo()).toMatch(/^~\d+% · повторний тап у знак — постріл \(прицільний\)\.$/);
+      expect(st.log.some((e) => e.type === 'barrel_shot')).toBe(false);
+      st.rng = () => 0.999;
+      click(f, at);
+      expect(f.binfo()).toMatch(/ → Погляд Розриву \(прицільний\): промах\. AP \d+\/\d+\.$/);
+      expect([st.skylarks!.length, f.pushed.some((a) => a.kind === 'sight')]).toEqual([1, false]);
+      u.ap = 10;
+      st.rng = () => 0;
+      key(f, 'Digit2');
+      click(f, at);
+      click(f, at);
+      expect(f.binfo()).toMatch(/ → Погляд Розриву \(прицільний\): знято\. AP \d+\/\d+\.$/);
+      expect(st.skylarks).toBeUndefined();
+      expect(f.pushed.at(-1)).toMatchObject({ kind: 'sight', at, shot: true });
+      expect([f.ui.fireMode, f.ui.tapCell, f.ui.aimCell]).toEqual([null, null, null]);
+      expect(count(drawn(f), FOE)).toBe(0);
+      f.queue.push(f.pushed.at(-1)!); // кадр кінця ще чекає — знак стоїть
+      expect(count(drawn(f), FOE)).toBe(1);
+    });
+
+    it('далеко й без лінії — причина, постріл не йде; «Точний постріл» знака не бере', () => {
+      const { f, st, u } = withSight();
+      key(f, 'Digit1');
+      st.skylarks![0]!.pos = { x: u.weapon.range + 1, y: 8 };
+      hover(f, st.skylarks![0]!.pos);
+      expect(f.ui.aimCell).toBeNull();
+      click(f, st.skylarks![0]!.pos);
+      expect(f.binfo()).toBe(`Знак поза дальністю зброї (${u.weapon.range} клітинок).`);
+      st.map = { ...st.map, blocked: new Set(['3,8']) };
+      st.skylarks![0]!.pos = { x: 6, y: 8 };
+      click(f, { x: 6, y: 8 });
+      expect([f.binfo(), f.ui.tapCell]).toEqual(['Немає лінії вогню до знака.', null]);
+      expect(validCellTargets(st, u, f.battle.visibleCells())).toEqual([]);
+      st.map = { ...st.map, blocked: new Set() };
+      expect(validCellTargets(st, u, f.battle.visibleCells())).toEqual([{ x: 6, y: 8 }]);
+      st.skylarks![0]!.pos = { x: u.weapon.range + 1, y: 8 };
+      expect(validCellTargets(st, u, f.battle.visibleCells())).toEqual([]);
+      st.skylarks![0]!.pos = { x: 6, y: 8 };
+      f.ui.itemMode = 'precise';
+      hover(f, { x: 6, y: 8 });
+      expect(f.ui.aimCell).toBeNull();
+    });
+
+    it('помічена пастка під знаком — ціль перша; далі знак', () => {
+      const { f, st, u } = withSight();
+      st.traps = [{ kind: 'rift', side: 'alien', by: 'rift-trap', pos: { ...at }, seen: true }];
+      hover(f, at);
+      expect(f.binfo()).toContain('Пастка Розриву: крок на неї');
+      st.rng = () => 0;
+      const shoot = (): string => {
+        u.ap = 10;
+        key(f, 'Digit2');
+        click(f, at);
+        click(f, at);
+        return f.binfo();
+      };
+      expect(shoot()).toContain('→ Пастка Розриву');
+      expect(st.skylarks).toHaveLength(1);
+      expect(shoot()).toContain('→ Погляд Розриву');
+    });
+
+    it('хід демонів: Око збиває «Жайвора» — промінь, падіння; до кадру падіння апарат стоїть зі своїм числом, далі зона гасне', () => {
+      const { f, st, foe } = withSight();
+      st.units = st.units.filter((x) => x !== foe);
+      const eye = makeEnemy('eye', 'a95', 0, { x: 17, y: 8 });
+      const later = makeEnemy('demon', 'a94', 0, { x: 13, y: 12 });
+      st.units.push(eye, later);
+      st.map = { ...st.map, vision: 5 };
+      const over = { x: 12, y: 8 };
+      st.skylarks = [{ pos: over, side: 'player', by: st.units[0]!.id, left: 2 }];
+      st.answers = true;
+      st.rng = () => 0;
+      f.battle.renderBattle();
+      const prev = st.log.length;
+      endTurn(st);
+      st.log.push({ type: 'barrel_shot', shooterId: eye.id, pos: over, mode: 'aimed', hit: true, lark: true });
+      st.log.push({ type: 'skylark_end', pos: over, shot: true });
+      delete st.skylarks;
+      const sets = f.battle.sightsFrom(prev);
+      expect(sets.map((s) => s.has('13,12'))).toEqual([true, false]); // до падіння видно, після — туман
+      // журнал: рядок до падіння бачить ворога, після — ні; без місця події — зараз
+      const [down, end] = [st.log.length - 1, st.log.length];
+      expect([prev, down, end].map((i) => f.battle.cellSeen({ x: 13, y: 12 }, i))).toEqual([true, true, false]);
+      expect([prev, down, end, undefined].map((i) => f.battle.unitSeen(later.id, i))).toEqual([true, true, false, false]);
+      expect([f.battle.unitSeen(st.units[0]!.id, end), f.battle.unitSeen('немає')]).toEqual([true, true]);
+      f.pushed.length = 0;
+      f.battle.enqueueAnims(prev);
+      expect(f.pushed.map((a) => a.kind)).toEqual(['tracer', 'skylark']);
+      expect(f.pushed[1]).toMatchObject({ at: over, shot: {} });
+      f.queue.splice(0, f.queue.length, ...f.pushed);
+      f.battle.alienTurnDone(prev, '');
+      expect([count(drawn(f), OWN), number(ops)]).toEqual([1, ['2']]);
+      expect(f.battle.visibleCells().has('13,12')).toBe(true);
+      f.queue.splice(0, f.queue.length, { ...f.pushed[1]!, start: 0 });
+      expect([count(drawn(f), OWN), f.battle.visibleCells().has('13,12')]).toEqual([0, false]);
+    });
+
+    it('новий знак — кадр появи, доки він чекає, на полі знака немає; число — з ядра', () => {
+      const { f, st, foe } = withSight();
+      const prev = st.log.length;
+      st.log.push({ type: 'rift_sight', unitId: foe.id, pos: at });
+      f.battle.enqueueAnims(prev);
+      expect(f.pushed.at(-1)).toMatchObject({ kind: 'sight', by: foe.id, at });
+      f.queue.push(f.pushed.at(-1)!);
+      expect(count(drawn(f), FOE)).toBe(0);
+      f.queue.length = 0;
+      expect(count(drawn(f), FOE)).toBe(1);
     });
   });
 

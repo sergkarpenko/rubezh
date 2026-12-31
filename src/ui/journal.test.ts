@@ -766,6 +766,17 @@ describe('journal: journal', () => {
       expect(heard(false)).toEqual(['web_caught:s1', 'blink:s1']);
     });
 
+    it('ADR-0379 п. 11: видимість рядка — на місце його події в журналі, а не на кінець пачки', () => {
+      const ward = evBattle({ type: 'ward', unitId: 'a1', targetId: 'a2', amount: 4 });
+      const hop = evBattle({ type: 'blink', unitId: 'a1', from: { x: 1, y: 1 }, to: { x: 2, y: 2 } });
+      const battleLog: GameEvent[] = [ward, hop, ward, hop];
+      const asked: number[] = [];
+      const lit = (_: unknown, at: number): boolean => (asked.push(at), at < 2); // апарат загону світив лише перші дві події
+      createJournal(makeDeps({ battleLog: () => battleLog, unitName: () => 'Морок', unitSeen: lit, cellSeen: lit })).drainBattle();
+      expect([...new Set(asked)]).toEqual([0, 1, 2, 3]);
+      expect(document.querySelectorAll('#log .j-row')).toHaveLength(2);
+    });
+
     it('п61.3 (ADR-0318 п. 1): репліка — рядком плитки бою після рядків своєї дії; раз на подію; у «N подій» не рахується', () => {
       const battleLog: GameEvent[] = [
         evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 5 }),

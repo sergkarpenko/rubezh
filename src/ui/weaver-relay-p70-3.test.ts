@@ -223,6 +223,7 @@ describe('п70.3: під’єднання до гри', () => {
         binfo: vi.fn(),
         finishBattle,
         pushAnims: (a) => void shown.push(...a),
+        sightsFrom: () => [],
         hasRaf: true,
       });
       d.start();

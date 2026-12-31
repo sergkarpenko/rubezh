@@ -21,6 +21,18 @@ const shot = (shooterId: string, targetId: string, hit: boolean, damage = 0): Ga
 });
 
 describe('summarizeAlienTurn: підсумок ходу демонів Розриву', () => {
+  it('ADR-0379 п. 11: Око стріляло лише по «Жайвору» — рядка «не атакували» і значка пострілів немає; був і постріл по загону — є', () => {
+    const units = [makeUnit({ id: 's1', side: 'player', pos: { x: 1, y: 1 } }), makeUnit({ id: 'a1', side: 'alien', pos: { x: 5, y: 1 } })];
+    const lark: GameEvent = { type: 'barrel_shot', shooterId: 'a1', pos: { x: 3, y: 3 }, mode: 'aimed', hit: false, lark: true };
+    const only = alienTurnSummary([lark], units, new Set());
+    expect(only.lines).toEqual(['Демонів у полі зору: 0']);
+    expect(turnStripHtml(only, () => '')).not.toContain('ts-shots');
+    const fire: GameEvent = { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: false, damage: 0 };
+    expect(alienTurnSummary([lark, fire], units, new Set()).lines).toHaveLength(2);
+    const barrel: GameEvent = { type: 'barrel_shot', shooterId: 'a1', pos: { x: 3, y: 3 }, mode: 'aimed', hit: false };
+    expect(alienTurnSummary([barrel], units, new Set()).lines[0]).toBe('Демони не атакували.');
+  });
+
   it('без пострілів — «Демони не атакували», у полі зору лише живі демони видимих клітинок', () => {
     const events: GameEvent[] = [{ type: 'move', unitId: 'a2', from: { x: 16, y: 15 }, to: { x: 15, y: 15 } }];
     expect(summarizeAlienTurn(events, units, new Set(['5,1', '6,1']))).toEqual(['Демони не атакували.', 'Демонів у полі зору: 1']);

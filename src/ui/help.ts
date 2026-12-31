@@ -17,6 +17,7 @@ import {
   STIM_AP_BONUS,
   JAM_RADIUS,
   RIFT_TRAP_SIGHT,
+  DEMON_ANSWERS_IN_PLAY,
   SKYLARK_TURNS,
   SKYLARK_VISION,
   SMOKE_TURNS,
@@ -1040,6 +1041,7 @@ const bossName = (kind: 'queen' | 'warden' | 'avatar'): string => unitNameText(E
 // п29.6 (ADR-0240 п. 4; рішення власника «Шоста вкладка»): вкладка «Вороги й місії» — істоти Фази 29 за порогами загрози
 // (ADR-0236, ADR-0237), місії «Оборона», «Ескорт», «Гніздо» (ADR-0238, ADR-0239) і боси. Числа — з констант ядра.
 function foesHtml(): string {
+  const caster = DEMON_ANSWERS_IN_PLAY ? 'help.casterSight' : 'help.caster';
   const k = ENEMY_KINDS;
   const queen = k.queen;
   const w = k.warden;
@@ -1055,7 +1057,7 @@ function foesHtml(): string {
     li(foeFace('shadow', t('help.face.shadow')) + t('help.wraith', { from: k.shadow.fromThreat })) +
     li(
       foeFace('caster', t('help.face.caster')) +
-        t('help.caster', { from: k.caster.fromThreat, ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE })
+        t(caster, { from: k.caster.fromThreat, ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE })
     ) +
     // п63.3 (Т.616, ADR-0323; картка власника п63.3): Мерехтун; обличчя — бюст типу (п63.4 — свій, з аркуша Gemini)
     li(foeFace('blinker', t('help.face.blinker')) + t('help.blinker', { from: k.blinker.fromThreat, n: BLINK_RANGE })) +
@@ -1142,6 +1144,7 @@ const gearWeapon = (id: 'launcher' | 'jet'): string => gearPic(weaponText(id), w
 const gearItems = (...ids: ItemIconId[]): string =>
   ids.map((id) => gearPic(itemText(id), itemIconHtml(id, 16, 'itm-icon help-ico', true))).join('');
 function gearHtml(): string {
+  const tactics = DEMON_ANSWERS_IN_PLAY ? 'help.tacticsAnswers' : 'help.tactics';
   const l = WEAPONS.launcher;
   const jet = WEAPONS.jet.jet;
   return (
@@ -1173,7 +1176,7 @@ function gearHtml(): string {
     ) +
     li(
       gearItems('smoke', 'jammer', 'skylark', 'mole') +
-        t('help.tactics', { turns: SMOKE_TURNS, radius: JAM_RADIUS, t: SKYLARK_TURNS, r: SKYLARK_VISION })
+        t(tactics, { turns: SMOKE_TURNS, radius: JAM_RADIUS, t: SKYLARK_TURNS, r: SKYLARK_VISION })
     ) +
     '</ul></div>'
   );

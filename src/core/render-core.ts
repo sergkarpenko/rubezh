@@ -11,6 +11,7 @@ import type { BroodId } from './broods';
 import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
 import {
   JAM_RADIUS,
+  SKYLARK_TURNS,
   VISION_RANGE,
   distance,
   exposedAt,
@@ -481,7 +482,7 @@ export function quietFx(a: Anim): Anim {
   if (a.kind === 'move' || a.kind === 'death' || a.kind === 'throw') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   if (a.kind === 'gtrail' && a.fly !== undefined) return { ...a, still: true }; // п59.4: без польоту — значок у кінці
-  if (a.kind === 'web' || a.kind === 'skylark' || a.kind === 'trap') return calmAnim(a); // п70.3: тенета — без нитки й росту; «Жайвір» і «Кріт» — без дороги
+  if (a.kind === 'web' || a.kind === 'skylark' || a.kind === 'trap' || a.kind === 'sight') return calmAnim(a); // п70.3: тенета — без нитки й росту; «Жайвір» і «Кріт» — без дороги
   if (a.kind === 'gfx') return calmAnim(a); // п59.4: спалах і кільця на місці, без розльоту
   return a;
 }
@@ -565,6 +566,7 @@ export type Anim = (
   | RelayAnim
   | RiftKnownAnim // ADR-0371
   | SkylarkAnim // ADR-0366
+  | SightAnim // ADR-0379 п. 20
   | TrapAnim // ADR-0368
 ) &
   SfxFlag;
@@ -734,32 +736,74 @@ export function shownWebs(
   return [...webs.filter((w) => (w.side === 'player') === own && !casting.has(w.by)).map((w) => w.cells), ...ending];
 }
 
-// ADR-0366 п. 18: «Жайвір» підлітає від бійця (launch) або гасне над клітинкою
+// ADR-0366 п. 18: «Жайвір» підлітає від бійця (launch) або гасне над клітинкою; ADR-0379 п. 20: shot — збитий, падає (from — звідки промінь:
+// край туману, коли Ока не видно)
 export interface SkylarkAnim extends CalmFlag {
   kind: 'skylark';
   launch?: { by: string; from: Vec2 };
+  shot?: { from: Vec2 };
   at: Vec2;
   dur: number;
   start: number | null;
 }
 export const SKYLARK_MS = 600;
-export function makeSkylarkAnim(at: Vec2, launch?: SkylarkAnim['launch']): SkylarkAnim {
-  return { kind: 'skylark', at: { ...at }, ...(launch ? { launch } : {}), dur: SKYLARK_MS, start: null };
+export function makeSkylarkAnim(at: Vec2, launch?: SkylarkAnim['launch'], shot?: SkylarkAnim['shot']): SkylarkAnim {
+  return { kind: 'skylark', at: { ...at }, ...(launch ? { launch } : {}), ...(shot ? { shot } : {}), dur: SKYLARK_MS, start: null };
 }
 // Апарати, які поле малює статично (патерн shownWebs): без тих, чий кадр запуску ще в черзі, і з тими, чий кадр зникнення
 // ще чекає: до нього грає хід ворогів, у який апарат ще світив (EARS 6), — останній. held — ходи до цього ходу ворогів:
-// ядро їх уже зменшило. Боєць запускає одного за бій, тож апарат впізнаємо за ним
+// ядро їх уже зменшило. Боєць запускає одного за бій, тож апарат впізнаємо за ним. was — намальовані досі: збитий
+// (ADR-0379) чекає свого кадру з числом, яке мав
+type Hover = { pos: Vec2; left: number };
+const over = (list: readonly Hover[], at: Vec2): Hover | undefined => list.find((s) => s.pos.x === at.x && s.pos.y === at.y);
+// Апарати чи знаки, чий кадр зникнення ще чекає; чий кадр появи стоїть у черзі раніше — ще не з'явились (хід скінчено під час запуску)
+function waitingEnds(queue: readonly Anim[], kind: 'skylark' | 'sight', was: readonly Hover[]): Hover[] {
+  const coming: Hover[] = [];
+  return queue.flatMap((a) => {
+    if ((a.kind !== 'skylark' && a.kind !== 'sight') || a.kind !== kind) return [];
+    if (a.kind === 'skylark' ? a.launch !== undefined : a.by !== undefined) coming.push({ pos: a.at, left: 0 });
+    else if (a.start === null && (over(was, a.at) || !over(coming, a.at))) {
+      const left = a.kind === 'skylark' && !a.shot ? 1 : (over(was, a.at)?.left ?? (a.shot ? SKYLARK_TURNS : 1));
+      return [{ pos: a.at, left }];
+    }
+    return [];
+  });
+}
 export function shownSkylarks(
   all: readonly { by: string; pos: Vec2; left: number }[],
   queue: readonly Anim[],
-  held?: ReadonlyMap<string, number>
-): { pos: Vec2; left: number }[] {
+  held?: ReadonlyMap<string, number>,
+  was: readonly Hover[] = []
+): Hover[] {
   const coming = new Set(queue.flatMap((a) => (a.kind === 'skylark' && a.launch ? [a.launch.by] : [])));
   const up = all.filter((s) => !coming.has(s.by)).map((s) => ({ pos: s.pos, left: held?.get(s.by) ?? s.left }));
-  return [...up, ...endingSkylarks(queue).map((pos) => ({ pos, left: 1 }))];
+  return [...up, ...waitingEnds(queue, 'skylark', was)];
 }
 export const endingSkylarks = (queue: readonly Anim[]): Vec2[] =>
   queue.flatMap((a) => (a.start === null && a.kind === 'skylark' && !a.launch ? [a.at] : []));
+// ADR-0366 EARS 6: клітинки «Жайворів», що скінчились у подіях log: до своєї події кожен ще світив
+export const endedSkylarks = (log: readonly GameEvent[]): Vec2[] => log.flatMap((e) => (e.type === 'skylark_end' ? [e.pos] : []));
+
+// ADR-0379 п. 13, 20: Погляд Розриву розкривається над клітинкою (by — заклинач; звідки знак — не видно) або зникає: за
+// відліком чи (shot) від пострілу бійця
+export interface SightAnim extends CalmFlag {
+  kind: 'sight';
+  by?: string;
+  shot?: true;
+  at: Vec2;
+  dur: number;
+  start: number | null;
+}
+export const SIGHT_MS = 500;
+export function makeSightAnim(at: Vec2, how: Pick<SightAnim, 'by' | 'shot'> = {}): SightAnim {
+  return { kind: 'sight', at: { ...at }, ...how, dur: SIGHT_MS, start: null };
+}
+// Знаки, які поле малює статично: без тих, чий кадр появи ще чекає (заклинач відкриває один за бій), і з тими, чий кадр
+// зникнення ще не почався, — з числом, яке було. Відлік меншає на початку ходу демонів, тож число нове від його перших кадрів
+export function shownSights(all: readonly (Hover & { by: string })[], queue: readonly Anim[], was: readonly Hover[] = []): Hover[] {
+  const coming = new Set(queue.flatMap((a) => (a.kind === 'sight' && a.by !== undefined ? [a.by] : [])));
+  return [...all.filter((s) => !coming.has(s.by)).map(({ pos, left }) => ({ pos, left })), ...waitingEnds(queue, 'sight', was)];
+}
 
 // ADR-0368 п. 41: «Кріт» їде від бійця на клітинку (from) чи зникає під чужим вибухом; помічена «Пастка Розриву» проступає
 // чи гасне, коли її знято. Спрацювання — кадр вибуху (BoomAnim.trap)
@@ -1573,7 +1617,8 @@ function swarmSteps(events: readonly GameEvent[], byId: ReadonlyMap<string, Unit
 export function animsFromEvents(
   log: readonly GameEvent[],
   units: readonly Unit[],
-  vis?: ReadonlySet<string>,
+  // перелік — ADR-0379: огляд до кінця першого, другого … «Жайвора» пачки й після останнього: збитий посеред ходу демонів далі не світить
+  vis?: ReadonlySet<string> | readonly ReadonlySet<string>[],
   hpBefore?: ReadonlyMap<string, number>,
   view = VISION_RANGE, // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
   hidden?: ReadonlySet<string>, // п29.3 (аудит PR #612): id невидимих юнітів (привид) — їхня клітинка видима, а вони ні
@@ -1595,7 +1640,9 @@ export function animsFromEvents(
   const veiledAt = (u: Unit, k: number): boolean => veiledAtStart(u) && (revealAt.get(u.id) ?? Infinity) > k;
   // п31.6 (284 (а)): «Оберіг», поглинутий подією ward_hit, — на кадр шкоди, що йде за нею (fx тієї ж цілі)
   const wardPend = new Map<string, HpFx>();
-  const seen = (p: Vec2): boolean => vis === undefined || vis.has(p.x + ',' + p.y);
+  const sights = vis === undefined ? [] : 'has' in vis ? [vis] : vis;
+  let ended = 0; // «Жайворів», чий кінець уже відтворено
+  const seen = (p: Vec2): boolean => sights.length === 0 || sights[Math.min(ended, sights.length - 1)].has(p.x + ',' + p.y);
   const seenUnit = (u: Unit, p: Vec2 = u.pos): boolean => seen(p) && hidden?.has(u.id) !== true;
   const anims: Anim[] = [];
   const cur = batchStartHp(events, units, hpBefore);
@@ -1964,7 +2011,17 @@ export function animsFromEvents(
     }
     if (e.type === 'skylark' || e.type === 'skylark_end') {
       const by = e.type === 'skylark' ? byId.get(e.unitId) : undefined;
-      anims.push(makeSkylarkAnim(e.pos, by && { by: by.id, from: posAt(by, i) }));
+      const beam = anims.at(-1); // трасер, що влучив, — перед подією кінця
+      const shot =
+        e.type === 'skylark_end' && e.shot === true ? { from: beam?.kind === 'tracer' ? { ...beam.from } : { ...e.pos } } : undefined;
+      anims.push(makeSkylarkAnim(e.pos, by && { by: by.id, from: posAt(by, i) }, shot));
+      if (e.type === 'skylark_end') ended++;
+      i++;
+      continue;
+    }
+    if (e.type === 'rift_sight' || e.type === 'rift_sight_end') {
+      // ADR-0379 п. 13: знак гравець бачить завжди, і в тумані; самого заклинача кадр не видає
+      anims.push(makeSightAnim(e.pos, e.type === 'rift_sight' ? { by: e.unitId } : e.shot ? { shot: e.shot } : {}));
       i++;
       continue;
     }

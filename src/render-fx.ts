@@ -66,6 +66,7 @@ import {
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
 import { aimStep } from './unit-aim';
+import { drawSightFrame } from './render-sight';
 import { drawSkylarkFrame } from './render-skylark';
 import { drawTrapFrame } from './render-traps';
 
@@ -1136,7 +1137,10 @@ export function drawAnimFrame(
       drawWebFrame(ctx, a, t, cell);
       return;
     case 'skylark': // ADR-0366 п. 18
-      drawSkylarkFrame(ctx, a, t, cell, cw);
+      drawSkylarkFrame(ctx, a, t, cell, cw, ch);
+      return;
+    case 'sight': // ADR-0379 п. 20
+      drawSightFrame(ctx, a, t, cell);
       return;
     case 'trap': // ADR-0368 п. 41
       drawTrapFrame(ctx, a, t, cell);
