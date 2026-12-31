@@ -1,8 +1,8 @@
 // e2e/album.scenario.ts
 // п38.4 (Т.388, ADR-0275 п. 4; рішення власника «Як радиш · схвалюю» — альбом А): телефон в альбомі 568 × 320 —
 // усе в висоті вікна без прокрутки:
-// - бій «Диверсії» з 15 плитками дій і загоном 5 — тулбар і всі картки загону у вікні (плитки без підписів: значок,
-//   AP і клавіша лишаються), сторінка не гортається (беклог 234 (д));
+// - бій «Диверсії» з 15 плитками дій і загоном 5 — тулбар і всі картки загону у вікні (плитки без підписів: значок і AP
+//   лишаються; клавіш на дотику немає — ADR-0378), сторінка не гортається (беклог 234 (д));
 // - картки «Лабораторії» й «Кузні» без прокрутки всередині (рядок штату вгорі); з п44.3 — протоколи «Лабораторії» картинками в один ряд (6);
 //   з п45.3 (Т.444, ADR-0285, 236 (з)) — і з обраним техномантом (рядок обраного — праворуч під «У роботі»);
 // - вікно «Збереження» відкривається з верху (було прокручене на 74 px), верх екрана перемоги досяжний (зрізано на 26 px).
@@ -118,7 +118,6 @@ for (const win of ALBUMS) {
           tileW: Math.min(...tb.map((b) => b.width)),
           icons: visible('svg.tb-icon'),
           keys: visible('.tb-key'),
-          keysAll: tiles.filter((t) => t.querySelector('.tb-key') !== null).length,
           capsShown: caps.filter((c) => getComputedStyle(c).display !== 'none').length,
           sqBottom: Math.max(...cards.map((b) => b.bottom)),
           sqH: Math.min(...cards.map((b) => b.height)),
@@ -136,10 +135,9 @@ for (const win of ALBUMS) {
       expect(m.sqBottom, `${label}: картки загону 5 нижче вікна`).toBeLessThanOrEqual(m.vh + 0.5);
       expect(m.field, `${label}: поле нижче вікна`).toBeLessThanOrEqual(m.vh);
       expect(m.xOver, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
-      // плитка без підпису — значок, AP і клавіша лишаються; висота — 36 px (макет t385/album-battle), картка загону — 34
+      // плитка без підпису — значок і AP лишаються, клавіш на дотику немає; висота — 36 px (макет t385/album-battle), картка загону — 34
       expect(m.icons, `${label}: значки плиток`).toBe(15);
-      expect(m.keys, `${label}: клавіші плиток`).toBe(m.keysAll);
-      expect(m.keysAll, `${label}: плиток з клавішею`).toBeGreaterThanOrEqual(13);
+      expect(m.keys, `${label}: клавіші плиток`).toBe(0);
       expect(m.tileH, `${label}: висота плитки`).toBeGreaterThanOrEqual(36);
       expect(m.tileW, `${label}: ширина плитки`).toBeGreaterThanOrEqual(44);
       expect(m.sqH, `${label}: висота картки загону`).toBeGreaterThanOrEqual(34);

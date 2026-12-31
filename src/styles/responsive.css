@@ -213,6 +213,7 @@
      (64 + 6 + 64 = 134 px), поле вписується у висоту без прокрутки */
   @container bstage (max-height: 557px) {
     #btoolbar {
+      --tb-two: 144px; /* ширина двох стовпчиків для battle-touch.css */
       display: grid;
       grid-template-columns: repeat(2, 64px);
       align-content: start;
@@ -229,6 +230,7 @@
   }
   @container bstage (max-height: 608px) {
     #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) {
+      --tb-two: 144px;
       display: grid;
       grid-template-columns: repeat(2, 64px);
       align-content: start;
@@ -264,6 +266,7 @@
   }
   @container bstage (max-height: 711px) {
     #btoolbar.tb-many:has(#btactics) {
+      --tb-two: 144px;
       display: grid;
       grid-template-columns: repeat(2, 64px);
       align-content: start;
@@ -297,6 +300,7 @@
   }
   @container bstage (max-height: 762px) {
     #btoolbar.tb-many.tb-15:has(#btactics) {
+      --tb-two: 144px;
       display: grid;
       grid-template-columns: repeat(2, 64px);
       align-content: start;

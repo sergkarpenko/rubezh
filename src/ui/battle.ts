@@ -210,6 +210,7 @@ import {
 import { noteVeiledStart, takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
 import { BCELL, fitBattleCanvas } from './grid';
+import { createDenseBattle } from './dense-battle';
 import { fitFullBattle, openField } from './full-battle';
 import { broodLines, lossLineText, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
@@ -1398,9 +1399,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   // Буфер канви й межі виду: мапа «Брами» 24×24 — уся в канві; ADR-0346: на весь екран — буфер під вікно, межі — за
   // висотою панелей, тож після загону й плиток, але до меню, «Усього поля» й смуг над полем
+  const fitDense = createDenseBattle();
   function fitField(mission: Mission): void {
     const cv = el<HTMLCanvasElement>('battle');
     const was = ui.limits !== undefined;
+    fitDense(mission); // розмір поля в CSS px — до буфера й меню
     if (fitFullBattle(cv, ui)) {
       if (!was) ui.menuId = null;
       return;
@@ -2030,8 +2033,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const busy = !playerTurnActive();
     renderShotTiles(sel, busy);
     renderItemTiles(st, sel, busy);
-    renderGearTiles(st, sel, busy);
     renderRoleEvacTiles(st, sel, busy);
+    renderGearTiles(st, sel, busy); // останнім: лічить видимі плитки (tb-many / tb-14 / tb-15) — і «Евакуацію»
   }
 
   function renderShotTiles(sel: Unit | undefined, busy: boolean): void {
@@ -2299,6 +2302,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     el('benemy').classList.add('hidden');
     deps.resetBattleLog();
     el('bresult').innerHTML = '';
+    fitDense(null); // ADR-0377 п. 9
     facing.clear(); // П14.3: бій закрито — напрямки погляду не переносяться
     watched.clear();
     shotFrom.clear();

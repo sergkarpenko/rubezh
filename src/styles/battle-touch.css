@@ -1,0 +1,122 @@
+/* ADR-0377 п. 9, ADR-0378: бій на дотику — щільніші плитки дій без клавіш (клавіша без клавіатури нічого не каже) і «щільні
+   панелі» на iPad у портреті. З мишею — як є. Бій на весь екран — наприкінці battle-full.css */
+@media (pointer: coarse) {
+  #btoolbar .tb-key {
+    display: none;
+  }
+  /* значок і ціна в AP — в рядок, підпис — під ними: 44 px заввишки з підписом (ціль дотику) */
+  #layout.in-battle #btoolbar > button:not([hidden]) {
+    display: grid;
+    grid-template: 'icon ap' minmax(0, 1fr) 'cap cap' auto / auto auto;
+    place-content: center;
+    place-items: center;
+    gap: 1px 2px;
+    min-height: 44px;
+    padding: 2px 1px;
+  }
+  /* плитка без ціни («Кінець», «Авто») — значок посередині */
+  #layout.in-battle #btoolbar > button:not(:has(.tb-ap:not(:empty))) {
+    grid-template: 'icon' minmax(0, 1fr) 'cap' auto / auto;
+  }
+  #layout.in-battle #btoolbar > button svg.tb-icon {
+    grid-area: icon;
+    justify-self: end; /* значок і ціна поруч, хоч підпис і ширший */
+    width: 26px;
+    height: 26px;
+    padding: 0;
+  }
+  #layout.in-battle #btoolbar.tb-15 > button:not([hidden]) svg.tb-icon {
+    position: static; /* #1209 (battle-phone.css) зсував значок від клавіші — її на дотику немає */
+  }
+  #layout.in-battle #btoolbar > button:not(:has(.tb-ap:not(:empty))) svg.tb-icon {
+    justify-self: center;
+  }
+  #layout.in-battle #btoolbar > button .tb-ap {
+    grid-area: ap;
+    justify-self: start;
+    position: static;
+    font-size: 11px;
+    letter-spacing: -0.5px;
+  }
+  #layout.in-battle #btoolbar > button .tb-ap:empty {
+    display: none;
+  }
+  #layout.in-battle #btoolbar > button .tb-cap {
+    grid-area: cap;
+  }
+}
+@media (pointer: coarse) and (max-width: 599px) {
+  #layout.in-battle #btoolbar {
+    gap: 5px;
+  }
+}
+/* планшет: стовпчик плиток — заввишки з поле, плитка 44–58 px; два стовпчики — за порогами ADR-0261 п. 4, як були */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 481px) {
+  body:not(.battle-full) #layout.in-battle #btoolbar {
+    align-self: stretch;
+    gap: 4px;
+    grid-auto-rows: minmax(44px, 58px);
+  }
+  body:not(.battle-full) #layout.in-battle #btoolbar > button:not([hidden]) {
+    flex: 1 1 44px;
+    max-height: 58px;
+  }
+}
+/* розкладка від 900 × 520 px (responsive.css): сцена буває вищою за поле, обмежене шириною, — стовпчик лише на висоту поля */
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 520px) {
+  body:not(.battle-full) #layout.in-battle #btoolbar {
+    align-self: flex-start;
+    height: min(100cqw - var(--tb-two, 74px), 100cqh, 960px); /* --tb-two — два стовпчики, поле вужче (responsive.css) */
+  }
+}
+/* «щільні панелі» (п. 9): клас battle-dense на body ставить src/ui/dense-battle.ts, коли звичайний вигляд вищий за вікно.
+   Без заголовка; турелі — кружки в ряду бійців; поле — квадрат на решту вікна. Сцена не нижча за стовпчик плиток (--tb-min):
+   у низькому вікні тоді гортається сторінка. --tb-w — плитки дій із проміжком: один стовпчик чи два */
+body.battle-dense #layout.in-battle #battle-panel {
+  display: flex;
+  flex-direction: column;
+}
+body.battle-dense #layout.in-battle #battle-panel > * {
+  flex: none;
+}
+body.battle-dense #layout.in-battle #battle-panel > h2 {
+  display: none;
+}
+body.battle-dense #layout.in-battle #bsquad:has(.sq-turret) {
+  flex-wrap: nowrap;
+}
+body.battle-dense #layout.in-battle #bsquad:has(.sq-turret) .sq-card {
+  min-width: 0;
+}
+body.battle-dense #layout.in-battle #bsquad .sq-card.sq-turret {
+  flex: 0 0 44px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 3px;
+}
+body.battle-dense #layout.in-battle #bsquad .sq-turret :is(.sq-head, .sq-ap) {
+  display: none;
+}
+body.battle-dense #layout.in-battle #bsquad .sq-turret .sq-body {
+  flex: none;
+  width: 100%;
+}
+body.battle-dense #layout.in-battle #bsquad .sq-turret .sq-tnum {
+  display: block;
+}
+body.battle-dense #layout.in-battle #battle-stage {
+  flex: 1 0 var(--tb-min, 440px);
+  max-height: max(100vw - 158px, var(--tb-min, 440px)); /* квадрат на всю ширину: підказка — під полем, а не внизу вікна */
+  container-type: size;
+  justify-content: center;
+}
+body.battle-dense #layout.in-battle #battle {
+  flex: none;
+  width: min(100cqw - var(--tb-w, 74px), 100cqh);
+}
+/* довша підказка (характеристики ворога) гортається сама: поле не меншає між двома тапами */
+body.battle-dense #layout.in-battle #binfo {
+  height: 2.9em;
+  overflow-y: auto;
+}

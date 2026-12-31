@@ -194,10 +194,13 @@ test('Т.703: «Авто» — поле їде до дії; посунув па�
       const [w, h] = [r.width - 2 * parseFloat(css.paddingLeft), r.height - parseFloat(css.paddingTop)];
       const side = Math.min(w, h); // малюнок значка — квадрат посередині рамки svg
       const left = r.left + r.width / 2 - side / 2;
-      return [...b.querySelectorAll('.tb-ap')]
-        .map((a) => a.getBoundingClientRect())
-        .filter((a) => a.right > left + 0.5 && a.bottom > r.top)
-        .map((a) => `${b.id}: ціна до ${a.right}, значок від ${left}`);
+      return (
+        [...b.querySelectorAll('.tb-ap')]
+          .map((a) => a.getBoundingClientRect())
+          // ціна — у кутку чи поруч зі значком (ADR-0378), але не на ньому
+          .filter((a) => a.right > left + 0.5 && a.left < left + side - 0.5 && a.bottom > r.top && a.top < r.bottom)
+          .map((a) => `${b.id}: ціна до ${a.right}, значок від ${left}`)
+      );
     })
   );
   expect(covered).toEqual([]);
@@ -371,9 +374,9 @@ for (const [width, height] of [
   });
 }
 
-// #1039: вміст вищий за вікно (вкладка браузера iPad) — коротша підказка не вкорочує сторінку, прогорнуте поле стоїть під пальцем
+// #1039: вміст вищий за вікно (низьке вікно iPad; на 768 × 780 і 640 × 660 «щільні панелі» вже вміщаються, ADR-0377 п. 9) — коротша підказка не вкорочує сторінку, прогорнуте поле стоїть під пальцем
 test('п81.3: iPad у низькому вікні — поле на місці, коли підказка коротшає', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 768, height: 780 }, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({ viewport: { width: 610, height: 612 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await quiet(page);
   await enter(page);

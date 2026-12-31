@@ -402,3 +402,31 @@ body.battle-full #tut-card.top {
     display: none;
   }
 }
+/* ADR-0378: на дотику плитка без клавіші — нижча; на телефоні, де підписів немає, значок більший і посередині */
+@media (pointer: coarse) {
+  body.battle-full #layout.in-battle #btoolbar button {
+    height: 46px;
+  }
+  body.battle-full #layout.in-battle #btoolbar > button svg.tb-icon {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+  }
+}
+@media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {
+  body.battle-full #layout.in-battle #btoolbar > button:not([hidden]) {
+    display: flex;
+    justify-content: center;
+    padding: 7px 0 0;
+  }
+  body.battle-full #layout.in-battle #btoolbar > button:not(:has(.tb-ap:not(:empty))) {
+    padding-top: 0;
+  }
+  body.battle-full #layout.in-battle #btoolbar > button .tb-ap {
+    position: absolute;
+  }
+  body.battle-full #layout.in-battle #btoolbar > button svg.tb-icon {
+    width: 32px;
+    height: 32px;
+  }
+}

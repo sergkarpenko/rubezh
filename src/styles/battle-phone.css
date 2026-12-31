@@ -430,8 +430,8 @@ button.research.step-target {
   }
 }
 /* п38.4 (Т.388, ADR-0275 п. 4; рішення власника «альбом А», беклог 234 (д)): низький альбом телефона (568 × 320,
-   667 × 375; дотик — аудит PR #743: вікно з мишею — як було) — 13–15 плиток (tb-many) і загін до 5 у висоті вікна. Плитки без підписів (значок, AP і клавіша
-   лишаються; назва — у підказці й aria-label): 8 рядів по 36 px з проміжком 2 — 302 px. Чипи стрічки бою дрібніші
+   667 × 375; дотик — аудит PR #743: вікно з мишею — як було) — 13–15 плиток (tb-many) і загін до 5 у висоті вікна. Плитки без підписів (значок і AP
+   лишаються, клавіш на дотику немає — ADR-0378; назва — у підказці й aria-label): 8 рядів по 36 px з проміжком 2 — 302 px. Чипи стрічки бою дрібніші
    (два рядки), картки загону стисло — 34 px: стрічка ≈ 100 px і 5 карток ≈ 182 px під нею (макет t385/album-battle) */
 @media (pointer: coarse) and (max-height: 380px) and (orientation: landscape) and (min-width: 560px) {
   #layout.in-battle #btoolbar.tb-many {
@@ -439,8 +439,7 @@ button.research.step-target {
   }
   #layout.in-battle #btoolbar.tb-many button {
     min-height: 36px;
-    justify-content: flex-end;
-    padding: 0 2px 2px;
+    padding: 0 2px;
   }
   /* Т.703 (ADR-0346 п. 3): шлях на весь екран — 44 px; вісім рядів на 320 px заввишки так не вміщуються */
   #layout.in-battle #btoolbar.tb-many:not(.tb-15) #btn-bfull {
@@ -451,8 +450,6 @@ button.research.step-target {
   }
   #layout.in-battle #btoolbar.tb-many button svg.tb-icon {
     height: 22px;
-    padding: 0 4px;
-    position: static;
   }
   #layout.in-battle #bctx {
     gap: 3px;
