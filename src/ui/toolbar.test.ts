@@ -1249,6 +1249,12 @@ describe('toolbar: gear-p29-10', () => {
       expect(f.battle.visibleCells().size).toBeLessThan(seen);
       st.skylarks!.push({ pos: { x: 4, y: 4 }, side: 'player', by: st.units[1]!.id, left: 1 });
       expect([count(drawn(f), FOE), count(ops, OWN), number(ops).sort()]).toEqual([1, 1, ['1', '2']]);
+      // «Жайвір» над тією самою клітинкою — число знака ліворуч від його числа, а не під ним
+      const x = (n: number): number => Number(ops.find((o) => o.startsWith(`fillText(${n},`))!.split(',')[1]);
+      expect(x(2)).toBeGreaterThan(x(1));
+      st.skylarks![0]!.pos = { x: 4, y: 4 };
+      drawn(f);
+      expect(x(1) - x(2)).toBe(30);
     });
 
     it('зона знака — огляд демонів; демона в тумані її тінь не видає, видимий тінь кидає', () => {
@@ -1261,6 +1267,16 @@ describe('toolbar: gear-p29-10', () => {
       expect([sideSees(st, 'player', demon.pos), riftSightZone(st, sign).size]).toEqual([false, 81]);
       const clear = { ...st, map: { ...st.map, vision: undefined } }; // новий об'єкт: кеш огляду не знає про vision
       expect([sideSees(clear, 'player', demon.pos), riftSightZone(clear, sign).has('9,9')]).toEqual([true, false]);
+      // боєць, якого демони не бачать, їхнього огляду не закриває: клітинки за ним — у зоні
+      const own = {
+        ...st,
+        skylarks: undefined,
+        units: [
+          { ...st.units[0]!, pos: { x: 7, y: 9 } },
+          { ...st.units[1]!, pos: { x: 19, y: 1 } },
+        ],
+      };
+      expect(riftSightZone(own, sign).has('9,9')).toBe(true);
     });
 
     it('підказка — наведенням і тапом; над бійцем загону й під видимим ворогом — ні', () => {
@@ -1331,6 +1347,9 @@ describe('toolbar: gear-p29-10', () => {
       expect(validCellTargets(st, u, f.battle.visibleCells())).toEqual([]);
       st.map = { ...st.map, blocked: new Set() };
       expect(validCellTargets(st, u, f.battle.visibleCells())).toEqual([{ x: 6, y: 8 }]);
+      st.skylarks![0]!.pos = { x: u.weapon.range + 1, y: 8 };
+      expect(validCellTargets(st, u, f.battle.visibleCells())).toEqual([]);
+      st.skylarks![0]!.pos = { x: 6, y: 8 };
       f.ui.itemMode = 'precise';
       hover(f, { x: 6, y: 8 });
       expect(f.ui.aimCell).toBeNull();
@@ -1373,6 +1392,11 @@ describe('toolbar: gear-p29-10', () => {
       delete st.skylarks;
       const sets = f.battle.sightsFrom(prev);
       expect(sets.map((s) => s.has('13,12'))).toEqual([true, false]); // до падіння видно, після — туман
+      // журнал: рядок до падіння бачить ворога, після — ні; без місця події — зараз
+      const [down, end] = [st.log.length - 1, st.log.length];
+      expect([prev, down, end].map((i) => f.battle.cellSeen({ x: 13, y: 12 }, i))).toEqual([true, true, false]);
+      expect([prev, down, end, undefined].map((i) => f.battle.unitSeen(later.id, i))).toEqual([true, true, false, false]);
+      expect([f.battle.unitSeen(st.units[0]!.id, end), f.battle.unitSeen('немає')]).toEqual([true, true]);
       f.pushed.length = 0;
       f.battle.enqueueAnims(prev);
       expect(f.pushed.map((a) => a.kind)).toEqual(['tracer', 'skylark']);

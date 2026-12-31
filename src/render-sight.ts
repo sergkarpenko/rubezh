@@ -9,7 +9,7 @@ const GLOW = '#b04dff';
 const DARK = 'rgba(24,8,36,0.9)';
 const HEX_R = 17;
 const HOVER = 10; // знак вищий за центр своєї клітинки
-const TOP_MIN = HEX_R + 3; // у верхньому рядку поля шестикутник не зрізано
+const EDGE = HEX_R + 3; // біля верхнього й лівого краю поля шестикутник не зрізано
 const FULL = Math.PI * 2;
 
 // x, y — центр знака; k — частка повного розміру
@@ -50,7 +50,7 @@ function drawHex(ctx: CanvasRenderingContext2D, x: number, y: number, k: number)
 
 const centre = (at: Vec2, cell: number): [number, number, number] => {
   const cy = (at.y + 0.5) * cell;
-  return [(at.x + 0.5) * cell, Math.max(cy - HOVER, TOP_MIN), cy];
+  return [(at.x + 0.5) * cell, Math.max(cy - HOVER, EDGE), cy];
 };
 
 /** Знак над клітинкою; left — скільки ходів лишилось; paired — над нею ж висить «Жайвір»: знак і його число — ліворуч. */
@@ -58,7 +58,7 @@ export function drawRiftSight(ctx: CanvasRenderingContext2D, at: Vec2, cell: num
   const [cx, y, cy] = centre(at, cell);
   ctx.save();
   drawHoverShadow(ctx, cx, cy);
-  drawHex(ctx, paired ? cx - 14 : cx, y, 1);
+  drawHex(ctx, paired ? Math.max(cx - 14, EDGE) : cx, y, 1);
   drawCounter(ctx, paired ? cx - 15 : cx + 15, cy + 13, String(left), { ink: INK, fill: DARK, text: '#f3e6ff' });
   ctx.restore();
 }

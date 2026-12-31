@@ -1,7 +1,7 @@
 // src/core/render-core.test.ts
 // Тести модуля (ADR-0299): злито з render-core, render-core.t430.
 
-import { makeUnit, type GameEvent, type Trap, type Unit } from './combat';
+import { SKYLARK_TURNS, makeUnit, type GameEvent, type Trap, type Unit } from './combat';
 import { makeEnemy } from './enemies';
 import { WORLD_H, WORLD_W, createGeoGame, type GeoEvent } from './geo';
 import { HANGARS } from './intercept';
@@ -35,6 +35,7 @@ import {
   makeWebAnim,
   THROW_MS,
   makeThrowAnim,
+  makeSkylarkAnim,
   shownSights,
   shownSkylarks,
   shownTraps,
@@ -620,8 +621,13 @@ describe('render-core: render-core', () => {
       expect(fall).toMatchObject({ kind: 'skylark', at, shot: { from: eye.pos }, sfx: [down] });
       // апарат видно до кінця його кадру черги — з числом, з яким його малювали; за відліком — останній хід
       expect(shownSkylarks([], [beam!, fall!], undefined, [{ pos: at, left: 2 }])).toEqual([{ pos: at, left: 2 }]);
-      expect(shownSkylarks([], [fall!])).toEqual([{ pos: at, left: 1 }]);
+      expect(shownSkylarks([], [makeSkylarkAnim(at)], undefined, [{ pos: at, left: 2 }])).toEqual([{ pos: at, left: 1 }]);
       expect(shownSkylarks([], [{ ...fall!, start: 0 }], undefined, [{ pos: at, left: 2 }])).toEqual([]);
+      // хід скінчено, поки апарат ще летить: до кінця запуску — жодної фігури на цілі, далі — одна, з повним числом
+      const fly = { ...animsFromEvents([{ type: 'skylark', unitId: 's1', pos: at }], [s1])[0]!, start: 0 };
+      expect(shownSkylarks([], [fly, beam!, fall!])).toEqual([]);
+      expect(shownSkylarks([], [beam!, fall!])).toEqual([{ pos: at, left: SKYLARK_TURNS }]);
+      expect(shownSkylarks([], [fall!, fly])).toHaveLength(1); // новий над тією самою клітинкою — після кінця старого
       // огляд пачки: до кінця першого апарата, другого й після них; клітинка стрільця видна лише до першого
       const cells = (...c: string[]): ReadonlySet<string> => new Set(c);
       const second: GameEvent = { type: 'skylark_end', pos: { x: 5, y: 3 }, shot: true };
@@ -662,6 +668,8 @@ describe('render-core: render-core', () => {
         { pos: other.pos, left: 2 },
         { pos: at, left: 2 },
       ]);
+      expect(shownSights([], [on!, shot!])).toEqual([]);
+      expect(shownSights([], [shot!])).toEqual([{ pos: at, left: SKYLARK_TURNS }]);
       expect(shownSights([], [{ ...off!, start: 0 }], [{ pos: at, left: 1 }])).toEqual([]);
       for (const a of [calmAnim(on!), quietFx(on!)]) expect(a).toMatchObject({ calm: true, at });
     });

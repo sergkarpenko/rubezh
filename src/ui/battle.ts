@@ -399,6 +399,8 @@ export interface BattleUI {
   selectedUnit(): Unit | undefined;
   visibleCells(): Set<string>;
   sightsFrom(prevLen: number): ReadonlySet<string>[]; // ADR-0379: огляд пачки подій — для animsFromEvents; [0] — на її початку
+  cellSeen(p: Vec2, at: number): boolean; // клітинку видно загону на подію at журналу бою
+  unitSeen(id: string, at?: number): boolean;
   displayedAlienAt(cell: Vec2): Unit | undefined; // П14.4: демон у клітинці за відображуваною позицією
   renderBattle(): void;
   previewShield(): boolean; // п24.5: на останньому кадрі в прев'ю ходу був щиток укриття
@@ -1066,6 +1068,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function sightsFrom(prevLen: number): ReadonlySet<string>[] {
     const ended = endedSkylarks(ui.mission?.state.log.slice(prevLen) ?? []);
     return [...ended, null].map((_, k) => visibleCells(ended.slice(k)));
+  }
+
+  // Огляд загону на подію at журналу бою — разом із «Жайворами», що згасли не раніше за неї (ADR-0366 EARS 6, ADR-0379 п. 11)
+  const cellSeen = (p: Vec2, at: number): boolean => sightsFrom(at)[0].has(p.x + ',' + p.y);
+  // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить; без at — зараз
+  function unitSeen(id: string, at?: number): boolean {
+    const st = ui.mission?.state;
+    const u = st?.units.find((x) => x.id === id);
+    if (st === undefined || u === undefined || u.side === 'player') return true;
+    return (at === undefined ? visibleCells().has(u.pos.x + ',' + u.pos.y) : cellSeen(u.pos, at)) && !hiddenFrom(st, u, 'player');
   }
 
   function enqueueBattleAnims(prevLen: number): void {
@@ -2776,6 +2788,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     checkOutcome,
     resultPending: () => resultPending,
     sightsFrom,
+    cellSeen,
+    unitSeen,
     enqueueAnims: enqueueBattleAnims,
     alienTurnDone,
     dismissTurnPlate,

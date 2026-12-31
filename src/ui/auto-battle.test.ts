@@ -42,6 +42,7 @@ function makeDeps(mission: Mission | null, over: Partial<AutoBattleDeps> = {}): 
     binfo: vi.fn(),
     finishBattle: vi.fn(),
     pushAnims: vi.fn(),
+    sightsFrom: vi.fn(() => []),
     hasRaf: false,
     ...over,
   };
@@ -255,11 +256,13 @@ describe('AutoBattleDriver: покроковий цикл', () => {
     d.start();
     expect(deps.pushAnims).toHaveBeenCalledTimes(1);
     const len = mission.state.log.length;
+    expect(deps.sightsFrom).toHaveBeenLastCalledWith(0); // огляд — від початку своєї пачки
     vi.advanceTimersByTime(10_000); // черга ще відтворюється — пауза не почалась
     expect(mission.state.log.length).toBe(len);
     d.onAnimIdle(); // AnimEngine відтворив чергу — пауза і наступна дія
     await vi.advanceTimersByTimeAsync(160);
     expect(mission.state.log.length).toBeGreaterThan(len);
+    expect(deps.sightsFrom).toHaveBeenLastCalledWith(len);
   });
 
   // Т.716 (вада від власника 24.12.2026): кадр перемальовки після дії показував її кінець (гончак уже біля бійця, HP після

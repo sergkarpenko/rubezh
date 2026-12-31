@@ -1309,6 +1309,9 @@ describe('render.frames: render.p29-10', () => {
       const mid = look(4);
       expect([mid.hex.map(Math.round), mid.ink]).toEqual([[4 * 48 + 14 - 17, 4 * 48 + 14 + 17], true]);
       expect(look(0).hex[0]).toBeGreaterThan(0);
+      const edge = ctxRec();
+      drawRiftSight(edge.ctx, { x: 0, y: 3 }, 48, 2, true);
+      expect(Math.min(...edge.calls.filter((c) => c.m === 'lineTo').map((c) => c.args[0] as number))).toBeGreaterThan(0);
       const lark = ctxRec();
       drawSkylark(lark.ctx, { x: 3, y: 4 }, 48, 1, 960);
       const larkX = lark.calls.find((c) => c.m === 'fillText')!.args[1] as number;

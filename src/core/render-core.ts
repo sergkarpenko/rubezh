@@ -11,6 +11,7 @@ import type { BroodId } from './broods';
 import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
 import {
   JAM_RADIUS,
+  SKYLARK_TURNS,
   VISION_RANGE,
   distance,
   exposedAt,
@@ -754,7 +755,20 @@ export function makeSkylarkAnim(at: Vec2, launch?: SkylarkAnim['launch'], shot?:
 // ядро їх уже зменшило. Боєць запускає одного за бій, тож апарат впізнаємо за ним. was — намальовані досі: збитий
 // (ADR-0379) чекає свого кадру з числом, яке мав
 type Hover = { pos: Vec2; left: number };
-const heldLeft = (was: readonly Hover[], at: Vec2): number => was.find((s) => s.pos.x === at.x && s.pos.y === at.y)?.left ?? 1;
+const over = (list: readonly Hover[], at: Vec2): Hover | undefined => list.find((s) => s.pos.x === at.x && s.pos.y === at.y);
+// Апарати чи знаки, чий кадр зникнення ще чекає; чий кадр появи стоїть у черзі раніше — ще не з'явились (хід скінчено під час запуску)
+function waitingEnds(queue: readonly Anim[], kind: 'skylark' | 'sight', was: readonly Hover[]): Hover[] {
+  const coming: Hover[] = [];
+  return queue.flatMap((a) => {
+    if ((a.kind !== 'skylark' && a.kind !== 'sight') || a.kind !== kind) return [];
+    if (a.kind === 'skylark' ? a.launch !== undefined : a.by !== undefined) coming.push({ pos: a.at, left: 0 });
+    else if (a.start === null && !over(coming, a.at)) {
+      const left = a.kind === 'skylark' && !a.shot ? 1 : (over(was, a.at)?.left ?? (a.shot ? SKYLARK_TURNS : 1));
+      return [{ pos: a.at, left }];
+    }
+    return [];
+  });
+}
 export function shownSkylarks(
   all: readonly { by: string; pos: Vec2; left: number }[],
   queue: readonly Anim[],
@@ -763,10 +777,7 @@ export function shownSkylarks(
 ): Hover[] {
   const coming = new Set(queue.flatMap((a) => (a.kind === 'skylark' && a.launch ? [a.launch.by] : [])));
   const up = all.filter((s) => !coming.has(s.by)).map((s) => ({ pos: s.pos, left: held?.get(s.by) ?? s.left }));
-  const ending = queue.flatMap((a) =>
-    a.start === null && a.kind === 'skylark' && !a.launch ? [{ pos: a.at, left: a.shot ? heldLeft(was, a.at) : 1 }] : []
-  );
-  return [...up, ...ending];
+  return [...up, ...waitingEnds(queue, 'skylark', was)];
 }
 export const endingSkylarks = (queue: readonly Anim[]): Vec2[] =>
   queue.flatMap((a) => (a.start === null && a.kind === 'skylark' && !a.launch ? [a.at] : []));
@@ -795,11 +806,7 @@ export function shownSights(
   was: readonly Hover[] = []
 ): Hover[] {
   const coming = new Set(queue.flatMap((a) => (a.kind === 'sight' && a.by !== undefined ? [a.by] : [])));
-  const ending = queue.flatMap((a) => (a.start === null && a.kind === 'sight' && a.by === undefined ? [a.at] : []));
-  return [
-    ...all.filter((s) => !coming.has(s.by)).map(({ pos, left }) => ({ pos, left })),
-    ...ending.map((pos) => ({ pos, left: heldLeft(was, pos) })),
-  ];
+  return [...all.filter((s) => !coming.has(s.by)).map(({ pos, left }) => ({ pos, left })), ...waitingEnds(queue, 'sight', was)];
 }
 
 // ADR-0368 п. 41: «Кріт» їде від бійця на клітинку (from) чи зникає під чужим вибухом; помічена «Пастка Розриву» проступає

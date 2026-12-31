@@ -118,9 +118,10 @@ export function samePath(a: Vec2[] | null, b: Vec2[] | null): boolean {
   return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
 }
 
-// Апарати загону, які запускають на клітинку: «Жайвір» (ADR-0366) і «Кріт» (ADR-0368)
+// Клітинки, по яких стріляють самих: бочка, пастка, Погляд Розриву (ADR-0379)
 type CellTarget = 'barrel' | 'trap' | 'sight';
 const SHOOT_CELL = { barrel: shootBarrel, trap: shootTrap, sight: shootRiftSight } as const;
+// Апарати загону, які запускають на клітинку: «Жайвір» (ADR-0366) і «Кріт» (ADR-0368)
 type Device = 'skylark' | 'mole';
 const DEVICE = {
   skylark: { ap: SKYLARK_AP, range: SKYLARK_RANGE, launch: launchSkylark, block: skylarkBlock },

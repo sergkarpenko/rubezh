@@ -43,6 +43,7 @@ import {
   makeJetAnim,
   makeMoveAnim,
   makeShellAnim,
+  makeSightAnim,
   makeSkylarkAnim,
   makeSmokeAnim,
   makeBoomAnim,
@@ -3886,6 +3887,8 @@ describe('Т.703: бій на весь екран', () => {
     expect(moved(makeAppearAnim(demon, deep, 10))).toBeGreaterThan(0);
     expect(moved(makeVoiceAnim(deep, [near]))).toBeGreaterThan(0);
     expect(moved(makeSkylarkAnim(deep, { by: 's1', from: near }))).toBeGreaterThan(0); // ADR-0366 п. 18
+    expect(moved(makeSightAnim(deep, { by: 'a1' }))).toBeGreaterThan(0); // ADR-0379 п. 20
+    expect(moved(makeSightAnim(deep)), 'кінець знака поля не рухає').toBe(0);
     expect(moved(makeSkylarkAnim(deep)), 'кінець «Жайвора» поля не рухає').toBe(0);
     expect(moved({ ...makeVoiceAnim(deep, [near]), fog: true }), 'бос у тумані — вид його не видає').toBe(0);
     expect(moved(makeWardAnim('alien', deep, 'a9', 4)), 'решта кадрів поля не рухає').toBe(0);
