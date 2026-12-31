@@ -10,7 +10,6 @@ const DARK = 'rgba(24,8,36,0.9)';
 const HEX_R = 17;
 const HOVER = 10; // знак вищий за центр своєї клітинки
 const EDGE = HEX_R + 3; // біля верхнього й лівого краю поля шестикутник не зрізано
-const FULL = Math.PI * 2;
 
 // x, y — центр знака; k — частка повного розміру
 function drawHex(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
@@ -44,7 +43,7 @@ function drawHex(ctx: CanvasRenderingContext2D, x: number, y: number, k: number)
   ctx.shadowBlur = 0;
   ctx.fillStyle = INK;
   ctx.beginPath();
-  ctx.arc(x, y, 2.5 * k, 0, FULL);
+  ctx.arc(x, y, 2.5 * k, 0, Math.PI * 2);
   ctx.fill();
 }
 

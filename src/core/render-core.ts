@@ -800,11 +800,7 @@ export function makeSightAnim(at: Vec2, how: Pick<SightAnim, 'by' | 'shot'> = {}
 }
 // Знаки, які поле малює статично: без тих, чий кадр появи ще чекає (заклинач відкриває один за бій), і з тими, чий кадр
 // зникнення ще не почався, — з числом, яке було. Відлік меншає на початку ходу демонів, тож число нове від його перших кадрів
-export function shownSights(
-  all: readonly { by: string; pos: Vec2; left: number }[],
-  queue: readonly Anim[],
-  was: readonly Hover[] = []
-): Hover[] {
+export function shownSights(all: readonly (Hover & { by: string })[], queue: readonly Anim[], was: readonly Hover[] = []): Hover[] {
   const coming = new Set(queue.flatMap((a) => (a.kind === 'sight' && a.by !== undefined ? [a.by] : [])));
   return [...all.filter((s) => !coming.has(s.by)).map(({ pos, left }) => ({ pos, left })), ...waitingEnds(queue, 'sight', was)];
 }

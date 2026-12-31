@@ -140,7 +140,6 @@ export function drawSparks(ctx: Ctx, x: number, y: number, k: number): void {
     ctx.lineTo(x + cos * end, y + sin * end);
   }
   ctx.stroke();
-  ctx.shadowBlur = 0;
 }
 
 /** Апарат над клітинкою; left — скільки ходів лишилось, width — ширина поля, px світу. */
