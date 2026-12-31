@@ -84,7 +84,16 @@ import { setCanvasTheme } from './render';
 import { createAppState } from './ui/app-state';
 import { loadCanvasAssets } from './ui/canvas-assets';
 import { FOCUSABLE, OVERLAY_ESC_CLOSE, OVERLAY_IDS, logModalOpen, overlayOpen } from './ui/overlays';
-import { AnimEngine, ANIM_MAX_FRAME_STEP_MS, calmAnim, makeGeoScanAnim, makeGeoSortieAnim, quietFx, type Anim } from './core/render-core';
+import {
+  AnimEngine,
+  ANIM_MAX_FRAME_STEP_MS,
+  calmAnim,
+  endedSkylarks,
+  makeGeoScanAnim,
+  makeGeoSortieAnim,
+  quietFx,
+  type Anim,
+} from './core/render-core';
 // П5.3 (ADR-0026): партія і слоти збереження — із чистого ядра save.ts.
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
@@ -220,12 +229,16 @@ function repaintScene(): void {
   else panels.renderGeo();
 }
 
-// п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить
-function unitSeen(id: string): boolean {
+// Огляд загону на подію at журналу бою — разом із «Жайворами», що згасли не раніше за неї (ADR-0366 EARS 6, ADR-0379 п. 11)
+const sightAt = (at: number): ReadonlySet<string> => battle.visibleCells(endedSkylarks(ui.mission?.state.log.slice(at) ?? []));
+
+// п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить; at — подія журналу бою, без нього — зараз
+function unitSeen(id: string, at?: number): boolean {
   const st = ui.mission?.state;
   const u = st?.units.find((x) => x.id === id);
   if (st === undefined || u === undefined) return true;
-  return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
+  if (u.side === 'player') return true;
+  return (at === undefined ? battle.visibleCells() : sightAt(at)).has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player');
 }
 
 // п61.3 (Т.595, ADR-0318): репліки бою — хмарка над мовцем у #battle-stage і рядок у журналі бою; тумблер «Репліки»
@@ -275,7 +288,7 @@ const journalUI = createJournal({
   workshopLog: () => activeParty().workshop.log, // П11.6: події цеху → журнал («База»)
   unitName,
   isMelee: (id) => ui.mission?.state.units.find((x) => x.id === id)?.kind === 'hound', // п17.5: «(кігті)»
-  cellSeen: (p) => battle.visibleCells().has(p.x + ',' + p.y), // п26.5: поява з розриву в тумані — без імені
+  cellSeen: (p, at) => sightAt(at).has(p.x + ',' + p.y), // п26.5: поява з розриву в тумані — без імені
   unitSeen, // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
   battleBarks: (log, from, to) => barks.lines(log, from, to), // п61.3: репліки — рядками плитки бою
   onGeoEvent: (e) => {
@@ -608,7 +621,7 @@ const autoBattle = new AutoBattleDriver({
   pushAnims: (anims) => anim.push(...motion(anims)),
   onStart: () => input.disarm(), // Т.46: зведений постріл чи витратник авто-бій знімає
   hasRaf,
-  visibleCells: battle.visibleCells, // П14.4: туман для чисел пошкоджень авто-бою
+  sightsFrom: battle.sightsFrom, // П14.4: туман для чисел пошкоджень авто-бою
   onAlienTurn: (from) => battle.autoAlienTurn(from), // Т.116: плашка і підсумок ходу демонів в авто-бої
   onStop: () => battle.autoStopped(),
 });

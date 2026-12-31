@@ -93,6 +93,12 @@ export const JOURNAL_EN: Dict<typeof JOURNAL_UK> = {
   'jl.trapBlast': '◬ A Rift Trap goes off at ({x}, {y}): {hits}',
   'jl.trapShot': '{name} → Rift Trap ({mode}): {res}',
   'jl.trapCleared': '◬ The Rift Trap is cleared',
+  // ADR-0379 п. 17: Око по «Жайвору» й Погляд Розриву
+  'jl.larkShot': '{name} → Skylark ({mode}): {res}',
+  'jl.larkDown': '⌖ The Skylark is shot down over ({x}, {y})',
+  'jl.sight': '◬ {name} opens a Rift Sight over ({x}, {y})',
+  'jl.sightShot': '{name} → Rift Sight ({mode}): {res}',
+  'jl.sightEnd': '◬ The Rift Sight is gone',
   'jl.jamNone': 'no visible targets',
   'jl.jam': '⌁ {name} switches on the jammer: {who}',
   'jl.jammed': '⌁ {name} jammed — skips a turn',

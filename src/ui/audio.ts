@@ -61,6 +61,8 @@ export type SoundName =
   | 'ward'
   | 'skylark' // ADR-0366 п. 18: запуск і зникнення «Жайвора»
   | 'skylark-end'
+  | 'skylark-down' // ADR-0379 п. 20: «Жайвора» збито
+  | 'sight' // і Погляд Розриву розкрився; його кінець — 'trap-off'
   | 'mole' // ADR-0368 п. 41: пуск «Крота»; «Пастку Розриву» помічено чи знято
   | 'trap'
   | 'trap-off';
@@ -106,6 +108,8 @@ const SOUND_GROUP = {
   ward: 'p29',
   skylark: 'p29',
   'skylark-end': 'p29',
+  'skylark-down': 'p29',
+  sight: 'p29',
   mole: 'p29',
   trap: 'p29',
   'trap-off': 'p29',
@@ -285,6 +289,16 @@ export function shotSound(mode: ShotMode, shooter?: SoundUnit): SoundName {
   return SHOT_SOUND[mode];
 }
 
+// Апарати загону й знаки Розриву (ADR-0366, ADR-0368, ADR-0379): подія — один звук
+const DEVICE_SOUND: Partial<Record<GameEvent['type'], SoundName>> = {
+  skylark: 'skylark',
+  mole: 'mole',
+  trap_seen: 'trap',
+  trap_cleared: 'trap-off',
+  rift_sight: 'sight',
+  rift_sight_end: 'trap-off',
+};
+
 // Постріл — звук стрільця; влучання — додатковий «удар»; рух — «тупотіння» (серія кроків).
 // п27.6: граната й бочка, дії ролей і витратники, поява з розриву; хід і дозор — без звуку.
 export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): SoundName[] {
@@ -297,11 +311,9 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'jet') return ['jet']; // п29.10 (ADR-0244)
   if (e.type === 'smoke') return ['smoke'];
   if (e.type === 'jam') return ['jam'];
-  if (e.type === 'skylark') return ['skylark'];
-  if (e.type === 'skylark_end') return ['skylark-end'];
-  if (e.type === 'mole') return ['mole'];
-  if (e.type === 'trap_seen') return ['trap'];
-  if (e.type === 'trap_cleared') return ['trap-off'];
+  if (e.type === 'skylark_end') return [e.shot === true ? 'skylark-down' : 'skylark-end'];
+  const own = DEVICE_SOUND[e.type];
+  if (own !== undefined) return [own];
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
@@ -625,6 +637,18 @@ function playRecipe29(c: SoundContext, name: SoundOf<'p29'>, t: number): void {
     case 'skylark-end': // зникнення: та сама трель униз, гвинти спиняються
       note(c, t, 'sine', 2093, 1175, 0.12, 0.06);
       note(c, t + 0.08, 'triangle', 420, 110, 0.35, 0.06);
+      break;
+    case 'skylark-down': // збито: тріск влучання, гвинти захлинаються вниз, глухий удар об підлогу
+      noise(c, t, 0.08, 0.14);
+      note(c, t + 0.04, 'sawtooth', 420, 70, 0.4, 0.07);
+      note(c, t + 0.04, 'triangle', 840, 120, 0.36, 0.05);
+      note(c, t + 0.42, 'sine', 95, 45, 0.16, 0.16);
+      noise(c, t + 0.42, 0.1, 0.08);
+      break;
+    case 'sight': // Погляд Розриву розкривається: дзвін пастки навпаки — здіймається й тремтить
+      note(c, t, 'triangle', 220, 587, 0.4, 0.08);
+      note(c, t + 0.1, 'sine', 311, 622, 0.4, 0.07);
+      note(c, t + 0.3, 'sine', 1245, 1175, 0.25, 0.04);
       break;
     case 'mole': // пуск: гусениці торохтять, наприкінці бур входить у підлогу
       note(c, t, 'sawtooth', 70, 95, 0.55, 0.08);

@@ -143,6 +143,12 @@ export const INPUT_EN: Dict<typeof INPUT_UK> = {
   'in.trap.cleared': 'cleared',
   'in.trap.miss': 'miss',
   'in.trap.done': '{name} → Rift Trap ({mode}): {res}. AP {ap}/{maxAp}.',
+  // ADR-0379 п. 17: Погляд Розриву — за зразком пастки; «знято» й «промах» — ті самі
+  'in.sight.hint': 'Rift Sight: demons see within radius {r}; a shot clears it',
+  'in.sight.far': 'Sign beyond weapon range ({n} cells).',
+  'in.sight.line': 'No line of fire to the sign.',
+  'in.sight.confirm': '~{p}% · tap the sign again to fire ({mode}).',
+  'in.sight.done': '{name} → Rift Sight ({mode}): {res}. AP {ap}/{maxAp}.',
   'in.jam.spent': '{name}: the jammer has already gone off.',
   'in.jam.none': '{name}: no jammer (issue one in the loadout window before the sortie).',
   'in.jam.noAp': 'Not enough AP: the jammer costs {cost}, you have {ap}.',

@@ -231,6 +231,9 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Wraith</b> — from {from}: a sniper, invisible until it fires (then seen to the end of the battle); a fighter right next to it sees it while standing there.',
   'help.caster':
     '<b>Caster</b> — from {from}: doesn’t shoot — casts a ‘Ward’ of {ward} or heals an enemy +{mend} within radius {range}. Hit it first.',
+  // ADR-0379 п. 18: з Поглядом Розриву — з п90.4 (DEMON_ANSWERS_IN_PLAY)
+  'help.casterSight':
+    '<b>Caster</b> — from {from}: a ‘Ward’ of {ward} or +{mend} HP to an enemy within radius {range}; once per battle a Rift Sight (a sign reveals your squad).',
   'help.blinker':
     '<b>Blinker</b> — from {from}: once a turn jumps up to {n} cells through walls; overwatch misses the jump. One per battle.',
   'help.weaver':
@@ -279,6 +282,9 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Armor</b> — one per fighter: light +{hp} HP and +{ap} AP, heavy −{heavy} per hit and −{penalty} AP. Squad card portraits show a shield with the armor value.',
   'help.tactics':
     '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn; the Forge’s Skylark (F) — hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it); the Forge’s Mole (X) — a mine: a cross-shaped blast under an enemy that steps on its cell.',
+  // ADR-0379 п. 18: з відповідями демонів — з п90.4
+  'help.tacticsAnswers':
+    '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn; the Forge’s Skylark (F) — hovers over a cell and lifts the fog within radius {r} for {t} turns (walls and smoke block it; an Eye shoots it down); the Forge’s Mole (X) — a mine: a cross-shaped blast under an enemy; drones and Eyes fly over it.',
 
   // schemes (`help-schemes.ts`)
   'hs.probe.label':

@@ -152,6 +152,12 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.trap.cleared': 'entschärft',
   'in.trap.miss': 'daneben',
   'in.trap.done': '{name} → Rissfalle ({mode}): {res}. AP {ap}/{maxAp}.',
+  // ADR-0379 п. 17: Погляд Розриву — за зразком пастки; «знято» й «промах» — ті самі
+  'in.sight.hint': 'Risssicht: Dämonen sehen im Radius {r}; ein Schuss löscht sie',
+  'in.sight.far': 'Zeichen außerhalb der Waffenreichweite ({n} Felder).',
+  'in.sight.line': 'Keine Schusslinie zum Zeichen.',
+  'in.sight.confirm': '~{p}\u00A0% · tippe das Zeichen noch einmal zum Feuern an ({mode}).',
+  'in.sight.done': '{name} → Risssicht ({mode}): {res}. AP {ap}/{maxAp}.',
   'in.jam.spent': '{name}: Der Störsender wurde schon ausgelöst.',
   'in.jam.none': '{name}: kein Störsender (in der Ausrüstung vor dem Einsatz ausgeben).',
   'in.jam.noAp': 'Zu wenig AP: Der Störsender kostet {cost}, du hast {ap}.',
