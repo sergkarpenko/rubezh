@@ -30,7 +30,6 @@ export const RULE_TEXT = {
   'watch.civilian': 'Цивільний не стає в дозор',
   'watch.anchor': 'Якір не стає в дозор',
   'watch.generator': 'Генератор не стає в дозор',
-  'watch.weapon': '«{weapon}» не стріляє з дозору',
   'watch.ap': 'Недостатньо очок дій для дозору',
   'move.adjacent': 'Крок не суміжний (дозволені 4 напрямки)',
   'move.outside': 'Крок за межі мапи',

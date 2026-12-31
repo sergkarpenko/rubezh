@@ -90,7 +90,7 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.ace.desc': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft — „Abfangen“ öffnet den Luftkampf (Tag 8)',
   'scenario.ace.short': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft',
   'scenario.heart.title': 'Nach dem „Herzen“',
-  'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 37)',
+  'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 35)',
   'scenario.heart.short': 'Das Herz des Risses ist zerstört',
   'scenario.source.title': 'Vor der Quelle',
   'scenario.source.desc':
@@ -98,7 +98,7 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.source.short': 'Drei Vorstöße ins Jenseits sind gewonnen',
   'scenario.avatar.title': 'Verrat oder Belagerung',
   'scenario.avatar.desc':
-    'Der Avatar der Stimme ist besiegt — auf dem Siegesbildschirm die Wahl: „Verrat in der Stadt“ oder „Belagerung der Stadt“ (Tag 43)',
+    'Der Avatar der Stimme ist besiegt — auf dem Siegesbildschirm die Wahl: „Verrat in der Stadt“ oder „Belagerung der Stadt“ (Tag 44)',
   'scenario.avatar.short': 'Der Avatar der Stimme ist besiegt',
   'tut.advice': 'Tipp',
   'tut.skip': 'Tutorial überspringen',

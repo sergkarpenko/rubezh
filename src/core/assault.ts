@@ -96,8 +96,10 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 // п73.5 (Т.696, ADR-0343): 6 / 10 / 11 — бот із «Рунником» вигравав «Серце» у 95 і 80 % партій; тепер 90,5 і 66,9 %.
 // п87.2 (Т.824, ADR-0375; рішення власника «+2 і +2»): 6 / 12 / 13 — «Серце» беруть 84,1 і 66,3 % (середнє двох ботів,
 // зі штурмовиком із «Громом» і з «Гейзером»; ціль 85 / 70 ± 5).
-export const HEART_ENEMIES = 12;
-export const HEART_ESCORT: Readonly<Record<DifficultyPreset, number>> = { легкий: 6, норма: HEART_ENEMIES, складний: 13 };
+// п88.2 (Т.829, ADR-0376; рішення власника «Супровід +1 і +1»): 6 / 13 / 14 — «Гейзер» дістав постріл і дозор «Гарта»;
+// «Серце» беруть 87,1 і 65,3 %.
+export const HEART_ENEMIES = 13;
+export const HEART_ESCORT: Readonly<Record<DifficultyPreset, number>> = { легкий: 6, норма: HEART_ENEMIES, складний: 14 };
 export function heartEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
   return HEART_ESCORT[preset];
 }

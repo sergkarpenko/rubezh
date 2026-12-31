@@ -274,7 +274,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.launcher':
     '<b>{name}</b> (Reiter Arsenal im Labor): Kachel „Geschoss“ oder H — kreuzförmige Fläche um ein sichtbares Feld bis {range} Felder weit, {ammo} pro Kampf, {ap} AP; trifft auch die Eigenen.',
   'help.jet':
-    '<b>{name}</b>: Kachel „Strahl“ oder H — Dampf {range} Felder in eine von acht Richtungen, {damage} für alle auf der Linie, {ap} AP; sonst kein Feuermodus.',
+    '<b>{name}</b>: Kachel „Strahl“ oder H — Dampf {range} Felder in eine von acht Richtungen, {damage} für alle auf der Linie, {ap} AP; Schuss und Lauerstellung wie „Härte“.',
   'help.mods':
     '<b>Module</b> aus der Schmiede — Zielfernrohr, Magazin, Lauf: eins pro Schmiede-Waffe, angebracht vor dem Einsatz oder mit „Ausrüsten“.',
   'help.armor':

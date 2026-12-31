@@ -157,7 +157,7 @@ describe('п30.3: доктрина в бою (deployDoctrine і ядро бою)
     expect(deployDoctrine({}, squad(), roles)).toBeNull();
   });
 
-  it('«Штурм»: штурмовики +2 AP; щабель 2 — ще «Шквал» +10 % точності («Гейзер» точності не має)', () => {
+  it('«Штурм»: штурмовики +2 AP; щабель 2 — ще «Шквал» +10 % точності («Гейзеру» — нічого, ADR-0376 п. 8)', () => {
     expect(deployDoctrine({ doctrine: 'assault' }, squad(), roles)).toEqual({ ap: { s1: DOCTRINE_ASSAULT_AP } });
     expect(deployDoctrine({ doctrine: 'assault', second: {} }, squad(), roles)).toEqual({
       ap: { s1: DOCTRINE_ASSAULT_AP },

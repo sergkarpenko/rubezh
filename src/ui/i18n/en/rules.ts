@@ -8,7 +8,6 @@ export const RULES_EN: Dict<typeof RULES_UK> = {
   'rule.watch.civilian': 'A civilian cannot go on overwatch',
   'rule.watch.anchor': 'The anchor cannot go on overwatch',
   'rule.watch.generator': 'The generator cannot go on overwatch',
-  'rule.watch.weapon': 'The {weapon} cannot fire from overwatch',
   'rule.watch.ap': 'Not enough action points for overwatch',
   'rule.move.adjacent': 'The step is not adjacent (4 directions allowed)',
   'rule.move.outside': 'The step leaves the map',

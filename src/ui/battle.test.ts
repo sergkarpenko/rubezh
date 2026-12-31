@@ -81,7 +81,7 @@ import {
 import { createToolbar } from './toolbar';
 import { bigPortraitUrl } from './portrait';
 import { FIRE_HOLD_MS, RESULT_HOLD_MS } from './battle-feedback';
-import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
+import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE, WEAPONS, weaponWith } from '../core/weapons';
 import { objectiveOf } from '../core/objective';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
@@ -1335,7 +1335,11 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(shown({ itemMode: 'ward' }), 'ціль «Оберегу»').toContain('strokeRect50,98,44,44');
       const tapCell = { x: 10, y: 2 };
       expect(shown({ itemMode: 'grenade', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'вибух').toBeGreaterThan(landing); // prettier-ignore
-      expect(shown({ itemMode: 'jet', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'струмінь').toBeGreaterThan(landing); // prettier-ignore
+      // ADR-0376 п. 7: підсвічено клітинки струменя — 3, зі «Стволом» 4, — а не далекість пострілу
+      m.state.units[0].weapon = WEAPONS.jet;
+      expect(shown({ itemMode: 'jet', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'струмінь').toBe(landing + 3); // prettier-ignore
+      m.state.units[0].weapon = weaponWith('jet', 'long-barrel');
+      expect(shown({ itemMode: 'jet', tapCell }).filter((l) => l.endsWith(',43,43')).length, 'струмінь зі «Стволом»').toBe(landing + 4); // prettier-ignore
       minute(23);
       expect(shown({ fireMode: 'snap' })).toEqual([]);
       minute(12);

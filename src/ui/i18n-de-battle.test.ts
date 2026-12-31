@@ -260,8 +260,6 @@ describe('п56.4: бій німецькою — без кирилиці', () => 
     expect(ruleUiText({ code: 'role.other', params: { action: 'assault', roleOf: 'assault' } })).toBe(
       '„Sprint“ ist die Aktion der Rolle Stürmer'
     );
-    expect(ruleUiText({ code: 'watch.weapon', params: { weapon: WEAPONS.jet.name } })).toBe(
-      'Dampfwerfer „Geysir“ kann nicht aus der Lauerstellung feuern'
-    );
+    expect(ruleUiText({ code: 'jet.none', params: { weapon: WEAPONS.launcher.name } })).toBe('Granatwerfer „Donner“ hat keinen Strahl');
   });
 });

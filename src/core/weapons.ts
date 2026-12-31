@@ -49,16 +49,13 @@ export const LAUNCHER: Weapon = {
   launcher: { range: 10, ammo: 3, apCost: 6 },
 };
 
-// п29.8 (рішення власника «3 клітинки, 4–7, 4 AP»): паромет «Гейзер» — струмінь пари по лінії від бійця (`steamJet`):
-// `range` клітинок в одному з восьми напрямків, шкода `damage` усім на лінії (і своїм; броня діє). Пострілу й дозору
-// немає (`only: []`, як у цивільного).
+// Паромет «Гейзер»: постріл і дозор «Гарта» (рішення власника «А. Постріл і дозор», ADR-0376 п. 7) і струмінь пари по
+// лінії від бійця (`steamJet`; рішення власника «3 клітинки, 4–7, 4 AP», ADR-0242): `jet.range` клітинок в одному з
+// восьми напрямків, шкода `jet.damage` усім на лінії (і своїм; броня діє).
 export const STEAM_GUN: Weapon = {
+  ...RIFLE,
   name: 'Паромет «Гейзер»',
-  damage: [4, 7],
-  range: 3,
-  modes: sameModes({ apCost: 99, accuracyMod: 0, shots: 0 }),
-  only: [],
-  jet: { apCost: 4 },
+  jet: { apCost: 4, range: 3, damage: [4, 7] },
 };
 
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
@@ -87,13 +84,14 @@ export type WeaponModId = 'scope' | 'mag' | 'long-barrel'; // «Ствол» —
 export const WEAPON_MOD_IDS: readonly WeaponModId[] = ['scope', 'mag', 'long-barrel'];
 export const WEAPON_MOD_NAMES: Readonly<Record<WeaponModId, string>> = { scope: 'Приціл', mag: 'Магазин', 'long-barrel': 'Ствол' };
 export const SCOPE_ACCURACY = 0.1; // «Приціл»: + до точності пострілу (кап — HIT_CHANCE_CAP шансу)
-export const BARREL_RANGE = 3; // «Ствол»: + до дальності пострілу й снаряда «Грому»; струмінь «Гейзера» — +1 клітинка
+export const BARREL_RANGE = 3; // «Ствол»: + до дальності пострілу й снаряда «Грому»
+export const BARREL_JET_RANGE = 1; // «Ствол» «Гейзера»: + клітинка струменя, а дальність пострілу — як була (ADR-0376 п. 8)
 
 export function isWeaponMod(id: string): id is WeaponModId {
   return (WEAPON_MOD_IDS as readonly string[]).includes(id);
 }
 
-// Чи ставиться модуль на зброю «Кузні»: приціл — на все, що стріляє (не «Гейзер»); магазин — на «Град» (+1 постріл
+// Чи ставиться модуль на зброю «Кузні»: приціл — на все, крім «Гейзера» (рішення власника, ADR-0376 п. 8); магазин — на «Град» (+1 постріл
 // черги) і «Грім» (+1 снаряд); ствол — на всю.
 export function moduleFits(weapon: ForgeWeaponId, mod: WeaponModId): boolean {
   if (mod === 'scope') return weapon !== 'jet';
@@ -112,7 +110,8 @@ export function weaponWith(id: WeaponId, mod?: WeaponModId): Weapon {
     else w.modes = sameModes({ ...base.modes.auto, shots: base.modes.auto.shots + 1 });
   }
   if (mod === 'long-barrel') {
-    w.range = base.range + (base.jet ? 1 : BARREL_RANGE);
+    if (base.jet) w.jet = { ...base.jet, range: base.jet.range + BARREL_JET_RANGE };
+    else w.range = base.range + BARREL_RANGE;
     if (base.launcher) w.launcher = { ...base.launcher, range: base.launcher.range + BARREL_RANGE };
   }
   return w;

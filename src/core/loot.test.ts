@@ -222,7 +222,7 @@ describe('п75.3: «Отрута рою» — перший влучний пос
     expect(g.items!.s1.lootUsed).toBeUndefined();
 
     const j = duel('venom', sturdy('demon', 'a1', at(4, 2)), { weapon: WEAPONS.jet });
-    expect(steamJet(j, 's1', at(1, 0)).damage).toBe(WEAPONS.jet.damage[0]);
+    expect(steamJet(j, 's1', at(1, 0)).damage).toBe(WEAPONS.jet.jet!.damage[0]);
     expect(j.items!.s1.lootUsed).toBeUndefined();
   });
 
@@ -398,23 +398,6 @@ describe('п75.3: «Авто» й «Тенета» — межі (аудит PR #
   it('ворог у тенетах Ткача ще не спійманий: Ткачеві тенета ворогів не ловлять', () => {
     const s = run([op('s1', at(2, 5))].concat(pair()), openMap(), (g) => (g.webs = [{ cells: [at(7, 4)], left: 2, by: 'w1' }]));
     expect(types(s)).toContain('web');
-  });
-
-  it('«Гейзер»: «Ривок» не йде на тенета замість струменя', () => {
-    const jet = (used: boolean): string[] => {
-      const s = run(
-        [op('s1', at(5, 5), { weapon: WEAPONS.jet }), sturdy('demon', 'a1', at(7, 5)), sturdy('demon', 'a2', at(7, 6))],
-        openMap(),
-        (g) => {
-          g.units[0].ap = GRENADE_AP_COST - 1;
-          g.roles = { s1: { role: 'assault', used: false } };
-          if (used) g.items!.s1.lootUsed = true;
-        }
-      );
-      return types(s);
-    };
-    expect(jet(true)).toContain('dash');
-    expect(jet(false)).not.toContain('dash');
   });
 });
 

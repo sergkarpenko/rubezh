@@ -37,7 +37,6 @@ import {
   preciseShot,
   roleActionBlock,
   setOverwatch,
-  canWatch,
   useDash,
   useStim,
   stimBlock,
@@ -208,9 +207,8 @@ function retreatStep(state: GameState, u: Unit): boolean | null {
 // п18.6 (ADR-0158): тримати позицію в дозорі — ворога не видно або пострілу немає: не йти назустріч,
 // а стати в дозор (3 AP); уже в дозорі чи AP замало — кінець дій. Ворог сам іде до зони висадки
 // (patrol aiStep), тож бій не стоїть. Без hold — логіка байт-у-байт як до п18.6.
-// п29.8 (ADR-0242): зброя без дозору («Гейзер») — дозору немає, кінець дій (п29.11, ADR-0245: такий боєць — `jetStep`).
 function holdStep(state: GameState, u: Unit): boolean {
-  if (u.overwatch || u.ap < OVERWATCH_AP_COST || !canWatch(u.weapon)) return false;
+  if (u.overwatch || u.ap < OVERWATCH_AP_COST) return false;
   setOverwatch(state, u.id);
   return true;
 }
@@ -709,9 +707,6 @@ export interface BotTactics {
   // Шашка не лише собі під ноги: хмара на клітинку, що вкриває найбільше поранених своїх під обстрілом (`smokeCenter`);
   // поранений у хмарі своєї сторони з неї не виходить (`hunkered`), хоч би й шашку кинув напарник.
   smokeAllies?: boolean;
-  // «Гейзер»: ворога видно, а на лінії струменя нікого — хід у досяжну клітинку, з якої струмінь накриє найбільше
-  // ворогів, лишивши AP на струмінь (`jetSpot`).
-  jetLine?: boolean;
   // п37.4 (281 (а)): видно боса з променем (Вартовий, Аватар) — хід і дозор з укриттям обирають клітинку, де боєць не
   // стоїть на одній лінії променя з напарником (`beamSafety`); безпечної немає — вибір як без прапора.
   beamDodge?: boolean;
@@ -908,7 +903,7 @@ export const MOLE_SPREAD = 6;
 const MOLE_QUIET: readonly ObjectiveKind[] = ['defense', 'hold', 'voice']; // і бій без мети
 export function moleSpot(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
   if (!state.items?.[u.id]?.mole || u.ap < MOLE_AP) return null;
-  if (enemies.some((e) => bestShootMode(state, u, e)) || (u.weapon.jet && jetDirection(state, u, enemies))) return null;
+  if (enemies.some((e) => bestShootMode(state, u, e)) || jetDirection(state, u, enemies)) return null;
   const walkers = enemies.filter((e) => !e.anchor && !e.node && e.kind !== 'queen');
   const doubt = doubtfulRifts(state);
   const rifts = pendingRiftSpots(state, 'player').filter((c) => !doubt.some((d) => distance(d, c) === 0));
@@ -977,7 +972,7 @@ function trapAim(state: GameState, u: Unit, pos: Vec2, free: readonly Vec2[]): n
 
 // п. 32, EARS 13: до клітинок goals немає шляху лише через помічену пастку (і на самій клітинці goals теж) — перша на
 // найкоротшому шляху без пасток. Боєць стріляє по ній; пострілу звідси немає — підходить вільною частиною
-// шляху, поки не буде; бракує лише AP — чекає в дозорі до свого ходу. Зброя без пострілу («Гейзер») — чекає на того зі своїх,
+// шляху, поки не буде; бракує лише AP — чекає в дозорі до свого ходу. Беззбройний (цивільний) — чекає на того зі своїх,
 // крім турелі, хто дістане пострілом звідки стоїть чи підійшовши — в обхід решти загону чи, якщо обходу немає, крізь неї;
 // немає такого (і коли сам закрив йому вузький прохід) — іде на пастку: інакше бій стояв би до ліміту півходів. null — шлях є
 // або закрито його не пасткою.
@@ -1164,7 +1159,13 @@ function soldierStep(
     if (step && botMove(state, u, step)) return true;
     return u.turret ? false : (trapStep(state, u, beside(shieldNodes(state)), fog(state)) ?? holdStep(state, u));
   }
-  if (u.weapon.jet) return jetStep(state, u, target, enemies, hold, tactics);
+  // ADR-0376 п. 9: «Гейзер» — струмінь, коли ворог на лінії без своїх і AP вистачає; інакше — як боєць із «Гартом»
+  const jet = u.weapon.jet;
+  const jetDir = jet && u.ap >= jet.apCost ? jetDirection(state, u, enemies) : null;
+  if (jetDir) {
+    steamJet(state, u.id, jetDir);
+    return true;
+  }
   const mode = bestShootMode(state, u, target);
   if (mode && roleActionBlock(state, u.id, 'sniper') === null) {
     preciseShot(state, u.id, target.id); // дальність і лінія — ті самі, що в bestShootMode
@@ -1394,16 +1395,14 @@ const JET_DIRS: readonly Vec2[] = [
   { x: -1, y: -1 },
 ];
 
-// Напрямок струменя «Гейзера»: найбільше видимих ворогів на клітинках струменя і жодного свого; null — нікого.
+// Напрямок струменя «Гейзера»: найбільше видимих ворогів на клітинках струменя і жодного свого; null — нікого чи інша зброя.
 export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
-  return jetAim(state, u, enemies, u.pos).dir;
-}
-
-function jetAim(state: GameState, u: Unit, enemies: Unit[], from: Vec2): { dir: Vec2 | null; foes: number } {
+  const { jet } = u.weapon;
+  if (!jet) return null;
   let best: Vec2 | null = null;
   let bestFoes = 0;
   for (const d of JET_DIRS) {
-    const cells = jetCells(state, from, d, u.weapon.range);
+    const cells = jetCells(state, u.pos, d, jet.range);
     const on = (p: Vec2) => cells.some((c) => c.x === p.x && c.y === p.y);
     if (state.units.some((x) => x.alive && x.side === u.side && x.id !== u.id && on(x.pos))) continue;
     const foes = enemies.filter((x) => x.alive && on(x.pos)).length;
@@ -1412,61 +1411,7 @@ function jetAim(state: GameState, u: Unit, enemies: Unit[], from: Vec2): { dir: 
       bestFoes = foes;
     }
   }
-  return { dir: best, foes: bestFoes };
-}
-
-// п37.3 (ADR-0273, 285 (г)): клітинка під лінію струменя — досяжна з AP на струмінь, звідки він накриє найбільше
-// видимих ворогів і жодного свого; рівність — коротший шлях, далі порядок обходу. null — такої немає.
-function jetSpot(state: GameState, u: Unit, enemies: Unit[], apCost: number): Vec2[] | null {
-  const budget = Math.floor((u.ap - apCost) / MOVE_AP_PER_CELL);
-  let best: Vec2[] | null = null;
-  let bestKey = [0, 0];
-  for (const r of reachable(state, u.pos, budget, undefined, fog(state))) {
-    const key = [jetAim(state, u, enemies, r.pos).foes, -r.path.length];
-    if (key[0] > 0 && better(key, bestKey)) {
-      best = r.path;
-      bestKey = key;
-    }
-  }
   return best;
-}
-
-// Боєць із «Гейзером» (пострілу й дозору немає): струмінь, коли ворог на лінії; «Ривок» і «Стимулятор» — лише щоб
-// його дати (282 (б): раніше витрачались без пострілу); інакше — хід з укриттям до цілі, а з дозором бота (`hold`) —
-// перехід в укриття на місці (дозору в паромета немає; ворог іде до загону сам).
-function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold: HoldMode, tactics: BotTactics = {}): boolean {
-  const jet = u.weapon.jet;
-  if (!jet) return false;
-  const dir = jetDirection(state, u, enemies);
-  if (dir && u.ap >= jet.apCost) {
-    steamJet(state, u.id, dir);
-    return true;
-  }
-  // аудит PR: глушник і шашка беруть AP раніше за струмінь — тоді «Ривок» і «Стимулятор» дали б AP не струменю
-  const items = state.items?.[u.id];
-  const smoke = tactics.smokeAllies ? smokeCenter(state, u, enemies) !== null : smokeWanted(state, u, enemies); // аудит PR п37.3
-  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smoke) || webReady(state, u, enemies) !== null;
-  if (dir && !before && roleActionBlock(state, u.id, 'assault') === null) {
-    useDash(state, u.id);
-    return true;
-  }
-  if (dir && !before && stimBlock(state, u.id) === undefined) {
-    useStim(state, u.id);
-    return true;
-  }
-  if (u.turret || hunkered(state, u, tactics)) return false;
-  // п37.3 (285 (г)): лінії немає — під лінію струменя (і з дозором бота: дозору в паромета немає)
-  if (!dir && tactics.jetLine && !before) {
-    const path = jetSpot(state, u, enemies, jet.apCost);
-    if (path && botMove(state, u, path)) return true;
-  }
-  if (holdsPosition(state, u, target, hold, tactics)) return holdWithCover(state, u, enemies, hold, tactics);
-  const seen = fog(state);
-  const step = beamCoverStep(state, u, target, enemies, seen, tactics);
-  const freed = step === null ? trapToTarget(state, u, target, seen) : null;
-  if (freed !== null) return freed;
-  if (step === null) return holdLifted(state, target, hold, tactics) && holdWithCover(state, u, enemies, hold, tactics); // п63.5: до якоря ходу немає — дозор
-  return botMove(state, u, step) || holdStep(state, u);
 }
 
 // Хід гравця ботами: кожен живий солдат діє, доки є AP; потім кінець ходу.

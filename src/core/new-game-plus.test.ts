@@ -378,7 +378,7 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
     expectDistinctPassable(fm);
   });
 
-  // п87.2 (ADR-0375 EARS 9): найбільші бої гри — 16 ворогів і Вартовий у «Серці», 13 і Аватар у джерелі; сід бою — з хвилини.
+  // ADR-0375 EARS 9, ADR-0376 п. 11: найбільші бої гри — 17 ворогів і Вартовий у «Серці», 14 і Аватар у джерелі; сід бою — з хвилини.
   // Перші хвилини кожного переліку — з кишенею біля кільця: без перевірки досяжності в `overflowCells` ворог став би в неї.
   // Трутні зграї — лише вільні прохідні клітинки: досяжності `swarmCells` не обіцяє.
   it('«Серце» й Аватар на «складному» НГ+3 з пʼятьма бійцями: усі — на вільних клітинках, понад зону — кільцями, крім трутнів — досяжні', () => {
@@ -391,13 +391,14 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
     f.campaign.status = 'триває';
     f.campaign.third = { sorties: SORTIES }; // три вилазки виграно, фінал знову відкритий
     for (const [p, create, center, slotCount, pockets] of [
-      [h, createHeartMission, GATE_ZONE_CENTER, 13 + 1 + 2, [6603, 7479, 9318]],
-      [f, createFinaleMission, BEYOND_SPAWN[0], 10 + 1 + 2, [8139, 10077, 10404]],
+      [h, createHeartMission, GATE_ZONE_CENTER, 14 + 1 + 2, [6603, 7479, 9318]],
+      [f, createFinaleMission, BEYOND_SPAWN[0], 11 + 1 + 2, [8139, 10077, 10404]],
     ] as const)
       for (const minute of [...pockets, ...minutes]) {
         p.geo.minute = minute;
         const m = create(p, { squad: squad(5) });
-        expect(slots(m), `хвилина ${minute}`).toBe(slotCount);
+        // біля повного кільця зграї може бракувати клітинки — тоді трутнів двоє, а місце складу те саме (`swarmCells`)
+        expect(Math.ceil(slots(m)), `хвилина ${minute}`).toBe(slotCount);
         expectDistinctPassable(m);
         for (const u of aliens(m)) {
           if (u.kind === 'swarm') continue; // зграя сідає навколо свого місця окремо
@@ -405,5 +406,5 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
           expect(cheb(u.pos, center)).toBeLessThanOrEqual(3); // зона 3 × 3, далі — кільця 5 × 5 і 7 × 7
         }
       }
-  });
+  }, 30_000); // 86 боїв зі звіркою досяжності: сам файл — ≈ 1 с, поруч з іншими прогонами — понад 5 с
 });

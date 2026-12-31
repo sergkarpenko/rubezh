@@ -33,10 +33,11 @@ export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор прог
 // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід за пресетом — FINALE_ESCORT_BY_PRESET 5 / 6 / 7; «норма» — 6.
 // п73.5 (Т.696, ADR-0343): 5 / 7 / 8 — баланс після «Рунника» у загоні бота; «норма» — 7.
 // п87.2 (Т.824, ADR-0375; рішення власника «+2 і +2»): 5 / 9 / 10 — разом із супроводом «Серця»; «норма» — 9.
-export const FINALE_ESCORT = 9;
+// п88.2 (Т.829, ADR-0376; рішення власника «Супровід +1 і +1»): 5 / 10 / 11 — разом із супроводом «Серця»; «норма» — 10.
+export const FINALE_ESCORT = 10;
 // Т.493 (ADR-0292; «Пакет · схвалюю»): «складний» 7 → 6 — третя мета на «складному» 65,9 → 75,0 %.
 // п70.5 (Т.670, ADR-0334): «складний» 6 → 7 — з «Ткачем» у вилазках і фіналі 83,1 → 75,2 % (сіди 1–400; ціль 70 ± 5).
-export const FINALE_ESCORT_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = { легкий: 5, норма: FINALE_ESCORT, складний: 10 };
+export const FINALE_ESCORT_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = { легкий: 5, норма: FINALE_ESCORT, складний: 11 };
 /** Супровідників Аватара за пресетом партії (без надбавки за п'ятого й щабля НГ+). */
 export function finaleEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
   return FINALE_ESCORT_BY_PRESET[preset];

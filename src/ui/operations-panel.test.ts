@@ -304,7 +304,7 @@ describe('operations-panel: operations-panel', () => {
       const d = deps();
       renderOperations(party, d);
       expect(rows()[0]).toBe(
-        '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 9 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
+        '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 10 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
       );
       expect(document.getElementById('btn-sortie')).toBeNull();
       (document.getElementById('btn-finale') as HTMLButtonElement).click();
@@ -318,13 +318,13 @@ describe('operations-panel: operations-panel', () => {
     });
   });
 
-  // п32.5 (ADR-0264): число супроводу «Серця» — за пресетом партії (HEART_ESCORT; п87.2 — 6 / 12 / 13)
+  // п32.5 (ADR-0264): число супроводу «Серця» — за пресетом партії (HEART_ESCORT; п88.2 — 6 / 13 / 14)
   describe('п32.5: «Серце Розриву» в «Операціях»', () => {
     it('рядок фіналу другої мети — супровід рівня партії', () => {
       for (const [preset, n] of [
         ['легкий', 6],
-        ['норма', 12],
-        ['складний', 13],
+        ['норма', 13],
+        ['складний', 14],
       ] as const) {
         const party = createParty(42, preset);
         party.campaign.second = { sealed: [], heartReadyAt: party.geo.minute, victoryDay: null, score: null };
@@ -361,11 +361,11 @@ describe('operations-panel: operations-panel', () => {
       expect(rows()[0]).toBe('◎Брама Розриву · фінальна місія · 8 ворогів▶ Атакувати Браму Розриву');
     });
 
-    it('Серце: супровід пресету + 1 за п’ятого бійця (норма — 13), як у бою', () => {
+    it('Серце: супровід пресету + 1 за п’ятого бійця (норма — 14), як у бою', () => {
       for (const [preset, n] of [
         ['легкий', 7],
-        ['норма', 13],
-        ['складний', 14],
+        ['норма', 14],
+        ['складний', 15],
       ] as const) {
         const party = createParty(42, preset);
         fivePack(party);

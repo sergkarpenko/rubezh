@@ -42,7 +42,7 @@ import {
 } from '../core/combat';
 import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId } from './toolbar';
 import { advanceTime, missionTargets, geoDay } from '../core/geo';
-import { WEAPONS } from '../core/weapons';
+import { WEAPONS, weaponWith } from '../core/weapons';
 import { BLINK_AP, BLINK_RANGE, makeEnemy } from '../core/enemies';
 import { blinkBlock, blinkCells, moleCells, placeTactics, skylarkBlock, skylarkCells, skylarkZone } from './loot-battle';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
@@ -383,7 +383,10 @@ describe('toolbar: gear-p29-10', () => {
       u.weapon = { ...WEAPONS.jet };
       u.ap = 10;
       expect(heavyTileView(u)).toMatchObject({ label: 'Струмінь', icon: 'jet', ap: WEAPONS.jet.jet!.apCost, reason: null });
-      expect(heavyTileView(u).hint).toContain(WEAPONS.jet.damage.join('–'));
+      // ADR-0376 п. 7: довжина й шкода — струменя (зі «Стволом» — 4 клітинки), а не пострілу
+      expect(heavyTileView(u).hint).toContain('пари на 3 клітинки в один із восьми напрямків: шкода 4–7 ');
+      u.weapon = weaponWith('jet', 'long-barrel');
+      expect(heavyTileView(u).hint).toContain('пари на 4 клітинки в один із восьми напрямків: шкода 4–7 ');
       u.ap = 0;
       expect(heavyTileView(u).reason).toBe('мало AP');
     });
@@ -1282,7 +1285,7 @@ describe('toolbar: gear-p29-10', () => {
         { x: -1, y: 1 },
       ].filter(
         (d) =>
-          jetCells(st, u.pos, d, u.weapon.range).length > 0 &&
+          jetCells(st, u.pos, d, u.weapon.jet!.range).length > 0 &&
           !st.units.some((x) => x.alive && x.pos.x === u.pos.x + d.x && x.pos.y === u.pos.y + d.y)
       );
       expect(dirs.length).toBeGreaterThan(1);

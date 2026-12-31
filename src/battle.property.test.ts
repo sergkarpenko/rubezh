@@ -420,21 +420,20 @@ function broken(s: GameState, ids: string): string[] {
       bad.push(e.unitId + ': щит без другої стадії чи без живого вузла (подія ' + i + ')');
   for (const [i, e] of s.log.entries()) {
     if (e.type === 'move' || e.type === 'blink') pos.set(e.unitId, e.to); // стрибок Мерехтуна — теж зміна клітинки
-    // п29.8: струмінь — від клітинки «Гейзера» по прямій, не довше дальності зброї; уражені — лише на його клітинках
+    // п29.8: струмінь — від клітинки «Гейзера» по прямій, не довше струменя (`jet.range`); уражені — лише на його клітинках
     if (e.type === 'jet') {
       const from = pos.get(e.unitId)!;
       const d = { x: Math.sign(e.cells[0].x - from.x), y: Math.sign(e.cells[0].y - from.y) };
       const line = e.cells.every((c, k) => c.x === from.x + d.x * (k + 1) && c.y === from.y + d.y * (k + 1));
-      if (!line || e.cells.length > byId.get(e.unitId)!.weapon.range)
-        bad.push(e.unitId + ': струмінь не по лінії ' + JSON.stringify(e.cells));
-      // аудит PR #617: жодна клітинка — не стіна; коротший за дальність — далі стіна, край мапи чи стик двох стін по діагоналі
+      const reach = byId.get(e.unitId)!.weapon.jet!.range;
+      if (!line || e.cells.length > reach) bad.push(e.unitId + ': струмінь не по лінії ' + JSON.stringify(e.cells));
+      // аудит PR #617: жодна клітинка — не стіна; коротший за свою довжину — далі стіна, край мапи чи стик двох стін по діагоналі
       const wall = (c: Vec2): boolean => !isInside(s.map, c) || s.map.blocked.has(key(c));
       if (e.cells.some(wall)) bad.push(e.unitId + ': струмінь у стіні');
       const last = e.cells[e.cells.length - 1];
       const next = { x: last.x + d.x, y: last.y + d.y };
       const corner = d.x !== 0 && d.y !== 0 && wall({ x: next.x, y: last.y }) && wall({ x: last.x, y: next.y });
-      if (e.cells.length < byId.get(e.unitId)!.weapon.range && !wall(next) && !corner)
-        bad.push(e.unitId + ': струмінь обірвався без стіни');
+      if (e.cells.length < reach && !wall(next) && !corner) bad.push(e.unitId + ': струмінь обірвався без стіни');
       if (e.hits.some((h) => !e.cells.some((c) => key(c) === key(pos.get(h.unitId)!)))) bad.push(e.unitId + ': струмінь поза клітинками');
     }
     if (e.type === 'charge') {

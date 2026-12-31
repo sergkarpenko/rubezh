@@ -15,6 +15,7 @@ import {
   type Unit,
   type UnitItems,
   type Vec2,
+  type Weapon,
 } from './combat';
 import { DemoSteps, LARK_PACE, MOLE_SPREAD, autoBattle, botTurn, moleSpot } from './ai-bot';
 import { createGeoGame } from './geo';
@@ -79,10 +80,14 @@ describe('«Кріт» бота: коли', () => {
     expect(spot(s)).toBeNull();
   });
 
-  it('«Гейзер»: ворог на лінії струменя — струмінь; поза лінією — міна', () => {
-    const jet = { weapon: { ...WEAPONS.jet } };
-    expect(spot(battle([op('s1', at(2, 2), jet), foe('a1', at(5, 2))]))).toBeNull();
-    expect(spot(battle([op('s1', at(2, 2), jet), foe('a1', at(6, 4))]))).not.toBeNull();
+  it('«Гейзер»: пострілу крізь дим немає, а струмінь дістає — не міна; з «Гартом» на тому самому місці — міна', () => {
+    const spotWith = (weapon: Weapon): Vec2 | null => {
+      const s = battle([op('s1', at(2, 2), { weapon }), op('s2', at(5, 7)), foe('a1', at(5, 2))]);
+      s.smoke = [{ cells: [at(3, 2)], left: 3, side: 'player' }];
+      return spot(s);
+    };
+    expect(spotWith(WEAPONS.rifle)).toEqual(at(4, 2));
+    expect(spotWith(WEAPONS.jet)).toBeNull();
   });
 
   it('нерухомі — якір, вузол щита, Матка — дороги не мають: міни на них бот не витрачає', () => {
@@ -153,13 +158,13 @@ describe('«Кріт» бота: куди', () => {
   });
 
   it('«Оборона» й «Ретранслятор» — дорога до генератора й зони, а не до бійця', () => {
-    const jet = { weapon: { ...WEAPONS.jet } }; // дальність 3 — стріляти нема по кому
+    const near = { weapon: { ...WEAPONS.rifle, range: 3 } }; // стріляти нема по кому
     const gen = makeGenerator(at(10, 16));
-    const s = battle([op('s1', at(15, 10), jet), gen, foe('a1', at(10, 10))]);
+    const s = battle([op('s1', at(15, 10), near), gen, foe('a1', at(10, 10))]);
     expect(spot(s)).toEqual(at(11, 10));
     s.objective = { kind: 'defense', id: gen.id, waves: [] } as unknown as GameState['objective'];
     expect(spot(s)).toEqual(at(10, 11));
-    const r = battle([op('s1', at(15, 10), jet), foe('a1', at(10, 10))]);
+    const r = battle([op('s1', at(15, 10), near), foe('a1', at(10, 10))]);
     r.objective = { kind: 'relay', zone: [at(10, 16)], waves: [] } as unknown as GameState['objective'];
     expect(spot(r)).toEqual(at(10, 11));
   });
@@ -177,7 +182,7 @@ describe('«Кріт» бота: куди', () => {
     // бочки (8, 3)…(8, 5): вибух на (8, 2) доходить ланцюгом до s2; без середньої — ні
     const chain = (...barrels: string[]): Vec2 | null =>
       spot(
-        battle([op('s1', at(5, 2), { weapon: { ...WEAPONS.jet } }), op('s2', at(8, 6)), foe('a1', at(9, 2))], {
+        battle([op('s1', at(5, 2), { weapon: { ...WEAPONS.rifle, range: 3 } }), op('s2', at(8, 6)), foe('a1', at(9, 2))], {
           map: field({ barrels: new Set(barrels) }),
         })
       );
