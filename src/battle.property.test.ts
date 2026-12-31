@@ -32,6 +32,7 @@ import {
   resolveAttack,
   setOverwatch,
   shootTrap,
+  shootRiftSight,
   throwGrenade,
   launchShell,
   launchMole,
@@ -87,6 +88,8 @@ const MINES_MIN = 34; // виміряно 68
 const MOLES_LOST_MIN = 6; // виміряно 12
 // виміряно 234 / 545 / 89 / 94 / 101; hidden — непомічені, яких зняв чужий вибух
 const RIFTS_MIN = { trap: 117, trap_seen: 270, trap_cleared: 44, hidden: 47, shot: 50 };
+// ADR-0379: виміряно 7 / 4 / 24 / 6 / 3; over — «Кротів» під трутнем чи Оком наприкінці бою
+const ANSWERS_MIN = { lark: 3, down: 2, sight: 12, cleared: 3, over: 1 };
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
   { x: -1, y: 0 },
@@ -233,7 +236,7 @@ const actArb = fc.record({
   m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
 });
 type RawAct = typeof actArb extends fc.Arbitrary<infer T> ? T : never;
-type Act = Omit<RawAct, 't'> & { t: RawAct['t'] | 'ward' | 'trap' }; // п73.2: «Оберіг» — лише в арені з рунником; п83.3: постріл по пастці
+type Act = Omit<RawAct, 't'> & { t: RawAct['t'] | 'ward' | 'trap' | 'sight' }; // п73.2: «Оберіг» — лише в арені з рунником; п83.3: постріл по пастці; п90.2: по знаку
 
 // --- Оракули ---
 
@@ -357,7 +360,10 @@ function broken(s: GameState, ids: string): string[] {
       bad.push('хмара ' + JSON.stringify(c));
   if (s.smoke?.length === 0) bad.push('порожній перелік хмар');
   // ADR-0366 п. 12: «Жайвори» — запущені й не згаслі; кожен — 1..SKYLARK_TURNS ходів, над клітинкою поля без стіни
-  const up = s.log.filter((e) => e.type === 'skylark').length - s.log.filter((e) => e.type === 'skylark_end').length;
+  // ADR-0379 п. 13: і знаки демонів (запис сторони демонів гасне подією rift_sight_end)
+  const ups = ['skylark', 'rift_sight'];
+  const ends = ['skylark_end', 'rift_sight_end'];
+  const up = s.log.filter((e) => ups.includes(e.type)).length - s.log.filter((e) => ends.includes(e.type)).length;
   if ((s.skylarks?.length ?? 0) !== up) bad.push('«Жайворів» ' + (s.skylarks?.length ?? 0) + ', запущено й не згасло ' + up);
   for (const k of s.skylarks ?? [])
     if (k.left < 1 || k.left > SKYLARK_TURNS || !isInside(s.map, k.pos) || s.map.blocked.has(key(k.pos)) || sideOf.get(k.by) !== k.side)
@@ -376,7 +382,7 @@ function broken(s: GameState, ids: string): string[] {
       !isInside(s.map, m.pos) ||
       isImpassable(s.map, m.pos) ||
       (m.kind === 'rift' ? 'alien' : sideOf.get(m.by)) !== m.side ||
-      (on !== undefined && on.side !== m.side)
+      (on !== undefined && on.side !== m.side && !(s.answers && m.kind === 'mole' && (on.kind === 'swarm' || on.kind === 'eye'))) // ADR-0379 п. 12
     )
       bad.push('міна ' + JSON.stringify(m));
   }
@@ -516,7 +522,8 @@ function act(s: GameState, a: Act, check: boolean): void {
   const holder = (has: (w: Unit['weapon']) => boolean): Unit | undefined =>
     a.v % 2 === 0 ? s.units.find((x) => x.alive && x.side === s.activeSide && has(x.weapon)) : undefined;
   if (a.t === 'bot') {
-    if (s.activeSide === 'alien') aiStep(s);
+    if (s.activeSide === 'alien')
+      aiStep(s, s.answers ? s.evacZone : undefined); // ADR-0379: знак — лише з ціллю наступу
     else botTurn(s, undefined, a.v % 2 === 1); // п18.6 (ADR-0158): непарне v — бот тримає позицію в дозорі
     return;
   }
@@ -542,6 +549,7 @@ function act(s: GameState, a: Act, check: boolean): void {
     else if (a.t === 'skylark') launchSkylark(s, u.id, cell);
     else if (a.t === 'mole') launchMole(s, u.id, cell);
     else if (a.t === 'trap') shootTrap(s, u.id, cell, a.m);
+    else if (a.t === 'sight') shootRiftSight(s, u.id, cell, a.m);
     else if (a.t === 'heal') useMedkit(s, u.id, a.v % 2 === 0 ? u.id : v.id);
     else if (a.t === 'evac') evacuate(s, u.id);
     else if (a.t === 'dash') useDash(s, u.id);
@@ -599,10 +607,11 @@ function play(
 function towardMines(s: GameState, a: Act): Act {
   const cells: Vec2[] = [];
   if (a.t === 'go') cells.push(...(s.traps ?? []).filter((m) => m.side !== s.activeSide).map((m) => m.pos));
-  if (a.t === 'mole')
+  if (a.t === 'mole' || (a.t === 'skylark' && s.answers))
     for (const f of s.units)
       if (f.alive && f.side !== s.activeSide) for (const d of DIRS) cells.push({ x: f.pos.x + d.x, y: f.pos.y + d.y });
   if (a.t === 'trap') cells.push(...(s.traps ?? []).filter((m) => m.seen).map((m) => m.pos));
+  if (a.t === 'sight') cells.push(...(s.skylarks ?? []).filter((l) => l.side === 'alien').map((l) => l.pos));
   return cells.length === 0 ? a : { ...a, ...cells[(a.x * 9 + a.y) % cells.length] };
 }
 
@@ -916,6 +925,45 @@ describe('property: бій на випадковому бойовищі', () => 
     );
     expect(
       Object.entries(RIFTS_MIN).filter(([k, min]) => n[k as keyof typeof n] < min),
+      JSON.stringify(n)
+    ).toEqual([]);
+  });
+
+  // ADR-0379: вороги — лише Око, трутень і заклинач, відповіді ввімкнено, огляд 2 — щоб демони часто не бачили загону
+  it('арена з відповідями демонів: апарати збито, знаки відкрито й знято, літун стоїть на міні; той самий бій — двічі', async () => {
+    const n = { lark: 0, down: 0, sight: 0, cleared: 0, over: 0 };
+    const answerAct = fc.record({
+      t: fc.constantFrom<Act['t']>('bot', 'bot', 'bot', 'end', 'skylark', 'skylark', 'sight', 'mole', 'go'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.integer({ min: 0, max: 8 }),
+      y: fc.integer({ min: 0, max: 8 }),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    const kinds = [3, 4, 7]; // місця Ока, трутня й заклинача в переліку типів `build` (сім клітинок на тип)
+    const answerArena = arenaArb.map((a) => ({ ...a, spots: a.spots.map((p, i) => (i % 2 === 1 ? kinds[p % 3] * 7 + (p % 7) : p)) }));
+    const on = (s: GameState): void => {
+      s.answers = true;
+      s.map = { ...s.map, vision: 2 };
+    };
+    await fc.assert(
+      fc.property(answerArena, fc.array(answerAct, { minLength: 10, maxLength: 50, size: 'max' }), (arena, acts) => {
+        const s = play(arena, acts, true, ROLES, towardMines, on);
+        expect(snap(play(arena, acts, false, ROLES, towardMines, on))).toBe(snap(s));
+        const opened = s.log.flatMap((e) => (e.type === 'rift_sight' ? [e.unitId] : []));
+        expect(new Set(opened).size, 'знак — раз на заклинача за бій').toBe(opened.length);
+        n.sight += opened.length;
+        for (const e of s.log) {
+          if (e.type === 'barrel_shot' && e.lark) n.lark++;
+          if (e.type === 'skylark_end' && e.shot) n.down++;
+          if (e.type === 'rift_sight_end' && e.shot) n.cleared++;
+        }
+        n.over += (s.traps ?? []).filter((t) => t.side === 'player' && unitAt(s, t.pos)?.side === 'alien').length;
+      }),
+      RUN
+    );
+    expect(
+      Object.entries(ANSWERS_MIN).filter(([k, min]) => n[k as keyof typeof n] < min),
       JSON.stringify(n)
     ).toEqual([]);
   });

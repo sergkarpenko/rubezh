@@ -64,6 +64,8 @@ export const RULES_EN: Dict<typeof RULES_UK> = {
   'rule.barrel.range': 'The barrel is out of weapon range',
   'rule.trap.none': 'There is no trap here',
   'rule.trap.range': 'The trap is out of weapon range',
+  'rule.sight.none': 'There is no sign here',
+  'rule.sight.range': 'The sign is out of weapon range',
   'rule.evac.side': 'Only the player’s operatives can evacuate',
   'rule.evac.generator': 'The generator cannot evacuate',
   'rule.evac.escort': 'The technomancer leaves only at the evacuation point',

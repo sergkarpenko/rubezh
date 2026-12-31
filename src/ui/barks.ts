@@ -219,6 +219,7 @@ const NO_ACTOR = [
   'jammed',
   'smoke_end',
   'skylark_end',
+  'rift_sight_end',
   'mole_lost',
   'trap_seen',
   'trap_cleared',
@@ -266,6 +267,7 @@ function actorOf(e: GameEvent): string | null {
     case 'smoke':
     case 'jam':
     case 'skylark':
+    case 'rift_sight':
     case 'mole':
     case 'blink':
     case 'shard_pick':
