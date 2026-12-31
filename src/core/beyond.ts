@@ -153,8 +153,7 @@ export function createSortieMission(party: Party, opts: CampaignBattleOptions): 
       opts.squad.map((u) => u.pos)
     ), // п33.2
     seed,
-    map,
-    opts.squad.map((u) => u.pos)
+    { map, from: opts.squad[0].pos, avoid: opts.squad.map((u) => u.pos) }
   );
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   const state = createGame({
@@ -185,8 +184,7 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
     // finaleEscort (+1 за п'ятого) — на клітинках зони, крім центру (до восьми); п33.2: понад вісім — кільця
     withOverflow(map, BEYOND_SPAWN.slice(1), count, bossCell, opts.squad[0].pos, [...opts.squad.map((u) => u.pos), bossCell]),
     seed,
-    map,
-    [...opts.squad.map((u) => u.pos), bossCell] // центр зони — Аватарові (і трутні його не беруть)
+    { map, from: opts.squad[0].pos, avoid: [...opts.squad.map((u) => u.pos), bossCell] } // центр зони — Аватарові (і трутні його не беруть)
   );
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   // Аватар — після виводків і чемпіона (бос чемпіоном не стає, як Вартовий), без кидків RNG

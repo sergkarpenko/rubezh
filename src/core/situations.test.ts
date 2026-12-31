@@ -200,6 +200,19 @@ describe('п26.4: висадка за сідом (missionLanding, EARS 6)', () =
     expect(seen).toBeGreaterThan(10);
   });
 
+  // ADR-0377 п. 7: трутень у дозорі в кишені без шляху з висадки — загін його не бачить і не дійде, бій стояв до межі
+  // півходів (#1376, #1397). На цих місіях раніше найближча клітинка засідки, що дісталась трутневі, була саме такою.
+  it('засідка зі зграєю: трутень — лише на клітинці, досяжній з висадки', () => {
+    for (const s of [3773, 3963, 5791, 6478, 7901, 8415]) {
+      const { m, seed } = probeMission(REGION_IDS[s % 4], s, 20);
+      const drones = m.state.units.filter((u) => u.kind === 'swarm');
+      expect(drones).toHaveLength(3);
+      expect(drones.some((u) => u.ambush)).toBe(true);
+      expect(new Set(m.state.units.map((u) => k(u.pos))).size).toBe(m.state.units.length);
+      for (const u of drones) expect(reachable(m.state.map, missionLanding(seed).squad, [u.pos]), `місія ${s}, ${u.id}`).toBe(true);
+    }
+  });
+
   it('п26.6 (252 (д)): засідка в «Нетрях» — засідник не на освітленій клітинці, яку видно з зони загону (ліхтарі — огляд до 12)', () => {
     let seen = 0;
     for (let s = 1; s <= 160 && seen < 12; s++) {

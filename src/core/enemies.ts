@@ -22,6 +22,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
+import { openCells } from './map';
 
 export type EnemyKind =
   | 'demon'
@@ -390,17 +391,20 @@ export function makeEnemy(kind: EnemyKind, id: string, index: number, pos: Vec2,
   return u;
 }
 
+// Поле бою для зграї: мапа, клітинка загону (звідки рахувати досяжність) і клітинки, яких не займати.
+export interface SwarmField {
+  map: GameMap;
+  from: Vec2;
+  avoid: readonly Vec2[];
+}
+
 // Вороги місії за складом: id 'a1'.., імена — з пулу типу за порядком серед свого типу і сідом місії.
 // п29.2 (ADR-0236 п. 2): місце 'swarm' — зграя з SWARM_SIZE трутнів: перший на клітинці місця, решта —
-// на вільних клітинках поруч (`swarmCells`, потрібна мапа; без мапи — лише перший); id — підряд за всіма
+// на вільних клітинках поруч (`swarmCells`, потрібне поле; без нього — лише перший); id — підряд за всіма
 // юнітами, тож без зграї склад, id й імена — як до п29.2.
-export function makeEnemies(
-  kinds: readonly EnemyKind[],
-  spawn: readonly Vec2[],
-  seed = 0,
-  map?: GameMap,
-  avoid: readonly Vec2[] = []
-): Unit[] {
+// ADR-0377 п. 7 (#1397): усі три — на клітинках, досяжних від загону: недосяжне місце трутень лишає, а решту клітинок шукають
+// кільцями далі, доки не набереться три.
+export function makeEnemies(kinds: readonly EnemyKind[], spawn: readonly Vec2[], seed = 0, field?: SwarmField): Unit[] {
   const seen: Record<EnemyKind, number> = {
     demon: 0,
     hound: 0,
@@ -422,25 +426,31 @@ export function makeEnemies(
     out.push(makeEnemy(k, 'a' + (out.length + 1), seen[k]++, pos, seed));
   };
   kinds.forEach((k, i) => {
-    add(k, spawn[i]);
-    if (k !== 'swarm' || map === undefined) return;
-    const taken = [...spawn.slice(0, kinds.length), ...avoid, ...out.map((u) => u.pos)];
-    for (const c of swarmCells(map, spawn[i], taken, SWARM_SIZE - 1)) add(k, c);
+    if (k !== 'swarm' || field === undefined) {
+      add(k, spawn[i]);
+      return;
+    }
+    const open = openCells(field.map, field.from);
+    const taken = [...spawn.slice(0, kinds.length), ...field.avoid, ...out.map((u) => u.pos)];
+    const place = open.has(spawn[i].x + ',' + spawn[i].y) ? [spawn[i]] : [];
+    for (const c of [...place, ...swarmCells(field.map, spawn[i], taken, SWARM_SIZE - place.length, open)]) add(k, c);
   });
   return out;
 }
 
 // п29.2: до count вільних клітинок біля center — кільцями Чебишева 1, потім 2; у кільці — рядками згори
 // вниз, зліва направо (без RNG); у межах мапи, прохідні, не в taken. Менше вільних — менше клітинок.
-export function swarmCells(map: GameMap, center: Vec2, taken: readonly Vec2[], count: number): Vec2[] {
+// ADR-0377 п. 7: з open (склад бою) — лише клітинки з нього, кільцями на всю мапу; без нього («Гніздо») — два кільця, як було.
+export function swarmCells(map: GameMap, center: Vec2, taken: readonly Vec2[], count: number, open?: ReadonlySet<string>): Vec2[] {
   const out: Vec2[] = [];
   const busy = (c: Vec2): boolean => [...taken, ...out].some((t) => t.x === c.x && t.y === c.y);
-  for (let r = 1; r <= 2 && out.length < count; r++)
+  const rings = open ? Math.max(map.width, map.height) : 2;
+  for (let r = 1; r <= rings && out.length < count; r++)
     for (let dy = -r; dy <= r && out.length < count; dy++)
       for (let dx = -r; dx <= r && out.length < count; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const c = { x: center.x + dx, y: center.y + dy };
-        if (isInside(map, c) && !isImpassable(map, c) && !busy(c)) out.push(c);
+        if (isInside(map, c) && !isImpassable(map, c) && !busy(c) && (!open || open.has(c.x + ',' + c.y))) out.push(c);
       }
   return out;
 }

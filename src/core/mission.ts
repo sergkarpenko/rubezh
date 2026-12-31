@@ -56,7 +56,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, makeTestMap, reachableCells } from './map';
+import { findPath, makeTestMap, openCells, reachableCells } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
 import {
   GOLEM_LIMIT,
@@ -182,23 +182,7 @@ export function textSeed(s: string): number {
 
 // BFS (4 напрямки): чи досяжні всі клітинки targets з from по вільних клітинках (п25.5 — і мапа бази, base-map.ts).
 export function reachable(map: GameMap, from: Vec2, targets: Vec2[]): boolean {
-  const seen = new Set<string>([from.x + ',' + from.y]);
-  const queue: Vec2[] = [from];
-  while (queue.length > 0) {
-    const p = queue.shift()!;
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const n = { x: p.x + dx, y: p.y + dy };
-      const k2 = n.x + ',' + n.y;
-      if (!isInside(map, n) || isImpassable(map, n) || seen.has(k2)) continue;
-      seen.add(k2);
-      queue.push(n);
-    }
-  }
+  const seen = openCells(map, from);
   return targets.every((t) => seen.has(t.x + ',' + t.y));
 }
 
@@ -386,9 +370,14 @@ function placeAmbush(state: GameState, aliens: Unit[], landing: Landing, squadCe
   const n = Math.min(AMBUSH_MAX, Math.max(1, Math.floor(aliens.length / 2)));
   // п29.2: підривник дозору не тримає; п29.3: заклинач у засідці стоїть без дозору (аудит PR #612: дозором стріляв)
   const who = aliens.filter((u) => u.kind !== 'hound' && u.kind !== 'bomber').slice(-n);
+  // #1397: трутневі випала клітинка без шляху з висадки — засідка вся лише на досяжних: у дозорі його не видно, дійти до
+  // нього не можна, і бій стояв до ліміту півходів
+  const open = openCells(state.map, landing.squad);
+  const isOpen = (c: Vec2): boolean => open.has(c.x + ',' + c.y);
+  const spots = who.some((u, i) => u.kind === 'swarm' && i < cells.length && !isOpen(cells[i])) ? cells.filter(isOpen) : cells;
   who.forEach((u, i) => {
-    if (i >= cells.length) return;
-    u.pos = { ...cells[i] };
+    if (i >= spots.length) return;
+    u.pos = { ...spots[i] };
     u.ambush = true;
     u.overwatch = u.kind !== 'caster';
   });
@@ -1116,8 +1105,7 @@ function districtBattle(
       squad.map((u) => u.pos)
     ),
     seed,
-    map,
-    squad.map((u) => u.pos)
+    { map, from: squad[0].pos, avoid: squad.map((u) => u.pos) }
   );
   // п22.6 (ADR-0188): виводок — за районом посадки, чемпіон — з порогу загрози; окремий генератор.
   applyBroods(aliens, seed, { brood: missionBrood(region, seed), threat: opts.threat ?? 0, champion: true });

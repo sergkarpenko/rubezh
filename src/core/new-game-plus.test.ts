@@ -380,8 +380,8 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
 
   // ADR-0375 EARS 9, ADR-0376 п. 11: найбільші бої гри — 17 ворогів і Вартовий у «Серці», 14 і Аватар у джерелі; сід бою — з хвилини.
   // Перші хвилини кожного переліку — з кишенею біля кільця: без перевірки досяжності в `overflowCells` ворог став би в неї.
-  // Трутні зграї — лише вільні прохідні клітинки: досяжності `swarmCells` не обіцяє.
-  it('«Серце» й Аватар на «складному» НГ+3 з пʼятьма бійцями: усі — на вільних клітинках, понад зону — кільцями, крім трутнів — досяжні', () => {
+  // Друга трійка — де до ADR-0377 п. 7 (#1397) зграї бракувало клітинок у двох кільцях чи трутень ставав у кишеню.
+  it('«Серце» й Аватар на «складному» НГ+3 з пʼятьма бійцями: усі — на вільних досяжних клітинках, понад зону — кільцями, зграя — з трьох', () => {
     const cheb = (a: Vec2, b: Vec2): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     const minutes = Array.from({ length: 40 }, (_, i) => 6000 + i * 37);
     const h = sortiesWon(3);
@@ -391,20 +391,19 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
     f.campaign.status = 'триває';
     f.campaign.third = { sorties: SORTIES }; // три вилазки виграно, фінал знову відкритий
     for (const [p, create, center, slotCount, pockets] of [
-      [h, createHeartMission, GATE_ZONE_CENTER, 14 + 1 + 2, [6603, 7479, 9318]],
-      [f, createFinaleMission, BEYOND_SPAWN[0], 11 + 1 + 2, [8139, 10077, 10404]],
+      [h, createHeartMission, GATE_ZONE_CENTER, 14 + 1 + 2, [6603, 7479, 9318, 6245, 8894, 6031]],
+      [f, createFinaleMission, BEYOND_SPAWN[0], 11 + 1 + 2, [8139, 10077, 10404, 7075, 7645, 6172]],
     ] as const)
       for (const minute of [...pockets, ...minutes]) {
         p.geo.minute = minute;
         const m = create(p, { squad: squad(5) });
-        // біля повного кільця зграї може бракувати клітинки — тоді трутнів менше трьох, а місце складу те саме (`swarmCells`, #1397)
-        expect(Math.ceil(slots(m)), `хвилина ${minute}`).toBe(slotCount);
+        expect(slots(m), `хвилина ${minute}`).toBe(slotCount); // і зграя — рівно SWARM_SIZE трутнів
         expectDistinctPassable(m);
         for (const u of aliens(m)) {
-          if (u.kind === 'swarm') continue; // зграя сідає навколо свого місця окремо
           expect(reachable(m.state.map, m.state.units[0]!.pos, [u.pos]), `хвилина ${minute}, ${u.id}`).toBe(true);
+          if (u.kind === 'swarm') continue; // зграя сідає навколо свого місця окремо
           expect(cheb(u.pos, center)).toBeLessThanOrEqual(3); // зона 3 × 3, далі — кільця 5 × 5 і 7 × 7
         }
       }
-  }, 30_000); // 86 боїв зі звіркою досяжності: сам файл — ≈ 1 с, поруч з іншими прогонами — понад 5 с
+  }, 30_000); // 92 бої зі звіркою досяжності: сам файл — ≈ 1 с, поруч з іншими прогонами — понад 5 с
 });

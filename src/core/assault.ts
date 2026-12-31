@@ -226,7 +226,8 @@ function baseBattle(party: Party, opts: CampaignBattleOptions, seed: number): Ga
   const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length) + bonusEnemies(party) + siegeEnemies(party.campaign, geoDay(party.geo)); // п22.4, п22.8
   const avoid = [...layout.squad, ...turrets.map((t) => t.pos)];
   const entry = withOverflow(layout.map, layout.entry, n, layout.entry[0], layout.squad[0], avoid); // п33.2: понад вхід
-  const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), entry, seed, layout.map, avoid); // п29.2: зграя — поруч зі своїм місцем
+  const field = { map: layout.map, from: layout.squad[0], avoid }; // п29.2: зграя — поруч зі своїм місцем
+  const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), entry, seed, field);
   applyBroods(aliens, seed, { brood: broodOfRule(ASSAULT_BROOD, seed), threat: party.campaign.threat, champion: false }); // п22.6 (ADR-0188)
   return createGame({
     map: layout.map,
@@ -328,8 +329,7 @@ export function createGateMission(party: Party, opts: CampaignBattleOptions): Mi
       opts.squad.map((u) => u.pos)
     ), // п33.2
     seed,
-    map,
-    opts.squad.map((u) => u.pos)
+    { map, from: opts.squad[0].pos, avoid: opts.squad.map((u) => u.pos) }
   );
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: false }); // п22.6 (ADR-0188): кожен — свого виводку
   const state = createGame({
@@ -381,8 +381,7 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
     gateMix(kindsForThreat(party.campaign.threat), seed, n),
     [...zone, ...over],
     seed,
-    map,
-    [...opts.squad.map((u) => u.pos), WARDEN_CELL] // п29.5: дев'ята клітинка зони — Вартовому (і трутні її не беруть)
+    { map, from: opts.squad[0].pos, avoid: [...opts.squad.map((u) => u.pos), WARDEN_CELL] } // п29.5: дев'ята клітинка зони — Вартовому (і трутні її не беруть)
   ); // п30.6 (ADR-0251): вісім клітинок зони; п32.5 (ADR-0264): решта — heartOverflowCells
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   // п29.5 (ADR-0239): Вартовий і вузли — після виводків і чемпіона (бос чемпіоном не стає), без кидків RNG
