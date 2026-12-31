@@ -68,6 +68,12 @@ import {
   resolveAttack,
   setOverwatch,
   shootBarrel,
+  shootSkylark,
+  openRiftSight,
+  sideSees,
+  SKYLARK_AP,
+  SKYLARK_RANGE,
+  isBlocked,
   shotBonus,
   springTrap,
   weaponHasMode,
@@ -124,6 +130,8 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
         return true; // п29.2: підривник — стоїть; п29.3: заклинач — теж
       else continue;
     }
+    // ADR-0379 п. 11, 13: після гілки засідника, раніше за решту рішень Ока й заклинача
+    if (answerStep(state, u, enemies, patrol)) return true;
     // п26.4 (ADR-0213 п. 16): постріл по бочці, у хресті якої ≥ 2 видимих бійців і жодного свого
     // п29.2: підривник по бочках не стріляє, трутень — лише раз за хід (аудит PR #611)
     // п29.3: заклинач не стріляє
@@ -171,21 +179,71 @@ function barrelStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
     if (state.units.some((a) => a.alive && a.side === u.side && inZone(a.pos))) continue;
     const foes = enemies.filter((e) => inZone(e.pos)).length;
     if (foes < BARREL_MIN_FOES || (best !== null && foes <= best.foes)) continue;
-    let mode: ShotMode | null = null;
-    let p = -1;
-    for (const m of ['snap', 'aimed', 'auto'] as const) {
-      const prof = u.weapon.modes[m];
-      if (!weaponHasMode(u.weapon, m) || u.ap < prof.apCost) continue;
-      const pm = 1 - Math.pow(1 - calculateHitChance(u, m, undefined, undefined, shotBonus(state, u)), prof.shots);
-      if (pm > p) {
-        p = pm;
-        mode = m;
-      }
-    }
+    const mode = cellShotMode(state, u);
     if (mode !== null) best = { pos, foes, mode };
   }
   if (best === null) return false;
   shootBarrel(state, u.id, best.pos, best.mode);
+  return true;
+}
+
+// Режим пострілу по клітинці (бочці, «Жайвору»): найбільший шанс серії серед доступних за AP; рівність — порядок snap, aimed,
+// auto. null — AP немає на жоден.
+function cellShotMode(state: GameState, u: Unit): ShotMode | null {
+  let mode: ShotMode | null = null;
+  let p = -1;
+  for (const m of ['snap', 'aimed', 'auto'] as const) {
+    const prof = u.weapon.modes[m];
+    if (!weaponHasMode(u.weapon, m) || u.ap < prof.apCost) continue;
+    const pm = 1 - Math.pow(1 - calculateHitChance(u, m, undefined, undefined, shotBonus(state, u)), prof.shots);
+    if (pm > p) {
+      p = pm;
+      mode = m;
+    }
+  }
+  return mode;
+}
+
+// --- ADR-0379 (Фаза 90): відповіді демонів на апарати загону ---
+
+// Обидві — лише поки сторона демонів не бачить жодного юніта загону; побачила — Око й заклинач діють, як досі.
+function answerStep(state: GameState, u: Unit, enemies: Unit[], patrol: Vec2[] = []): boolean {
+  if (!state.answers || enemies.length > 0) return false;
+  if (u.kind === 'eye') return larkStep(state, u);
+  return u.kind === 'caster' && sightStep(state, u, patrol);
+}
+
+// п. 11 «Око збиває»: перший «Жайвір» загону, клітинку якого бачить сторона демонів, у дальності променя й на лінії огляду Ока.
+function larkStep(state: GameState, u: Unit): boolean {
+  const lark = state.skylarks?.find(
+    (l) =>
+      l.side !== u.side &&
+      distance(u.pos, l.pos) <= u.weapon.range &&
+      hasLineOfSight(state, u.pos, l.pos, u.side) &&
+      sideSees(state, u.side, l.pos)
+  );
+  const mode = lark ? cellShotMode(state, u) : null;
+  if (!lark || !mode) return false;
+  shootSkylark(state, u.id, lark, mode);
+  return true;
+}
+
+// п. 13 «Погляд Розриву»: раз за бій — над клітинкою поля (не стіною) не далі SKYLARK_RANGE, найближчою до найближчої клітинки
+// цілі наступу (patrol); рівність — порядок рядків. Без цілі наступу — ні. Без RNG.
+function sightStep(state: GameState, u: Unit, patrol: Vec2[]): boolean {
+  if (u.sightOpened || u.ap < SKYLARK_AP || patrol.length === 0) return false;
+  const goal = patrol.reduce((b, c) => (distance(u.pos, c) < distance(u.pos, b) ? c : b));
+  let best = u.pos;
+  let bestD = Infinity;
+  // ADR-0320: межа — квадрат (2·SKYLARK_RANGE + 1)² клітинок
+  for (let y = u.pos.y - SKYLARK_RANGE; y <= u.pos.y + SKYLARK_RANGE; y++)
+    for (let x = u.pos.x - SKYLARK_RANGE; x <= u.pos.x + SKYLARK_RANGE; x++) {
+      const c = { x, y };
+      if (!isInside(state.map, c) || isBlocked(state.map, c) || distance(c, goal) >= bestD) continue;
+      best = c;
+      bestD = distance(c, goal);
+    }
+  openRiftSight(state, u.id, best);
   return true;
 }
 

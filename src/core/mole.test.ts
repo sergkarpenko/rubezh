@@ -2,6 +2,7 @@
 // кому вбивство й місця, де міна не діє.
 import { describe, expect, it } from 'vitest';
 import {
+  RIFT_TRAP_ID,
   GRENADE_DAMAGE,
   MOLE_AP,
   MOLE_RANGE,
@@ -31,7 +32,7 @@ import {
 import { aiStep } from './ai';
 import { makeNode } from './assault';
 import { createEconomy } from './economy';
-import { makeEnemy } from './enemies';
+import { ENEMY_ORDER, makeEnemy, type EnemyKind } from './enemies';
 import { useBlink } from './loot';
 import { makeCivilian, makeSoldier, makeTechnomancer, missionOutcome } from './mission';
 import { createResearch } from './research';
@@ -430,6 +431,76 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
     expect(until).toBeGreaterThan(3);
     expect(a[until]).toMatchObject({ center: at(8, 10), mine: true });
     expect(b.slice(0, until)).toEqual(a.slice(0, until));
+  });
+});
+
+// ADR-0379 п. 12 (EARS 5, 6, 16): з відповідями демонів трутень і Око «Крота» не зводять, де б на ньому не опинились
+describe('«Літуни не зводять»', () => {
+  // міна — на (8, 2), поруч із літуном; кроки тест веде просто через неї
+  const walk = (kind: EnemyKind, answers: boolean): GameState => {
+    const s = battle([op('p0', at(2, 2)), makeEnemy(kind, 'a0', 0, at(9, 2)), makeEnemy('demon', 'a1', 0, at(12, 2))]);
+    if (answers) s.answers = true;
+    launchMole(s, 'p0', at(8, 2));
+    endTurn(s);
+    return s;
+  };
+
+  it('крок трутня й Ока — міна лежить, RNG не рушив, рух іде далі; вимкнено — вибух, як досі', () => {
+    for (const kind of ['swarm', 'eye'] as const) {
+      const s = walk(kind, true);
+      const rng = rngOf(s);
+      moveUnit(s, 'a0', [at(8, 2), at(8, 3)]);
+      expect([unit(s, 'a0').pos, mines(s), rngOf(s)]).toEqual([at(8, 3), [], rng]);
+      expect(s.traps).toEqual([{ kind: 'mole', pos: at(8, 2), side: 'player', by: 'p0' }]);
+      const off = walk(kind, false);
+      moveUnit(off, 'a0', [at(8, 2)]);
+      expect([mines(off).length, off.traps]).toEqual([1, undefined]);
+    }
+  });
+
+  it('далі на ту саму клітинку стає інший ворог — вибух; решта видів зводить, як досі', () => {
+    const s = walk('swarm', true);
+    moveUnit(s, 'a0', [at(8, 2), at(7, 2), at(6, 2), at(5, 2)]);
+    moveUnit(s, 'a1', [at(11, 2), at(10, 2), at(9, 2), at(8, 2)]);
+    expect(mines(s)).toMatchObject([{ center: at(8, 2), hits: [{ unitId: 'a1' }] }]);
+    for (const kind of ENEMY_ORDER.filter((k) => k !== 'swarm' && k !== 'eye')) {
+      const t = walk(kind, true);
+      moveUnit(t, 'a0', [at(8, 2)]);
+      expect([kind, mines(t).length]).toEqual([kind, 1]);
+    }
+  });
+
+  it('пуск під невидимого трутня чи Око й поява зграї Матки — міна лежить; «Пастку Розриву» правило не чіпає', () => {
+    for (const kind of ['swarm', 'eye'] as const) {
+      const s = battle([op('p0', at(2, 2)), makeEnemy(kind, 'a0', 0, at(6, 2))], field({ vision: 3 }));
+      s.answers = true;
+      launchMole(s, 'p0', at(6, 2));
+      expect([types(s), s.traps?.length]).toEqual([['mole'], 1]);
+    }
+    const nest = battle([op('p0', at(2, 2)), makeEnemy('queen', 'q', 0, at(12, 12))]);
+    nest.answers = true;
+    nest.traps = [{ kind: 'mole', pos: at(11, 11), side: 'player', by: 'p0' }];
+    nest.objective = {
+      kind: 'nest',
+      id: 'q',
+      every: 1,
+      size: 1,
+      cap: 9,
+      turns: 0,
+      called: 0,
+      pick: () => [at(11, 11)],
+      make: (i: number, pos: Vec2) => makeEnemy('swarm', 'n' + i, 0, pos),
+    } as unknown as GameState['objective'];
+    endTurn(nest);
+    endTurn(nest);
+    expect([unit(nest, 'n0').pos, mines(nest), nest.traps?.length]).toEqual([at(11, 11), [], 1]);
+
+    // літуна в загону немає — він тут, щоб перевірити саме вид пастки
+    const rift = battle([op('p0', at(2, 2), { kind: 'swarm' }), foe('z', at(18, 18))]);
+    rift.answers = true;
+    rift.traps = [{ kind: 'rift', pos: at(3, 2), side: 'alien', by: RIFT_TRAP_ID }];
+    moveUnit(rift, 'p0', [at(3, 2)]);
+    expect(types(rift)).toContain('grenade');
   });
 });
 

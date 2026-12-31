@@ -65,6 +65,8 @@ export const RULES_DE: Dict<typeof RULES_UK> = {
   'rule.barrel.range': 'Das Fass ist außerhalb der Waffenreichweite',
   'rule.trap.none': 'Hier ist keine Falle',
   'rule.trap.range': 'Die Falle ist außerhalb der Waffenreichweite',
+  'rule.sight.none': 'Hier ist kein Zeichen',
+  'rule.sight.range': 'Das Zeichen ist außerhalb der Waffenreichweite',
   'rule.evac.side': 'Nur die Agenten des Spielers können evakuieren',
   'rule.evac.generator': 'Der Generator kann nicht evakuiert werden',
   'rule.evac.escort': 'Der Technomant geht nur am Evakuierungspunkt',

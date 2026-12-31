@@ -124,6 +124,7 @@ export interface Unit {
   // п51.2 (ADR-0291): гончак-кур'єр «Кур'єра Розриву» — не атакує й не стає в дозор, щохід ворогів біжить до розлому
   // (`GameState.objective` «courier», courierStep у ai.ts)
   courier?: boolean;
+  sightOpened?: true; // ADR-0379 п. 13: заклинач уже відкривав Погляд Розриву в цьому бою
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -211,7 +212,8 @@ export type GameEvent =
   | { type: 'anchor_call'; anchorId: string; unitId: string; pos: Vec2 }
   // п26.4 (ADR-0216): постріл по бочці (вибух — подія grenade з barrel); ⚑ підкріплення і поява з розриву
   // ADR-0368 п. 33: trap — постріл по поміченій «Пастці Розриву» (влучання — далі подія trap_cleared, а не вибух)
-  | { type: 'barrel_shot'; shooterId: string; pos: Vec2; mode: ShotMode; hit: boolean; trap?: true }
+  // ADR-0379 п. 11, 13: lark — постріл Ока по «Жайвору», sight — постріл бійця по Погляду Розриву (влучання — далі кінець)
+  | { type: 'barrel_shot'; shooterId: string; pos: Vec2; mode: ShotMode; hit: boolean; trap?: true; lark?: true; sight?: true }
   | { type: 'reinforce_warn'; cells: Vec2[]; twin?: true } // ADR-0371 п. 19: twin — дві клітинки ⚑ рядками мапи, одна хибна
   // ADR-0371 п. 19: загін побачив одну з двох клітинок ⚑ — справжня pos, хибної fake більше немає
   | { type: 'rift_known'; pos: Vec2; fake: Vec2 }
@@ -239,7 +241,11 @@ export type GameEvent =
   | { type: 'smoke_end'; cells: Vec2[] }
   // ADR-0366 п. 10, 12: «Жайвора» запущено над `pos`; відлік скінчився — апарат зник (на початку ходу своєї сторони)
   | { type: 'skylark'; unitId: string; pos: Vec2 }
-  | { type: 'skylark_end'; pos: Vec2 }
+  // ADR-0379 п. 11: shot — «Жайвора» збило Око
+  | { type: 'skylark_end'; pos: Vec2; shot?: true }
+  // ADR-0379 п. 13: заклинач відкрив Погляд Розриву над `pos`; знак зник — за відліком чи (shot) від пострілу бійця
+  | { type: 'rift_sight'; unitId: string; pos: Vec2 }
+  | { type: 'rift_sight_end'; pos: Vec2; shot?: true }
   // ADR-0368 п. 17, 19: «Крота» пущено на клітинку; чужий вибух знищив його без вибуху (свій вибух — подія grenade з mine)
   | { type: 'mole'; unitId: string; pos: Vec2 }
   | { type: 'mole_lost'; pos: Vec2 }
@@ -274,6 +280,7 @@ export interface SmokeCloud {
 }
 
 // ADR-0366 п. 9, 12: «Жайвір» — не юніт, а поле стану бою: клітинки не займає, ліній і шляху не закриває, HP не має.
+// ADR-0379 п. 13: такий самий запис сторони демонів — знак Погляд Розриву заклинача.
 export interface Skylark {
   pos: Vec2;
   side: Side; // хто запустив: відлік меншає на початку ходу цієї сторони
@@ -282,7 +289,7 @@ export interface Skylark {
 }
 
 // ADR-0368 п. 16, 26, 48: міна загону чи «Пастка Розриву» на клітинці — не юніт, а поле стану бою: клітинки не займає,
-// ліній і шляху не закриває, HP не має. Вибухає під юнітом іншої сторони (`springTrap`).
+// ліній і шляху не закриває, HP не має. Вибухає під юнітом іншої сторони (`springTrap`; ADR-0379 — крім літунів над «Кротом»).
 export interface Trap {
   kind: 'mole' | 'rift'; // «Кріт» чи «Пастка Розриву»
   pos: Vec2;
@@ -422,8 +429,9 @@ export interface GameState {
   // п29.9 (ADR-0243): хмари «Димової шашки» (огляд — `hasLineOfSight`); без поля — огляд як до п29.9
   smoke?: SmokeCloud[];
   webs?: Web[]; // п70.2 (ADR-0333): тенета на полі (п75.3: і бійців); без поля — бій як до п70.2
-  skylarks?: Skylark[]; // ADR-0366: «Жайвори» над полем; без поля — огляд лише юнітів
+  skylarks?: Skylark[]; // ADR-0366: «Жайвори» над полем (ADR-0379: і знаки демонів); без поля — огляд лише юнітів
   traps?: Trap[]; // ADR-0368: міни й «Пастки Розриву» на полі; без поля — бій як до п83.2
+  answers?: true; // ADR-0379: відповіді демонів на апарати загону (п. 11–13); без поля — бій як до п90.2
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -476,6 +484,9 @@ export const MOLE_RANGE = 6;
 // загону помічає «Пастку Розриву». RIFT_TRAP_ID — джерело її вибуху в подіях: юніта з таким id немає, убивство — нікому.
 export const RIFT_TRAP_SIGHT = 2;
 export const RIFT_TRAP_ID = 'rift-trap';
+// ADR-0379 п. 14 (в): відповіді демонів — Око збиває «Жайвора», трутні й Око не зводять «Крота», Погляд Розриву заклинача
+// (ціна, дальність, огляд і відлік — «Жайвора»). До п90.4 вимкнено: у бій їх вмикає `CreateGameOptions.answers`.
+export const DEMON_ANSWERS_IN_PLAY: boolean = false;
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
@@ -901,6 +912,7 @@ export interface CreateGameOptions {
   homeZone?: Vec2[]; // п25.5: зона загону штурму на мапі бази (патруль ворогів, рамки поля)
   cover?: boolean; // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
   flankCover?: boolean; // п26.6 (ADR-0218): фланг ворога лише з власного укриття
+  answers?: boolean; // ADR-0379: відповіді демонів; типово — DEMON_ANSWERS_IN_PLAY
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
@@ -922,6 +934,7 @@ export function createGame(opts: CreateGameOptions): GameState {
   if (opts.cover) state.cover = true; // п20.2: без опції — стан як досі
   if (opts.flankCover) state.flankCover = true; // п26.6: без опції — стан як досі
   if (opts.doctrine) state.doctrine = opts.doctrine; // п30.3: без опції — стан як досі
+  if (opts.answers ?? DEMON_ANSWERS_IN_PLAY) state.answers = true; // ADR-0379: вимкнено — стан як досі
   for (const u of state.units) if (u.side === state.activeSide) u.ap = turnAp(state, u);
   for (const u of state.units) lootStart(u, state.items?.[u.id]?.loot);
   return state;
@@ -1065,8 +1078,21 @@ function smokeTick(state: GameState, next: Side): void {
 // початку ходу N + 2.
 function skylarkTick(state: GameState, all: readonly Skylark[], next: Side): void {
   for (const s of all) if (s.side === next) s.left -= 1;
-  for (const s of all) if (s.left <= 0) state.log.push({ type: 'skylark_end', pos: { ...s.pos } });
-  const rest = all.filter((s) => s.left > 0);
+  dropSkylarks(
+    state,
+    all.filter((s) => s.left <= 0)
+  );
+}
+
+// Апарати чи знаки gone зникають разом з оглядом: за відліком або (shot) від пострілу — подія кожного за його стороною.
+function dropSkylarks(state: GameState, gone: readonly Skylark[], shot = false): void {
+  for (const s of gone)
+    state.log.push({
+      type: s.side === 'alien' ? 'rift_sight_end' : 'skylark_end',
+      pos: { ...s.pos },
+      ...(shot ? { shot: true as const } : {}),
+    });
+  const rest = (state.skylarks ?? []).filter((s) => !gone.includes(s));
   if (rest.length > 0) state.skylarks = rest;
   else delete state.skylarks;
 }
@@ -1826,11 +1852,25 @@ export function launchSkylark(state: GameState, unitId: string, pos: Vec2): void
   noteRifts(state);
 }
 
+// ADR-0379 п. 13: заклинач відкриває Погляд Розриву над клітинкою поля (не стіною) — запис того самого поля, що й «Жайвір»,
+// тож огляд, відлік, ціна й дальність — ті самі. Раз за бій. RNG не витягає, дозору не провокує.
+export function openRiftSight(state: GameState, casterId: string, pos: Vec2): void {
+  const c = getUnit(state, casterId);
+  requireActive(state, c);
+  const able = c.kind === 'caster' && !c.sightOpened && c.ap >= SKYLARK_AP;
+  const over = isInside(state.map, pos) && !isBlocked(state.map, pos) && distance(c.pos, pos) <= SKYLARK_RANGE;
+  if (!able || !over) throw new Error('Погляду Розриву тут не відкрити'); // інваріант: умови перевіряє ШІ (sightStep)
+  c.ap -= SKYLARK_AP;
+  c.sightOpened = true;
+  state.skylarks = [...(state.skylarks ?? []), { pos: { ...pos }, side: c.side, by: c.id, left: SKYLARK_TURNS }];
+  state.log.push({ type: 'rift_sight', unitId: c.id, pos: { ...pos } });
+}
+
 // --- ADR-0368 (Фаза 83): міна «Кріт» і «Пастка Розриву» ---
 
 // п. 17–18: пуск «Крота» — прохідна клітинка поля не далі MOLE_RANGE з лінією кидка гранати, без видимого стороні юніта,
 // своєї міни й поміченої чужої. Ворога, якого сторона не бачить, туман не видає (ADR-0081): пуск відбувається, і міна
-// вибухає під ним одразу. Не атака: дозору не провокує, «Плаща тіні» не знімає, сам RNG не витягає. Витратник один на бій.
+// вибухає під ним одразу (ADR-0379: крім трутня й Ока). Не атака: дозору не провокує, «Плаща тіні» не знімає, сам RNG не витягає. Витратник один на бій.
 // Порушення — throw, стан не змінюється.
 export function launchMole(state: GameState, unitId: string, pos: Vec2): void {
   const u = getUnit(state, unitId);
@@ -1852,6 +1892,9 @@ export function launchMole(state: GameState, unitId: string, pos: Vec2): void {
   if (on) springTrap(state, on);
 }
 
+// ADR-0379 п. 12: трутень і Око «Крота» не зводять — міна лежить далі й чекає іншого ворога.
+const fliesOver = (u: Unit): boolean => u.kind === 'swarm' || u.kind === 'eye';
+
 // п. 20–22, 27–28, 48 (б): юніт опинився на клітинці — кроком, появою чи стрибком: міна чи пастка іншої сторони під ним
 // зникає й вибухає, як граната, з ланцюгом бочок і підривників. Кличе кожне місце, де змінюється клітинка юніта. Убивство —
 // тому, хто пустив, і загиблому; хто евакуювався — у `units` його немає, тож нікому (п. 24), як і вбивство «Пасткою
@@ -1859,6 +1902,7 @@ export function launchMole(state: GameState, unitId: string, pos: Vec2): void {
 export function springTrap(state: GameState, u: Unit): Trap['kind'] | undefined {
   const trap = u.alive ? state.traps?.find((t) => t.side !== u.side && inCells(u.pos, [t.pos])) : undefined;
   if (trap === undefined) return undefined;
+  if (state.answers && trap.kind === 'mole' && fliesOver(u)) return undefined;
   dropTraps(state, [trap]);
   const by: BlastSource = state.units.find((x) => x.id === trap.by) ?? { id: trap.by, side: trap.side };
   blast(state, by, trap.pos, trap.kind === 'rift' ? 'trap' : 'mine');
@@ -2131,17 +2175,59 @@ export function shootTrap(state: GameState, shooterId: string, pos: Vec2, mode: 
   return { hit };
 }
 
-// Спільне тіло пострілу по бочці й пастці: відмови, AP, кидки влучання й події.
-function shootCell(state: GameState, shooterId: string, pos: Vec2, mode: ShotMode, at: 'barrel' | 'trap'): { s: Unit; hit: boolean } {
+// ADR-0379 п. 13: чи знімає постріл бійця Погляд Розриву на клітинці — знак там останній за порядком цілі: видимий ворог,
+// бочка, помічена пастка, знак. Над юнітом загону (і самим стрільцем) — ні, доки він із клітинки не зійде.
+export function riftSightAt(state: GameState, pos: Vec2): boolean {
+  if (!state.skylarks?.some((l) => l.side === 'alien' && inCells(l.pos, [pos]))) return false;
+  if (isBarrel(state.map, pos) || knownTrapAt(state, 'player', pos)) return false;
+  const on = unitAt(state, pos);
+  return on === undefined || (on.side === 'alien' && !seenEnemies(state, 'player').includes(on));
+}
+
+// ADR-0379 п. 13, EARS 9: постріл бійця по Погляду Розриву — за правилом пострілу по пастці. Влучання прибирає знак разом з
+// оглядом: два знаки двох заклиначів над однією клітинкою — обидва.
+export function shootRiftSight(state: GameState, shooterId: string, pos: Vec2, mode: ShotMode): { hit: boolean } {
+  const { hit } = shootCell(state, shooterId, pos, mode, 'sight');
+  if (hit)
+    dropSkylarks(
+      state,
+      (state.skylarks ?? []).filter((l) => l.side === 'alien' && inCells(l.pos, [pos])),
+      true
+    );
+  return { hit };
+}
+
+// ADR-0379 п. 11, EARS 3: постріл Ока по «Жайвору» lark — за правилом пострілу по бочці; влучання прибирає апарат з оглядом.
+export function shootSkylark(state: GameState, shooterId: string, lark: Skylark, mode: ShotMode): { hit: boolean } {
+  const { hit } = shootCell(state, shooterId, lark.pos, mode, 'lark');
+  if (hit) {
+    dropSkylarks(state, [lark], true);
+    noteRifts(state); // ворог, якого показував лише апарат, більше не закриває ліній
+  }
+  return { hit };
+}
+
+// Що є ціллю пострілу по клітинці: бочка, помічена пастка, Погляд Розриву (ADR-0379) чи «Жайвір» іншої сторони.
+type CellTarget = 'barrel' | 'trap' | 'sight' | 'lark';
+function isTarget(state: GameState, side: Side, pos: Vec2, at: CellTarget): boolean {
+  if (at === 'barrel') return isBarrel(state.map, pos);
+  if (at === 'trap') return knownTrapAt(state, side, pos) !== undefined;
+  if (at === 'sight') return side === 'player' && riftSightAt(state, pos);
+  return state.skylarks?.some((l) => l.side !== side && inCells(l.pos, [pos])) === true;
+}
+
+// Спільне тіло пострілу по клітинці: відмови, AP, кидки влучання й події.
+function shootCell(state: GameState, shooterId: string, pos: Vec2, mode: ShotMode, at: CellTarget): { s: Unit; hit: boolean } {
   const s = getUnit(state, shooterId);
   requireActive(state, s);
   if (s.civilian || s.anchor) throw new RuleError(s.civilian ? 'fire.civilian' : 'fire.anchor');
   if (s.objective) throw new RuleError('fire.generator'); // п29.4 (ADR-0238)
   if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
-  if (at === 'trap' ? !knownTrapAt(state, s.side, pos) : !isBarrel(state.map, pos)) throw new RuleError(`${at}.none`);
+  const rule = at === 'lark' ? 'sight' : at; // по «Жайвору» стріляє лише ШІ — своїх речень відмови не треба
+  if (!isTarget(state, s.side, pos, at)) throw new RuleError(`${rule}.none`);
   if (at === 'trap' && seenEnemies(state, s.side).some((e) => inCells(e.pos, [pos]))) throw new Error('На пастці видимий ворог');
   if (!weaponHasMode(s.weapon, mode)) throw new RuleError('fire.noMode', { weapon: s.weapon.name, mode });
-  if (distance(s.pos, pos) > s.weapon.range) throw new RuleError(`${at}.range`);
+  if (distance(s.pos, pos) > s.weapon.range) throw new RuleError(`${rule}.range`);
   if (!hasLineOfSight(state, s.pos, pos, s.side)) throw new RuleError('fire.los');
   const profile = s.weapon.modes[mode];
   if (s.ap < profile.apCost) throw new RuleError('fire.ap', { mode });
@@ -2151,7 +2237,14 @@ function shootCell(state: GameState, shooterId: string, pos: Vec2, mode: ShotMod
   let hit = false;
   for (let i = 0; i < profile.shots && !hit; i++) {
     hit = state.rng() < chance;
-    state.log.push({ type: 'barrel_shot', shooterId: s.id, pos: { ...pos }, mode, hit, ...(at === 'trap' ? { trap: true as const } : {}) });
+    state.log.push({
+      type: 'barrel_shot',
+      shooterId: s.id,
+      pos: { ...pos },
+      mode,
+      hit,
+      ...(at === 'barrel' ? {} : { [at]: true as const }),
+    });
   }
   return { s, hit };
 }
