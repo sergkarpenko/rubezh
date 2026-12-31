@@ -683,10 +683,10 @@ function firefight(state: GameState, e: GameState['log'][number]): { enemy: Unit
 }
 
 // «Авто» увімкнули знову після «Стоп»: перестрілка в ходах, які гравець провів сам (журнал від останньої лічби), — теж контакт
-// (ADR-0377 п. 5): тиша й маршрут — з нуля.
+// (ADR-0377 п. 5): тиша й маршрут — з нуля. Тиші вже немає — контакт полічено, маршруту не чіпати.
 function scoutResume(state: GameState): void {
   const m = scoutMemos.get(state);
-  if (!m || !state.log.slice(m.logAt).some((e) => firefight(state, e))) return;
+  if (!m || m.quiet === 0 || !state.log.slice(m.logAt).some((e) => firefight(state, e))) return;
   m.quiet = 0;
   m.leg = 0;
 }
