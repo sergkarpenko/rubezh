@@ -436,7 +436,7 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
 
 // ADR-0379 п. 12 (EARS 5, 6, 16): з відповідями демонів трутень і Око «Крота» не зводять, де б на ньому не опинились
 describe('«Літуни не зводять»', () => {
-  // коридор, тож кроки — просто через міну на (8, 2)
+  // міна — на (8, 2), поруч із літуном; кроки тест веде просто через неї
   const walk = (kind: EnemyKind, answers: boolean): GameState => {
     const s = battle([op('p0', at(2, 2)), makeEnemy(kind, 'a0', 0, at(9, 2)), makeEnemy('demon', 'a1', 0, at(12, 2))]);
     if (answers) s.answers = true;
@@ -495,7 +495,8 @@ describe('«Літуни не зводять»', () => {
     endTurn(nest);
     expect([unit(nest, 'n0').pos, mines(nest), nest.traps?.length]).toEqual([at(11, 11), [], 1]);
 
-    const rift = battle([op('p0', at(2, 2)), foe('z', at(18, 18))]);
+    // літуна в загону немає — він тут, щоб перевірити саме вид пастки
+    const rift = battle([op('p0', at(2, 2), { kind: 'swarm' }), foe('z', at(18, 18))]);
     rift.answers = true;
     rift.traps = [{ kind: 'rift', pos: at(3, 2), side: 'alien', by: RIFT_TRAP_ID }];
     moveUnit(rift, 'p0', [at(3, 2)]);

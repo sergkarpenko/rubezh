@@ -130,11 +130,11 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
         return true; // п29.2: підривник — стоїть; п29.3: заклинач — теж
       else continue;
     }
+    // ADR-0379 п. 11, 13: після гілки засідника, раніше за решту рішень Ока й заклинача
+    if (answerStep(state, u, enemies, patrol)) return true;
     // п26.4 (ADR-0213 п. 16): постріл по бочці, у хресті якої ≥ 2 видимих бійців і жодного свого
     // п29.2: підривник по бочках не стріляє, трутень — лише раз за хід (аудит PR #611)
     // п29.3: заклинач не стріляє
-    // ADR-0379 п. 11, 13: після гілки засідника, раніше за решту рішень Ока й заклинача
-    if (answerStep(state, u, enemies, patrol)) return true;
     const mayBarrel = u.kind !== 'hound' && u.kind !== 'bomber' && u.kind !== 'caster' && !(u.kind === 'swarm' && firedThisTurn(state, u));
     if (mayBarrel && barrelStep(state, u, enemies)) return true;
     const acted =
