@@ -1042,9 +1042,12 @@ describe('enemies: enemies-p29', () => {
         const ring = (r: number): Vec2[] =>
           Array.from({ length: 11 * 11 }, (_, i) => at(i % 11, Math.floor(i / 11))).filter((c) => distance(c, at(5, 5)) === r);
         const map = openMap(11, 11);
-        const got = drones(map, at(5, 5), [...ring(1), ...ring(2)]);
-        expect(got[0]).toEqual(at(5, 5));
-        expect(got.slice(1).map((c) => distance(c, at(5, 5)))).toEqual([3, 3]);
+        for (const r of [3, 4, 5]) {
+          const busy = Array.from({ length: r - 1 }, (_, i) => ring(i + 1)).flat();
+          const got = drones(map, at(5, 5), busy);
+          expect(got[0]).toEqual(at(5, 5));
+          expect(got.slice(1).map((c) => distance(c, at(5, 5)))).toEqual([r, r]);
+        }
       });
 
       it('саме місце недосяжне — усі три навколо нього, на досяжних клітинках', () => {

@@ -486,7 +486,9 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain(`Коли понад ${STUCK_TURNS} своїх ходів поспіль немає контакту`);
     expect(readme).toContain('іде на пошук: боєць — до найближчої клітинки, якої загін у цьому бою ще не бачив');
     expect(readme).toContain(`Коли понад ${STUCK_TURNS} своїх ходів загін стріляє, а жоден ворог не гине й не слабшає`);
-    expect(readme).toContain('стріляє в найближчого видимого заклинача, підходить до цілі з укриттям, лишаючи AP на постріл');
+    expect(readme).toContain(
+      'стріляє спершу в найближчого видимого заклинача, якого дістає чи до якого може підійти, підходить до цілі з укриттям, лишаючи AP на постріл'
+    );
     expect(BATTLE_UK['tb.positionHint']).toContain('укриття з AP на дозор; бій завмер — хід до ворога чи пошук; у «Порятунку»');
     expect(BATTLE_EN['tb.positionHint']).toContain(
       'cover with AP for overwatch; battle stalled — advance on the enemy or search; in Rescue'

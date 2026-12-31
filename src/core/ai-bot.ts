@@ -88,7 +88,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { addVisibleCells, findPath, knownUnitAt, sideVisibleCells, visibleEnemies, type SeenCells } from './map';
+import { addVisibleCells, findPath, knownUnitAt, openCells, sideVisibleCells, visibleEnemies, type SeenCells } from './map';
 import {
   MODE_PRIORITY,
   better,
@@ -673,9 +673,29 @@ function futileTurnEnd(state: GameState, m: ScoutMemo): void {
   if (fired && !killed) m.futile++;
 }
 
+// Обмін вогнем загону з ворогом: ворог і свій боєць (null — інша подія чи когось із них уже немає в бою).
+function firefight(state: GameState, e: GameState['log'][number]): { enemy: Unit; own: Unit } | null {
+  if (e.type !== 'shot') return null;
+  const pair = [state.units.find((x) => x.id === e.shooterId), state.units.find((x) => x.id === e.targetId)];
+  const enemy = pair.find((x) => x?.side === 'alien');
+  const own = pair.find((x) => x?.side === 'player');
+  return enemy && own ? { enemy, own } : null;
+}
+
+// Бій стоїть (ADR-0377 п. 5–6). Перестрілка в ходах, які гравець після «Стоп» провів сам, — теж контакт: тиша з нуля. У
+// безперервному бою бота й «Авто» її вже полічено (видимий ворог, `scoutEnemyTurn`).
+function stuck(state: GameState, m: ScoutMemo): boolean {
+  if (m.quiet > STUCK_TURNS && state.log.slice(m.logAt).some((e) => firefight(state, e))) {
+    m.quiet = 0;
+    m.leg = 0;
+  }
+  return Math.max(m.quiet, m.futile) > STUCK_TURNS;
+}
+
 // Пошук (ADR-0377 п. 5): до найближчої досяжної клітинки, якої загін у цьому бою ще не бачив, — з «Позицією» лишаючи AP на
-// дозор. Усе досяжне бачено — перелік починається знову з того, що видно зараз. null — іти нікуди (звичайна логіка).
-// Де стоїть ворог, бот не знає: туман чесний.
+// дозор. Усе досяжне бачено — розчистити помічену пастку, що закриває єдиний прохід до небаченого (`trapStep`), а немає такої —
+// перелік починається знову з того, що видно зараз. null — іти нікуди (звичайна логіка). Де стоїть ворог, бот не знає:
+// туман чесний.
 function searchStep(state: GameState, u: Unit, m: ScoutMemo, hold: HoldMode): boolean | null {
   const budget = hold ? Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL) : u.ap;
   if (u.overwatch || budget <= 0) return holdStep(state, u);
@@ -683,6 +703,14 @@ function searchStep(state: GameState, u: Unit, m: ScoutMemo, hold: HoldMode): bo
   const unseen = () => cells.find((r) => !m.seen.has(r.pos.x + ',' + r.pos.y));
   let goal = unseen();
   if (!goal) {
+    const far = [...openCells(state.map, u.pos)].filter((c) => !m.seen.has(c)).map((c) => c.split(',').map(Number));
+    const cleared = trapStep(
+      state,
+      u,
+      far.map(([x, y]) => ({ x, y })),
+      fog(state)
+    );
+    if (cleared !== null) return cleared;
     m.seen = sideVisibleCells(state, 'player');
     goal = unseen();
   }
@@ -695,12 +723,9 @@ function searchStep(state: GameState, u: Unit, m: ScoutMemo, hold: HoldMode): bo
 export function scoutEnemyTurn(state: GameState, from: number): void {
   const m = scoutMemo(state);
   for (let i = from; i < state.log.length; i++) {
-    const e = state.log[i];
-    if (e.type !== 'shot') continue;
-    const pair = [state.units.find((x) => x.id === e.shooterId), state.units.find((x) => x.id === e.targetId)];
-    const enemy = pair.find((x) => x?.side === 'alien');
-    const own = pair.find((x) => x?.side === 'player');
-    if (!enemy || !own) continue;
+    const fight = firefight(state, state.log[i]);
+    if (!fight) continue;
+    const { enemy, own } = fight;
     m.contact = true;
     m.quiet = 0;
     m.leg = 0;
@@ -1184,7 +1209,7 @@ function soldierStep(
     const kind = state.objective?.kind;
     const role = kind === undefined ? 'seek' : QUIET_ROLE[kind]; // п53.10 (Т.512)
     // ADR-0377 п. 5–6: бій стоїть — шукати, і з «Позицією», і в штурмі бази; без видимого ворога й після марного вогню
-    if (memo && role === 'seek' && !hunt && !blind && Math.max(memo.quiet, memo.futile) > STUCK_TURNS) {
+    if (memo && role === 'seek' && !hunt && !blind && stuck(state, memo)) {
       const found = searchStep(state, u, memo, hold);
       if (found !== null) return found;
     }
@@ -1212,9 +1237,17 @@ function soldierStep(
     if (step === null) return trapStep(state, u, beside(to), fog(state)) ?? false;
     return botMove(state, u, step) || holdStep(state, u);
   }
-  // ADR-0377 п. 6: вогонь марний — зближення: спершу заклинач, що лікує, підхід до цілі перед пострілом, без дозору «Позиції»
+  // ADR-0377 п. 6: вогонь марний — зближення: спершу заклинач, що лікує, підхід до цілі перед пострілом, без дозору «Позиції».
+  // Заклинач — ціль, лише коли по ньому є постріл чи до нього ще можна підійти цього ходу: інакше боєць мовчав би, хоч дістає голема
   const press = memo !== null && memo.futile > STUCK_TURNS && !u.turret;
-  const casters = press ? enemies.filter((e) => e.kind === 'caster') : [];
+  const walks = press && !movedThisTurn(state, u) && !hunkered(state, u, tactics);
+  const spare = u.ap - bestModeAp(u.weapon);
+  const casters = enemies.filter(
+    (e) =>
+      press &&
+      e.kind === 'caster' &&
+      (bestShootMode(state, u, e) !== null || (walks && bestPathToNeighbors(state, u, [e.pos], spare, fog(state)) !== null))
+  );
   const target = casters.length > 0 ? nearestEnemy(u, casters) : pickTarget(state, u, enemies, tactics);
   // п29.5 (ADR-0239): ціль — лише Вартовий під щитом (вузла з пострілом немає): не стріляти даремно — до вузла
   if (wardenShielded(state, target)) {
@@ -1222,8 +1255,8 @@ function soldierStep(
     if (step && botMove(state, u, step)) return true;
     return u.turret ? false : (trapStep(state, u, beside(shieldNodes(state)), fog(state)) ?? holdStep(state, u));
   }
-  if (press && distance(u.pos, target.pos) > 1 && !movedThisTurn(state, u) && !hunkered(state, u, tactics)) {
-    const path = beamCoverStep(state, u, target, enemies, fog(state), tactics, u.ap - bestModeAp(u.weapon));
+  if (walks && distance(u.pos, target.pos) > 1) {
+    const path = beamCoverStep(state, u, target, enemies, fog(state), tactics, spare);
     if (path && botMove(state, u, path)) return true;
   }
   // ADR-0376 п. 9: «Гейзер» — струмінь, коли ворог на лінії без своїх і AP вистачає; інакше — як боєць із «Гартом»
