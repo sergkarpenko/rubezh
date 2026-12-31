@@ -62,8 +62,8 @@
     max-height: 58px;
   }
 }
-/* розкладка від 900 px (responsive.css): сцена буває вищою за поле, обмежене шириною, — стовпчик лише на висоту поля */
-@media (pointer: coarse) and (min-width: 900px) and (min-height: 481px) {
+/* розкладка від 900 × 520 px (responsive.css): сцена буває вищою за поле, обмежене шириною, — стовпчик лише на висоту поля */
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 520px) {
   body:not(.battle-full) #layout.in-battle #btoolbar {
     align-self: flex-start;
     height: min(100cqw - var(--tb-two, 74px), 100cqh, 960px); /* --tb-two — два стовпчики, поле вужче (responsive.css) */

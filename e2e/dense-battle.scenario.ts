@@ -178,6 +178,8 @@ test.describe('iPad, де бій уміщається', () => {
     const low = await measure(page);
     expect(low).toMatchObject({ dense: false, tiles: 12, columns: 1, keys: 0, caps: 12 });
     expect(low.tilesBelow, '1024 × 768: остання плитка нижче поля').toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 950, height: 500 }); // нижче за 520 px сцена росте за стовпчиком, підказка — під нею
+    expect((await measure(page)).onHint, '950 × 500: плитки на підказці').toBeLessThanOrEqual(0);
     // 13 плиток двома стовпчиками: поле вужче, стовпчики — на його висоту
     await page.goto('./?lang=uk').then(() => page.locator('#btn-start-continue').click());
     await page.setViewportSize({ width: 900, height: 600 });
