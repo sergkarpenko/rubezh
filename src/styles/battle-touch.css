@@ -25,8 +25,8 @@
     height: 26px;
     padding: 0;
   }
-  #layout.in-battle #btoolbar.tb-15 > button svg.tb-icon {
-    position: static; /* #1209 зсував значок від клавіші — її на дотику немає */
+  #layout.in-battle #btoolbar.tb-15 > button:not([hidden]) svg.tb-icon {
+    position: static; /* #1209 (battle-phone.css) зсував значок від клавіші — її на дотику немає */
   }
   #layout.in-battle #btoolbar > button:not(:has(.tb-ap:not(:empty))) svg.tb-icon {
     justify-self: center;
@@ -62,9 +62,17 @@
     max-height: 58px;
   }
 }
+/* розкладка від 900 px (responsive.css): сцена буває вищою за поле, обмежене шириною, — стовпчик лише на висоту поля */
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 481px) {
+  body:not(.battle-full) #layout.in-battle #btoolbar {
+    align-self: flex-start;
+    height: min(100cqw - 74px, 100cqh, 960px);
+    min-height: min-content;
+  }
+}
 /* «щільні панелі» (п. 9): клас battle-dense на body ставить src/ui/dense-battle.ts, коли звичайний вигляд вищий за вікно.
-   Без заголовка; турелі — кружки в ряду бійців; поле — квадрат на решту вікна, а низька решта не вужча за стовпчик плиток
-   (--tb-min) — тоді сторінка гортається */
+   Без заголовка; турелі — кружки в ряду бійців; поле — квадрат на решту вікна. Сцена не нижча за стовпчик плиток (--tb-min):
+   у низькому вікні тоді гортається сторінка. --tb-w — плитки дій із проміжком: один стовпчик чи два */
 body.battle-dense #layout.in-battle #battle-panel {
   display: flex;
   flex-direction: column;
@@ -100,16 +108,13 @@ body.battle-dense #layout.in-battle #bsquad .sq-turret .sq-tnum {
 }
 body.battle-dense #layout.in-battle #battle-stage {
   flex: 1 0 var(--tb-min, 440px);
-  max-height: calc(100vw - 158px); /* квадрат на всю ширину: підказка — під полем, а не внизу вікна */
+  max-height: max(100vw - 158px, var(--tb-min, 440px)); /* квадрат на всю ширину: підказка — під полем, а не внизу вікна */
   container-type: size;
   justify-content: center;
 }
 body.battle-dense #layout.in-battle #battle {
   flex: none;
-  width: min(100cqw - 74px, 100cqh);
-}
-body.battle-dense #layout.in-battle #battle-stage:has(#btoolbar.tb-many) #battle {
-  width: min(100cqw - 144px, 100cqh);
+  width: min(100cqw - var(--tb-w, 74px), 100cqh);
 }
 /* довша підказка (характеристики ворога) гортається сама: поле не меншає між двома тапами */
 body.battle-dense #layout.in-battle #binfo {

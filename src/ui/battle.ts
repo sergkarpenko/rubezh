@@ -2302,6 +2302,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     el('benemy').classList.add('hidden');
     deps.resetBattleLog();
     el('bresult').innerHTML = '';
+    fitDense(null); // ADR-0377 п. 9
     facing.clear(); // П14.3: бій закрито — напрямки погляду не переносяться
     watched.clear();
     shotFrom.clear();

@@ -51,6 +51,7 @@ const measure = (page: Page) =>
       columns: new Set(at.map((r) => Math.round(r.left))).size,
       tileMin: Math.min(...at.flatMap((r) => [r.width, r.height])),
       tilesBelow: Math.round(Math.max(...at.map((r) => r.bottom)) - field.bottom),
+      onHint: Math.round(Math.max(...at.map((r) => r.bottom)) - box('binfo').top), // понад 0 — плитки на підказці
       keys: [...document.querySelectorAll('#btoolbar .tb-key')].filter((e) => e.checkVisibility()).length,
       // підпис не виходить за низ своєї плитки
       caps: tiles.filter((e) => {
@@ -140,6 +141,26 @@ for (const [width, height] of [
     });
   });
 
+// низькі й вузькі вікна (iPad поруч з іншою програмою): сторінка гортається, але плитки на підказку не лягають
+test.describe('iPad, вузьке вікно', () => {
+  test.use(ipad(678, 768));
+  test('678 × 768 — 12 плиток вищі за поле, підказка — під ними; вікно виросло — теж', async ({ page }) => {
+    await openGame(page, assaultSave(12), 'uk');
+    await assault(page, 12);
+    const m = await measure(page);
+    expect(m).toMatchObject({ dense: true, tiles: 12, columns: 1, keys: 0, caps: 12 });
+    expect(m.onHint, 'плитки на підказці').toBeLessThanOrEqual(0);
+    await page.goto('./?lang=uk').then(() => page.locator('#btn-start-continue').click());
+    await page.setViewportSize({ width: 768, height: 920 });
+    await assault(page, 13);
+    await expectDense(page, '768 × 920', 13);
+    await page.setViewportSize({ width: 768, height: 1200 }); // понад поріг ADR-0261 п. 4 — один стовпчик, поле ширшає
+    const tall = await measure(page);
+    expect(tall).toMatchObject({ dense: true, tiles: 13, columns: 1, field: [610, 610] });
+    expect(tall.onHint, 'плитки на підказці').toBeLessThanOrEqual(0);
+  });
+});
+
 test.describe('iPad, де бій уміщається', () => {
   test.use(ipad(834, 1194));
   test('834 × 1194 — звичайний вигляд; в альбомі всі 12 плиток — у висоті поля', async ({ page }) => {
@@ -152,6 +173,10 @@ test.describe('iPad, де бій уміщається', () => {
     const w = await measure(page);
     expect(w).toMatchObject({ dense: false, tiles: 12, columns: 1, keys: 0, caps: 12 });
     expect(w.tilesBelow, 'остання плитка нижче поля').toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 1024, height: 768 }); // поле обмежене шириною, сцена вища за нього
+    const low = await measure(page);
+    expect(low).toMatchObject({ dense: false, tiles: 12, columns: 1, keys: 0, caps: 12 });
+    expect(low.tilesBelow, '1024 × 768: остання плитка нижче поля').toBeLessThanOrEqual(1);
   });
 });
 

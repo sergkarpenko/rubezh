@@ -10,8 +10,8 @@ const GAP = 4;
 
 // Перевірка — на початку бою і щоразу, коли міняється вікно, набір плиток чи ряд загону, а не кожного кадру: вона міряє
 // сторінку. Увімкнений вигляд до кінця бою сам не вимикається — інакше поле стрибало б від зміни висоти вікна чи плиток;
-// поворот починає наново (в альбомі щільного вигляду немає)
-export function createDenseBattle(): (battle: object) => void {
+// поворот починає наново (в альбомі щільного вигляду немає); бій закрито (null) — вигляду немає
+export function createDenseBattle(): (battle: object | null) => void {
   let of: object | null = null;
   let dense = false;
   let seen = '';
@@ -24,7 +24,7 @@ export function createDenseBattle(): (battle: object) => void {
       seen = '';
       css.remove('battle-dense');
     }
-    if (!fits || css.contains('battle-full')) return css.remove('battle-dense');
+    if (battle === null || !fits || css.contains('battle-full')) return css.remove('battle-dense');
     css.toggle('battle-dense', dense);
     const bar = el('btoolbar');
     const tiles = bar.querySelectorAll(':scope > button:not([hidden])').length;
@@ -34,7 +34,9 @@ export function createDenseBattle(): (battle: object) => void {
     const page = document.documentElement;
     dense ||= page.scrollHeight > page.clientHeight;
     css.toggle('battle-dense', dense);
-    const rows = getComputedStyle(bar).display === 'grid' ? Math.ceil(tiles / 2) : tiles;
-    bar.parentElement!.style.setProperty('--tb-min', rows * (TILE + GAP) - GAP + 'px');
+    const two = getComputedStyle(bar).display === 'grid'; // два стовпчики плиток — пороги ADR-0261 п. 4
+    const stage = bar.parentElement!.style;
+    stage.setProperty('--tb-min', (two ? Math.ceil(tiles / 2) : tiles) * (TILE + GAP) - GAP + 'px');
+    stage.setProperty('--tb-w', two ? '144px' : '74px');
   };
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // ADR-0377 п. 9: коли бій на iPad у портреті стає «щільним». Вигляд і вікна — e2e/dense-battle.scenario.ts
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { DENSE_QUERY, createDenseBattle } from './dense-battle';
 
@@ -43,6 +43,7 @@ describe('щільні панелі бою', () => {
     $('btoolbar').style.display = 'grid';
     createDenseBattle()({});
     expect($('battle-stage').style.getPropertyValue('--tb-min')).toBe('332px'); // 7 × 44 + 6 × 4
+    expect($('battle-stage').style.getPropertyValue('--tb-w')).toBe('144px'); // 64 + 6 + 64 і проміжок 10
   });
 
   it('довша підказка посеред бою вигляду не міняє: перевірка — лише коли змінились вікно, плитки чи загін', () => {
@@ -55,6 +56,26 @@ describe('щільні панелі бою', () => {
     $('bsquad').innerHTML = '<button></button>';
     fit(battle);
     expect(isDense()).toBe(true);
+  });
+
+  it('вікно в портреті понижчало посеред бою — щільний', () => {
+    const fit = createDenseBattle();
+    const battle = {};
+    fit(battle);
+    over = 40;
+    vi.stubGlobal('innerHeight', window.innerHeight - 40);
+    fit(battle);
+    expect(isDense()).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('бій закрито — вигляду на сторінці не лишається', () => {
+    const fit = createDenseBattle();
+    over = 100;
+    fit({});
+    expect(isDense()).toBe(true);
+    fit(null);
+    expect(isDense()).toBe(false);
   });
 
   it('увімкнений вигляд до кінця бою не вимикається; новий бій — наново', () => {
