@@ -2,7 +2,7 @@
 // Малює код (К8), як на аркушах p90-1. Пунктир зони — `drawSkylarkZone` кольором демонів.
 import type { SightAnim } from './core/render-core';
 import type { Vec2 } from './core/combat';
-import { drawCounter, drawSparks } from './render-skylark';
+import { drawCounter, drawHoverShadow, drawSparks } from './render-skylark';
 
 const INK = '#d07bff';
 const GLOW = '#b04dff';
@@ -57,10 +57,7 @@ const centre = (at: Vec2, cell: number): [number, number, number] => {
 export function drawRiftSight(ctx: CanvasRenderingContext2D, at: Vec2, cell: number, left: number, paired = false): void {
   const [cx, y, cy] = centre(at, cell);
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 14, 13, 5, 0, 0, FULL);
-  ctx.fill();
+  drawHoverShadow(ctx, cx, cy);
   drawHex(ctx, paired ? cx - 14 : cx, y, 1);
   drawCounter(ctx, paired ? cx - 15 : cx + 15, cy + 13, String(left), { ink: INK, fill: DARK, text: '#f3e6ff' });
   ctx.restore();

@@ -28,18 +28,13 @@ export function initSkylark(load: LoadMetroAsset): void {
   });
 }
 
+type Ctx = CanvasRenderingContext2D;
 // Клітинки, які бачить апарат загону чи (ADR-0379 п. 20) Погляд Розриву демонів: колір — за стороною
 const ZONE: Readonly<Record<Side, { fill: string; line: string; width: number; dash: number[] }>> = {
   player: { fill: 'rgba(84,224,255,0.07)', line: 'rgba(84,224,255,0.85)', width: 2, dash: [7, 5] },
   alien: { fill: 'rgba(150,60,220,0.07)', line: 'rgba(208,123,255,0.85)', width: 1.6, dash: [5, 4] },
 };
-export function drawSkylarkZone(
-  ctx: CanvasRenderingContext2D,
-  keys: ReadonlySet<string>,
-  cell: number,
-  day: number,
-  side: Side = 'player'
-): void {
+export function drawSkylarkZone(ctx: Ctx, keys: ReadonlySet<string>, cell: number, day: number, side: Side = 'player'): void {
   const look = ZONE[side];
   ctx.save();
   ctx.fillStyle = look.fill;
@@ -55,23 +50,29 @@ export function drawSkylarkZone(
   ctx.restore();
 }
 
-function oval(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number): void {
+// Тінь на підлозі: cx, cy — центр клітинки
+export function drawHoverShadow(ctx: Ctx, cx: number, cy: number): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, FULL);
+  ctx.ellipse(cx, cy + 14, 12, 4.5, 0, 0, FULL);
   ctx.fill();
 }
 
 // cx, cy — точка підлоги під апаратом, px світу
 function drawFigure(ctx: CanvasRenderingContext2D, cx: number, cy: number, width: number): void {
   const y = cy - HOVER_PX;
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  oval(ctx, cx, cy + 14, 12, 4.5);
+  drawHoverShadow(ctx, cx, cy);
   // кадр ширший за клітинку: біля країв поля його притиснуто до них, щоб гвинти не зрізало
   drawBody(ctx, cx, y, Math.min(Math.max(cx - FIGURE_PX / 2, 0), width - FIGURE_PX), Math.max(y - FIGURE_PX / 2, FIGURE_TOP_MIN));
 }
 
 // Сам апарат: cx, y — центр фігури кодом, left, top — кут кадру малюнка
 function drawBody(ctx: CanvasRenderingContext2D, cx: number, y: number, left: number, top: number): void {
+  const oval = (x: number, y: number, rx: number, ry: number): void => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, FULL);
+    ctx.fill();
+  };
   if (figureImg !== null) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -93,29 +94,24 @@ function drawBody(ctx: CanvasRenderingContext2D, cx: number, y: number, left: nu
   ctx.strokeStyle = 'rgba(190,225,240,0.75)';
   ctx.lineWidth = 1;
   for (const [dx, dy] of ROTORS) {
-    oval(ctx, cx + dx, y + dy, 7, 4.5);
+    oval(cx + dx, y + dy, 7, 4.5);
     ctx.stroke();
   }
   ctx.fillStyle = '#26323f';
   ctx.strokeStyle = FRAME;
   ctx.lineWidth = 1.5;
-  oval(ctx, cx, y, 7, 6);
+  oval(cx, y, 7, 6);
   ctx.stroke();
   ctx.fillStyle = EYE;
   ctx.shadowColor = EYE;
   ctx.shadowBlur = 8;
-  oval(ctx, cx, y + 1, 2.4, 2.4);
+  oval(cx, y + 1, 2.4, 2.4);
   ctx.shadowBlur = 0;
 }
 
 // Кружок з числом ходів біля фігури (ADR-0379: і біля знака демонів; ✕ — апарат збито)
-export function drawCounter(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  text: string,
-  look: { ink: string; fill: string; text: string } = { ink: EYE, fill: 'rgba(10,16,24,0.85)', text: '#eaf6ff' }
-): void {
+const COUNTER = { ink: EYE, fill: 'rgba(10,16,24,0.85)', text: '#eaf6ff' };
+export function drawCounter(ctx: Ctx, x: number, y: number, text: string, look: typeof COUNTER = COUNTER): void {
   ctx.fillStyle = look.fill;
   ctx.strokeStyle = look.ink;
   ctx.lineWidth = 1.5;
@@ -131,23 +127,17 @@ export function drawCounter(
 }
 
 // ADR-0379 п. 20: іскри влучання — розлітаються за k (0…1)
-const SPARKS = [
-  [0.3, 9, 17],
-  [1.4, 8, 15],
-  [2.5, 10, 19],
-  [3.6, 8, 14],
-  [4.7, 9, 18],
-  [5.6, 8, 15],
-] as const;
-export function drawSparks(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+export function drawSparks(ctx: Ctx, x: number, y: number, k: number): void {
   ctx.strokeStyle = '#ffd36b';
   ctx.lineWidth = 1.6;
   ctx.shadowColor = '#ffb020';
   ctx.shadowBlur = 6;
   ctx.beginPath();
-  for (const [a, r1, r2] of SPARKS) {
-    ctx.moveTo(x + Math.cos(a) * (r1 + 8 * k), y + Math.sin(a) * (r1 + 8 * k));
-    ctx.lineTo(x + Math.cos(a) * (r2 + 8 * k), y + Math.sin(a) * (r2 + 8 * k));
+  for (let i = 0; i < 6; i++) {
+    const [cos, sin, r] = [Math.cos(0.3 + i * 1.1), Math.sin(0.3 + i * 1.1), 9 + 8 * k];
+    const end = r + (i % 2 === 0 ? 9 : 6); // довгі й короткі — навпереміну
+    ctx.moveTo(x + cos * r, y + sin * r);
+    ctx.lineTo(x + cos * end, y + sin * end);
   }
   ctx.stroke();
   ctx.shadowBlur = 0;
@@ -165,12 +155,8 @@ export function drawSkylark(ctx: CanvasRenderingContext2D, at: Vec2, cell: numbe
 
 // ADR-0379 п. 20: збитий апарат — промінь Ока догоряє, іскри влучання над клітинкою, фігура з «✕» падає вправо-вниз, перекидаючись, і гасне.
 // «Менше руху» — лежить уже внизу й гасне. Біля країв поля не виходить за них
-const BEAM = [
-  ['rgba(255,95,220,0.95)', 4],
-  ['#fff', 1.2],
-] as const;
 const FALL = { dx: 16, dy: 24, turn: 0.55 } as const;
-function drawFall(ctx: CanvasRenderingContext2D, a: SkylarkAnim, from: Vec2, t: number, cell: number, width: number, height: number): void {
+function drawFall(ctx: Ctx, a: SkylarkAnim, from: Vec2, t: number, cell: number, width: number, height: number): void {
   const [cx, cy] = [(a.at.x + 0.5) * cell, (a.at.y + 0.5) * cell];
   const k = a.calm === true ? 1 : Math.min(1, t / 0.7) ** 2;
   const half = FIGURE_PX / 2;
@@ -184,12 +170,12 @@ function drawFall(ctx: CanvasRenderingContext2D, a: SkylarkAnim, from: Vec2, t: 
     ctx.lineCap = 'round';
     ctx.shadowColor = '#ff4fd8';
     ctx.shadowBlur = 12;
-    for (const [ink, w] of BEAM) {
-      ctx.strokeStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo((from.x + 0.5) * cell, (from.y + 0.5) * cell);
+    ctx.lineTo(cx, hit);
+    for (const w of [4, 1.2]) {
+      ctx.strokeStyle = w === 4 ? 'rgba(255,95,220,0.95)' : '#fff'; // рожевий промінь з білою серцевиною
       ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo((from.x + 0.5) * cell, (from.y + 0.5) * cell);
-      ctx.lineTo(cx, hit);
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
@@ -210,18 +196,8 @@ function drawFall(ctx: CanvasRenderingContext2D, a: SkylarkAnim, from: Vec2, t: 
 }
 
 // Запуск — летить від бійця й гальмує над клітинкою; кінець — гасне на місці. «Менше руху» — лише проявляється
-export function drawSkylarkFrame(
-  ctx: CanvasRenderingContext2D,
-  a: SkylarkAnim,
-  t: number,
-  cell: number,
-  width: number,
-  height: number
-): void {
-  if (a.shot) {
-    drawFall(ctx, a, a.shot.from, t, cell, width, height);
-    return;
-  }
+export function drawSkylarkFrame(ctx: Ctx, a: SkylarkAnim, t: number, cell: number, width: number, height: number): void {
+  if (a.shot) return drawFall(ctx, a, a.shot.from, t, cell, width, height);
   const from = a.calm === true ? a.at : (a.launch?.from ?? a.at);
   const k = 1 - (1 - t) * (1 - t);
   ctx.save();

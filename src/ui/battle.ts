@@ -397,8 +397,8 @@ export interface BattleUI {
   playerTurnActive(): boolean;
   animating(): boolean; // Т.121: грає анімація бою (черга непорожня) — порожня клітинка поля мовчить
   selectedUnit(): Unit | undefined;
-  visibleCells(ended?: readonly Vec2[]): Set<string>; // ended — «Жайвори», що згасли, але тоді ще світили
-  sightsFrom(prevLen: number): ReadonlySet<string>[]; // ADR-0379: огляд пачки подій — для animsFromEvents
+  visibleCells(): Set<string>;
+  sightsFrom(prevLen: number): ReadonlySet<string>[]; // ADR-0379: огляд пачки подій — для animsFromEvents; [0] — на її початку
   displayedAlienAt(cell: Vec2): Unit | undefined; // П14.4: демон у клітинці за відображуваною позицією
   renderBattle(): void;
   previewShield(): boolean; // п24.5: на останньому кадрі в прев'ю ходу був щиток укриття
@@ -1297,14 +1297,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
     for (const cloud of shownSmoke(st.smoke ?? [], deps.anim.queued())) drawSmokeCloud(ctx, cloud.cells, BCELL);
     const larks = skylarksNow(st);
-    for (const s of sightsNow(st))
-      drawRiftSight(
-        ctx,
-        s.pos,
-        BCELL,
-        s.left,
-        larks.some((l) => atCell(l.pos, s.pos))
-      ); // ADR-0379 п. 20
+    const paired = (p: Vec2): boolean => larks.some((l) => atCell(l.pos, p));
+    for (const s of sightsNow(st)) drawRiftSight(ctx, s.pos, BCELL, s.left, paired(s.pos)); // ADR-0379 п. 20
     for (const s of larks) drawSkylark(ctx, s.pos, BCELL, s.left, world.width); // ADR-0366: над усіма
 
     drawAnimLayer(ctx, world, st, fa);

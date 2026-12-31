@@ -84,16 +84,7 @@ import { setCanvasTheme } from './render';
 import { createAppState } from './ui/app-state';
 import { loadCanvasAssets } from './ui/canvas-assets';
 import { FOCUSABLE, OVERLAY_ESC_CLOSE, OVERLAY_IDS, logModalOpen, overlayOpen } from './ui/overlays';
-import {
-  AnimEngine,
-  ANIM_MAX_FRAME_STEP_MS,
-  calmAnim,
-  endedSkylarks,
-  makeGeoScanAnim,
-  makeGeoSortieAnim,
-  quietFx,
-  type Anim,
-} from './core/render-core';
+import { AnimEngine, ANIM_MAX_FRAME_STEP_MS, calmAnim, makeGeoScanAnim, makeGeoSortieAnim, quietFx, type Anim } from './core/render-core';
 // П5.3 (ADR-0026): партія і слоти збереження — із чистого ядра save.ts.
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
@@ -230,7 +221,7 @@ function repaintScene(): void {
 }
 
 // Огляд загону на подію at журналу бою — разом із «Жайворами», що згасли не раніше за неї (ADR-0366 EARS 6, ADR-0379 п. 11)
-const sightAt = (at: number): ReadonlySet<string> => battle.visibleCells(endedSkylarks(ui.mission?.state.log.slice(at) ?? []));
+const sightAt = (at: number): ReadonlySet<string> => battle.sightsFrom(at)[0];
 
 // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить; at — подія журналу бою, без нього — зараз
 function unitSeen(id: string, at?: number): boolean {
