@@ -794,9 +794,13 @@ export function seenEnemies(state: GameState, side: Side): Unit[] {
 // п29.9 (ADR-0243): хмара «Димової шашки» — закривач для обох сторін (лінія крізь неї закрита), а хто в ній — бачить
 // і видимий лише впритул (Чебишев 1); лінія кидка (`hasTerrainLine`) хмари не бачить.
 export function hasLineOfSight(state: GameState, from: Vec2, to: Vec2, side: Side, ignore?: Vec2): boolean {
+  return sightLines(state, side, ignore)(from, to);
+}
+
+// Те саме для багатьох ліній одного стану: закривачі сторони рахуються раз, а не на кожну клітинку. Стан змінився — узяти знову.
+export function sightLines(state: GameState, side: Side, ignore?: Vec2): (from: Vec2, to: Vec2) => boolean {
   const sight = sightOf(state, side);
   const smoke = sightCache.get(state)?.smoke;
-  if (smokeSeparates(smoke, from, to)) return false;
   let blockers: ReadonlySet<string> = sight.lined ?? sight.blockers;
   // ignore — лише юніт: клітинку хмари закривачем лишаємо
   if (ignore !== undefined && sight.blockers.has(key(ignore)) && !smoke?.has(key(ignore))) {
@@ -804,7 +808,8 @@ export function hasLineOfSight(state: GameState, from: Vec2, to: Vec2, side: Sid
     b.delete(key(ignore));
     blockers = b;
   }
-  return lineClear(state.map, from, to, blockers) || lineClear(state.map, to, from, blockers);
+  return (from, to) =>
+    !smokeSeparates(smoke, from, to) && (lineClear(state.map, from, to, blockers) || lineClear(state.map, to, from, blockers));
 }
 
 // п17.2 (ADR-0149 п. 10): чи має зброя режим (без `only` — усі три).

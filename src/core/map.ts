@@ -7,7 +7,7 @@
 
 import {
   MOVE_AP_PER_CELL,
-  hasLineOfSight,
+  sightLines,
   hiddenFrom,
   inViewRange,
   viewersOf,
@@ -156,25 +156,54 @@ export function reachableCells(state: GameState, start: Vec2, ap: number, seen?:
   return out;
 }
 
+/** Клітинки, досяжні з from самою мапою — без юнітів і пасток (ключі "x,y"; from входить). */
+export function openCells(map: GameMap, from: Vec2): Set<string> {
+  const seen = new Set<string>([key(from)]);
+  const queue: Vec2[] = [from];
+  while (queue.length > 0) {
+    const p = queue.shift()!;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const n = { x: p.x + dx, y: p.y + dy };
+      if (!isInside(map, n) || isImpassable(map, n) || seen.has(key(n))) continue;
+      seen.add(key(n));
+      queue.push(n);
+    }
+  }
+  return seen;
+}
+
 // --- Туман війни ---
 
 /**
  * Клітинки, видимі з pos глядачем сторони side (ключі "x,y"): клітинка видима, якщо лінія
  * огляду до неї чиста (`hasLineOfSight` — рельєф і закривачі сторони, п17.4); стіни й юніти
  * самі видимі, але ховають клітинки за собою. range — радіус Чебишова; квадрат дальності
- * обрізується межами мапи. ignore — як у `hasLineOfSight`.
+ * обрізується межами мапи. ignore — як у `hasLineOfSight`; skip — клітинки, яких не рахувати (уже відомі викликачеві).
  */
 // п26.4 (ADR-0216): клітинки, підсвічені ліхтарем (`map.lit`), видно й далі за range — до VISION_RANGE.
-export function computeVisibleCells(state: GameState, pos: Vec2, side: Side, range = VISION_RANGE, ignore?: Vec2): Set<string> {
+export function computeVisibleCells(
+  state: GameState,
+  pos: Vec2,
+  side: Side,
+  range = VISION_RANGE,
+  ignore?: Vec2,
+  skip?: ReadonlySet<string>
+): Set<string> {
   const visible = new Set<string>();
   visible.add(key(pos));
   const r = state.map.lit ? Math.max(range, VISION_RANGE) : range;
+  const clear = sightLines(state, side, ignore);
   for (let dx = -r; dx <= r; dx++) {
     for (let dy = -r; dy <= r; dy++) {
       const cell = { x: pos.x + dx, y: pos.y + dy };
       if (!isInside(state.map, cell)) continue;
       if (r !== range && !inViewRange(state, pos, range, cell)) continue;
-      if (hasLineOfSight(state, pos, cell, side, ignore)) visible.add(key(cell));
+      if (!skip?.has(key(cell)) && clear(pos, cell)) visible.add(key(cell));
     }
   }
   return visible;
@@ -186,9 +215,13 @@ export function computeVisibleCells(state: GameState, pos: Vec2, side: Side, ran
  * своїх — він лишається видимим, бо закриває огляд, ADR-0151).
  */
 export function sideVisibleCells(state: GameState, side: Side): Set<string> {
-  const seen = new Set<string>();
+  return addVisibleCells(state, side, new Set<string>());
+}
+
+/** Додає до seen клітинки, видимі стороні зараз; лінію огляду до вже доданих не рахує. Повертає seen. */
+export function addVisibleCells(state: GameState, side: Side, seen: Set<string>): Set<string> {
   // п26.4: огляд мапи й балкона; #1266: ті самі глядачі, що в `sightOf`
-  for (const v of viewersOf(state, side)) for (const kk of computeVisibleCells(state, v.pos, side, v.range)) seen.add(kk);
+  for (const v of viewersOf(state, side)) for (const kk of computeVisibleCells(state, v.pos, side, v.range, undefined, seen)) seen.add(kk);
   for (const e of seenEnemies(state, side)) seen.add(key(e.pos));
   return seen;
 }

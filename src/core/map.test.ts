@@ -3,7 +3,17 @@
 // Логіка всіх сценаріїв попередньо перевірена в пісочниці.
 
 import { describe, expect, it } from 'vitest';
-import { computeVisibleCells, findPath, makeTestMap, pathApCost, reachableCells, visibleEnemies } from './map';
+import {
+  addVisibleCells,
+  computeVisibleCells,
+  findPath,
+  makeTestMap,
+  openCells,
+  pathApCost,
+  reachableCells,
+  sideVisibleCells,
+  visibleEnemies,
+} from './map';
 import { createGame, makeUnit, moveUnit, type GameMap, type GameState, type RNG, type Vec2 } from './combat';
 
 const alwaysHit: RNG = () => 0;
@@ -127,6 +137,36 @@ describe('туман війни', () => {
     const open = setupGame([], { x: 3, y: 2 });
     expect(visibleEnemies(open, 'player').map((u) => u.id)).toEqual(['a1']);
     expect(visibleEnemies(open, 'alien').map((u) => u.id)).toEqual(['s1']);
+  });
+});
+
+describe('addVisibleCells: бачене за бій (пошук «Авто», ADR-0377 п. 5)', () => {
+  it('додає рівно те, що видно зараз, до вже баченого — 20 мап з двома позиціями загону', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = createGame({
+        map: makeTestMap(seed),
+        rng: alwaysHit,
+        units: [
+          makeUnit({ id: 's1', side: 'player', pos: { x: 2, y: 2 } }),
+          makeUnit({ id: 's2', side: 'player', pos: { x: 3, y: 2 } }),
+          makeUnit({ id: 'a1', side: 'alien', pos: { x: 17, y: 2 } }),
+        ],
+      });
+      const seen = addVisibleCells(g, 'player', new Set());
+      const first = sideVisibleCells(g, 'player');
+      expect([...seen].sort()).toEqual([...first].sort());
+      g.units[0].pos = { x: 17, y: 3 };
+      expect(addVisibleCells(g, 'player', seen)).toBe(seen);
+      expect([...seen].sort()).toEqual([...new Set([...first, ...sideVisibleCells(g, 'player')])].sort());
+    }
+  });
+});
+
+describe('openCells: клітинки, досяжні самою мапою', () => {
+  it('стіна й вода закривають, кишеня — поза переліком, юніти — ні до чого; клітинка старту входить', () => {
+    const m: GameMap = { width: 5, height: 4, blocked: new Set(['2,0', '2,1']), water: new Set(['2,2', '3,3', '4,2']) };
+    expect([...openCells(m, { x: 0, y: 0 })].sort()).toEqual(['0,0', '0,1', '0,2', '0,3', '1,0', '1,1', '1,2', '1,3', '2,3']);
+    expect([...openCells(m, { x: 4, y: 3 })]).toEqual(['4,3']);
   });
 });
 

@@ -8,8 +8,11 @@ import readmeRaw from '../README.md?raw';
 import readmeEn from '../README.en.md?raw';
 import readmeDe from '../README.de.md?raw';
 import { BASE_UK } from './ui/i18n/uk/base';
+import { BATTLE_DE } from './ui/i18n/de/battle';
+import { BATTLE_EN } from './ui/i18n/en/battle';
+import { BATTLE_UK } from './ui/i18n/uk/battle';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
-import { STALL_TURNS } from './core/ai-bot';
+import { STALL_TURNS, STUCK_TURNS } from './core/ai-bot';
 import { BETRAYAL_FINALE_LOST, BETRAYAL_FINALE_LOST_BY_PRESET, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
 import {
   LAST_STAND_LOST,
@@ -477,6 +480,22 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     );
     expect(readme).toContain(`Коли ${STALL_TURNS} своїх ходів поспіль ніхто не стріляв`);
     expect(readme).toContain(`а після ${2 * STALL_TURNS} тихих ходів`);
+  });
+  // ADR-0377 п. 5–6 і 11, EARS 10–11: пошук і зближення «Авто» — поріг з ядра; підказка «Позиції» — uk / en / de
+  it('Фаза 89: «Авто» в бою, що завмер, — README і підказка «Позиції»', () => {
+    expect(readme).toContain(`Коли понад ${STUCK_TURNS} своїх ходів поспіль немає контакту`);
+    expect(readme).toContain('іде на пошук: боєць — до найближчої клітинки, якої загін у цьому бою ще не бачив');
+    expect(readme).toContain(`Коли понад ${STUCK_TURNS} своїх ходів загін стріляє, а жоден ворог не гине й не слабшає`);
+    expect(readme).toContain(
+      'стріляє спершу в найближчого видимого заклинача, якого дістає чи до якого може підійти, підходить до цілі з укриттям, лишаючи AP на постріл'
+    );
+    expect(BATTLE_UK['tb.positionHint']).toContain('укриття з AP на дозор; бій завмер — хід до ворога чи пошук; у «Порятунку»');
+    expect(BATTLE_EN['tb.positionHint']).toContain(
+      'cover with AP for overwatch; battle stalled — advance on the enemy or search; in Rescue'
+    );
+    expect(BATTLE_DE['tb.positionHint']).toContain(
+      'Deckung mit AP für Lauerstellung; Kampf steht still — Vorstoß zum Feind oder Suche; bei der Rettung'
+    );
   });
   // п51.7 (Т.492, ADR-0291): «Кур'єр Розриву» — числа з ядра
   it("Фаза 51: «Кур'єр Розриву» — поріг загрози, HP, броня, ходи, сцени", () => {

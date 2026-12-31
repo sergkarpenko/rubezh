@@ -1001,7 +1001,7 @@ describe('enemies: enemies-p29', () => {
 
     it('місце зграї — три трутні: перший на місці, решта — на вільних клітинках поруч; id підряд', () => {
       const map = openMap(10, 10, ['4,3']);
-      const us = makeEnemies(['demon', 'swarm', 'hound'], [at(1, 1), at(4, 4), at(8, 8)], 0, map, [at(5, 5)]);
+      const us = makeEnemies(['demon', 'swarm', 'hound'], [at(1, 1), at(4, 4), at(8, 8)], 0, { map, from: at(0, 0), avoid: [at(5, 5)] });
       expect(us.map((u) => u.id)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
       expect(us.map((u) => enemyKind(u))).toEqual(['demon', 'swarm', 'swarm', 'swarm', 'hound']);
       expect(SWARM_SIZE).toBe(3);
@@ -1013,7 +1013,7 @@ describe('enemies: enemies-p29', () => {
         expect(d.pos).not.toEqual(at(5, 5)); // avoid
       }
       expect(new Set(drones.map((d) => d.name)).size).toBe(3);
-      // без мапи — лише перший трутень місця
+      // без поля — лише перший трутень місця
       expect(makeEnemies(['swarm'], [at(4, 4)]).length).toBe(1);
     });
 
@@ -1023,6 +1023,43 @@ describe('enemies: enemies-p29', () => {
       expect(swarmCells(openMap(5, 5), at(0, 0), [at(1, 0)], 2)).toEqual([at(0, 1), at(1, 1)]);
       const far = swarmCells(openMap(5, 5, ['1,0', '0,1', '1,1']), at(0, 0), [], 2);
       expect(far.every((c) => distance(c, at(0, 0)) === 2)).toBe(true);
+    });
+
+    // ADR-0377 п. 7 (#1397): трутень на клітинці без шляху від загону лишав бій без кінця.
+    describe('зграя складу бою — лише на клітинках, досяжних від загону', () => {
+      const line = (x: number, ys: number[]): string[] => ys.map((y) => x + ',' + y);
+      const drones = (map: GameMap, place: Vec2, avoid: Vec2[] = []): Vec2[] =>
+        makeEnemies(['swarm'], [place], 0, { map, from: at(0, 0), avoid }).map((u) => u.pos);
+
+      it('кишеня поруч із місцем — пропуск: трутень стає на досяжну клітинку того самого чи дальшого кільця', () => {
+        // кишеня (3, 3): перша за порядком клітинка кільця 1 навколо (4, 4), закрита з чотирьох боків
+        const pocket = openMap(9, 9, ['3,2', '2,3', '4,3', '3,4']);
+        expect(swarmCells(pocket, at(4, 4), [], 2)).toEqual([at(3, 3), at(5, 3)]); // «Гніздо» досяжності не питає
+        expect(drones(pocket, at(4, 4))).toEqual([at(4, 4), at(5, 3), at(5, 4)]);
+      });
+
+      it('два кільця зайнято — кільця далі, доки не набереться три', () => {
+        const ring = (r: number): Vec2[] =>
+          Array.from({ length: 11 * 11 }, (_, i) => at(i % 11, Math.floor(i / 11))).filter((c) => distance(c, at(5, 5)) === r);
+        const map = openMap(11, 11);
+        for (const r of [3, 4, 5]) {
+          const busy = Array.from({ length: r - 1 }, (_, i) => ring(i + 1)).flat();
+          const got = drones(map, at(5, 5), busy);
+          expect(got[0]).toEqual(at(5, 5));
+          expect(got.slice(1).map((c) => distance(c, at(5, 5)))).toEqual([r, r]);
+        }
+      });
+
+      it('саме місце недосяжне — усі три навколо нього, на досяжних клітинках', () => {
+        const map = openMap(9, 9, ['3,4', '5,4', '4,3', '4,5']);
+        const got = drones(map, at(4, 4));
+        expect(got).toEqual([at(3, 3), at(5, 3), at(3, 5)]);
+      });
+
+      it('досяжного місця менше ніж на трьох (стіна через усю мапу) — трутнів менше, а не за стіною', () => {
+        const map = openMap(9, 3, line(2, [0, 1, 2]));
+        expect(drones(map, at(1, 1), [at(0, 0), at(0, 1), at(0, 2), at(1, 0)])).toEqual([at(1, 1), at(1, 2)]);
+      });
     });
 
     it('сектори: три трутні йдуть до цілі з різних боків і стріляють раз за хід кожен', () => {
