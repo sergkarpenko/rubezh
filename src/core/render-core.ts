@@ -762,7 +762,7 @@ function waitingEnds(queue: readonly Anim[], kind: 'skylark' | 'sight', was: rea
   return queue.flatMap((a) => {
     if ((a.kind !== 'skylark' && a.kind !== 'sight') || a.kind !== kind) return [];
     if (a.kind === 'skylark' ? a.launch !== undefined : a.by !== undefined) coming.push({ pos: a.at, left: 0 });
-    else if (a.start === null && !over(coming, a.at)) {
+    else if (a.start === null && (over(was, a.at) || !over(coming, a.at))) {
       const left = a.kind === 'skylark' && !a.shot ? 1 : (over(was, a.at)?.left ?? (a.shot ? SKYLARK_TURNS : 1));
       return [{ pos: a.at, left }];
     }

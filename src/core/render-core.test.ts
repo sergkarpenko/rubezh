@@ -626,6 +626,7 @@ describe('render-core: render-core', () => {
       // хід скінчено, поки апарат ще летить: до кінця запуску — жодної фігури на цілі, далі — одна, з повним числом
       const fly = { ...animsFromEvents([{ type: 'skylark', unitId: 's1', pos: at }], [s1])[0]!, start: 0 };
       expect(shownSkylarks([], [fly, beam!, fall!])).toEqual([]);
+      expect(shownSkylarks([], [fly, makeSkylarkAnim(at)], undefined, [{ pos: at, left: 1 }])).toHaveLength(1); // там уже висів інший
       expect(shownSkylarks([], [beam!, fall!])).toEqual([{ pos: at, left: SKYLARK_TURNS }]);
       expect(shownSkylarks([], [fall!, fly])).toHaveLength(1); // новий над тією самою клітинкою — після кінця старого
       // огляд пачки: до кінця першого апарата, другого й після них; клітинка стрільця видна лише до першого
