@@ -198,7 +198,19 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         MEND_AMOUNT +
         ' ворогу в радіусі ' +
         CAST_RANGE +
-        ')'
+        '; раз за бій'
+    );
+  });
+
+  it('п90.4 (ADR-0379): Погляд Розриву — ціна, дальність, ходи й радіус «Жайвора» (трьома мовами)', () => {
+    expect(readme).toContain(
+      `за ${SKYLARK_AP} AP відкриває Погляд Розриву — знак не далі ${SKYLARK_RANGE} клітинок, у бік, куди йдуть демони (зона висадки, генератор «Оборони», зона «Ретранслятора», захисники бази): ${SKYLARK_TURNS} ходи показує демонам загін у радіусі ${SKYLARK_VISION}`
+    );
+    expect(readmeEn).toContain(
+      `**Rift Sight**: for ${SKYLARK_TURNS} turns the sign shows the demons your squad within radius ${SKYLARK_VISION}`
+    );
+    expect(readmeDe).toContain(
+      `**Risssicht**: ${SKYLARK_TURNS} Züge lang zeigt das Zeichen den Dämonen den Trupp im Radius ${SKYLARK_VISION}`
     );
   });
 

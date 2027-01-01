@@ -1,20 +1,14 @@
 // @vitest-environment jsdom
 // src/ui/answers-p90-3.test.ts
-// п90.3 (Т.841; ADR-0379 п. 13, 14 (в), 17, 18): журнал і тексти відповідей демонів трьома мовами; тексти правил, що ще
-// вимкнені, гравцеві не показано.
+// п90.3 (Т.841; ADR-0379 п. 13, 17, 18): журнал і тексти відповідей демонів трьома мовами; п90.4 — у грі.
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { SKYLARK_VISION, type GameEvent } from '../core/combat';
+import { createHelp } from './help';
 import { setLang, t } from './i18n';
 import { battleEventText } from './journal';
+import { TACTICS_ACTIONS } from './toolbar';
 
-const flag = vi.hoisted(() => ({ on: false }));
-vi.mock('../core/combat', async (real) => {
-  const core = await real<typeof import('../core/combat')>();
-  return Object.defineProperty({ ...core }, 'DEMON_ANSWERS_IN_PLAY', { get: () => flag.on, enumerable: true });
-});
-const { TACTICS_ACTIONS } = await import('./toolbar');
-const { createHelp } = await import('./help');
 const helpHtml = (): string => {
   document.body.innerHTML = '<div id="help-screen"></div>';
   createHelp({ storageOk: () => true, slotsEmpty: () => true });
@@ -22,10 +16,7 @@ const helpHtml = (): string => {
 };
 
 const LANGS = ['uk', 'en', 'de'] as const;
-afterEach(() => {
-  setLang('uk');
-  flag.on = false;
-});
+afterEach(() => setLang('uk'));
 
 describe('п90.3: журнал', () => {
   const pos = { x: 4, y: 7 };
@@ -94,7 +85,6 @@ describe('п90.3: журнал', () => {
 
 describe('п90.3: підказки й «Як грати»', () => {
   const hint = (id: string): string => TACTICS_ACTIONS.find((a) => a.id === id)!.hint;
-  // слова, яких до ввімкнення відповідей (п90.4) у грі бути не має, а після — мають усі
   const HINTS = {
     uk: ['Око збиває його променем)', 'трутні й Око його не зводять'],
     en: ['an Eye shoots it down)', 'drones and Eyes do not set it off'],
@@ -110,17 +100,13 @@ describe('п90.3: підказки й «Як грати»', () => {
     de: ['Augen schießen sie ab; Maulwurf', 'Drohnen und Augen überfliegen sie.', 'einmal pro Kampf Risssicht (Zeichen verrät den Trupp).'],
   };
 
-  it.each(LANGS)('%s: речення про відповіді демонів — лише коли їх увімкнено', (l) => {
+  it.each(LANGS)('%s: речення про відповіді демонів — у підказках плиток і в «Як грати»', (l) => {
     setLang(l);
-    const now = (): [string, string] => [hint('skylark') + hint('mole'), helpHtml()];
-    const [offHint, offHelp] = now();
-    for (const s of HINTS[l]) expect(offHint).not.toContain(s);
-    for (const s of HELP[l]) expect(offHelp).not.toContain(s);
-    flag.on = true;
-    const [onHint, onHelp] = now();
-    for (const s of HINTS[l]) expect(onHint).toContain(s);
-    for (const s of HELP[l]) expect(onHelp).toContain(s);
-    expect(onHelp).not.toMatch(/\{\w+\}/);
+    const hints = hint('skylark') + hint('mole');
+    for (const s of HINTS[l]) expect(hints).toContain(s);
+    const help = helpHtml();
+    for (const s of HELP[l]) expect(help).toContain(s);
+    expect(help).not.toMatch(/\{\w+\}/);
   });
 
   it('підказка знака — радіус з ядра', () => {

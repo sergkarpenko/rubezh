@@ -33,7 +33,7 @@ import {
   type Vec2,
 } from './combat';
 import { aiStep } from './ai';
-import { autoBattle } from './ai-bot';
+import { DemoSteps, autoBattle, botTurn } from './ai-bot';
 import { EYE_BEAM, makeEnemy } from './enemies';
 import { createGeoGame } from './geo';
 import type { IncidentType } from './incidents';
@@ -62,10 +62,10 @@ const hits: RNG = () => 0;
 const misses: RNG = () => 0.99;
 const AIM = EYE_BEAM.modes.aimed.apCost;
 
-it('ADR-0379 п. 14 (в): до п90.4 відповіді вимкнено — поле стану з’являється лише з опцією', () => {
-  expect(DEMON_ANSWERS_IN_PLAY).toBe(false);
-  expect('answers' in createGame({ map: field(), units: [op('p0', at(1, 1))] })).toBe(false);
-  expect(createGame({ map: field(), units: [op('p0', at(1, 1))], answers: true }).answers).toBe(true);
+it('ADR-0379 п. 14 (в): з п90.4 відповіді ввімкнено в кожному бою; без них — лише з опцією', () => {
+  expect(DEMON_ANSWERS_IN_PLAY).toBe(true);
+  expect(createGame({ map: field(), units: [op('p0', at(1, 1))] }).answers).toBe(true);
+  expect('answers' in createGame({ map: field(), units: [op('p0', at(1, 1))], answers: false })).toBe(false);
 });
 
 describe('«Око збиває» (EARS 3, 4)', () => {
@@ -400,8 +400,129 @@ describe('Погляд Розриву: зняття пострілом (EARS 9)'
   });
 });
 
+describe('Погляд Розриву: бот і «Авто» знімають (EARS 11)', () => {
+  const SIGN = at(12, 5);
+  const sign = (pos: Vec2, by = 'c0') => ({ pos, side: 'alien' as const, by, left: 2 });
+  // p0 у (2, 5), ворог — у дальньому кутку: з оглядом 9 його не видно; зона ворогів — праворуч унизу
+  const scene = (units: Unit[] = [], rng: RNG = hits, blocked: string[] = [], lit = [sign(SIGN)]): GameState => {
+    const s = battle([op('p0', at(2, 5)), ...units, foe('z', at(38, 38))], field({ vision: 9 }, blocked), rng);
+    s.items = {};
+    s.enemyZone = [at(30, 5)];
+    if (lit.length > 0) s.skylarks = lit;
+    return s;
+  };
+  const AUTO = RIFLE.modes.auto.apCost;
+
+  it('ворога не видно — спершу постріл по знаку, далі хід, як без знака; режим — як по пастці', () => {
+    const s = scene();
+    botTurn(s);
+    expect(types(s).slice(0, 3)).toEqual(['barrel_shot', 'rift_sight_end', 'move']);
+    expect(shots(s)).toEqual([{ type: 'barrel_shot', shooterId: 'p0', pos: SIGN, mode: 'auto', hit: true, sight: true }]);
+    expect('skylarks' in s).toBe(false);
+    const bare = scene([], hits, [], []);
+    unit(bare, 'p0').ap -= AUTO;
+    botTurn(bare);
+    expect(s.log.slice(2)).toEqual(bare.log);
+  });
+
+  it('промах — стріляє ще, доки є AP на режим; знак лишається', () => {
+    const s = scene([], misses);
+    botTurn(s);
+    expect([shots(s).length, types(s).includes('move'), s.skylarks?.length]).toEqual([3 * Math.floor(10 / AUTO), true, 1]);
+  });
+
+  it('перший знак, який дістає звідси: далекий, за стіною й над своїм — ні, і підходити заради знака не йде', () => {
+    const far = sign(at(2 + RIFLE.range + 1, 5), 'c1');
+    const walled = sign(at(2, 9), 'c2');
+    const over = sign(at(4, 5), 'c3');
+    const near = sign(at(2, 1), 'c4');
+    const all = scene([op('p1', at(4, 5), { ap: 0 })], hits, ['2,7'], [far, walled, over, near, sign(SIGN)]);
+    unit(all, 'p1').ap = 0;
+    unit(all, 'p0').ap = AUTO;
+    botTurn(all);
+    expect(shots(all).map((e) => e.pos)).toEqual([near.pos]);
+    const s = scene(
+      [],
+      hits,
+      ['2,7'],
+      [
+        { ...far, left: 2 },
+        { ...walled, left: 2 },
+      ]
+    );
+    unit(s, 'p0').ap = 1; // один крок: далі знак міг би стати досяжним
+    botTurn(s);
+    const bare = scene([], hits, ['2,7'], []);
+    unit(bare, 'p0').ap = 1;
+    botTurn(bare);
+    expect(s.log).toEqual(bare.log);
+  });
+
+  it('ворога видно — ціль він, а не знак, хоч би пострілу по ньому й не було', () => {
+    const seen = foe('a1', at(8, 5));
+    const s = scene([seen]);
+    botTurn(s);
+    expect([shots(s), types(s)[0], s.skylarks?.length]).toEqual([[], 'shot', 1]);
+    // бачить лише p1, а p0 до нього пострілу не має
+    const t = scene([op('p1', at(2, 20)), foe('a1', at(2, 27), { hp: 99, maxHp: 99 })]);
+    botTurn(t);
+    expect([shots(t), t.skylarks?.length]).toEqual([[], 1]);
+  });
+
+  it('«Жайвір» — як і досі, першим; мета бою (заряд «Диверсії») — після знака; турель теж стріляє', () => {
+    const s = scene();
+    s.items = { p0: { medkit: false, grenade: false, skylark: true } };
+    Object.assign(s, { enemyZone: [at(20, 5)], landing: [at(2, 5)], turn: 3 }); // ворог має бути вже близько — `larkCells`
+    botTurn(s);
+    expect(types(s).slice(0, 3)).toEqual(['skylark', 'barrel_shot', 'rift_sight_end']);
+    const mined = scene();
+    mined.objective = { kind: 'sabotage', charges: [at(2, 5)], planted: [false], fuse: 5 };
+    botTurn(mined);
+    expect(types(mined).slice(0, 3)).toEqual(['barrel_shot', 'rift_sight_end', 'charge_planted']);
+    const post = scene([op('t', at(2, 2), { turret: true })]);
+    unit(post, 'p0').ap = 0;
+    botTurn(post);
+    expect(shots(post).map((e) => e.shooterId)).toEqual(['t']);
+  });
+
+  it('поранений спершу лікується, а з політикою відходу — відходить; знак — потім', () => {
+    const heal = scene();
+    Object.assign(unit(heal, 'p0'), { hp: 5 });
+    heal.items = { p0: { medkit: true, grenade: false } };
+    botTurn(heal);
+    expect(types(heal).slice(0, 2)).toEqual(['heal', 'barrel_shot']);
+    const back = scene();
+    Object.assign(unit(back, 'p0'), { hp: 5 });
+    back.evacZone = [at(2, 30)];
+    botTurn(back, { woundedAtOrBelow: 0.5 });
+    expect([shots(back), types(back)[0]]).toEqual([[], 'move']);
+  });
+
+  it('хто біжить навперейми з лічильником, не спиняється: «Ритуал», відлік «Диверсії»; носій уламка — ні, решта загону — так', () => {
+    for (const [rule, first] of [
+      [{ charges: [at(9, 9)], planted: [true], fuse: 5, blastTurn: 6 }, 'move'],
+      [{ charges: [at(9, 9)], planted: [false], fuse: 0, ritual: 4 }, 'move'],
+      [{ charges: [at(2, 5), at(9, 9)], planted: [false, false], fuse: 0, ritual: 4 }, 'charge_planted'], // уже на колі — руйнує
+    ] as const) {
+      const run = scene();
+      run.evacZone = [at(2, 30)];
+      run.objective = { kind: 'sabotage', ...rule, charges: [...rule.charges], planted: [...rule.planted] };
+      botTurn(run);
+      expect([shots(run), types(run)[0], run.skylarks?.length]).toEqual([[], first, 1]);
+    }
+    const calm = scene(); // «Диверсія» до останнього заряду ліміту не має — знак знімає
+    calm.objective = { kind: 'sabotage', charges: [at(9, 9)], planted: [false], fuse: 5 };
+    botTurn(calm);
+    expect(types(calm)[0]).toBe('barrel_shot');
+    const carry = scene([op('p1', at(2, 3))]);
+    carry.objective = { kind: 'shard', pos: at(2, 5), zone: [at(2, 30)], carrier: 'p0' };
+    botTurn(carry);
+    expect([shots(carry).map((e) => e.shooterId), types(carry)[0]]).toEqual([['p1'], 'move']);
+  });
+});
+
 describe('у бою: «Авто» проти демонів із відповідями (EARS 1, 2, 10, 16)', () => {
-  const fight = (type: IncidentType, seed: number, answers?: boolean, kit = true): { s: GameState; outcome: string } => {
+  const fight = (type: IncidentType, seed: number, answers = true, kit = true, play = true): { s: GameState; outcome: string } => {
     const geo = createGeoGame({ seed });
     geo.minute = seed * 30;
     const list = [{ id: 'i' + seed, type, region: 'west' as const, pos: at(0, 0), spawnedAt: 0, expiresAt: 720 }];
@@ -409,8 +530,8 @@ describe('у бою: «Авто» проти демонів із відпові�
     const { state: s } = createIncidentMission(geo, { list, nextId: seed + 1, day: 1 }, 'i' + seed, { squad, threat: 60 });
     const device = kit ? { skylark: true, mole: true } : {}; // «Заслін» видає їх сам — без kit забрати
     s.items = Object.fromEntries(squad.map((u) => [u.id, { medkit: false, grenade: false, ...device }]));
-    if (answers !== undefined) s.answers = answers || undefined;
-    return { s, outcome: autoBattle(s, 240, undefined, true, true).outcome };
+    if (!answers) delete s.answers;
+    return { s, outcome: play ? autoBattle(s, 240, undefined, true, true).outcome : 'триває' };
   };
 
   it('Око збиває «Жайвора» («Заслін») і заклинач відкриває знак (три інші місії) — бої доходять кінця, той самий бій — двічі', () => {
@@ -421,16 +542,22 @@ describe('у бою: «Авто» проти демонів із відпові�
       ['порятунок', 19, 'sight'],
       ['оборона', 27, 'sight'],
     ];
+    let cleared = 0;
     for (const [type, seed, what] of FIGHTS) {
-      const { s, outcome } = fight(type, seed, true);
+      const { s, outcome } = fight(type, seed);
       const down = s.log.filter((e) => e.type === 'skylark_end' && e.shot).length;
       const n = { lark: down, sight: signs(s).length };
       expect([type, seed, n[what] > 0, outcome !== 'триває']).toEqual([type, seed, true, true]);
-      expect(fight(type, seed, true).s.log).toEqual(s.log);
-      const off = fight(type, seed).s;
+      expect(fight(type, seed).s.log).toEqual(s.log);
+      cleared += s.log.filter((e) => e.type === 'rift_sight_end' && e.shot).length;
+      const auto = fight(type, seed, true, true, false).s; // «Авто» гравця — той самий бій, що в бота
+      for (const steps = new DemoSteps(240, true); !steps.step(auto).over;);
+      if (type !== 'якір') expect(auto.log).toEqual(s.log); // у «Якорі» «Авто» ще й іде до якоря (`demoTactics`)
+      const off = fight(type, seed, false).s;
       expect([shots(off).filter((e) => e.lark), signs(off)]).toEqual([[], []]);
     }
-  });
+    expect(cleared).toBeGreaterThan(0);
+  }, 30_000); // 20 боїв: під покриттям у CI довше за 5 с
 
   it('увімкнено, та без умови (ні «Жайвора», ні «Крота», ні заклинача) — той самий бій байт у байт', () => {
     for (const [type, seed] of [

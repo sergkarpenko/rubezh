@@ -160,14 +160,9 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'tb.jammerHint':
     '{ap} AP · Störsender: Golems und Schwarmdrohnen im Umkreis {r} setzen den nächsten Zug aus und verlieren die Lauerstellung · Taste J',
   'tb.skylarkHint':
-    '{ap} AP · Lerche: schwebt über einem Feld und lichtet {t} Züge lang den Nebel im Radius {r} (Wände und Rauch verdecken die Sicht)', // ADR-0366 п. 23
+    '{ap} AP · Lerche: schwebt über einem Feld und lichtet {t} Züge lang den Nebel im Radius {r} (Wände und Rauch verdecken die Sicht; ein Auge schießt sie ab)', // ADR-0366 п. 23; ADR-0379 п. 17
   'tb.moleHint':
-    '{ap} AP · Maulwurf: eine Mine auf ein Feld (≤{range}); Kreuzexplosion {min}–{max} unter dem Feind, der es betritt; trifft auch Verbündete', // ADR-0368 п. 47
-  // ADR-0379 п. 17: ті самі підказки з відповідями демонів — з п90.4 (DEMON_ANSWERS_IN_PLAY)
-  'tb.skylarkHintShot':
-    '{ap} AP · Lerche: schwebt über einem Feld und lichtet {t} Züge lang den Nebel im Radius {r} (Wände und Rauch verdecken die Sicht; ein Auge schießt sie ab)',
-  'tb.moleHintFly':
-    '{ap} AP · Maulwurf: eine Mine auf ein Feld (≤{range}); Kreuzexplosion {min}–{max} unter dem Feind, der es betritt; trifft auch Verbündete; Drohnen und Augen lösen ihn nicht aus',
+    '{ap} AP · Maulwurf: eine Mine auf ein Feld (≤{range}); Kreuzexplosion {min}–{max} unter dem Feind, der es betritt; trifft auch Verbündete; Drohnen und Augen lösen ihn nicht aus', // ADR-0368 п. 47; ADR-0379 п. 17
   'em.block.mode': 'kein Modus',
   'em.block.ap': 'zu wenig AP',
   'em.block.range': 'zu weit',

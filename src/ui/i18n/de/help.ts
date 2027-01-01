@@ -231,10 +231,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.wraith':
     '<b>Gespenst</b> — ab {from}: ein Scharfschütze, unsichtbar bis zum Schuss (dann bis zum Kampfende sichtbar); ein Kämpfer direkt daneben sieht es, solange er dort steht.',
   'help.caster':
-    '<b>Beschwörer</b> — ab {from}: schießt nicht — legt einen „Bann“ von {ward} auf oder heilt einen Feind +{mend} im Radius {range}. Ihn zuerst treffen.',
-  // ADR-0379 п. 18: з Поглядом Розриву — з п90.4 (DEMON_ANSWERS_IN_PLAY)
-  'help.casterSight':
-    '<b>Beschwörer</b> — ab {from}: „Bann“ {ward} oder +{mend} HP im Radius {range}; einmal pro Kampf Risssicht (Zeichen verrät den Trupp).',
+    '<b>Beschwörer</b> — ab {from}: „Bann“ {ward} oder +{mend} HP im Radius {range}; einmal pro Kampf Risssicht (Zeichen verrät den Trupp).', // ADR-0379 п. 18
   'help.blinker':
     '<b>Flimmerer</b> — ab {from}: springt einmal pro Zug bis {n} Felder durch Wände; Lauerstellung verpasst den Sprung. Einer pro Kampf.',
   'help.weaver':
@@ -283,10 +280,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.armor':
     '<b>Panzerung</b> — eine pro Kämpfer: leicht +{hp} HP und +{ap} AP, schwer −{heavy} pro Treffer und −{penalty} AP. Porträt: Schild mit Wert.',
   'help.tactics':
-    '<b>Taktik</b>: Rauchbombe (D) — Kreuzwolke für {turns} Züge, blickdicht; Störsender (J) — Golems und Drohnen im Radius {radius} setzen aus; Lerche (F) — {t} Züge Sicht im Radius {r}; Maulwurf (X) — Mine unter dem Feind.',
-  // ADR-0379 п. 18: з відповідями демонів — з п90.4
-  'help.tacticsAnswers':
-    '<b>Taktik</b>: Rauchbombe (D) — Kreuzwolke, {turns} Züge, blickdicht; Störsender (J) — Golems, Drohnen im Radius {radius} setzen aus; Lerche (F) — {t} Züge Sicht im Radius {r}, Augen schießen sie ab; Maulwurf (X) — Mine, Drohnen und Augen überfliegen sie.',
+    '<b>Taktik</b>: Rauchbombe (D) — Kreuzwolke, {turns} Züge, blickdicht; Störsender (J) — Golems, Drohnen im Radius {radius} setzen aus; Lerche (F) — {t} Züge Sicht im Radius {r}, Augen schießen sie ab; Maulwurf (X) — Mine, Drohnen und Augen überfliegen sie.', // ADR-0379 п. 18
 
   // Schemata (`help-schemes.ts`)
   'hs.probe.label':

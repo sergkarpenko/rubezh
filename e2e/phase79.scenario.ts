@@ -595,7 +595,9 @@ function campaignScenes(): Record<string, () => { p: Party; button: string }> {
   const at = (p: Party, button: string) => (): { p: Party; button: string } => ({ p, button });
   const seal = custom(28, false, (p) => REGION_IDS.some((r) => sealOpen(p, r)));
   const heart = custom(28, false, (p) => heartOpen(p));
-  const sortie = custom(7, true, (p) => sortieOpen(p));
+  // п90.4 (Т.842): без машини в погоні — поки вона летить, «Завантажити» вимкнено, і наступна сцена не відкрилась би
+  const grounded = (p: Readonly<Party>): boolean => p.intercept.fighters.every((f) => f.status !== 'погоня' && f.status !== 'бій');
+  const sortie = custom(7, true, (p) => sortieOpen(p) && grounded(p));
   const won = serializeParty(scenarioParty('avatar'));
   const after = (kind: 'зрада' | 'облога'): Party => {
     const p = deserializeParty(won);

@@ -50,6 +50,8 @@ import {
   launchMole,
   shootTrap,
   knownTrapAt,
+  riftSightAt,
+  shootRiftSight,
   doubtfulRifts,
   pendingRiftSpots,
   webHolds,
@@ -654,14 +656,14 @@ function scoutTurnEnd(state: GameState): void {
 
 // Марний вогонь (ADR-0377 «Контекст» п. 7) — лічба наприкінці свого ходу за подіями від попередньої лічби: загинув ворог — 0;
 // інакше хтось із ворогів став слабшим, ніж будь-коли в цьому бою, — з нуля, і хід із вогнем загону (зокрема дозором у хід
-// ворогів) додає 1. Спрацювання міни й постріл по пастці — не вогонь по ворогу.
+// ворогів) додає 1. Спрацювання міни, постріл по пастці чи Погляду Розриву — не вогонь по ворогу.
 function futileTurnEnd(state: GameState, m: ScoutMemo): void {
   const of = (id: string, side: Unit['side']): boolean => state.units.some((x) => x.id === id && x.side === side);
   const events = state.log.slice(m.logAt);
   m.logAt = state.log.length;
   const fired = events.some((e) => {
     if (e.type === 'shot') return of(e.shooterId, 'player');
-    if (e.type === 'barrel_shot') return !e.trap && of(e.shooterId, 'player');
+    if (e.type === 'barrel_shot') return !e.trap && !e.sight && of(e.shooterId, 'player');
     if (e.type === 'grenade') return !e.mine && of(e.unitId, 'player');
     return e.type === 'jet' && of(e.unitId, 'player');
   });
@@ -1089,6 +1091,22 @@ function trapToTarget(state: GameState, u: Unit, target: Unit, seen: SeenCells):
   return movedThisTurn(state, u) ? null : trapStep(state, u, neighbors4(target.pos), seen);
 }
 
+// ADR-0379 п. 14 (ґ), EARS 11: постріл по Погляду Розриву — перший знак у полі стану, який боєць дістає звідси; підходити до
+// знака він не йде. Режим — як по «Пастці Розриву» (`trapStep`). Хто біжить навперейми з лічильником чи до зони висадки, заради
+// знака не спиняється: «Зірвати ритуал» (ліміт ходів), загін після останнього заряду «Диверсії» (хто не встиг — гине), носій уламка.
+function sightShot(state: GameState, u: Unit): boolean {
+  const s = objectiveOf(state, 'sabotage');
+  if (s && (s.ritual !== undefined || s.blastTurn !== undefined)) return false;
+  if (objectiveOf(state, 'shard')?.carrier === u.id) return false;
+  for (const sign of state.skylarks ?? []) {
+    const mode = riftSightAt(state, sign.pos) ? bestShootMode(state, u, sign) : null;
+    if (!mode) continue;
+    shootRiftSight(state, u.id, sign.pos, mode);
+    return true;
+  }
+  return false;
+}
+
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 function soldierStep(
   state: GameState,
@@ -1130,6 +1148,8 @@ function soldierStep(
     launchSkylark(state, lark.unit.id, lark.pos);
     return true;
   }
+  // ADR-0379, EARS 11: знак демонів — коли видимого ворога немає; до ходу й мети бою, щоб загін рушав уже не на очах
+  if (enemies.length === 0 && sightShot(state, u)) return true;
   // п33.4 (ADR-0265 п. 5): «Диверсія» — закласти заряд, на якому стоїш; після останнього — до зони висадки й евакуація
   // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.
   if (objectiveOf(state, 'sabotage') && !u.turret) {

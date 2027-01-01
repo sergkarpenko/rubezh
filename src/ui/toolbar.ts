@@ -12,7 +12,6 @@ import {
   JAM_RADIUS,
   MOLE_AP,
   MOLE_RANGE,
-  DEMON_ANSWERS_IN_PLAY,
   SKYLARK_AP,
   SKYLARK_TURNS,
   SKYLARK_VISION,
@@ -144,26 +143,18 @@ export const TACTICS_ACTIONS: readonly ToolbarAction[] = [
   // п75.4 (ADR-0352 п. 11, 22): вироби зі здобичі
   act('web', 'item.web', () => itemEffect('web') + t('tb.key', { key: 'T' }), 'web'),
   act('blink', 'item.blink', () => itemEffect('blink') + t('tb.key', { key: 'B' }), 'blink'),
-  // ADR-0366 п. 17; ADR-0379 п. 14 (в), 17: кінець речень про відповіді демонів — разом з їх увімкненням (п90.4)
+  // ADR-0366 п. 17
   act(
     'skylark',
     'item.skylark',
-    () =>
-      t(DEMON_ANSWERS_IN_PLAY ? 'tb.skylarkHintShot' : 'tb.skylarkHint', { ap: SKYLARK_AP, t: SKYLARK_TURNS, r: SKYLARK_VISION }) +
-      t('tb.key', { key: 'F' }),
+    () => t('tb.skylarkHint', { ap: SKYLARK_AP, t: SKYLARK_TURNS, r: SKYLARK_VISION }) + t('tb.key', { key: 'F' }),
     'skylark'
   ),
   // ADR-0368 п. 40
   act(
     'mole',
     'item.mole',
-    () =>
-      t(DEMON_ANSWERS_IN_PLAY ? 'tb.moleHintFly' : 'tb.moleHint', {
-        ap: MOLE_AP,
-        range: MOLE_RANGE,
-        min: GRENADE_DAMAGE[0],
-        max: GRENADE_DAMAGE[1],
-      }) + t('tb.key', { key: 'X' }),
+    () => t('tb.moleHint', { ap: MOLE_AP, range: MOLE_RANGE, min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1] }) + t('tb.key', { key: 'X' }),
     'mole'
   ),
 ];
