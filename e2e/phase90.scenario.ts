@@ -6,11 +6,13 @@
 // - 3 (Око стріляє по «Жайвору») — «Жайвір»: збитий» трьома мовами, «Заслін», ««Авто»»;
 // - 4 (демони бачать загін — Око апарата не чіпає) — ai-answers.test: на екрані це відсутність рядка;
 // - 5 (трутень чи Око не зводить «Крота») — «трутень на «Кроті»», «Заслін» (Око), ««Авто»»; пуск під невидимим літуном і
-//   ворог, що стає на ту саму міну потім, — ai-mole.test, mole.test; 6 (ШІ міни не бачить) — ai-mole.test;
-// - 7 (заклинач відкриває знак) — «Погляд Розриву» трьома мовами; 8 (огляд, відлік, смерть заклинача) — ai-answers.test і
-//   combat; зона й туман на полі — «знак у тумані»;
-// - 9 (постріл бійця, знак і зона видно, без нової плитки) — «Погляд Розриву», «знак у тумані», «вікна»;
-// - 10 (усі види бою) — «Заслін»; «Серце» — party-bot і вимір п90.4: тим самим кодом ядра;
+//   ворог, що стає на ту саму міну потім, — mole.test; 6 (ШІ міни не бачить) — mole.test «демони міни не бачать»;
+// - 7 (заклинач відкриває знак) — «Погляд Розриву» трьома мовами; 8 (огляд, відлік, смерть заклинача) — ai-answers.test;
+//   зона й туман на полі — «знак у тумані»;
+// - 9 (постріл бійця, знак і зона видно) — «Погляд Розриву», «знак у тумані», «вікна»; число відліку на знаку, рамка цілі
+//   й «без нової плитки» — render.frames.test і toolbar.test: тут їх не перевіряють;
+// - 10 (усі види бою) — «Заслін» (лише Око: заклинача, а з ним і знака, там немає); «Серце» — party-bot і вимір п90.4:
+//   тим самим кодом ядра;
 // - 11 («Авто» знімає знак) — ««Авто» знімає Погляд Розриву»;
 // - 14 (назва, рядки, «Як грати» ≤ 736 px) — тут і в answers-p90-3.test; висота — acceptance, phase49, german.scenario;
 // - 15 (сейви, вага, віхи) — phase84, item-pics, phase48: п90 їх не міняв; 16 (тести бою) — ai-answers.test.
@@ -238,8 +240,11 @@ async function watchLog(page: Page): Promise<() => Promise<string[]>> {
     const w = window as unknown as { lines: Set<string> };
     w.lines = new Set();
     new MutationObserver(() => {
-      for (const el of document.querySelectorAll('#log *'))
-        if (el.children.length === 0 && el.textContent !== '') w.lines.add(el.textContent!);
+      for (const el of document.querySelectorAll('#log *')) {
+        if (el.children.length !== 0 || el.textContent === '') continue;
+        w.lines.add(el.textContent!);
+        if (el.closest('.win') !== null) w.lines.add('win|' + el.textContent!);
+      }
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   return () => page.evaluate(() => [...(window as unknown as { lines: Set<string> }).lines]);
@@ -361,8 +366,7 @@ test('трутень на «Кроті»: вибуху немає, міна ле
   await endTurnBoth(page, m);
   expect(flyerOnMole(s), 'передумова сцени: трутень став на міну').toBe(true);
   expect(s.units.find((u) => u.alive && u.pos.x === at.x && u.pos.y === at.y)?.kind, 'передумова: це трутень').toBe('swarm');
-  await select(page, 's2');
-  expect(await moles(), 'міна намальована').toBe(1);
+  await expect.poll(async () => (await select(page, 's2'), moles()), 'міна намальована').toBe(1);
   await expectSquad(page, s);
   expect(await logged(lines, 'пускає «Крота»'), 'передумова: журнал читається').toBe(true);
   expect((await lines()).filter((l) => l.includes('«Кріт» вибухає'))).toEqual([]);
@@ -467,8 +471,8 @@ test('«Заслін»: Око на «Кроті» — вибуху немає',
   await deviceBoth(page, m, 's3', 'mole', { x: 11, y: 4 });
   await endTurnBoth(page, m);
   expect(flyerOnMole(s), 'передумова сцени: Око стало на міну').toBe(true);
-  await select(page, s.units.find((u) => u.alive && u.side === 'player' && !u.objective)!.id);
-  expect(await moles(), 'міна намальована').toBe(1);
+  const who = s.units.find((u) => u.alive && u.side === 'player' && !u.objective)!.id;
+  await expect.poll(async () => (await select(page, who), moles()), 'міна намальована').toBe(1);
   expect(await logged(lines, 'пускає «Крота»'), 'передумова: журнал читається').toBe(true);
   expect((await lines()).filter((l) => l.includes('«Кріт» вибухає'))).toEqual([]);
   await expectSquad(page, s);
@@ -506,16 +510,19 @@ test('«Авто» знімає Погляд Розриву, а Око збив�
   await deploy(page, sc);
   await page.locator('#btn-auto-battle').click();
   await expect(page.locator('#bresult .banner')).toContainText('ІНЦИДЕНТ ПРОВАЛЕНО', { timeout: 150_000 });
-  for (const text of [TEXT.uk.larkShot, '«Жайвора» збито над', 'відкриває Погляд Розриву', TEXT.uk.sightShot, TEXT.uk.sightEnd])
+  for (const text of [TEXT.uk.larkShot, '«Жайвора» збито над', 'відкриває Погляд Розриву', TEXT.uk.sightShot])
     expect(await logged(lines, text), text).toBe(true);
+  // рядок кінця знака зелений лише після пострілу: згаслий за відліком — без класу
+  await expect.poll(() => logged(lines, 'win|' + TEXT.uk.sightEnd), 'знак знято пострілом').toBe(true);
+  await expect(page.locator('#bctx-turn'), 'бій тієї самої довжини, що в ядрі').toContainText(`${run.state.turn} ·`);
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
-test('«Авто»: Око на «Кроті», бій той самий, що в ядрі', async ({ page }) => {
+test('«Авто»: літун на «Кроті», міни вибухають там само, де в ядрі', async ({ page }) => {
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   const lines = await watchLog(page);
-  const sc = raidScene('уламок', 'south', 22, 56);
+  const sc = raidScene('ретранслятор', 'east', 545, 56);
   const run = autoRun(sc);
   expect(run.flew, 'передумова сцени: літун ставав на міну без вибуху').toBe(true);
   expect(run.outcome, 'передумова: бот виграє').toBe('перемога');
@@ -526,6 +533,7 @@ test('«Авто»: Око на «Кроті», бій той самий, що �
   await expect(page.locator('#bctx-turn'), 'бій тієї самої довжини, що в ядрі').toContainText(`${run.state.turn} ·`);
   // міни вибухнули там само, де в ядрі: під літуном вибуху не було й на сторінці
   const blasts = run.state.log.flatMap((e) => (e.type === 'grenade' && e.mine ? [`(${e.center.x}, ${e.center.y})`] : []));
+  expect(blasts.length, 'передумова: міни в цьому бою теж вибухають').toBeGreaterThan(0);
   const onPage = async (): Promise<string[]> => (await lines()).flatMap((l) => l.match(/«Кріт» вибухає в (\(\d+, \d+\))/)?.[1] ?? []);
   await expect.poll(async () => [...new Set(await onPage())].sort()).toEqual([...new Set(blasts)].sort());
   expect(errors, errors.join(' | ')).toEqual([]);
