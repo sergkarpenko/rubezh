@@ -552,7 +552,7 @@ describe('смуга загону, імена, журнал (п. 24, 35)', () =>
 
   it('картка — зі значком і класом, на своєму місці; знищений — «Знищено», а не «Загинув»; вийшов — картка лишається', () => {
     const { st, robot } = field();
-    expect(card(st).classList.contains('sq-robot')).toBe(true);
+    expect([card(st).classList.contains('sq-robot'), card(st).classList.contains('sq-turret')]).toEqual([true, false]); // турельна — без AP
     expect(card(st).querySelector('.robot-ico')).not.toBeNull();
     expect(card(st).getAttribute('aria-label')).toContain('Борсук');
     robot.alive = false;
