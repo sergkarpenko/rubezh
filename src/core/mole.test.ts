@@ -309,7 +309,7 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
       }
   });
 
-  it('виклик «Якоря» і зграя Матки «Гнізда» на міну — вибух після події появи', () => {
+  it('виклик «Якоря» і Матки «Гнізда» на міну — вибух після події появи', () => {
     const anchor = Object.assign(foe('anchor', at(6, 3)), { anchor: true });
     const map = field({}, ['5,2', '7,2', '5,3', '7,3', '5,4', '6,4', '7,4']); // вільна сусідня — лише (6, 2)
     const s = battle([op('p0', at(6, 0)), anchor], map);
@@ -341,7 +341,7 @@ describe('«Кріт»: що зводить (EARS 3, 4, 5)', () => {
         turns: 0,
         called: 0,
         pick: () => [at(6, 2), at(6, 3)],
-        make: (i, pos) => makeEnemy('swarm', 'd' + i, i, pos),
+        make: (i, pos) => foe('d' + i, pos), // зграя, якою матка кличе в грі, над міною пролітає — «Літуни не зводять»
       };
       endTurn(n);
       endTurn(n);
@@ -439,7 +439,7 @@ describe('«Літуни не зводять»', () => {
   // міна — на (8, 2), поруч із літуном; кроки тест веде просто через неї
   const walk = (kind: EnemyKind, answers: boolean): GameState => {
     const s = battle([op('p0', at(2, 2)), makeEnemy(kind, 'a0', 0, at(9, 2)), makeEnemy('demon', 'a1', 0, at(12, 2))]);
-    if (answers) s.answers = true;
+    if (!answers) delete s.answers;
     launchMole(s, 'p0', at(8, 2));
     endTurn(s);
     return s;
@@ -473,12 +473,10 @@ describe('«Літуни не зводять»', () => {
   it('пуск під невидимого трутня чи Око й поява зграї Матки — міна лежить; «Пастку Розриву» правило не чіпає', () => {
     for (const kind of ['swarm', 'eye'] as const) {
       const s = battle([op('p0', at(2, 2)), makeEnemy(kind, 'a0', 0, at(6, 2))], field({ vision: 3 }));
-      s.answers = true;
       launchMole(s, 'p0', at(6, 2));
       expect([types(s), s.traps?.length]).toEqual([['mole'], 1]);
     }
     const nest = battle([op('p0', at(2, 2)), makeEnemy('queen', 'q', 0, at(12, 12))]);
-    nest.answers = true;
     nest.traps = [{ kind: 'mole', pos: at(11, 11), side: 'player', by: 'p0' }];
     nest.objective = {
       kind: 'nest',
@@ -497,7 +495,6 @@ describe('«Літуни не зводять»', () => {
 
     // літуна в загону немає — він тут, щоб перевірити саме вид пастки
     const rift = battle([op('p0', at(2, 2), { kind: 'swarm' }), foe('z', at(18, 18))]);
-    rift.answers = true;
     rift.traps = [{ kind: 'rift', pos: at(3, 2), side: 'alien', by: RIFT_TRAP_ID }];
     moveUnit(rift, 'p0', [at(3, 2)]);
     expect(types(rift)).toContain('grenade');

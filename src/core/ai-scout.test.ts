@@ -373,6 +373,21 @@ describe('ADR-0377 п. 6: зближення — марний вогонь по�
     expect(n).toBe(turn);
   });
 
+  it.each<[string, true | undefined, number]>([
+    ['по знаку — не марний вогонь', true, STUCK_TURNS + 1 + 1],
+    ['по бочці — марний', undefined, STUCK_TURNS + 1 + 1 - 6],
+  ])('шість ходів лише з пострілом %s', (_, sight, turn) => {
+    const st = duel(() => MISS);
+    for (let i = 0; i < 6; i++) {
+      st.log.push({ type: 'barrel_shot', shooterId: 's1', pos: at(5, 5), mode: 'snap', hit: false, ...(sight && { sight }) });
+      st.units[0].ap = 1; // на постріл по голему бракує
+      round(st, 'cover', true);
+    }
+    let n = 0;
+    for (; n < 40 && st.units[0].pos.x === 2; n++) round(st, 'cover', true);
+    expect(n).toBe(turn);
+  });
+
   it('два заклиначі — ціль — ближчий, хоч у списку він другий', () => {
     const st = duel(() => MISS);
     st.units.splice(2, 0, makeEnemy('caster', 'a3', 1, at(13, 2)));

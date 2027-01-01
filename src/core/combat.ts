@@ -485,8 +485,8 @@ export const MOLE_RANGE = 6;
 export const RIFT_TRAP_SIGHT = 2;
 export const RIFT_TRAP_ID = 'rift-trap';
 // ADR-0379 п. 14 (в): відповіді демонів — Око збиває «Жайвора», трутні й Око не зводять «Крота», Погляд Розриву заклинача
-// (ціна, дальність, огляд і відлік — «Жайвора»). До п90.4 вимкнено: у бій їх вмикає `CreateGameOptions.answers`.
-export const DEMON_ANSWERS_IN_PLAY: boolean = false;
+// (ціна, дальність, огляд і відлік — «Жайвора»). Увімкнено з п90.4; один бій без них — `CreateGameOptions.answers: false`.
+export const DEMON_ANSWERS_IN_PLAY: boolean = true;
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
