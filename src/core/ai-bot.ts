@@ -1092,10 +1092,12 @@ function trapToTarget(state: GameState, u: Unit, target: Unit, seen: SeenCells):
 }
 
 // ADR-0379 п. 14 (ґ), EARS 11: постріл по Погляду Розриву — перший знак у полі стану, який боєць дістає звідси; підходити до
-// знака він не йде. Режим — як по «Пастці Розриву» (`trapStep`). Хто біжить до зони висадки — загін після останнього заряду
-// «Диверсії» (відлік іде: хто не встиг — гине) і носій уламка, — не стріляє й по видимому ворогу, тож і по знаку.
+// знака він не йде. Режим — як по «Пастці Розриву» (`trapStep`). Хто біжить навперейми з лічильником чи до зони висадки, заради
+// знака не спиняється: «Зірвати ритуал» (ліміт ходів), загін після останнього заряду «Диверсії» (хто не встиг — гине), носій уламка.
 function sightShot(state: GameState, u: Unit): boolean {
-  if (objectiveOf(state, 'sabotage')?.blastTurn !== undefined || objectiveOf(state, 'shard')?.carrier === u.id) return false;
+  const s = objectiveOf(state, 'sabotage');
+  if (s && (s.ritual !== undefined || s.blastTurn !== undefined)) return false;
+  if (objectiveOf(state, 'shard')?.carrier === u.id) return false;
   for (const sign of state.skylarks ?? []) {
     const mode = riftSightAt(state, sign.pos) ? bestShootMode(state, u, sign) : null;
     if (!mode) continue;

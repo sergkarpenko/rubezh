@@ -485,12 +485,35 @@ describe('Погляд Розриву: бот і «Авто» знімають (
     expect(shots(post).map((e) => e.shooterId)).toEqual(['t']);
   });
 
-  it('хто біжить до зони висадки, не спиняється: відлік «Диверсії» йде; носій уламка — ні, решта загону — так', () => {
-    const run = scene();
-    run.evacZone = [at(2, 30)];
-    run.objective = { kind: 'sabotage', charges: [at(9, 9)], planted: [true], fuse: 5, blastTurn: run.turn + 5 };
-    botTurn(run);
-    expect([shots(run), types(run)[0], run.skylarks?.length]).toEqual([[], 'move', 1]);
+  it('поранений спершу лікується, а з політикою відходу — відходить; знак — потім', () => {
+    const heal = scene();
+    Object.assign(unit(heal, 'p0'), { hp: 5 });
+    heal.items = { p0: { medkit: true, grenade: false } };
+    botTurn(heal);
+    expect(types(heal).slice(0, 2)).toEqual(['heal', 'barrel_shot']);
+    const back = scene();
+    Object.assign(unit(back, 'p0'), { hp: 5 });
+    back.evacZone = [at(2, 30)];
+    botTurn(back, { woundedAtOrBelow: 0.5 });
+    expect([shots(back), types(back)[0]]).toEqual([[], 'move']);
+  });
+
+  it('хто біжить навперейми з лічильником, не спиняється: «Ритуал», відлік «Диверсії»; носій уламка — ні, решта загону — так', () => {
+    for (const [rule, first] of [
+      [{ charges: [at(9, 9)], planted: [true], fuse: 5, blastTurn: 6 }, 'move'],
+      [{ charges: [at(9, 9)], planted: [false], fuse: 0, ritual: 4 }, 'move'],
+      [{ charges: [at(2, 5), at(9, 9)], planted: [false, false], fuse: 0, ritual: 4 }, 'charge_planted'], // уже на колі — руйнує
+    ] as const) {
+      const run = scene();
+      run.evacZone = [at(2, 30)];
+      run.objective = { kind: 'sabotage', ...rule, charges: [...rule.charges], planted: [...rule.planted] };
+      botTurn(run);
+      expect([shots(run), types(run)[0], run.skylarks?.length]).toEqual([[], first, 1]);
+    }
+    const calm = scene(); // «Диверсія» до останнього заряду ліміту не має — знак знімає
+    calm.objective = { kind: 'sabotage', charges: [at(9, 9)], planted: [false], fuse: 5 };
+    botTurn(calm);
+    expect(types(calm)[0]).toBe('barrel_shot');
     const carry = scene([op('p1', at(2, 3))]);
     carry.objective = { kind: 'shard', pos: at(2, 5), zone: [at(2, 30)], carrier: 'p0' };
     botTurn(carry);
@@ -534,7 +557,7 @@ describe('у бою: «Авто» проти демонів із відпові�
       expect([shots(off).filter((e) => e.lark), signs(off)]).toEqual([[], []]);
     }
     expect(cleared).toBeGreaterThan(0);
-  });
+  }, 30_000); // 20 боїв: під покриттям у CI довше за 5 с
 
   it('увімкнено, та без умови (ні «Жайвора», ні «Крота», ні заклинача) — той самий бій байт у байт', () => {
     for (const [type, seed] of [
