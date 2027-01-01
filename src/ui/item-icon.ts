@@ -2,6 +2,7 @@
 // (Gemini через Chrome власника, стиль С1 — 3/4, прозоре тло; аркуш assets/item-icons.png, клітинка 96 × 96,
 // порядок — ITEM_ICON_IDS; конвертер — scripts/assets/convert_items_t436.py).
 // Чисті функції: id → HTML з CSS-спрайтом; назва — у title (підказка) і aria-label, або aria-hidden поруч із назвою.
+import { robotIconHtml } from './robot-icon';
 import { LOOT_IDS, isLootItem, type ItemId, type LootItemId } from '../core/workshop';
 import { itemText } from './core-names';
 import itemIconsUrl from '../../assets/item-icons.png';
@@ -34,12 +35,13 @@ export const ITEM_ICON_IDS = [
 // convert_p82_t783.py і convert_p83_t794.py); менші за 4 КБ, тож Vite вписує їх у код як data: — окремого запиту й запису
 // в кеші PWA немає
 const OWN_FILE = { skylark: skylarkIconUrl, mole: moleIconUrl } as const;
-export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | keyof typeof OWN_FILE;
+// ADR-0381 п. 35–36: «Борсука» до малюнка Gemini малює код (robot-icon.ts)
+export type ItemIconId = (typeof ITEM_ICON_IDS)[number] | keyof typeof OWN_FILE | 'robot';
 
 // п75.5 (Т.724, ADR-0355): вироби зі здобичі — окремий аркуш loot-icons.webp зі своєю палітрою, порядок — LOOT_IDS
 // (конвертер — scripts/assets/convert_p75_t724.py)
 export function hasItemIcon(id: string): id is ItemIconId | LootItemId {
-  return isLootItem(id) || id === 'skylark' || id === 'mole' || (ITEM_ICON_IDS as readonly string[]).includes(id);
+  return id === 'robot' || isLootItem(id) || id === 'skylark' || id === 'mole' || (ITEM_ICON_IDS as readonly string[]).includes(id);
 }
 
 // п45.2 (аудит PR #831): спільне екранування атрибута — і для плитки «видати/зняти» (item-toggle.ts)
@@ -51,6 +53,9 @@ export const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g
 export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'itm-icon', decorative: boolean | 'label' = false): string {
   const name = attr(itemText(id));
   const loot = isLootItem(id);
+  const aria =
+    decorative === true ? '" aria-hidden="true' : '" role="img" aria-label="' + name + (decorative === 'label' ? '' : '" title="' + name);
+  if (id === 'robot') return '<span class="' + cls + ' itm-code" data-item="robot' + aria + '">' + robotIconHtml(size) + '</span>';
   const [url, cells, cell] = loot
     ? [lootIconsUrl, LOOT_IDS.length, LOOT_IDS.indexOf(id)]
     : id === 'skylark' || id === 'mole'
@@ -62,9 +67,7 @@ export function itemIconHtml(id: ItemIconId | LootItemId, size: number, cls = 'i
     '" data-item="' +
     id +
     (loot ? '" data-loot="' : '') +
-    (decorative === true
-      ? '" aria-hidden="true'
-      : '" role="img" aria-label="' + name + (decorative === 'label' ? '' : '" title="' + name)) +
+    aria +
     '" style="width:' +
     size +
     'px;height:' +

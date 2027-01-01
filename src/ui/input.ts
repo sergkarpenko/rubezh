@@ -33,6 +33,7 @@ import {
   shardBlock,
   hasLineOfSight,
   hasTerrainLine,
+  isFighter,
   moveUnit,
   preciseShot,
   resolveAttack,
@@ -170,6 +171,9 @@ export interface InputUI {
   // п24.3 (ADR-0202): другий тап у цю клітинку дасть дію тап-тапу (хід, постріл, кидок, лікування)?
   tapTapPending(cell: Vec2): boolean;
 }
+
+// клавіші плиток бійця: гель, граната, стимулятор, важка зброя, «Тактика», роль
+const FIGHTER_KEYS: ReadonlySet<string> = new Set([...'MGSHDTBFXJR'].map((k) => 'Key' + k));
 
 export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps): InputUI {
   function cellFromEvent(ev: MouseEvent): Vec2 {
@@ -417,6 +421,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     if (tg.objective === true) {
       battle.binfo(t('in.heal.generator')); // п29.4 (аудит PR #613)
+      return;
+    }
+    if (tg.robot) {
+      battle.binfo('✗ ' + ruleUiText({ code: aid ? 'robot.noEffect' : 'heal.robot', params: {} })); // ADR-0381 п. 28
       return;
     }
     if (distance(sel.pos, tg.pos) > 1) {
@@ -765,7 +773,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.fireMode = null;
     if (ui.itemMode === 'precise') ui.itemMode = null; // п16.4: «Точний постріл» знято разом із режимом пострілу
     ui.aimCell = null; // П6.14: зведений режим знято — підказки прицілювання теж
-    if (sel.turret) {
+    if (sel.turret && !sel.robot) {
       battle.binfo(t('in.turret')); // п18.4 (ADR-0156)
       return;
     }
@@ -939,7 +947,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       }
       return;
     }
-    const path = sel.turret ? null : findPath(ui.mission.state, sel.pos, cell, undefined, battle.visibleCells()); // ADR-0081; п18.4: турель — без прев'ю
+    const path = sel.turret && !sel.robot ? null : findPath(ui.mission.state, sel.pos, cell, undefined, battle.visibleCells()); // ADR-0081; п18.4: турель — без прев'ю
     const hint = deps.autoBusy() ? '' : hoverHint(ui.mission.state, sel, cell);
     if (hint !== '') battle.binfo(hint);
     if (samePath(path, ui.hoverPath)) return; // без перемальовки на кожен піксель
@@ -1096,6 +1104,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // п33.5 (Т.347; рішення власника): «Заряд» — боєць на клітинці незакладеного заряду «Диверсії», PLANT_AP_COST.
   // Рядок у #binfo — той самий, що в журналі (рядки charge_planted), без значка; відмова — назва плитки й погоджена
   // причина під нею (аудит PR: без нових речень). Поза «Диверсією» клавіша C нічого не робить.
+  // ADR-0381 п. 23: заряд і уламок — клавішею C; плитки в робота немає
+  function robotRefused(sel: Unit): boolean {
+    if (sel.robot) battle.binfo('✗ ' + ruleUiText({ code: 'robot.goal', params: {} }));
+    return sel.robot === true;
+  }
+
   function plantSelected(): void {
     if (ui.mission && objectiveOf(ui.mission.state, 'shard') !== undefined) return pickSelected();
     if (!battle.playerTurnActive() || !ui.mission || objectiveOf(ui.mission.state, 'sabotage') === undefined) return;
@@ -1108,6 +1122,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.binfo(t('in.clickFirst'));
       return;
     }
+    if (robotRefused(sel)) return;
     const why = plantBlock(st, sel);
     if (why !== null) {
       const ritual = objectiveOf(st, 'sabotage')?.ritual !== undefined; // п36.7: фінал «Зірвати ритуал»
@@ -1147,6 +1162,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.binfo(t('in.clickFirst'));
       return;
     }
+    if (robotRefused(sel)) return;
     const why = shardBlock(st, sel);
     if (why !== null) {
       if (why !== 'none') battle.binfo(t('tile.pick') + ' — ' + (why === 'ap' ? t('in.plant.ap') : t('tile.notShard')));
@@ -1338,7 +1354,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   function toggleTactics(): void {
     if (!battle.playerTurnActive() || !ui.mission || deps.autoBusy()) return;
     closeMenu();
-    ui.tacticsOpen = ui.tacticsOpen !== true;
+    ui.tacticsOpen = ui.tacticsOpen !== true; // з роботом картку закриває renderGearTiles
     battle.renderBattle();
   }
 
@@ -1422,10 +1438,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     // п23.6 (аудит PR #561): останній — серед бійців; цивільні «Порятунку» бій без бійців не тримають
     // п29.4 (аудит PR #613): генератор «Оборони» — не боєць
-    const onField = ui.mission.state.units.filter(
-      (u) => u.side === 'player' && u.alive && u.civilian !== true && u.objective !== true
-    ).length;
-    if (sel.civilian !== true && onField === 1) deps.confirmLastEvac(sel.name, () => evacuateNow(sel.id));
+    // ADR-0381 п. 22: робот бою без бійців теж не тримає
+    const onField = ui.mission.state.units.filter((u) => isFighter(u) && u.alive).length;
+    if (isFighter(sel) && onField === 1) deps.confirmLastEvac(sel.name, () => evacuateNow(sel.id));
     else evacuateNow(sel.id);
   }
 
@@ -1460,8 +1475,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       disarm();
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
-        const left = state.units.filter((u) => u.side === 'player' && u.alive && u.objective !== true).length; // п29.4: без генератора
-        battle.binfo(t('in.evac.done', { name: unitNameText(unit.name), n: left }));
+        const left = state.units.filter((u) => u.side === 'player' && u.alive && u.objective !== true && !u.robot).length; // п29.4: без генератора
+        battle.binfo(unit.robot ? t('jl.robotOut').replace(/^⛭ /, '') : t('in.evac.done', { name: unitNameText(unit.name), n: left }));
       }
     } catch (e) {
       battle.binfo('✗ ' + errorText(e));
@@ -1503,6 +1518,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     // Т.33: клавіша дії прибирає підсумок ходу демонів; Т.116: під час авто-бою — ні (підсумок до наступного ходу демонів)
     if (!deps.autoBusy()) battle.dismissTurnPlate();
+    if (FIGHTER_KEYS.has(ev.code) && battle.selectedUnit()?.robot) return; // ADR-0381 п. 20: плиток цих у робота немає
     if (ev.code === 'Digit1' || ev.key === '1') armFire('snap');
     else if (ev.code === 'Digit2' || ev.key === '2') armFire('aimed');
     else if (ev.code === 'Digit3' || ev.key === '3') armFire('auto');

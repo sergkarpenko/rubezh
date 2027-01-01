@@ -413,9 +413,13 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   });
   // п44.6 (Т.440, ADR-0284): картинки предметів — число картинок з коду
   it('Фаза 44: картинки предметів у «Кузні», «Лабораторії», спорядженні й ростері', () => {
-    // «Жайвір» і «Кріт» мають окремі файли поза аркушами (`OWN_FILE`) — їх рахує каталог «Кузні» (#1357)
+    // «Жайвір» і «Кріт» мають окремі файли поза аркушами (`OWN_FILE`) — їх рахує каталог «Кузні» (#1357); «Борсука» малює код (ADR-0381 п. 35)
     const own = Object.keys(WORKSHOP_CATALOG).filter(
-      (id) => hasItemIcon(id) && !(LOOT_IDS as readonly string[]).includes(id) && !(ITEM_ICON_IDS as readonly string[]).includes(id)
+      (id) =>
+        id !== 'robot' &&
+        hasItemIcon(id) &&
+        !(LOOT_IDS as readonly string[]).includes(id) &&
+        !(ITEM_ICON_IDS as readonly string[]).includes(id)
     );
     expect(own).toEqual(['skylark', 'mole']);
     expect(readme).toContain(

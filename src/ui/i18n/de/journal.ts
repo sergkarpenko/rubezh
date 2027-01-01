@@ -71,6 +71,8 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.wardBroken': '◈ „Bann“ von {name} hat {n} abgefangen — gebrochen',
   'jl.charge': '⚡ {a}: „Sprengladung“ — Panzerung durchschlagen ({b})',
   'jl.aid': '✚ {a}: „Feldhilfe“ → {b} +{n} HP',
+  'jl.robotDown': '⛭ Der Dachs ist bei ({x}, {y}) zerstört',
+  'jl.robotOut': '⛭ Der Dachs verlässt das Feld — zurück ins Lager',
   'jl.evac': '⇧ Evakuiert: {name}',
   'jl.anchorCall': '✦ {name} hat einen Dämon gerufen',
   'jl.nestCall': '✦ {name} ruft den Schwarm: {n} Drohnen',

@@ -110,6 +110,15 @@
   font-style: italic;
   text-align: center;
 }
+/* ADR-0381 п. 31: «Борсук» — на складі чи втрачено */
+.rrobot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
 .rbusts {
   display: flex;
   flex-wrap: wrap;

@@ -248,6 +248,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'forge.fighterMeta': '{ticks} · vorhanden {n} von {max}', // #1057: ціна — на кнопці «Замовити»
   'forge.fighterHave': 'vorhanden {n} von {max}',
   'forge.inStoreSquad': 'Im Lager: {n} · Ausgabe vor dem Einsatz',
+  'forge.inStoreRobot': 'Im Lager: {n} · Sondeneinsätze und Zwischenfälle',
   'forge.inStoreFighter': 'Im Lager: {n} · Einbau im Hangar',
   'forge.hangar': 'Hangar:',
   'forge.hangarTitle': 'Hangar „{region}“',
@@ -281,6 +282,10 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'loadout.sr.items': 'Gegenstände:',
   'loadout.sr.empty': ' nichts im Lager',
   'loadout.pick': 'Trupp {n} / {max} · tippen zum Tauschen',
+  'loadout.robot.cap': ' + Dachs',
+  'loadout.robot.on': 'Der Dachs fährt mit. Tippen — im Lager lassen.',
+  'loadout.robot.off': 'Der Dachs bleibt im Lager. Tippen — mitnehmen.',
+  'loadout.robot.no': 'Der Dachs bleibt hier im Lager: nur Sondeneinsätze und Zwischenfälle.',
   'loadout.pickFull': 'Trupp voll — erst jemanden entfernen',
   'loadout.prev': 'Vorheriger Kämpfer',
   'loadout.next': 'Nächster Kämpfer',

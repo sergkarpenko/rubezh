@@ -5,6 +5,7 @@
 // кеп 80, фільтри) і seen-трекінг прочитаних подів (drain*). Стан
 // застосунку (party/mission) модуль знає лише через Deps-інтерфейс.
 
+import { ROBOT_ID } from '../core/robot';
 import { ACCUSE_THREAT, ACCUSE_TRUST, BETRAYAL_FINALE_LOST, RITE_THREAT, RITUAL_THREAT } from '../core/betrayal';
 import { LAST_STAND_LOST, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_STORM_THREAT, SIEGE_STORM_TRUST } from '../core/siege';
 
@@ -72,6 +73,7 @@ export interface JournalDeps {
   workshopLog(): readonly WorkshopEvent[]; // П11.6: події цеху (ADR-0058)
   unitName(id: string): string; // назва юніта бою для тексту пострілів
   isMelee?(id: string): boolean; // п17.5: стрілець б'є впритул (гончак) — у дужках «кігті», а не режим
+  robotAt?(): { x: number; y: number } | undefined; // клітинка «Борсука» в бою
   cellSeen?(p: { x: number; y: number }, at: number): boolean; // at — місце події в журналі бою; п26.5: клітинку видно загону (поява з розриву в тумані — «ворог»)
   unitSeen?(id: string, at: number): boolean; // п29.3 (аудит PR #612): юніта видно загону (не в тумані й не невидимий привид)
   onGeoEvent(e: GeoEvent): void; // П7.5 (ADR-0032): анімації перехоплення з geo-подій
@@ -552,7 +554,8 @@ export function createJournal(deps: JournalDeps): Journal {
         deps.unitName,
         deps.isMelee,
         (p) => deps.cellSeen?.(p, at) ?? true,
-        (id) => deps.unitSeen?.(id, at) ?? true
+        (id) => deps.unitSeen?.(id, at) ?? true,
+        deps.robotAt?.()
       );
       // п29.3 (аудит PR #612): шкоду 0 після «Оберегу» — «оберіг», а не «щит» (витратник бійця)
       if (e.type === 'ward_hit') warded.add(e.unitId);
@@ -722,13 +725,15 @@ export function battleEventText(
   name: (id: string) => string,
   melee: (id: string) => boolean = () => false,
   seen: (p: { x: number; y: number }) => boolean = () => true, // п26.5 (ADR-0217): поза оглядом — без імені
-  unitSeen: (id: string) => boolean = () => true // п29.3 (аудит PR #612): невидимий чи в тумані — «ворог» / без рядка
+  unitSeen: (id: string) => boolean = () => true, // п29.3 (аудит PR #612): невидимий чи в тумані — «ворог» / без рядка
+  robotAt: { x: number; y: number } = { x: 0, y: 0 } // ADR-0381 п. 35: де знищено «Борсука» — подія клітинки не має
 ): { text: string; cls: string } | null {
   if (e.type === 'shot') {
     const how = melee(e.shooterId) ? tr('jl.claws') : modeText(e.mode);
     const res = e.hit ? (e.damage > 0 ? '−' + e.damage : tr('jl.shield')) : tr('jl.miss'); // п22.5: шкода 0 — лише «Щит»
     return { text: tr('jl.shot', { a: name(e.shooterId), b: name(e.targetId), how, res }), cls: '' };
   }
+  if (e.type === 'death' && e.unitId === ROBOT_ID) return { text: tr('jl.robotDown', robotAt), cls: 'lose' };
   if (e.type === 'death') {
     const dead = name(e.unitId);
     // п23.6 (аудит PR #561): якір не «загинув», а знищений — як у банері «ЯКІР ЗНИЩЕНО ✓»
@@ -824,6 +829,7 @@ export function battleEventText(
     return { text: tr('jl.aid', { a: name(e.unitId), b: name(e.targetId), n: e.healed }), cls: 'win' };
   }
   // Т.75 (рішення власника 19.11.2026): рядок евакуації — без роду, як рядок під полем бою
+  if (e.type === 'evac_unit' && e.unitId === ROBOT_ID) return { text: tr('jl.robotOut'), cls: '' };
   if (e.type === 'evac_unit') {
     return { text: tr('jl.evac', { name: name(e.unitId) }), cls: '' };
   }

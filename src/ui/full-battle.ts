@@ -175,7 +175,7 @@ export function toggleWhole(cv: HTMLCanvasElement, ui: FullField): void {
 }
 
 function startPoint(st: GameState, selectedId: string | null): Vec2 {
-  const own = st.units.filter((u) => u.side === 'player' && u.alive && u.turret !== true);
+  const own = st.units.filter((u) => u.side === 'player' && u.alive && (u.turret !== true || u.robot));
   const at = own.filter((u) => u.id === selectedId);
   const of = at.length > 0 ? at : own;
   const mid = (k: 'x' | 'y'): number => (of.reduce((sum, u) => sum + u.pos[k] + 0.5, 0) / Math.max(1, of.length)) * BCELL;

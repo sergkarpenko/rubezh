@@ -5,6 +5,8 @@
 // - assets/portraits.png, 768 × 192: ряд 0 — оперативники, ряд 1 — техноманти; стовпці 0–3 — чоловіки, 4–7 — жінки;
 // - assets/portraits-ops.webp, 1152 × 192 (п77.3, Т.739, ADR-0357): обличчя оперативників 4–15; ряд 0 — чоловіки, ряд 1 — жінки.
 // Бюст лягає поверх шолома кодом: якщо картинка не завантажилась — видно шолом (запасний вигляд).
+import { ROBOT_ID } from '../core/robot';
+import { robotIconHtml } from './robot-icon';
 import { fighterLook } from '../core/render-core';
 import { helmetSvg } from './avatar';
 import portraitsUrl from '../../assets/portraits.png';
@@ -51,6 +53,7 @@ export function portraitKey(cell: PortraitCell): string {
 
 // Аватар size × size CSS px: шолом кодом (кільце кольору бійця) і поверх нього — бюст у колі.
 export function portraitHtml(id: string, size = 24, clipPrefix?: string): string {
+  if (id === ROBOT_ID) return robotIconHtml(size, fighterLook(id).color); // ADR-0381 п. 35: у машини обличчя немає
   const helmet = helmetSvg(id, size, clipPrefix, id.startsWith('в') ? TECHNOMANCER_RING : undefined);
   const cell = portraitCell(id);
   if (cell === null) return helmet;

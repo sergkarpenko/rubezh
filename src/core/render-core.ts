@@ -399,6 +399,7 @@ export interface MoveAnim extends CalmFlag {
   side: Side;
   enemyKind?: EnemyKind; // п17.2: тип ворога — кільце й літера їдуть разом із ним (без поля — демон)
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» — силует кодом і в русі
+  robot?: true; // ADR-0381 п. 35: «Борсук» їде своєю фігурою, а не кадром бійця
   rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — руна над головою і в русі
   shard?: boolean; // п63.3 (Т.616): носій «Уламка Розриву» — кристал над головою і в русі
   cloak?: true; // п75.4: боєць у «Плащі тіні» — напівпрозорий і в русі (ставить кадр поля)
@@ -494,6 +495,7 @@ export interface DeathAnim extends CalmFlag {
   hpMax: number; // П14.4: показник життя загиблого — порожня смуга (hp 0)
   enemyKind?: EnemyKind; // п17.5: тип загиблого ворога — ряд атласа (без поля — демон)
   turret?: boolean; // п18.5 (ADR-0157, аудит PR #516): загибла турель — силует кодом, не кадр оперативника
+  robot?: true; // ADR-0381 п. 35: знищений «Борсук» — свій силует
   figure?: UnitFigure; // п23.6 (ADR-0197): загиблий цивільний чи знищений якір — свій силует
   still?: true; // п58.4 (ADR-0307 п. 4): тумблер «Анімація» вимкнено — без падіння, лише розсипається
   dur: number;
@@ -996,6 +998,7 @@ export function makeMoveAnim(u: Unit, path: Vec2[], selected: boolean): MoveAnim
   if (u.kind !== undefined) anim.enemyKind = u.kind; // п17.2: демон — без поля, як раніше
   const fig = unitFigure(u);
   if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
+  if (u.robot) anim.robot = true;
   if (u.courier === true) anim.rune = true; // п51.3 (аудит PR #887): руна кур'єра — і на кадрах руху
   return anim;
 }
@@ -1008,6 +1011,7 @@ export function makeDeathAnim(u: Unit): DeathAnim {
   const a: DeathAnim = { kind: 'death', unitId: u.id, side: u.side, at: { ...u.pos }, hpMax: u.maxHp, dur: DEATH_MS, start: null };
   if (u.kind !== undefined) a.enemyKind = u.kind; // п17.5: демон — без поля, як раніше
   if (u.turret === true) a.turret = true; // п18.5: поле лише для турелі
+  if (u.robot) a.robot = true;
   const fig = unitFigure(u);
   if (fig !== undefined) a.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
   return a;

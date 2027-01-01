@@ -1084,6 +1084,9 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 #base-view .rc-tile.pic .wpn-icon {
   margin: 15px 0 16px; /* іконка зброї 64 × 21 — у ту саму висоту 52 px, що й предмет */
 }
+#base-view .itm-icon > svg {
+  display: block;
+}
 #base-view .itm-icon,
 #base-view .rc-fighter {
   display: inline-block;

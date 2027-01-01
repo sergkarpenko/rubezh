@@ -119,9 +119,11 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.buildDay': 'einem Tag',
   'help.room': '{s}',
   'help.rooms':
-    '<b>Räume</b> (I–III; Radarraum, Schießstand und Generator — bis II; Doppelte addieren sich, außer dem Schießstand; zweiter Alchemieraum — eine Warteschlange mehr): {boiler} — Schmiede −{boilerCut} Zeit pro Stufe; {alchemy} — Alchemist braut, II — zwei Dosen, III — drei; {infirmary} — Genesung −{infirmaryCut}\u00A0% pro Stufe; {barracks} — Anwerben −{hireCut}\u00A0% pro Stufe (bis −{hireCap}\u00A0%) und ein Rekrut pro Stufe; {sensor} — Radar +1 pro Stufe (bis {radarCap}); {post} — Sturm-Geschützturm ({hp} HP); {range} — {xp} Erfahrung pro Einsatz für jeden Überlebenden; {generator} — {income} Kr. pro Tag (neben dem Kesselraum +{incomeNear}); Labor II — 4. Platz nach „Laborerweiterung“.',
+    '<b>Räume</b> (I–III; Radarraum, Schießstand und Generator — bis II; Doppelte addieren sich, außer dem Schießstand; zweiter Alchemieraum — eine Schlange mehr): {boiler} — Schmiede −{boilerCut} Zeit pro Stufe; {alchemy} — Alchemist braut, II — zwei Dosen, III — drei; {infirmary} — Genesung −{infirmaryCut}\u00A0% pro Stufe; {barracks} — Anwerben −{hireCut}\u00A0% pro Stufe (bis −{hireCap}\u00A0%) und ein Rekrut pro Stufe; {sensor} — Radar +1 pro Stufe (bis {radarCap}); {post} — Sturm-Geschützturm ({hp} HP); {range} — {xp} Erfahrung pro Einsatz je Überlebendem; {generator} — {income} Kr. pro Tag (neben dem Kesselraum +{incomeNear}); Labor II — 4. Platz nach „Laborerweiterung“.',
   'help.near':
-    '<b>Nachbarschaft</b> (bernsteinfarbene Linie): Kesselraum neben der Schmiede — noch −{boiler}, Alchemieraum neben dem Labor — Brauen −{alchemy}\u00A0%, Lazarett neben der Kaserne — Genesung noch −{infirmary}\u00A0%, Radarraum auf der ersten Ebene — noch +1 (insgesamt bis +{sensorCap}).',
+    '<b>Nachbarschaft</b> (Bernsteinlinie): Kesselraum neben der Schmiede — noch −{boiler}, Alchemieraum neben dem Labor — Brauen −{alchemy}\u00A0%, Lazarett neben der Kaserne — Genesung noch −{infirmary}\u00A0%, Radarraum auf der ersten Ebene — noch +1 (insgesamt bis +{sensorCap}).',
+  'help.robot':
+    '<b>Dachs</b> — Roboter für Sondeneinsätze und Zwischenfälle: fährt, schießt, lauert; keine Ziele, kein Gel; zerstört — verloren.',
   'help.nodeAssault':
     '<b>Sturm auf den Knoten</b> — auf der Basiskarte: Dämonen kommen den Aufzugsschacht herab, der Trupp steht tief in der unteren Ebene, unbebaute Plätze sind Fels; Geschütztürme der Wachposten stehen in Türen (ein Posten am Schacht deckt auch ihn), nach „Schlüssel zum Tor“ — zwei mehr beim Trupp (bis {max}).',
   // Stadt
