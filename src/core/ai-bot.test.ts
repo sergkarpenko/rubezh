@@ -1344,11 +1344,12 @@ describe('Еталон боїв бота: відбитки журналу', () =
 
   // #1073: «Якір» і печать — DemoSteps з «Позицією» дає той самий журнал, що autoBattle з розвідкою й `anchorPush`; «Серце»
   // (вузли щита теж `anchor`) — як autoBattle без тактики (аудит PR #1082: поза рішенням ADR-0324).
+  // #1421: довгі бої «Серця» тут і в двох наборах «Т.451» нижче — зі своїм тайм-аутом: під покриттям у CI близькі до 5 с
   it.each([
     ['якір', { anchorPush: true }],
     ['печать', { anchorPush: true }],
     ['Серце', {}],
-  ] as const)('#1073: DemoSteps з «Позицією» — %s як autoBattle з тактикою %j', (name, tactics) => {
+  ] as const)('#1073: DemoSteps з «Позицією» — %s як autoBattle з тактикою %j', { timeout: 30_000 }, (name, tactics) => {
     const make = SOURCES.find(([n]) => n === name)![1];
     for (const full of [false, true]) {
       const a = make(full ? veterans() : loadout(false));
@@ -1365,7 +1366,7 @@ describe('Еталон боїв бота: відбитки журналу', () =
   const VETERAN_SOURCES = ['порятунок@0', 'порятунок@1', 'порятунок@2', 'порятунок@3', 'ескорт', 'диверсія', 'Брама', 'Серце', 'фінал'];
 
   describe('Т.451: бот загону — еталон довгих боїв ветеранів', () => {
-    it.each(VETERAN_SOURCES)('%s', (name) => {
+    it.each(VETERAN_SOURCES)('%s', { timeout: 30_000 }, (name) => {
       const make = SOURCES.find(([n]) => n === name)![1];
       const out = (
         [
@@ -1384,21 +1385,25 @@ describe('Еталон боїв бота: відбитки журналу', () =
   });
 
   describe('Т.451: покроковий драйвер «Авто»', () => {
-    it.each(['зонд-збирач-60', 'порятунок', 'Серце'])('%s — DemoSteps дає той самий журнал, що autoBattle з розвідкою', (name) => {
-      const make = SOURCES.find(([n]) => n === name)![1];
-      for (const hold of [false, 'cover'] as const) {
-        const a = make(loadout(true));
-        const ra = autoBattle(a.state, 40, undefined, hold, true);
-        const b = make(loadout(true));
-        const demo = new DemoSteps(40, hold);
-        let steps = 0;
-        while (!demo.step(b.state).over) steps++;
-        expect(steps).toBeGreaterThan(0);
-        expect(demo.halfTurnsDone).toBe(ra.halfTurns);
-        expect(fnv(JSON.stringify(b.state.log))).toBe(fnv(JSON.stringify(a.state.log)));
-        expect(demo.step(b.state)).toEqual({ acted: false, over: true });
+    it.each(['зонд-збирач-60', 'порятунок', 'Серце'])(
+      '%s — DemoSteps дає той самий журнал, що autoBattle з розвідкою',
+      { timeout: 30_000 },
+      (name) => {
+        const make = SOURCES.find(([n]) => n === name)![1];
+        for (const hold of [false, 'cover'] as const) {
+          const a = make(loadout(true));
+          const ra = autoBattle(a.state, 40, undefined, hold, true);
+          const b = make(loadout(true));
+          const demo = new DemoSteps(40, hold);
+          let steps = 0;
+          while (!demo.step(b.state).over) steps++;
+          expect(steps).toBeGreaterThan(0);
+          expect(demo.halfTurnsDone).toBe(ra.halfTurns);
+          expect(fnv(JSON.stringify(b.state.log))).toBe(fnv(JSON.stringify(a.state.log)));
+          expect(demo.step(b.state)).toEqual({ acted: false, over: true });
+        }
       }
-    });
+    );
   });
 
   const VETERAN_GOLDEN: Record<string, string[]> = {
