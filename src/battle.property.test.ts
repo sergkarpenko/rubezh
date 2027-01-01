@@ -90,8 +90,8 @@ const MOLES_LOST_MIN = 6; // виміряно 12
 // виміряно 234 / 545 / 89 / 94 / 101; hidden — непомічені, яких зняв чужий вибух
 const RIFTS_MIN = { trap: 117, trap_seen: 270, trap_cleared: 44, hidden: 47, shot: 50 };
 // ADR-0379: виміряно 7 / 4 / 24 / 6 / 3; over — «Кротів» під трутнем чи Оком наприкінці бою
-const ROBOT_MIN = { move: 450, shot: 22, hit: 18, death: 9, out: 9 }; // ADR-0381: виміряно 907, 44, 36, 18, 19
 const ANSWERS_MIN = { lark: 3, down: 2, sight: 12, cleared: 3, over: 1 };
+const ROBOT_MIN = { move: 450, shot: 22, hit: 18, death: 9, out: 9 }; // ADR-0381: виміряно 907, 44, 36, 18, 19
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
   { x: -1, y: 0 },
