@@ -11,13 +11,16 @@ import { objectiveOf } from '../core/objective';
 import { ROBOT_ID, makeRobot } from '../core/robot';
 import { createParty, type Party } from '../core/save';
 import { initPixelSprites } from '../render';
+import { makeDeathAnim, makeTracerAnim, type Anim } from '../core/render-core';
 import { createBattleUI, evacConfirmText, validHealTargets, type BattleDeps, type BattleUIState } from './battle';
 import { alienTurnSummary, resultCardHtml, type ResultCard } from './battle-feedback';
 import { unitNameText } from './core-names';
 import { itemEffect } from './effects';
 import { setLang, type Lang } from './i18n';
+import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
+import { createFullBattle, fullLimits, toggleWhole } from './full-battle';
 import { createInput, type InputDeps } from './input';
-import { battleEventText } from './journal';
+import { battleEventText, createJournal } from './journal';
 import { createLoadout, loadoutHtml, pickId, type BriefTarget, type LoadoutDeps } from './loadout';
 import { portraitHtml } from './portrait';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
@@ -43,16 +46,56 @@ const inLangs = <T>(f: () => T): T[] =>
     setLang(l);
     return f();
   });
+// погоджені тексти (p91-1/texts.md, картка К8) — дослівно
+const RESULT = [
+  ['«Борсук» уцілів — на складі', '«Борсука» втрачено'],
+  ['Badger intact — in storage', 'Badger lost'],
+  ['Dachs intakt — im Lager', 'Dachs verloren'],
+];
+const JOURNAL = [
+  ['⛭ «Борсука» знищено в (3, 4)', '⛭ «Борсук» вийшов із поля — вернеться на склад'],
+  ['⛭ The Badger is destroyed at (3, 4)', '⛭ The Badger leaves the field — back to storage'],
+  ['⛭ Der Dachs ist bei (3, 4) zerstört', '⛭ Der Dachs verlässt das Feld — zurück ins Lager'],
+];
+const SEAT = [
+  [
+    '«Борсук» їде в бій. Тап — лишити на складі.',
+    '«Борсук» лишається на складі. Тап — узяти в бій.',
+    '«Борсук» у цей бій не їде: лише місії зонда й інциденти.',
+  ],
+  [
+    'The Badger rides out. Tap to leave it in storage.',
+    'The Badger stays in storage. Tap to take it along.',
+    'The Badger sits this one out: probe missions and incidents only.',
+  ],
+  [
+    'Der Dachs fährt mit. Tippen — im Lager lassen.',
+    'Der Dachs bleibt im Lager. Tippen — mitnehmen.',
+    'Der Dachs bleibt hier im Lager: nur Sondeneinsätze und Zwischenfälle.',
+  ],
+];
 const dom = (html: string): HTMLElement => {
   const box = document.createElement('div');
   box.innerHTML = html;
   return box;
 };
 
+// канва, що пам'ятає виклики: колеса «Борсука» — кола радіуса 5,5, дуло — початок лінії трасера
+let drawn: unknown[][] = [];
 const noopCtx = new Proxy(
   {},
-  { get: (_t, p) => (p === 'canvas' ? undefined : (...args: unknown[]) => args.join(',')), set: () => true }
+  {
+    get: (_t, p) =>
+      p === 'canvas'
+        ? undefined
+        : (...args: unknown[]) => {
+            drawn.push([p, ...args]);
+            return args.join(',');
+          },
+    set: () => true,
+  }
 ) as unknown as CanvasRenderingContext2D;
+const wheels = (): number => drawn.filter((c) => c[0] === 'arc' && c[3] === 5.5).length;
 
 function makeFixture() {
   document.body.innerHTML = `<div id="bctx"><b id="bctx-kind"></b><b id="bctx-turn"></b><span id="bctx-relay" class="hidden"></span></div>
@@ -78,13 +121,14 @@ function makeFixture() {
     view: { s: 1, ox: 0, oy: 0 },
   };
   const journal = vi.fn();
+  const anims: Anim[] = [];
   const deps: BattleDeps = {
     getParty: () => party,
     journal,
     drainBattle: vi.fn(),
     resetBattleLog: vi.fn(),
     renderAll: vi.fn(),
-    anim: { active: () => null, now: 0, push: vi.fn(), cancel: vi.fn(), queued: () => [] },
+    anim: { active: () => anims[0] ?? null, now: 1, push: vi.fn(), cancel: vi.fn(), queued: () => anims },
     hasRaf: () => false,
     stopAuto: vi.fn(),
     autoBusy: () => false,
@@ -94,7 +138,7 @@ function makeFixture() {
   const battle = createBattleUI(ui, deps);
   const confirmLastEvac = vi.fn<InputDeps['confirmLastEvac']>();
   const input = createInput(ui, battle, { renderAll: vi.fn(), autoBusy: () => false, confirmLastEvac, overlayOpen: () => false });
-  return { party, ui, battle, input, journal, confirmLastEvac };
+  return { party, ui, battle, input, journal, confirmLastEvac, anims };
 }
 type Fixture = ReturnType<typeof makeFixture>;
 
@@ -197,6 +241,18 @@ describe('вікно перед вильотом (ADR-0381 п. 16–17)', () => 
     }
   });
 
+  it('підказки плитки й підпис — трьома мовами дослівно', () => {
+    const squad = party.roster.soldiers.slice(0, 1);
+    const part = (robot: 'on' | 'off' | 'no', id: string): HTMLElement =>
+      dom(loadoutHtml(party, squad, null, { robot })).querySelector<HTMLElement>('#' + id)!;
+    expect(inLangs(() => (['on', 'off', 'no'] as const).map((x) => part(x, pickId('robot')).title))).toEqual(SEAT);
+    expect(inLangs(() => /3 \+ [«»A-Za-zА-яіїє]+/.exec(part('on', 'lo-pick-cap').textContent)?.[0])).toEqual([
+      '3 + «Борсук»',
+      '3 + Badger',
+      '3 + Dachs',
+    ]);
+  });
+
   it('стоїть одразу за обраними бійцями, перед запасними', () => {
     const ids = (html: string): string[] => [...dom(html).querySelectorAll('.lo-pick')].map((b) => b.id);
     const squad = party.roster.soldiers.slice(0, 2);
@@ -257,11 +313,65 @@ describe('запуск і кінець бою (п. 16, 25, 31)', () => {
           robot: { fate, icon: '' },
         } as unknown as ResultCard)
       ).querySelector('.rrobot')!.textContent;
-    expect(inLangs(() => card('lost'))).toEqual([
-      '«Борсука» втрачено',
-      expect.stringContaining('Badger'),
-      expect.stringContaining('Dachs'),
-    ]);
+    expect(inLangs(() => [card('stock'), card('lost')])).toEqual(RESULT);
+  });
+});
+
+describe('«Борсук» у кадрі бою (п. 35)', () => {
+  const frame = (f: Fixture): void => {
+    drawn = [];
+    f.battle.renderBattle();
+  };
+
+  it('на полі — своєю фігурою, і до кадру загибелі — теж; без робота коліс немає', () => {
+    const f = fight();
+    frame(f);
+    expect(wheels()).toBe(3);
+    f.robot.alive = false;
+    f.robot.hp = 0;
+    frame(f);
+    expect(wheels()).toBe(0);
+    f.anims.push(makeTracerAnim('alien', { x: 0, y: 0 }, f.robot.pos, true), makeDeathAnim(f.robot));
+    frame(f);
+    expect(wheels()).toBe(3);
+  });
+
+  it('вибрано — видно зону ходу; звичайна турель її не має', () => {
+    const f = fight();
+    frame(f);
+    const withZone = drawn.length;
+    f.robot.ap = 0;
+    frame(f);
+    expect(drawn.length).toBeLessThan(withZone);
+  });
+
+  it('постріл — з дула робота, а не турелі', () => {
+    const f = fight();
+    const shot = makeTracerAnim('player', f.robot.pos, { x: f.robot.pos.x - 6, y: f.robot.pos.y }, true);
+    shot.shooterId = f.robot.id;
+    f.anims.push(shot);
+    const from = (): boolean => {
+      frame(f);
+      return drawn.some((c) => c[0] === 'moveTo' && c[2] === f.robot.pos.y * 48 + 24 - 12);
+    };
+    expect(from()).toBe(true);
+    delete f.robot.robot;
+    expect(from()).toBe(false);
+  });
+
+  it('бій на весь екран відкривається на вибраному роботі; нерухома турель місця поля не задає', () => {
+    const f = fight();
+    f.robot.pos = { x: 18, y: 10 };
+    for (const u of f.pals) u.pos = { x: 1, y: 10 };
+    const centre = (): number => {
+      const limits = fullLimits(480, 960, 1, { width: 960, height: 960 }, { left: 0, top: 0, right: 0, bottom: 0 });
+      const ui = { mission: f.ui.mission, selectedId: f.robot.id, limits, view: { s: limits.min, ox: 0, oy: 0 } };
+      toggleWhole(Object.assign(document.createElement('canvas'), { width: 480, height: 960 }), ui);
+      return ui.view.ox;
+    };
+    const onRobot = centre();
+    delete f.robot.robot;
+    expect(centre()).not.toBe(onRobot);
   });
 });
 
@@ -292,6 +402,43 @@ describe('керування роботом (п. 20–25, 28)', () => {
     f.ui.selectedId = f.pals[0].id;
     f.battle.renderBattle();
     expect(bar.classList.contains('tb-robot')).toBe(false);
+  });
+
+  it('телефон на весь екран: тап крізь місце схованої плитки йде в поле, а не каже «без гранат»', () => {
+    makeFixture();
+    document.body.insertAdjacentHTML('beforeend', '<button id="btn-bfull"></button><button id="btn-end"></button>');
+    const bar = document.getElementById('btoolbar')!;
+    bar.innerHTML = '<button disabled aria-label="Граната"><span class="tb-why">без гранат</span></button>';
+    const tile = bar.firstElementChild as HTMLElement;
+    tile.getBoundingClientRect = () => new DOMRect(0, 0, 50, 46);
+    const [say, field] = [vi.fn(), vi.fn()];
+    createFullBattle({ onChange: () => {}, say });
+    document.getElementById('battle')!.addEventListener('click', (ev) => field(ev.clientX, ev.clientY));
+    const tap = (): boolean => bar.dispatchEvent(new MouseEvent('click', { clientX: 20, clientY: 30 }));
+    tap();
+    expect([say.mock.calls.length, field.mock.calls.length]).toEqual([1, 0]);
+    tile.style.visibility = 'hidden';
+    tap();
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(field).toHaveBeenCalledExactlyOnceWith(20, 30);
+  });
+
+  it('меню на ворогові — без гранати; підказка вибраного — слова з картки', () => {
+    const f = fight();
+    const foe = f.st.units.find((u) => u.side === 'alien')!;
+    const menu = (u: Unit): string => enemyMenuHtml(enemyMenuView(f.st, foe, u));
+    expect(menu(f.pals[0])).toContain('Граната');
+    expect(menu(f.robot)).not.toContain('Граната');
+    expect(menu(f.robot)).toContain('Швидкий');
+    const hint = (): string => {
+      f.input.squadCardClick(f.robot.id);
+      return info();
+    };
+    expect(inLangs(hint)).toEqual([
+      'Борсук: HP 12/12 · AP 10/10. Клікніть клітинку — рух, або кнопку пострілу.',
+      'Badger: HP 12/12 · AP 10/10. Click a cell to move, or a shot button.',
+      'Dachs: HP 12/12 · AP 10/10. Feld klicken — Bewegung, oder Schusstaste.',
+    ]);
   });
 
   it('клавіші плиток бійця з роботом мовчать, дозор — працює', () => {
@@ -377,10 +524,19 @@ describe('керування роботом (п. 20–25, 28)', () => {
     expect(evacConfirmText(won, 'диверсія', 'Гарт')).toContain(tail);
     objectiveOf(won, 'sabotage')!.armedAt = 1; // заряди закладено: вихід останнього — перемога, робот вертається
     expect(evacConfirmText(won, 'диверсія', 'Гарт')).not.toContain('Борсук');
-    expect(inLangs(() => evacConfirmText(st(true), undefined, 'Гарт')).map((s) => s.split('. ').at(-1))).toEqual([
-      expect.stringContaining('«Борсук» лишиться'),
-      expect.stringContaining('The Badger will stay'),
-      expect.stringContaining('Der Dachs bleibt'),
+    const g = makeFixture();
+    g.party.campaign.incidents.list = [{ id: 'i1', type: 'порятунок', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 }];
+    g.battle.launchIncident('i1');
+    const saved = g.ui.mission!.state;
+    saved.units.push(makeRobot({ x: 1, y: 1 }));
+    expect(evacConfirmText(saved, 'порятунок', 'Гарт')).toContain(tail);
+    saved.evacuated = saved.units.filter((u) => u.civilian); // цивільних виведено — теж перемога
+    expect(evacConfirmText(saved, 'порятунок', 'Гарт')).not.toContain('Борсук');
+    const end = (robot: boolean): string => evacConfirmText(st(robot), undefined, 'Гарт');
+    expect(inLangs(() => end(true).slice(end(false).length))).toEqual([
+      tail,
+      ' The Badger will stay on the field and be lost.',
+      ' Der Dachs bleibt auf dem Feld und geht verloren.',
     ]);
   });
 });
@@ -420,15 +576,26 @@ describe('смуга загону, імена, журнал (п. 24, 35)', () =>
     const out = { type: 'evac_unit', unitId: 'robot' };
     expect(line(down)).toEqual({ text: '⛭ «Борсука» знищено в (3, 4)', cls: 'lose' });
     expect(line(out)).toEqual({ text: '⛭ «Борсук» вийшов із поля — вернеться на склад', cls: '' });
-    for (const e of [down, out])
-      expect(inLangs(() => line(e)!.text)).toEqual([
-        expect.stringContaining('Борсук'),
-        expect.stringContaining('Badger'),
-        expect.stringContaining('Dachs'),
-      ]);
+    expect(inLangs(() => [line(down)!.text, line(out)!.text])).toEqual(JOURNAL);
     setLang('uk');
     expect(line({ type: 'evac_unit', unitId: 's1' })!.text).toContain('s1');
     expect(line({ type: 'death', unitId: 's1' })!.text).not.toContain('Борсук');
+  });
+
+  it('журнал бою бере клітинку з поля', () => {
+    document.body.innerHTML = '<div id="journal"><ul id="log"></ul></div>';
+    createJournal({
+      geoLog: () => [],
+      econLog: () => [],
+      battleLog: () => [{ type: 'death', unitId: 'robot', killerId: 'a1' }],
+      researchLog: () => [],
+      workshopLog: () => [],
+      unitName: (id) => id,
+      onGeoEvent: vi.fn(),
+      party: () => createParty(42),
+      robotAt: () => ({ x: 7, y: 9 }),
+    }).drainBattle();
+    expect(document.getElementById('log')!.textContent).toContain('«Борсука» знищено в (7, 9)');
   });
 
   it('підсумок ходу демонів: «Борсука» знищено', () => {

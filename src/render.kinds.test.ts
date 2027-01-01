@@ -308,6 +308,10 @@ describe('render.kinds: render.kinds', () => {
           expect(wheels(f.calls)).toBe(3);
         }
       }
+      for (const k of [0.1, 0.25, 0.4, 0.6, 0.75, 0.9]) {
+        const hubs = frame(move, move.dur * k).calls.filter((c) => c.m === 'arc' && c.args[2] === 5.5);
+        expect(hubs.map((c) => c.args[1])).toEqual(Array(3).fill(1 * 48 + 24 + 15.5)); // колеса не відриваються від підлоги
+      }
       const fighter = makeMoveAnim(makeUnit({ id: 's1', side: 'player', pos: { x: 3, y: 1 } }), path, true);
       expect('robot' in fighter).toBe(false);
       const from = (robot: boolean): unknown[] =>

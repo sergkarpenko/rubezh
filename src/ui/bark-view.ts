@@ -88,7 +88,7 @@ export function createBarkView(deps: BarkViewDeps): BarkView {
 
   function speakerName(id: string): string | null {
     const st = deps.state();
-    const u = st === null ? undefined : [...st.units, ...leftField(st)].find((x) => x.id === id);
+    const u = st?.units.find((x) => x.id === id) ?? st?.evacuated?.find((x) => x.id === id);
     return u === undefined ? null : (deps.callsign?.(id) ?? unitNameText(u.name));
   }
 

@@ -41,7 +41,7 @@ export interface SquadCardView {
   civilian?: true;
   // п27.7 (ADR-0226, 246 (в)): турель штурму — на телефоні компактна картка (аватар і смуга HP), 9 карток вміщаються
   turret?: true;
-  robot?: true; // ADR-0381 п. 35: «Борсук» — картка турелі зі своїм значком
+  robot?: true; // ADR-0381 п. 35: «Борсук» — картка бійця (ходить, тож AP видно) зі своїм значком
   // п31.3 (ADR-0261 п. 3): броня бійця (> 0) — щит із числом у куті портрета; номер турелі — на компактній картці
   armor?: number;
   turretNo?: number;
@@ -100,7 +100,7 @@ export function squadCards(
       ...(role ? { roleGlyph: ROLE_INFO[role].glyph } : {}),
       ...(weapon !== null ? { weapon } : {}),
       ...(u.civilian === true ? { civilian: true as const } : {}),
-      ...(u.turret === true ? { turret: true as const } : {}),
+      ...(u.turret === true && !u.robot ? { turret: true as const } : {}),
       ...(u.robot ? { robot: true as const } : {}),
       ...(u.turret !== true && u.armor !== undefined && u.armor > 0 ? { armor: u.armor } : {}),
       ...(tNo !== null ? { turretNo: tNo } : {}),

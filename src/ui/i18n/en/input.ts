@@ -20,6 +20,7 @@ export const INPUT_EN: Dict<typeof INPUT_UK> = {
   'in.sel.escort': '. Unarmed: lead them to the light-green frame of the evacuation point.',
   'in.sel.civilian': '. Unarmed: lead them to a blue landing cell and evacuate (V).',
   'in.sel.hint': '. Click a cell to move, or a fire button.',
+  'in.sel.robot': '. Click a cell to move, or a shot button.',
   'in.generator': '{name}: HP {hp}/{maxHp}. Hold until the end of enemy turn {turns} (now: turn {turn}).',
   'in.selectFirst': 'First select your operative — on the field or via the squad card.',
   'in.clickFirst': 'First click your operative.',

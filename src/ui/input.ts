@@ -278,7 +278,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
             ? t('in.sel.escort')
             : u.civilian === true
               ? t('in.sel.civilian')
-              : t('in.sel.hint'),
+              : t(u.robot ? 'in.sel.robot' : 'in.sel.hint'),
       }),
       true
     );

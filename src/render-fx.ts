@@ -833,7 +833,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     cloak: a.cloak, // п75.4
     frame: step === undefined ? 0 : 1, // фолбек без атласа — матриця кроку
     ...(step !== undefined ? { step } : {}), // П14.3: walk1/walk2; п58.4 — між ними стійка
-    ...(lift > 0 && !a.robot ? { lift } : {}), // колеса від підлоги не відриваються
+    ...(lift > 0 ? { lift } : {}),
     flip: dir !== 0 && dir !== native,
   });
 }

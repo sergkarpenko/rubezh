@@ -82,7 +82,7 @@ export interface EnemyMenuView {
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   // п75.4: venom — «Отрута рою» бійця ще не вжита: рядок «+N шкоди»
-  shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock; venom: string } | null;
+  shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock | undefined; venom: string } | null;
 }
 
 // Порядок кнопок — як плитки й клавіші 1–3
@@ -165,7 +165,8 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
         : !hasTerrainLine(state, shooter.pos, target.pos) // п17.4: лінія кидка — лише рельєф
           ? 'los'
           : null;
-  view.shooter = { dist, cover, shots, grenade, venom: lootNote(state, shooter, 'venom').trim() };
+  // ADR-0381 п. 20: робот гранат не кидає — рядка немає
+  view.shooter = { dist, cover, shots, grenade: shooter.robot ? undefined : grenade, venom: lootNote(state, shooter, 'venom').trim() };
   return view;
 }
 
@@ -363,7 +364,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
       shot.block
     );
   }
-  html += button('grenade', t('tb.grenade'), GRENADE_AP_COST, t('em.zone'), s.grenade);
+  if (s.grenade !== undefined) html += button('grenade', t('tb.grenade'), GRENADE_AP_COST, t('em.zone'), s.grenade);
   return html + '</div>';
 }
 
