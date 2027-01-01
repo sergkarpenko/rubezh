@@ -1414,7 +1414,7 @@ button.lo-zone.empty {
   }
 }
 /* ADR-0381 п. 16: шестеро бійців і «Борсук» — один ряд і на вузькому телефоні: плитка — 44 px (ціль дотику) із тим самим
-   місцем для імені, на 320 px — упритул і до країв вікна, а підпис лишається рядком. Картка бійця від робота не коротшає */
+   місцем для імені, на 320 px — упритул і до країв панелі, а підпис лишається рядком. Картка бійця від робота не коротшає */
 @media (max-width: 389px) {
   .lo-pickrow:has(.lo-robot) button.lo-pick {
     width: 44px;
@@ -1424,13 +1424,18 @@ button.lo-zone.empty {
 @media (max-width: 359px) {
   .lo-pickrow:has(.lo-robot) {
     gap: 3px 0;
-    margin-inline: -6px;
+    margin-inline: -4px;
   }
   .lo-pickbox:has(.lo-robot) .lo-pick-cap {
     overflow: hidden;
     letter-spacing: 0;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+@media (max-width: 327px) {
+  #loadout-dialog:has(.lo-robot) {
+    padding-inline: 6px;
   }
 }
 .lo-pick.hurt {
