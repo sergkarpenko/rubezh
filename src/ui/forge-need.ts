@@ -29,7 +29,7 @@ function wants(party: Party, s: Unit, id: ItemId): boolean {
   if (isWeaponMod(id)) return eq?.weapon !== undefined && eq.mod === undefined && moduleFits(eq.weapon, id);
   if (isLootItem(id)) return eq?.loot === undefined;
   if (id === 'armor' || id === 'light-armor') return !eq?.armor && !eq?.light;
-  return !isFighterItem(id) && !eq?.[SoldierItemIdOf(id)];
+  return !isFighterItem(id) && id !== 'robot' && !eq?.[SoldierItemIdOf(id)];
 }
 
 function supplyOf({ workshop }: Party, id: ItemId): number {

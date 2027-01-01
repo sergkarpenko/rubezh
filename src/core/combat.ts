@@ -80,6 +80,9 @@ export interface Unit {
   // п18.4 (ADR-0153 п. 16, ADR-0156): турель бази — нерухомий юніт сторони загону
   // (стріляє і стає в дозор, рухатись не може; поза ростером і досвідом).
   turret?: boolean;
+  // ADR-0381 п. 14: «Борсук» — машина загону, що їздить: завжди разом із `turret` (поза ростером, досвідом і «Тактикою»,
+  // не боєць — `isFighter`); рух ядро дозволяє лише їй (robot.ts).
+  robot?: true;
   // п22.6 (ADR-0188): виводок Розриву і чемпіон (src/core/broods.ts); бій читає лише числа:
   // dmgBonus — + до шкоди кожного влучання юніта, evade — множник шансу влучити по ньому.
   brood?: BroodId;
@@ -406,6 +409,9 @@ export interface GameState {
   // П15.2 (ADR-0075): евакуйовані солдати — зняті з поля, поза units.
   // Стан бою (сейв у бою недоступний, ADR-0026): формат сейву не змінюється.
   evacuated?: Unit[];
+  // ADR-0381 п. 24: робот, що вийшов через зону висадки. Окремо від `evacuated`: той перелік читають підсумки бою
+  // (`squadGone`, мети «Диверсії» й «Порятунку») і розрахунок ростеру, а робот бою не рятує. Без поля — не виходив.
+  robotOut?: Unit;
   roles?: Record<string, UnitRole>; // п16.3: ролі оперативників у цьому бою (id → роль)
   doctrine?: BattleDoctrine; // п30.3 (ADR-0248): доктрина загону в цьому бою
   // п18.4 (ADR-0156): зона ворогів, до якої йде бот загону, поки ворога не видно
@@ -631,6 +637,9 @@ export function isImpassable(map: GameMap, pos: Vec2): boolean {
 export function unitAt(state: GameState, pos: Vec2): Unit | undefined {
   return state.units.find((u) => u.alive && u.pos.x === pos.x && u.pos.y === pos.y);
 }
+// Боєць загону: не машина (турель бази, робот), не цивільний, не генератор. Лише бійці виконують мети бою й тримають бій.
+export const isFighter = (u: Unit): boolean => u.side === 'player' && !u.turret && !u.civilian && !u.objective;
+
 export function getUnit(state: GameState, id: string): Unit {
   const u = state.units.find((u) => u.id === id);
   if (!u) throw new Error('Невідомий юніт: ' + id);
@@ -1031,7 +1040,7 @@ function webExpire(state: GameState, webs: Web[], next: Side): void {
 // ворога (і невидимого) → +1, інакше — з нуля.
 function relayCount(state: GameState, r: ObjectiveOf<'relay'>): void {
   const inside = state.units.filter((u) => u.alive && inCells(u.pos, r.zone));
-  if (inside.some((u) => u.side === 'player' && !u.civilian && !u.objective) && !inside.some((u) => u.side === 'alien')) {
+  if (inside.some(isFighter) && !inside.some((u) => u.side === 'alien')) {
     r.held += 1;
     state.log.push({ type: 'relay_link', held: r.held, need: r.need });
     return;
@@ -1336,7 +1345,7 @@ export function moveUnit(state: GameState, unitId: string, path: Vec2[], stopAtU
 
 function walk(state: GameState, u: Unit, path: Vec2[], stopAtUnit: boolean): Unit | undefined {
   requireActive(state, u);
-  if (u.turret) throw new RuleError('move.turret');
+  if (u.turret && !u.robot) throw new RuleError('move.turret');
   if (u.anchor) throw new RuleError('move.anchor'); // п23.5 (ADR-0196)
   if (u.objective) throw new RuleError('move.generator'); // п29.4 (ADR-0238)
   if (u.kind === 'queen') throw new Error('Матка нерухома'); // п29.5 (ADR-0239)
@@ -1747,6 +1756,7 @@ export function useMedkit(state: GameState, healerId: string, targetId: string):
   if (!t.alive) throw new RuleError('target.dead');
   if (t.side !== u.side) throw new RuleError('heal.own');
   if (t.objective) throw new RuleError('heal.generator'); // п29.4 (ADR-0238)
+  if (t.robot) throw new RuleError('heal.robot'); // ADR-0381 п. 28
   if (distance(u.pos, t.pos) > 1) throw new RuleError('heal.range');
   if (t.hp >= t.maxHp) throw new RuleError('target.unhurt');
   const healed = Math.min(HEAL_AMOUNT, t.maxHp - t.hp);
@@ -2278,7 +2288,8 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
   u.ap -= EVAC_AP_COST;
   u.overwatch = false; // з поля знятий — дозор не актуальний
   state.units = state.units.filter((x) => x.id !== unitId);
-  (state.evacuated ??= []).push(u);
+  if (u.robot) state.robotOut = u;
+  else (state.evacuated ??= []).push(u);
   state.log.push({ type: 'evac_unit', unitId: u.id });
   noteRifts(state);
   return { unit: u };
@@ -2289,7 +2300,7 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
 export type PlantBlock = 'none' | 'cell' | 'ap';
 export function plantBlock(state: GameState, u: Unit): PlantBlock | null {
   const s = objectiveOf(state, 'sabotage');
-  if (!s || u.side !== 'player' || !u.alive || u.civilian || u.objective || state.activeSide !== 'player') return 'none';
+  if (!s || !isFighter(u) || !u.alive || state.activeSide !== 'player') return 'none';
   if (!state.units.includes(u)) return 'none';
   if (plantIndex(s, u.pos) < 0) return 'cell';
   if (u.ap < PLANT_AP_COST) return 'ap';
@@ -2308,7 +2319,7 @@ export function plantCharge(state: GameState, unitId: string): void {
   requireActive(state, u);
   const s = objectiveOf(state, 'sabotage');
   if (!s) throw new RuleError('plant.none');
-  if (u.side !== 'player' || u.civilian || u.objective) throw new RuleError('plant.who');
+  if (!isFighter(u)) throw new RuleError(u.robot ? 'robot.goal' : 'plant.who'); // ADR-0381 п. 23
   const i = plantIndex(s, u.pos);
   if (i < 0) throw new RuleError('plant.cell');
   if (u.ap < PLANT_AP_COST) throw new RuleError('plant.ap');
@@ -2342,7 +2353,7 @@ export function shardCell(state: GameState): Vec2 | undefined {
 export type ShardBlock = 'none' | 'cell' | 'ap';
 export function shardBlock(state: GameState, u: Unit): ShardBlock | null {
   const s = objectiveOf(state, 'shard');
-  if (!s || u.side !== 'player' || !u.alive || u.civilian || u.objective || u.turret || state.activeSide !== 'player') return 'none';
+  if (!s || !isFighter(u) || !u.alive || state.activeSide !== 'player') return 'none';
   if (!state.units.includes(u)) return 'none';
   if (s.carrier !== undefined && state.units.some((c) => c.id === s.carrier && c.alive)) return 'none';
   const at = shardCell(state);
@@ -2357,6 +2368,7 @@ export function pickShard(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
   const s = objectiveOf(state, 'shard');
+  if (s && u.robot) throw new RuleError('robot.goal'); // ADR-0381 п. 23
   const block = shardBlock(state, u);
   if (!s || block === 'none') throw new RuleError('shard.none');
   if (block === 'cell') throw new RuleError('shard.cell');
@@ -2480,6 +2492,7 @@ export function fieldAid(state: GameState, medicId: string, targetId: string): H
   if (!t.alive) throw new RuleError('target.dead');
   if (t.side !== u.side) throw new RuleError('aid.own');
   if (t.objective) throw new RuleError('heal.generator'); // п29.4 (ADR-0238)
+  if (t.robot) throw new RuleError('robot.noEffect'); // ADR-0381 п. 28
   if (distance(u.pos, t.pos) > 1) throw new RuleError('aid.range');
   if (t.hp >= t.maxHp) throw new RuleError('target.unhurt');
   const healed = Math.min(aidAmount(slot.spec, state.doctrine?.aid), t.maxHp - t.hp);
@@ -2497,6 +2510,7 @@ export function roleWardTargetRule(u: Unit, t: Unit): RuleRef | null {
   if (!t.alive) return ruleRef('target.dead');
   if (t.side !== u.side) return ruleRef('ward.own');
   if (t.objective) return ruleRef('ward.generator');
+  if (t.robot) return ruleRef('robot.noEffect'); // ADR-0381 п. 28
   if (distance(u.pos, t.pos) > CAST_RANGE) return ruleRef('ward.range', { n: CAST_RANGE });
   if ((t.ward ?? 0) > 0) return ruleRef('ward.has');
   return null;

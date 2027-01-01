@@ -38,6 +38,7 @@ import {
   getUnit,
   hasTerrainLine,
   inViewRange,
+  isFighter,
   isImpassable,
   isInside,
   makeUnit,
@@ -56,6 +57,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
+import { landRobot } from './robot';
 import { findPath, makeTestMap, openCells, reachableCells } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
 import {
@@ -529,6 +531,11 @@ export interface CreateMissionOptions {
   ngEnemies?: number;
 }
 
+// ADR-0381 п. 17: «Борсук» їде лише на місії зонда й інциденти — інші фабрики боїв цього поля не мають.
+export interface RobotMissionOptions extends CreateMissionOptions {
+  robot?: boolean;
+}
+
 // п26.6 (ADR-0218; ADR-0213 п. 21, рішення власника — п. 1 ADR-0218): на «легкому» й «нормі» ворог обходить
 // з флангу лише на клітинку з власним укриттям від бійців (GameState.flankCover); «складний» — фланг п26.2.
 export const FLANK_COVER_PRESETS: readonly DifficultyPreset[] = ['легкий', 'норма'];
@@ -544,7 +551,7 @@ function findTarget(geo: GeoState, probeId: string): Probe {
 }
 
 // Створити тактичну місію з НЛО. Не змінює geo: геосцена «заморожена» на час бою.
-export function createMission(geo: GeoState, probeId: string, opts: CreateMissionOptions = {}): Mission {
+export function createMission(geo: GeoState, probeId: string, opts: RobotMissionOptions = {}): Mission {
   const probe = findTarget(geo, probeId);
   const seed = missionSeed(geo, probeId);
   const region = regionOf(probe.pos);
@@ -554,6 +561,7 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
   if (reinforce > 0) reinforceRule(state, seed, region, opts.threat ?? 0, reinforce, aliens);
   const briefing: MissionBriefing = { probeId: probe.id, kind: probe.kind, region, aliens, minute: geo.minute };
   if (reinforce > 0) briefing.reinforce = reinforce;
+  if (opts.robot) landRobot(state);
   return { briefing, state };
 }
 
@@ -629,7 +637,7 @@ export function createIncidentMission(
   geo: GeoState,
   incidents: IncidentsState,
   incidentId: string,
-  opts: CreateMissionOptions = {}
+  opts: RobotMissionOptions = {}
 ): Mission {
   const inc = incidents.list.find((i) => i.id === incidentId);
   if (!inc) throw new Error('Місію можна запустити лише з активного інциденту: ' + incidentId);
@@ -650,6 +658,7 @@ export function createIncidentMission(
   else if (inc.type === 'заслін') addCordon(state, inc.region, seed, opts);
   else addAnchor(state, inc.region, seed, aliens);
   if (RIFT_TRAP_KINDS.includes(state.objective!.kind)) layRiftTraps(state, seed);
+  if (opts.robot) landRobot(state); // після пасток: їх клітинки — не для нього, а їх самих робот не зсуває
   // п29.5: матка — понад склад місії; п51.2: кур'єр теж; п84.2 (ADR-0371 п. 47): у «Заслоні» — вороги всіх хвиль
   const coming = inc.type === 'заслін' ? objectiveWaves(state).reduce((n, w) => n + w.count, 0) : aliens;
   const shown = inc.type === 'гніздо' || inc.type === "кур'єр" ? aliens + 1 : coming;
@@ -1215,14 +1224,15 @@ export function missionOutcome(state: GameState): MissionOutcome {
     case undefined:
       if (!state.units.some((u) => u.side === 'alien' && u.alive && !u.node)) return 'перемога'; // п29.5: вузли не потрібні
   }
-  const aliveSquad = state.units.filter((u) => u.side === 'player' && u.alive).length;
-  if (aliveSquad === 0) return (state.evacuated?.length ?? 0) > 0 ? 'евакуйовано' : 'поразка';
+  // ADR-0381 п. 22: робот бою не тримає (турелі бази — тримають)
+  const held = state.units.some((u) => u.side === 'player' && u.alive && !u.robot);
+  if (!held) return (state.evacuated?.length ?? 0) > 0 ? 'евакуйовано' : 'поразка';
   return 'триває';
 }
 
-// п29.4: бійці загону на полі — без цивільних, техноманта «Ескорту» й генератора
+// п29.4: бійці загону на полі — без цивільних, техноманта «Ескорту», генератора й робота (`isFighter`)
 function fightersOnField(state: GameState): number {
-  return state.units.filter((u) => u.side === 'player' && u.alive && !u.civilian && !u.objective).length;
+  return state.units.filter((u) => u.alive && isFighter(u)).length;
 }
 function squadGone(state: GameState): MissionOutcome {
   return (state.evacuated ?? []).some((u) => !u.civilian) ? 'евакуйовано' : 'поразка';
@@ -1309,10 +1319,9 @@ function ritualOutcome(state: GameState, s: SabotageRule, limit: number): Missio
 }
 
 function rescueOutcome(state: GameState, need: number): MissionOutcome {
-  const onField = (civ: boolean) => state.units.some((u) => u.side === 'player' && u.alive && (u.civilian === true) === civ);
-  if (onField(true) && onField(false)) return 'триває';
+  const squadOut = fightersOnField(state) === 0;
+  if (!squadOut && state.units.some((u) => u.alive && u.civilian)) return 'триває';
   const evac = state.evacuated ?? [];
-  const squadOut = !onField(false);
   const squadSaved = evac.some((u) => !u.civilian);
   // аудит PR #560 (критерій 6): загін загинув — поразка, навіть якщо поріг цивільних уже виконано
   if (squadOut && !squadSaved) return 'поразка';

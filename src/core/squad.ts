@@ -22,7 +22,7 @@
 // відлік веде hospitalTick(roster) — 1 тік геосцени, HEAL_TICKS_PER_HP тиків на HP.
 
 import { RuleError } from './rules';
-import { KEEPER_EXTRA_USES, RESCUER_EXTRA_USES, type GameState, type Unit, type UnitRole } from './combat';
+import { KEEPER_EXTRA_USES, RESCUER_EXTRA_USES, isFighter, type GameState, type Unit, type UnitRole } from './combat';
 import { hirePrice, spend, type EconomyState } from './economy';
 import type { Regions } from './regions';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
@@ -335,13 +335,9 @@ export function missionRisksBankruptcy(
 // п25.2 (ADR-0208): healPct — відсоток тиків одужання «Лазарету» (healPct плану бази; 100 — як ADR-0021), вгору.
 // п66.2 (ADR-0327): rangeXp — досвід «Тиру» кожному уцілілому (rangeXp плану бази; 0 — як раніше).
 export function applyMissionResult(roster: Roster, state: GameState, healPct = 100, rangeXp = 0): MissionAftermath {
-  // п18.4 (ADR-0156): турелі бази — поза ростером і досвідом
-  // п23.5 (ADR-0196): цивільні «Порятунку» — так само поза ростером (і на полі, і серед евакуйованих)
-  const deployed = [
-    // п29.4 (ADR-0238): генератор «Оборони» і техномант «Ескорту» (цивільний) — теж поза ростером
-    ...state.units.filter((u) => u.side === 'player' && !u.turret && !u.civilian && !u.objective),
-    ...(state.evacuated ?? []).filter((u) => !u.civilian),
-  ];
+  // лише бійці: машини (ADR-0156, ADR-0381), цивільні, техномант і генератор — поза ростером і досвідом, на полі й серед
+  // евакуйованих (робот, що вийшов, — у `robotOut`, його складає settleRobot)
+  const deployed = [...state.units, ...(state.evacuated ?? [])].filter(isFighter);
   if (deployed.length === 0) throw new Error('У стані місії немає оперативників гравця');
   const lost: Unit[] = [];
   const survivors: Unit[] = [];

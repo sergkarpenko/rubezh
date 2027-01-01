@@ -176,6 +176,7 @@ import {
   type BrewItemId,
   type ItemId,
   type LootItemId,
+  type RobotItemId,
   type SoldierEquipment,
   equipmentOf,
 } from './workshop';
@@ -188,7 +189,8 @@ export const MISSION_SQUAD_SIZE = 3; // повний загін (SQUAD_SPAWN.len
 
 // Політика бот-гравця партії: детерміновані рішення лише за станом (ADR-0003).
 // п20.4 (ADR-0168): предмети, які бот замовляє й видає, — без зброї «Кузні» (зброя бота — п20.6)
-export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId | LootItemId>; // п29.8: модулі — окремо (п37.3, `weaponMods`)
+// п29.8: модулі — окремо (п37.3, `weaponMods`); ADR-0381: робот на бійці не носиться
+export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId | LootItemId | RobotItemId>;
 
 export interface PartyBotPolicy {
   name: string;
