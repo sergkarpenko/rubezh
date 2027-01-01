@@ -98,6 +98,8 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 // зі штурмовиком із «Громом» і з «Гейзером»; ціль 85 / 70 ± 5).
 // п88.2 (Т.829, ADR-0376; рішення власника «Супровід +1 і +1»): 6 / 13 / 14 — «Гейзер» дістав постріл і дозор «Гарта»;
 // «Серце» беруть 87,1 і 65,3 %.
+// п90.4 (Т.842, ADR-0380; рішення власника «14: лише «Серце» нижче»): числа ті самі — з відповідями демонів «Серце»
+// беруть 85,0 і 62,9 %; з 13 на «складному» — 73,7 %, але легшають «Зрада» й «Облога».
 export const HEART_ENEMIES = 13;
 export const HEART_ESCORT: Readonly<Record<DifficultyPreset, number>> = { легкий: 6, норма: HEART_ENEMIES, складний: 14 };
 export function heartEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
