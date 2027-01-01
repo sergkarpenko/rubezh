@@ -61,6 +61,7 @@ import {
 } from './core/combat';
 import { computeVisibleCells, findPath, sideVisibleCells } from './core/map';
 import { aiStep } from './core/ai';
+import { ROBOT_ID, landRobot } from './core/robot';
 import { botTurn } from './core/ai-bot';
 import { RuleError } from './core/rules';
 
@@ -89,6 +90,7 @@ const MOLES_LOST_MIN = 6; // виміряно 12
 // виміряно 234 / 545 / 89 / 94 / 101; hidden — непомічені, яких зняв чужий вибух
 const RIFTS_MIN = { trap: 117, trap_seen: 270, trap_cleared: 44, hidden: 47, shot: 50 };
 // ADR-0379: виміряно 7 / 4 / 24 / 6 / 3; over — «Кротів» під трутнем чи Оком наприкінці бою
+const ROBOT_MIN = { move: 450, shot: 22, hit: 18, death: 9, out: 9 }; // ADR-0381: виміряно 907, 44, 36, 18, 19
 const ANSWERS_MIN = { lark: 3, down: 2, sight: 12, cleared: 3, over: 1 };
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
@@ -265,9 +267,22 @@ function bfs(s: GameState, start: Vec2, goal: Vec2, known: (u: Unit) => boolean 
   return null;
 }
 
-const all = (s: GameState): Unit[] => [...s.units, ...(s.evacuated ?? [])];
+// ADR-0381 п. 24: робот, що вийшов, — поза `evacuated`, а склад юнітів бою той самий
+const all = (s: GameState): Unit[] => [...s.units, ...(s.evacuated ?? []), ...(s.robotOut ? [s.robotOut] : [])];
 const snap = (s: GameState): string =>
-  JSON.stringify([s.units, s.evacuated, s.turn, s.activeSide, s.items, s.skylarks, s.traps, s.roles, s.log, (s.rng as StatefulRng).state]);
+  JSON.stringify([
+    s.units,
+    s.evacuated,
+    s.robotOut,
+    s.turn,
+    s.activeSide,
+    s.items,
+    s.skylarks,
+    s.traps,
+    s.roles,
+    s.log,
+    (s.rng as StatefulRng).state,
+  ]);
 
 // Що в стані бою порушено (порожній список — усе гаразд).
 function broken(s: GameState, ids: string): string[] {
@@ -627,6 +642,32 @@ function layRifts(s: GameState): void {
   s.traps = spots.map((pos) => ({ kind: 'rift', pos, side: 'alien', by: RIFT_TRAP_ID }));
 }
 
+// ADR-0381 п. 19: робот — останнім на найближчій вільній клітинці; де такої немає, арена грає без нього. Ушкоджений зі старту:
+// гине й у короткому бою, а «Польову допомогу» відмовлено саме роботові, а не цілому юнітові.
+const HURT_ROBOT_HP = 5;
+function addRobot(s: GameState): void {
+  try {
+    landRobot(s);
+  } catch {
+    return;
+  }
+  const robot = s.units.at(-1)!;
+  robot.hp = HURT_ROBOT_HP;
+  startOf.set(s, new Map([...startOf.get(s)!, [robot.id, { ...robot.pos }]]));
+}
+// Кожна друга дія ходу загону — робота: він останній серед живих своєї сторони. Бот загону робота ще не веде (ADR-0381 п. 32) —
+// «bot» тут лише за ворогів; частина ходів робота — до зони висадки.
+function byRobot(s: GameState, raw: Act): Act {
+  const a: Act = raw.t === 'bot' && s.activeSide === 'player' ? { ...raw, t: 'go' } : raw;
+  const own = s.units.filter((u) => u.alive && u.side === s.activeSide);
+  const robot = own.at(-1);
+  if (a.u % 2 === 0 || !robot?.robot) return a;
+  const mine: Act = { ...a, u: own.length - 1 };
+  if (a.v > 1) return mine;
+  const zone = s.evacZone!;
+  return zone.some((c) => key(c) === key(robot.pos)) ? { ...mine, t: 'evac' } : { ...mine, t: 'go', ...zone[a.x % zone.length] };
+}
+
 describe('property: бій на випадковому бойовищі', () => {
   it('жодна послідовність дій не ламає стан бою; відмова нічого не змінює; та сама послідовність дає той самий бій', async () => {
     await fc.assert(
@@ -964,6 +1005,43 @@ describe('property: бій на випадковому бойовищі', () => 
     );
     expect(
       Object.entries(ANSWERS_MIN).filter(([k, min]) => n[k as keyof typeof n] < min),
+      JSON.stringify(n)
+    ).toEqual([]);
+  });
+
+  it('арена з роботом: їздить, стріляє, гине й виходить; його не лікують і серед евакуйованих не лічать; той самий бій — двічі', async () => {
+    const n = { move: 0, shot: 0, hit: 0, death: 0, out: 0 };
+    const robotAct = fc.record({
+      t: fc.constantFrom<Act['t']>('go', 'go', 'go', 'shoot', 'watch', 'evac', 'aid', 'ward', 'grenade', 'end', 'end', 'bot'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.integer({ min: 0, max: 8 }),
+      y: fc.integer({ min: 0, max: 8 }),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    const roles: readonly BattleRole[] = ['medic', 'runesmith'];
+    await fc.assert(
+      fc.property(arenaArb, fc.array(robotAct, { minLength: 10, maxLength: 50, size: 'max' }), (arena, acts) => {
+        const s = play(arena, acts, true, roles, byRobot, addRobot);
+        expect(snap(play(arena, acts, false, roles, byRobot, addRobot))).toBe(snap(s));
+        expect(s.evacuated?.some((u) => u.robot) ?? false, 'робот серед евакуйованих').toBe(false);
+        for (const e of s.log) {
+          if (e.type === 'move' && e.unitId === ROBOT_ID) n.move++;
+          if (e.type === 'shot' && e.shooterId === ROBOT_ID) n.shot++;
+          if (e.type === 'shot' && e.targetId === ROBOT_ID && e.hit) n.hit++;
+          if (e.type === 'death' && e.unitId === ROBOT_ID) n.death++;
+          if ((e.type === 'field_aid' || e.type === 'ward') && e.targetId === ROBOT_ID) throw new Error('робота лікують');
+        }
+        if (s.robotOut) n.out++;
+        // HP лише меншає: робота ніщо не лагодить
+        const taken = s.log.reduce((sum, e) => sum + (e.type === 'shot' && e.targetId === ROBOT_ID ? e.damage : 0), 0);
+        const robot = all(s).find((u) => u.robot);
+        if (robot) expect(robot.hp).toBeLessThanOrEqual(Math.max(0, HURT_ROBOT_HP - taken));
+      }),
+      RUN
+    );
+    expect(
+      Object.entries(ROBOT_MIN).filter(([k, min]) => n[k as keyof typeof n] < min),
       JSON.stringify(n)
     ).toEqual([]);
   });

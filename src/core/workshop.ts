@@ -57,6 +57,7 @@ import {
   type WeaponModId,
   type WeaponId,
 } from './weapons';
+import { ROBOT_IN_PLAY } from './robot';
 import { bestLevel, scientistLevel } from './research';
 import { alchemyLevel, brewLines, brewTicks, forgeTicks, type BasePlan } from './base';
 
@@ -75,10 +76,14 @@ export type ItemId =
   | 'armor-plates'
   | 'skylark'
   | 'mole'
+  | RobotItemId
   | SystemItemId
   | BrewItemId
   | LootItemId
   | WeaponModId;
+
+// ADR-0381 п. 15–16: «Борсук» — виріб, якого на бійці не носять: зі складу їде в бій сам (robot.ts)
+export type RobotItemId = 'robot';
 
 // п75.3 (ADR-0352 п. 5–8, 17): вироби зі здобичі — постійні, з «Кузні» за трофеї, без протоколу; один на бійця
 // (`SoldierEquipment.loot`): «Отрута рою», «Вибухова суміш», «Тенета», «Плащ тіні», «Руна оберегу», «Стрибок».
@@ -150,6 +155,8 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   skylark: { name: 'Жайвір', cost: 60, ticks: 16, open: true },
   // ADR-0368 п. 37 (вибір власника «Кузня, з першого дня»): «Кріт» — так само
   mole: { name: 'Кріт', cost: 60, ticks: 16, open: true },
+  // ADR-0381 п. 15 (вибір власника «Ц1. «Кузня», 150 кр.»): «Борсук» — з першого дня, доки увімкнено (itemUnlocked)
+  robot: { name: 'Борсук', cost: 150, ticks: 24, open: true },
   // п22.5 (рішення власника «А. Дія + пасивний щит»; числа — кандидати, probe п22.8)
   stim: { name: 'Стимулятор', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
   shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
@@ -170,11 +177,18 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
 // Предмети, які показують панелі «Кузні» і порада «Наступний крок». п18.2: «Пробивний
 // заряд» — у каталозі, але в панелях до UI п18.5 не показується (рішення власника, ADR-0154).
 // п20.4: без зброї «Кузні» (тип — щоб бот, «Наступний крок» і скрипти не потребували гілок зброї)
-export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId | WeaponModId | LootItemId>[] = ['medkit', 'grenade', 'optics', 'armor', 'gun-module'];
+export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId | WeaponModId | LootItemId | RobotItemId>[] = [
+  'medkit',
+  'grenade',
+  'optics',
+  'armor',
+  'gun-module',
+];
 
 // п18.2: чи відкрито виробництво предмета (завершено протокол unlockedBy або протокол з тим самим id).
 // п67.2: `open` — відкрито зі старту (протокол не потрібен).
 export function itemUnlocked(research: Pick<ResearchState, 'completed'>, id: ItemId): boolean {
+  if (id === 'robot' && !ROBOT_IN_PLAY) return false; // ADR-0381 п. 37
   const def = WORKSHOP_CATALOG[id];
   return def.open === true || research.completed.includes(def.unlockedBy ?? (id as ProjectId));
 }
@@ -206,7 +220,7 @@ export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
 // модуль — озброєння перехоплювача, на оперативникові він не носиться
 // (встановлення — intercept). п20.4: зброя — окремий слот (`SoldierEquipment.weapon`, equipWeapon).
 // п59.2: «Бронеплити» — модуль перехоплювача, як гарматний.
-export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId | LootItemId>;
+export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId | LootItemId | RobotItemId>;
 // п67.2 (ADR-0329 п. 3): модулі слота «система» — предмет каталогу і прапор машини (`Fighter.system`)
 export type SystemItemId = 'sensor-mast' | 'afterburner';
 const SYSTEM_OF: Readonly<Record<SystemItemId, FighterSystem>> = { 'sensor-mast': 'mast', afterburner: 'afterburner' };
@@ -269,6 +283,7 @@ export type WorkshopEvent =
       lost: Partial<Record<ItemId, number>>;
       modded?: Partial<Record<ForgeWeaponId, Partial<Record<WeaponModId, number>>>>;
     }
+  | { type: 'robot_lost' } // ADR-0381 п. 25: робот, узятий у бій, на склад не вернувся
   | { type: 'brew'; id: BrewItemId; ticks: number; count: number } // п22.5: казан алхіміка — варіння почато
   | { type: 'brewed'; id: BrewItemId; count: number }; // п22.5: зварено → склад
 
@@ -353,6 +368,7 @@ export function emptyStore(): Record<ItemId, number> {
     smoke: 0,
     skylark: 0,
     mole: 0,
+    robot: 0,
     venom: 0,
     fuse: 0,
     web: 0,
@@ -510,6 +526,8 @@ function brewTick(workshop: WorkshopState, lines: number): void {
   }
 }
 
+const ROBOT_NOT_WORN = 'Робота на оперативникові не носять';
+
 // Екіпірування оперативника предметом зі складу (ADR-0058): списує лічильник
 // складу, ставить предмет на оперативника. Броня/оптика — постійні покращення
 // (по одному кожного типу; п29.9 — броня одна: легка чи важка, `armorBonus`),
@@ -522,6 +540,7 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
   if (isForgeWeapon(id)) return equipWeapon(workshop, soldier, id); // п20.4: зброя — свій слот
   if (isWeaponMod(id)) return fitWeaponMod(workshop, soldier, id); // п29.8: модуль — на зброю солдата
   if (isLootItem(id)) return equipLoot(workshop, soldier, id); // п75.3
+  if (id === 'robot') throw new Error(ROBOT_NOT_WORN);
   const soldierId = SoldierItemIdOf(id);
   if (workshop.store[id] <= 0) {
     throw refuseItem('equip.noStock', id);
@@ -562,6 +581,7 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
     return removeWeaponMod(workshop, soldier);
   }
   if (isLootItem(id)) return unequipLoot(workshop, soldier, id); // п75.3
+  if (id === 'robot') throw new Error(ROBOT_NOT_WORN);
   const soldierId = SoldierItemIdOf(id);
   const eq = equipmentOf(workshop, soldier.id);
   if (!eq || !eq[soldierId]) {

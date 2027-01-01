@@ -106,6 +106,7 @@ describe('П12.6: сейви ≤0.3.0 вантажаться (критерій 1
       smoke: 0,
       skylark: 0, // ADR-0366
       mole: 0, // ADR-0368
+      robot: 0, // ADR-0381
     }); // п18.2, п20.4, п22.5, п29.8, п29.9: нові ключі складу — 0
     expect(p.workshop.equipped).toEqual({ s1: { armor: false, optics: false, medkit: true, grenade: false } });
     expect(kinds(p.workshop.log)).toEqual(['order', 'order', 'produced', 'equip', 'order', 'produced']);
@@ -253,6 +254,7 @@ describe('П12.6: продовження сіда 42 — види подій і 
       smoke: 0,
       skylark: 0, // ADR-0366
       mole: 0, // ADR-0368
+      robot: 0, // ADR-0381
     });
   });
 });

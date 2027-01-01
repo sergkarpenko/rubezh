@@ -31,6 +31,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'item.jammer': 'Jammer',
   'item.skylark': 'Skylark',
   'item.mole': 'Mole',
+  'item.robot': 'Badger',
   'item.stim': 'Stimulant',
   'item.shield': 'Shield',
   'item.elixir': 'Champion’s Elixir',

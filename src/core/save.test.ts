@@ -861,11 +861,15 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // FNV-1a → 3884888649; версія 7 без `story` — 84 536 → 103 259, FNV-1a → 3817922332. Без «Крота» — еталон п82.5 байт у байт.
 // п90.4 (Т.842, ADR-0379): демони відповідають на апарати, бот стріляє по Погляду Розриву — інша траєкторія, полів сейва не додано:
 // 89 592 → 89 590, FNV-1a → 1298671217; решта три еталони — байт у байт ті самі.
-const noMole = (s: string): string => {
-  const old = s.replace('"mole":0,', '');
-  expect(s.length - old.length).toBe(9);
+// ADR-0381 п. 37: робот вимкнений — у сейві лиш порожній лічильник складу (+10 символів), решта — байт у байт ті самі еталони.
+const without = (s: string, item: string): string => {
+  const entry = `"${item}":0,`;
+  const old = s.replace(entry, '');
+  expect(s.length - old.length).toBe(entry.length);
   return old;
 };
+const noRobot = (s: string): string => without(s, 'robot');
+const noMole = (s: string): string => without(noRobot(s), 'mole');
 
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
   it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п90.4', () => {
@@ -877,8 +881,9 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    expect(s.length).toBe(89590);
-    expect(textSeed(s)).toBe(1298671217);
+    const old = noRobot(s);
+    expect(old.length).toBe(89590);
+    expect(textSeed(old)).toBe(1298671217);
   }, 30_000);
 
   it('сід 7 без «Крота» (`moles` немає): сейв без лічильника — байт у байт еталон п82.5', () => {
@@ -921,7 +926,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     });
     const d = JSON.parse(s);
     delete d.state.story;
-    const v7 = JSON.stringify({ ...d, version: 7 });
+    const v7 = noRobot(JSON.stringify({ ...d, version: 7 }));
     expect(v7.length).toBe(103259);
     expect(textSeed(v7)).toBe(3817922332);
   }, 30_000);

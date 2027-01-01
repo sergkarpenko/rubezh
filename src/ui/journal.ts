@@ -1254,6 +1254,7 @@ export function workshopEventText(
       return { text: tr('gj.icOrder', { region: regionName(e.region), time: ticksText(e.ticks) }), cls: '' };
     case 'interceptor_produced':
       return { text: tr('gj.icProduced', { f: e.fighter, region: regionName(e.region) }), cls: 'win' };
+    case 'robot_lost': // ADR-0381 п. 31: утрату робота називає підсумок бою
     case 'store_lost':
       return null; // п18.4: утрату складу називає рядок штурму (geoEventText, assault_lost)
     // п22.5 (ADR-0187): казан алхіміка; п27.7 (ADR-0226, 247 (а)): рядок — «Алхімічна», як приміщення бази
