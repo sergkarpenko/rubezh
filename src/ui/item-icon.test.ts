@@ -13,10 +13,10 @@ const el = (html: string): HTMLElement => {
 };
 
 describe('п44.2: картинки предметів', () => {
-  it('кожен виріб «Кузні», крім зброї, «Бронеплит», «Жайвора» й «Крота» (свої файли), і кожен рецепт казана має свою клітинку — 17, без повторів', () => {
+  it('кожен виріб «Кузні», крім зброї, «Бронеплит», «Жайвора», «Крота» (свої файли) й «Борсука» (малює код), і кожен рецепт казана має свою клітинку — 17, без повторів', () => {
     // п59.3: «Бронеплити» — значок кодом (`platesIconHtml`, pilot.ts), клітинки в аркуші немає; п67.4 (Т.652): модулі слота
-    // «система» — клітинки 15–16 (Gemini); «Жайвір» і «Кріт» — свої файли (ADR-0366 п. 21, ADR-0368 п. 45)
-    const apart = ['armor-plates', 'skylark', 'mole'];
+    // «система» — клітинки 15–16 (Gemini); «Жайвір» і «Кріт» — свої файли (ADR-0366 п. 21, ADR-0368 п. 45); «Борсука» малює код (robot-icon.ts)
+    const apart = ['armor-plates', 'skylark', 'mole', 'robot'];
     const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !apart.includes(id) && !isLootItem(id)), ...ALL_BREW_IDS];
     expect([...ITEM_ICON_IDS].sort()).toEqual([...need].sort());
     expect(ITEM_ICON_IDS).toHaveLength(17);

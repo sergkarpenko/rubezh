@@ -1,5 +1,5 @@
 // «Борсук» (ADR-0381 п. 14–31, 37; EARS 1, 2, 5–17, 24): місце на полі, дії, мети, вихід, підсумок бою, склад після нього.
-// Виріб «Кузні» з увімкненим перемикачем — robot-forge.test.ts; випадкові бої з роботом — src/battle.property.test.ts.
+// Виріб «Кузні» — robot-forge.test.ts; бот із роботом — ai-robot.test.ts; випадкові бої з роботом — src/battle.property.test.ts.
 import { describe, expect, it } from 'vitest';
 import {
   EVAC_AP_COST,
@@ -576,6 +576,6 @@ describe('склад і ростер після бою (EARS 5, 12, 15, 17)', ()
   });
 });
 
-it('п. 37: перемикач вимкнено — до кроку бота й балансу робот у гру не входить', () => {
-  expect(ROBOT_IN_PLAY).toBe(false);
+it('п. 37: перемикач увімкнено — бот і баланс готові (п91.4)', () => {
+  expect(ROBOT_IN_PLAY).toBe(true);
 });

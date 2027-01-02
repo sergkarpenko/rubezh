@@ -12,7 +12,7 @@ import { BATTLE_DE } from './ui/i18n/de/battle';
 import { BATTLE_EN } from './ui/i18n/en/battle';
 import { BATTLE_UK } from './ui/i18n/uk/battle';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
-import { STALL_TURNS, STUCK_TURNS } from './core/ai-bot';
+import { DRY_TURNS, STALL_TURNS, STUCK_TURNS } from './core/ai-bot';
 import { BETRAYAL_FINALE_LOST, BETRAYAL_FINALE_LOST_BY_PRESET, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
 import {
   LAST_STAND_LOST,
@@ -502,6 +502,10 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain(`Коли понад ${STUCK_TURNS} своїх ходів поспіль немає контакту`);
     expect(readme).toContain('іде на пошук: боєць — до найближчої клітинки, якої загін у цьому бою ще не бачив');
     expect(readme).toContain(`Коли понад ${STUCK_TURNS} своїх ходів загін стріляє, а жоден ворог не гине й не слабшає`);
+    // ADR-0382 п. 2–3; ADR-0381 п. 34
+    expect(readme).toContain(`коли понад ${DRY_TURNS} свої ходи з вогнем ніхто з ворогів не загинув, хоч би хтось і слабшав`);
+    expect(readme).toContain('ходу немає — туди, звідки його дістане постріл; немає й такої клітинки — дозор');
+    expect(readme).toContain(`Поки на полі «Борсук», понад ${STUCK_TURNS} своїх ходів видимого ворога без вогню й утрат`);
     expect(readme).toContain(
       'стріляє спершу в найближчого видимого заклинача, якого дістає чи до якого може підійти, підходить до цілі з укриттям, лишаючи AP на постріл'
     );

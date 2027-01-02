@@ -241,7 +241,7 @@ describe('п59.2: «Бронеплити» (ADR-0314 п. 4, 17, EARS 5)', () => 
     const p = createParty(2);
     p.research.completed.push('armor');
     p.econ.money = 5000;
-    const orders = { ...CAMPAIGN_POLICY, workshopOrders: ['armor-plates' as const], projects: [], scientistsUpTo: 0 };
+    const orders = { ...CAMPAIGN_POLICY, workshopOrders: ['armor-plates' as const], projects: [], scientistsUpTo: 0, robot: undefined };
     partyBotScienceStep(p, orders);
     expect(p.workshop.queue.map((o) => o.id)).toEqual(['armor-plates']);
     p.workshop.queue = [];

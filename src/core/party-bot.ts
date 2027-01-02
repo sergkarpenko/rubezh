@@ -43,6 +43,7 @@ import { TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type 
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
 import { completeIncident, rewardPremium, rewardTrophyMult, startIncident, type IncidentReward, type IncidentType } from './incidents';
 import { bonusActive, REGION_IDS, totalTrust, TRUST_BONUS_MIN, TRUST_INCIDENT_WON, type RegionId } from './regions';
+import { settleRobot, takeRobot } from './robot';
 import {
   applyMissionResult,
   assignBotBranches,
@@ -261,6 +262,9 @@ export interface PartyBotPolicy {
   // п83.5 (ADR-0368 п. 39): «Кротів» на загін — так само, у черзі після «Жайвора»; видача — один на загін, решта — запас.
   // Немає — бот їх не кує.
   moles?: number;
+  // ADR-0381 п. 33: «Борсук» — замовити, коли на складі й у замовленнях «Кузні» його немає (`partyBotRobotStep`), і брати в
+  // кожну місію зонда й кожен інцидент. Немає — бот робота не кує й не бере.
+  robot?: boolean;
   // п23.8 (ADR-0199; ADR-0192 п. 20): місії інцидентів районів — коли в тіку не було місії зонда, загін
   // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
   // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
@@ -395,6 +399,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   loot: ['cloak', 'rune', 'web', 'fuse', 'venom'],
   skylarks: 1, // п82.5 (ADR-0366 п. 16)
   moles: 1, // п83.5 (ADR-0368 п. 39)
+  robot: true, // ADR-0381 п. 33
   incidents: true, // п23.8 (ADR-0199)
   story: 'rule', // п27.2 (ADR-0221)
   // п29.11 (ADR-0245): легка броня всім (важка −2 AP коштувала боту ≈ 5–12 п. п. перемог), «Грім» медикам і бійцям
@@ -782,7 +787,8 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     !policy.brew &&
     !policy.loot &&
     !policy.skylarks &&
-    !policy.moles
+    !policy.moles &&
+    !policy.robot
   )
     return;
   const preset = party.campaign.preset;
@@ -850,6 +856,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   partyBotFleetStep(party, policy);
   partyBotSkylarkStep(party, policy); // 3.55) п82.5: «Жайвір» — останнім у черзі «Кузні»
   partyBotMoleStep(party, policy); // 3.56) п83.5: «Кріт» — після нього
+  partyBotRobotStep(party, policy); // 3.57) ADR-0381 п. 33: «Борсук» — і слідом за чинним замовленням
   // 3.6) п22.8 (ADR-0190): модулі бази і варіння казана.
   partyBotModuleStep(party, policy);
   partyBotBaseStep(party, policy); // п25.6 (ADR-0212): план бази
@@ -950,6 +957,15 @@ function orderForSquad(party: Party, policy: PartyBotPolicy, id: 'skylark' | 'mo
   if (have >= Math.min(upTo, squad.length)) return;
   if (econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < buildReserve(party, policy)) return;
   orderItem(econ, workshop, party.research, id, party.campaign.preset, party.base, party.campaign.regions);
+}
+
+// ADR-0381 п. 33: один робот на складі чи в замовленнях. На відміну від решти покупок бота, порожньої черги «Кузні» не чекає:
+// стає в ній наступним.
+export function partyBotRobotStep(party: Party, policy: PartyBotPolicy): void {
+  const { workshop, econ } = party;
+  if (!policy.robot || workshop.store.robot > 0 || workshop.queue.some((o) => o.id === 'robot')) return;
+  if (econ.money - forgeCost(party, WORKSHOP_CATALOG.robot.cost) < buildReserve(party, policy)) return;
+  orderItem(econ, workshop, party.research, 'robot', party.campaign.preset, party.base, party.campaign.regions);
 }
 
 // п22.8 (ADR-0190): спеціалізація наступного найму — перша з `scientistSpecs`, якої в штаті менше, ніж
@@ -1148,8 +1164,10 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   const roles = deployRoles(party.roster, squad); // п16.3: ролі загону; без ролей — бій як до п16.3
   const doctrine = deployDoctrine(party.campaign, squad, roles, consumables); // п30.3 (ADR-0248)
   const hasItems = Object.keys(consumables).length > 0;
+  const robot = policy.robot === true && party.workshop.store.robot > 0; // ADR-0381 п. 33: бій його допускає — їде
   const mission = createMission(party.geo, target.id, {
     squad,
+    robot,
     ...(hasItems ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
     ...(doctrine ? { doctrine } : {}),
@@ -1157,6 +1175,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом
     ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
+  if (robot) takeRobot(party.workshop);
   const battle = autoBattle(
     mission.state,
     undefined,
@@ -1175,6 +1194,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   assignBotBranches(party.roster); // п22.2 (ADR-0182 п. 7): гілки «Сержанта» і «Ветерана»
   removeLostEquipment(party.workshop, aftermath.lost); // броня й око — на склад (ADR-0091)
   settleConsumables(party.workshop, aftermath.survivors, mission.state.items); // витратники (П11.4)
+  settleRobot(party.workshop, mission.state, outcome); // ADR-0381 п. 25
   if (outcome === 'перемога') {
     creditMissionBonus(party.econ, mission.briefing.kind, party.campaign.preset);
   }
@@ -1209,8 +1229,10 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   const consumables = deployConsumables(party.workshop, squad);
   const roles = deployRoles(party.roster, squad);
   const doctrine = deployDoctrine(party.campaign, squad, roles, consumables); // п30.3 (ADR-0248)
+  const robot = policy.robot === true && party.workshop.store.robot > 0;
   const mission = createIncidentMission(party.geo, party.campaign.incidents, target.id, {
     squad,
+    robot,
     ...(Object.keys(consumables).length > 0 ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
     ...(doctrine ? { doctrine } : {}),
@@ -1218,6 +1240,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     preset: party.campaign.preset, // п26.6 (ADR-0218)
     ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
+  if (robot) takeRobot(party.workshop);
   startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
   // до п37.4 — без дозору в усіх інцидентах: тримаючи позицію, загін не йшов ні до якоря, ні назустріч цивільним (поразка);
   // з п37.4 дозор — лише в типах `incidentHold` («Якір», «Ескорт» — голі бої й загиблі, docs/reports/p37.4-bot.md);
@@ -1234,6 +1257,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   assignBotBranches(party.roster);
   removeLostEquipment(party.workshop, aftermath.lost);
   settleConsumables(party.workshop, aftermath.survivors, mission.state.items);
+  settleRobot(party.workshop, mission.state, outcome);
   if (outcome === 'перемога' && rewardPremium(reward)) creditIncidentBonus(party.econ, party.campaign.preset);
   info.launched = true;
   info.outcome = outcome;

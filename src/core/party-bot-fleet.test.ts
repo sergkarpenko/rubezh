@@ -103,12 +103,12 @@ describe('п19.6: купівля перехоплювача політикою �
     const p = createParty(42, 'норма');
     p.econ.money = 5000;
     p.intercept.fighters[0].system = 'afterburner'; // п67.5: інакше першим — модуль слота «система» (предмет цеху)
-    partyBotScienceStep(p, { ...CAMPAIGN_POLICY, scientistsUpTo: 0, projects: [], equip: false });
+    partyBotScienceStep(p, { ...CAMPAIGN_POLICY, scientistsUpTo: 0, projects: [], equip: false, robot: undefined });
     expect(p.workshop.queue.map((o) => o.id)).toEqual(['interceptor']);
     const q = createParty(42, 'норма');
     q.econ.money = 5000;
     q.research.completed.push('armor');
-    partyBotScienceStep(q, { ...CAMPAIGN_POLICY, scientistsUpTo: 0, projects: [], equip: false });
+    partyBotScienceStep(q, { ...CAMPAIGN_POLICY, scientistsUpTo: 0, projects: [], equip: false, robot: undefined });
     expect(q.workshop.queue.map((o) => o.id)).toEqual(['light-armor']); // броня першою (п29.11, ADR-0245 — легка)
   });
 

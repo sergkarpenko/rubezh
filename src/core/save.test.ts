@@ -861,7 +861,8 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // FNV-1a → 3884888649; версія 7 без `story` — 84 536 → 103 259, FNV-1a → 3817922332. Без «Крота» — еталон п82.5 байт у байт.
 // п90.4 (Т.842, ADR-0379): демони відповідають на апарати, бот стріляє по Погляду Розриву — інша траєкторія, полів сейва не додано:
 // 89 592 → 89 590, FNV-1a → 1298671217; решта три еталони — байт у байт ті самі.
-// ADR-0381 п. 37: робот вимкнений — у сейві лиш порожній лічильник складу (+10 символів), решта — байт у байт ті самі еталони.
+// ADR-0381 п. 37: лічильник складу `"robot":0,` — 10 знаків в одному місці. п91.4 (Т.850): бот кампанії кує й бере «Борсука» —
+// інша траєкторія: 89 600 → 104 537, FNV-1a → 3958746831; без нього (`robot` немає) — усі чотири еталони байт у байт ті самі.
 const without = (s: string, item: string): string => {
   const entry = `"${item}":0,`;
   const old = s.replace(entry, '');
@@ -872,10 +873,22 @@ const noRobot = (s: string): string => without(s, 'robot');
 const noMole = (s: string): string => without(noRobot(s), 'mole');
 
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
-  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п90.4', () => {
+  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п91.4', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
+      maxDays: 20,
+      onTick: (p) => {
+        s = serializeParty(p as Party);
+      },
+    });
+    expect([s.length, textSeed(s)]).toEqual([104537, 3958746831]);
+  }, 30_000);
+
+  it('сід 7 без «Борсука» (`robot` немає): сейв без лічильника — байт у байт еталон п90.4', () => {
+    let s = '';
+    simulateParty(7, 'норма', {
+      policy: { ...CAMPAIGN_POLICY, robot: undefined },
       maxDays: 20,
       onTick: (p) => {
         s = serializeParty(p as Party);
@@ -889,7 +902,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
   it('сід 7 без «Крота» (`moles` немає): сейв без лічильника — байт у байт еталон п82.5', () => {
     let s = '';
     simulateParty(7, 'норма', {
-      policy: { ...CAMPAIGN_POLICY, moles: undefined },
+      policy: { ...CAMPAIGN_POLICY, robot: undefined, moles: undefined },
       maxDays: 20,
       onTick: (p) => {
         s = serializeParty(p as Party);
@@ -904,7 +917,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
   it('сід 7 без «Жайвора» й «Крота» (`skylarks` і `moles` немає): сейв без лічильника — байт у байт еталон п75.3', () => {
     let s = '';
     simulateParty(7, 'норма', {
-      policy: { ...CAMPAIGN_POLICY, skylarks: undefined, moles: undefined },
+      policy: { ...CAMPAIGN_POLICY, robot: undefined, skylarks: undefined, moles: undefined },
       maxDays: 20,
       onTick: (p) => {
         s = serializeParty(p as Party);
@@ -918,7 +931,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
   it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п83.5 (до п29.2 — байт у байт еталон п26.6)', () => {
     let s = '';
     simulateParty(7, 'норма', {
-      policy: { ...CAMPAIGN_POLICY, story: undefined },
+      policy: { ...CAMPAIGN_POLICY, robot: undefined, story: undefined },
       maxDays: 20,
       onTick: (p) => {
         s = serializeParty(p as Party);

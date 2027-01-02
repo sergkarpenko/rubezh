@@ -3101,9 +3101,10 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 // п88.2 (Т.829, ADR-0376 п. 13): «Вороги й спорядження» — «Гейзер» «постріл — як «Гарт»», «Ствол» «лише струмінь» — на 320
 // рядок більше, виміряне + 2 px (2544)
 // п90.4 (Т.842, ADR-0379 п. 18): «Вороги й спорядження» — Погляд Розриву, Око й «Жайвір», літуни й «Кріт» — виміряне + 2 px (2202 / 2584)
+// п91.4 (Т.850, ADR-0381 п. 35): «Розвиток» + «Борсук» — виміряне + 2 px (1833 / 2112)
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1707, battle: 1745, growth: 1728, city: 1494, story: 1820, decisions: 1421, foes: 2202 },
-  '320x568': { basics: 1972, battle: 2082, growth: 2008, city: 1736, story: 2138, decisions: 1602, foes: 2584 },
+  '375x667': { basics: 1707, battle: 1745, growth: 1833, city: 1494, story: 1820, decisions: 1421, foes: 2202 },
+  '320x568': { basics: 1972, battle: 2082, growth: 2112, city: 1736, story: 2138, decisions: 1602, foes: 2584 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
   basics: ['hs-probe', 'hs-gate', 'hs-firstday'], // п41.4 (Т.410): «Перша доба»

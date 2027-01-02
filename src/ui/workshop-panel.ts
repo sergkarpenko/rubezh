@@ -6,7 +6,6 @@
 // (кожна друга «Алхімічна» — ще одна, brewLines), склад витратників і три рецепти з «Зварити».
 // Логіка — виклики src/core/workshop (ADR-0002); HTML — рядком, дії — делегуванням за id кнопки (base-view.ts).
 
-import { ROBOT_IN_PLAY } from '../core/robot';
 import { itemAt } from '../core/lookup';
 import { alchemyLevel, brewLines, brewTicks as planBrewTicks, forgeTicks } from '../core/base';
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, isForgeWeapon, type ForgeWeaponId, type WeaponModId } from '../core/weapons';
@@ -59,7 +58,7 @@ export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
   'jammer',
   'skylark', // ADR-0366 п. 14: без протоколу
   'mole', // ADR-0368 п. 38: так само
-  ...(ROBOT_IN_PLAY ? (['robot'] as const) : []), // ADR-0381 п. 15, 37: десята плитка «Спорядження»
+  'robot', // ADR-0381 п. 15: десята плитка «Спорядження»
   ...LOOT_IDS, // п75.4 (ADR-0352 п. 8): вироби зі здобичі — вкладка «Здобич»
   ...ALL_FORGE_WEAPONS,
   ...WEAPON_MOD_IDS,
