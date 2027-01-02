@@ -135,8 +135,8 @@ for (const win of SIZES) {
             return {
               pics: pics.length,
               empty: pics.filter((p) => {
-                const r = p.getBoundingClientRect();
-                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
+                const r = (p.querySelector('.robot-ico') ?? p).getBoundingClientRect(); // «Борсука» до п91.5 малює код
+                return r.width < 8 || r.height < 8 || (!p.matches('.itm-code') && getComputedStyle(p).backgroundImage === 'none');
               }).length,
               big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
@@ -156,8 +156,8 @@ for (const win of SIZES) {
               vw: document.documentElement.clientWidth,
             };
           });
-          // Т.636: у «Кузні» — спорядження 9 (п83.4: + «Кріт»), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
-          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [9, 5, 3, 2, 6][g];
+          // Т.636: у «Кузні» — спорядження 10 (п83.4: + «Кріт», п91.4: + «Борсук»), зброя 5, модулі 3, перехоплювач (2 модулі), здобич 6
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [10, 5, 3, 2, 6][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
           // п75.4: на найвужчому телефоні опис виробу зі здобичі — без великої картинки (`[data-loot]` у base-view.css)

@@ -8,8 +8,9 @@ import { openCells } from './map';
 import type { MissionOutcome } from './mission';
 import type { WorkshopState } from './workshop';
 
-// п. 37: вимкнено до кроку бота й балансу — «Кузня» робота не робить (`itemUnlocked`), тож і в бій узяти нікого.
-export const ROBOT_IN_PLAY: boolean = false;
+// п. 37: увімкнено п91.4 (Т.850) разом із ботом, «Авто» й виміром балансу. Вимкнений — «Кузня» робота не робить (`itemUnlocked`),
+// тож і в бій узяти нікого.
+export const ROBOT_IN_PLAY: boolean = true;
 
 // п. 14 (вибір власника «12 HP, 10 AP»): числа турелі поста I; пост II бази на робота не діє.
 export const ROBOT_ID = 'robot';

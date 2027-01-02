@@ -2,7 +2,6 @@
 // src/ui/robot-p91-3.test.ts
 // п91.3 (Т.849; ADR-0381 п. 16–17, 20–25, 28, 31, 35; EARS 2, 3, 5, 6, 8, 11, 17, 21): «Борсук» в інтерфейсі — вікно перед
 // вильотом, «Кузня», бій, смуга загону, журнал, підсумки, «Як грати», тексти трьома мовами. Фігура — render.kinds.test.ts.
-// Перемикач ROBOT_IN_PLAY тут підмінено: до кроку бота й балансу гра тримає його вимкненим (robot.test.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { makeUnit, type GameState, type Unit, type Vec2 } from '../core/combat';
@@ -19,26 +18,16 @@ import { itemEffect } from './effects';
 import { setLang, type Lang } from './i18n';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
 import { createFullBattle, fullLimits, toggleWhole } from './full-battle';
+import { createHelp } from './help';
 import { createInput, type InputDeps } from './input';
 import { battleEventText, createJournal } from './journal';
 import { createLoadout, loadoutHtml, pickId, type BriefTarget, type LoadoutDeps } from './loadout';
 import { portraitHtml } from './portrait';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { createToolbar } from './toolbar';
-import { WORKSHOP_UI_ITEMS } from './workshop-panel';
+import { FORGE_GROUPS, WORKSHOP_UI_ITEMS, forgeCardHtml, newForgeCardState } from './workshop-panel';
 
-const sw = vi.hoisted(() => ({ on: false }));
-vi.mock('../core/robot', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../core/robot')>()),
-  get ROBOT_IN_PLAY() {
-    return sw.on;
-  },
-}));
-
-afterEach(() => {
-  sw.on = false;
-  setLang('uk');
-});
+afterEach(() => setLang('uk'));
 
 const LANG: readonly Lang[] = ['uk', 'en', 'de'];
 const inLangs = <T>(f: () => T): T[] =>
@@ -612,29 +601,16 @@ describe('смуга загону, імена, журнал (п. 24, 35)', () =>
 });
 
 describe('«Кузня», «Як грати», значок (п. 35, 37; EARS 2)', () => {
-  const load = async (on: boolean) => {
-    vi.resetModules();
-    sw.on = on;
-    const panel = await import('./workshop-panel');
-    const { createHelp } = await import('./help');
+  it('десята плитка «Спорядження» й один пункт довідки', () => {
+    const gear = FORGE_GROUPS[0].ids;
+    expect([gear.indexOf('robot'), gear.length]).toEqual([9, 10]);
+    expect(WORKSHOP_UI_ITEMS.filter((id) => id === 'robot')).toHaveLength(1);
     document.body.innerHTML = htmlRaw.replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/g, '');
     createHelp({} as never);
-    return { panel, growth: document.getElementById('help-growth')!.textContent! };
-  };
-
-  it('вимкнено — ні плитки, ні пункту довідки; увімкнено — десята плитка «Спорядження» й один пункт', async () => {
-    expect(WORKSHOP_UI_ITEMS).not.toContain('robot');
-    const off = await load(false);
-    expect(off.panel.WORKSHOP_UI_ITEMS).not.toContain('robot');
-    expect(off.growth).not.toContain('Борсук');
-    const on = await load(true);
-    expect(on.panel.WORKSHOP_UI_ITEMS.filter((id) => id !== 'robot')).toEqual(off.panel.WORKSHOP_UI_ITEMS);
-    const gear = on.panel.FORGE_GROUPS[0].ids;
-    expect([gear.indexOf('robot'), gear.length]).toEqual([9, 10]);
-    expect(on.growth.split('«Борсук»')).toHaveLength(2);
+    expect(document.getElementById('help-growth')!.textContent!.split('«Борсук»')).toHaveLength(2);
     const party = createParty(42);
     party.workshop.store.robot = 2;
-    const html = on.panel.forgeCardHtml(party, { ...on.panel.newForgeCardState(), pick: 'robot' }, false, '');
+    const html = forgeCardHtml(party, { ...newForgeCardState(), pick: 'robot' }, false, '');
     expect(dom(html).querySelector('.rc-stock')!.textContent).toBe('На складі: 2 · на місії зонда й інциденти');
     expect(dom(html).querySelector('[data-item="robot"] .robot-ico')).not.toBeNull();
   });

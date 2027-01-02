@@ -84,6 +84,7 @@ import {
   hasLineOfSight,
   hasTerrainLine,
   inViewRange,
+  isFighter,
   weaponHasMode,
   type GameState,
   type Unit,
@@ -168,12 +169,21 @@ export interface EvacPolicy {
   outnumbered?: boolean;
 }
 
+// ADR-0381 п. 32: «Борсука» бот веде як бійця; решта машин загону (турель поста) стоїть на місці.
+const immobile = (u: Unit): boolean => u.turret === true && !u.robot;
+
+// Робот іде до зони висадки й виходить: на полі немає бійців або в «Диверсії» пішов відлік.
+function robotLeaves(state: GameState, u: Unit): boolean {
+  if (!u.robot) return false;
+  return objectiveOf(state, 'sabotage')?.blastTurn !== undefined || !state.units.some((x) => x.alive && isFighter(x));
+}
+
 // Чи відступає солдат за політикою (порядок умов фіксований, без RNG).
 function retreating(state: GameState, u: Unit, evac: EvacPolicy): boolean {
   const w = evac.woundedAtOrBelow;
-  if (w !== undefined && u.hp <= u.maxHp * w) return true;
-  // п23.8 (ADR-0199; 228 (б)): цивільні «Порятунку» — не бійці, якір — не загроза (не стріляє)
-  const alive = state.units.filter((x) => x.side === 'player' && x.alive && !x.civilian && !x.objective).length; // п29.4
+  if (w !== undefined && !u.robot && u.hp <= u.maxHp * w) return true; // ADR-0381 п. 32: робот пораненим не відступає
+  // п23.8 (ADR-0199; 228 (б)): цивільні «Порятунку» — не бійці, якір — не загроза (не стріляє); робот — теж не боєць
+  const alive = state.units.filter((x) => x.side === 'player' && x.alive && !x.civilian && !x.objective && !x.robot).length; // п29.4
   if (evac.lastStanding !== undefined && alive <= evac.lastStanding) return true;
   if (evac.outnumbered && visibleEnemies(state, 'player').filter((e) => !e.anchor).length > alive) return true;
   return false;
@@ -368,7 +378,7 @@ function relayStep(state: GameState, u: Unit): boolean | null {
   const at = (a: Vec2, b: Vec2) => a.x === b.x && a.y === b.y;
   const inZone = (c: Vec2) => r.zone.some((z) => at(z, c));
   if (at(u.pos, center)) return holdStep(state, u);
-  const mates = state.units.filter((x) => x !== u && x.alive && x.side === 'player');
+  const mates = state.units.filter((x) => x !== u && x.alive && x.side === 'player' && !x.robot); // ADR-0381 п. 32: робот зони не тримає
   const seen = fog(state);
   // тримає зону один: із зони — на центр, коли він вільний; ззовні — лише поки в зоні нікого зі своїх
   if (inZone(u.pos) ? !mates.some((m) => at(m.pos, center)) : !mates.some((m) => inZone(m.pos))) {
@@ -379,6 +389,28 @@ function relayStep(state: GameState, u: Unit): boolean | null {
   const step = bestPathToNeighbors(state, u, r.zone, u.ap, seen);
   if (step === null || step.length === 0) return null;
   return botMove(state, u, step) || holdStep(state, u);
+}
+
+// ADR-0381 п. 32 (К13): у «Ретрансляторі» без видимого ворога робот сходить із зони й дороги бійців до її центру — на
+// найближчу вільну клітинку поза ними — і стоїть там у дозорі: зони він не тримає, а бійців до центру не пускає. Вийти йому
+// нікуди (бійці стали в дозор на входах) — боєць поза зоною сходить із дороги й дає вийти; ADR-0382 п. 1: не лише той, що
+// впритул (#1429). null — звичайна логіка бійця.
+function relayClear(state: GameState, u: Unit): boolean | null {
+  const r = objectiveOf(state, 'relay');
+  const robot = r && state.units.find((x) => x.robot && x.alive);
+  if (!robot) return null;
+  const key = (c: Vec2) => c.x + ',' + c.y;
+  const seen = fog(state);
+  const zone = r.zone.map(key);
+  const fighters = state.units.filter((x) => x.alive && isFighter(x));
+  const lane = new Set([...zone, ...civilianLane(state, fighters, [r.zone[0]], seen)]);
+  const off = (x: Unit) => reachable(state, x.pos, state.map.width * state.map.height, undefined, seen).find((c) => !lane.has(key(c.pos)));
+  const go = (path: Vec2[] = []) => path.length > 0 && botMove(state, u, path.slice(0, Math.floor(u.ap / MOVE_AP_PER_CELL)));
+  const inLane = lane.has(key(robot.pos));
+  if (u === robot) return (inLane && go(off(u)?.path)) || holdStep(state, u);
+  if (!inLane || zone.includes(key(u.pos))) return null;
+  if (off(robot) !== undefined) return movedThisTurn(state, u) ? holdStep(state, u) : null; // щойно дав вийти — назад не йде
+  return go(off(u)?.path) ? true : null;
 }
 
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
@@ -434,11 +466,11 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
   return state.enemyZone ?? ALIEN_SPAWN;
 }
 
-// Клітинки найкоротших шляхів цивільних до точки евакуації, якщо бійців (рухомих) не рахувати («x,y»).
+// Клітинки найкоротших шляхів цивільних до точки евакуації, якщо бійців (рухомих, разом із роботом) не рахувати («x,y»).
 function civilianLane(state: GameState, civ: Unit[], zone: Vec2[], seen: SeenCells): Set<string> {
   const key = (c: Vec2) => c.x + ',' + c.y;
   const fighters = new Set(
-    state.units.filter((x) => x.alive && x.side === 'player' && !x.civilian && !x.objective && !x.turret).map((x) => key(x.pos))
+    state.units.filter((x) => x.alive && x.side === 'player' && !x.civilian && !x.objective && !immobile(x)).map((x) => key(x.pos))
   );
   const mask = { has: (k: string) => !fighters.has(k) && seen.has(k) };
   const lane = new Set<string>();
@@ -510,13 +542,27 @@ function convoyUnjam(state: GameState, u: Unit): boolean | null {
   const lane = civilianLane(state, vips, zone, seen);
   // дороги немає й без бійців: помічену пастку на ній чи на дорозі до того, кого ведуть, знімають; не пастка — звичайна логіка
   if (lane.size === 0) return trapStep(state, u, zone, seen) ?? trapStep(state, u, beside(vips.map((v) => v.pos)), seen);
-  const inWay = (p: Vec2) => lane.has(p.x + ',' + p.y);
-  if (!inWay(u.pos)) return holdStep(state, u);
-  // найближча клітинка поза шляхом; далі, ніж за хід (довгий прохід), — у її бік
-  for (const r of reachable(state, u.pos, state.map.width * state.map.height, undefined, seen)) {
-    if (!inWay(r.pos)) return botMove(state, u, r.path.slice(0, Math.floor(u.ap / MOVE_AP_PER_CELL))) || holdStep(state, u);
+  // скільки клітинок від шляху звільнити: 1 — лише сам шлях. ADR-0381 п. 32, 34 (б): у бою, куди взято робота, — і сусідні
+  // (затиснутому на шляху бійцеві нікуди було зійти), а сам робот відходить на 3
+  const road = [...lane].map((k) => k.split(',').map(Number));
+  const clear = (p: Vec2, gap: number) => road.every(([x, y]) => Math.abs(x - p.x) + Math.abs(y - p.y) >= gap);
+  const withRobot = state.robotOut !== undefined || state.units.some((x) => x.robot);
+  for (const gap of u.robot ? [3, 2] : [withRobot ? 2 : 1]) {
+    if (clear(u.pos, gap)) return holdStep(state, u);
+    // найближча клітинка поза шляхом; далі, ніж за хід (довгий прохід), — у її бік
+    for (const r of reachable(state, u.pos, state.map.width * state.map.height, undefined, seen)) {
+      if (clear(r.pos, gap)) return botMove(state, u, r.path.slice(0, Math.floor(u.ap / MOVE_AP_PER_CELL))) || holdStep(state, u);
+    }
   }
   return null;
+}
+
+// ADR-0381 п. 32: в «Ескорті» й «Уламку» без видимого ворога робот не підходить до зони виходу ближче за ESCORT_RANGE — стереже
+// звідти, щоб не зайняти її тому, кого ведуть.
+function robotStandoff(state: GameState, u: Unit): boolean | null {
+  if (!u.robot || objectiveOf(state, 'rescue')) return null;
+  const { vips, zone } = convoyOf(state);
+  return vips.length > 0 && zone.some((z) => distance(z, u.pos) <= ESCORT_RANGE) ? holdStep(state, u) : null;
 }
 
 // п37.2 (ADR-0273, 251 (б)): «Порятунок» без видимого ворога — супровід веде бійця до сусідів точки евакуації, а
@@ -624,6 +670,9 @@ const ARRIVE_DIST = 2; // ланку маршруту пройдено — бо�
 // жоден ворог не гине й не слабшає (його лікує заклинач). У боях, що доходять кінця, обидві міри майже ніколи не більші за
 // 12 (чотири бої зі 152 082, docs/steps/T.833.md), тож звичайного бою поріг не чіпає.
 export const STUCK_TURNS = 12;
+// ADR-0382 п. 2: загін стріляє, ворог слабшає по краплі (вогонь дозору крізь захист голема), але за стільки своїх ходів із
+// вогнем ніхто не загинув, — теж «марний вогонь»: бій не вклався б у ліміт півходів.
+export const DRY_TURNS = 24;
 interface ScoutMemo {
   lastSeen: Vec2 | null;
   quiet: number;
@@ -631,6 +680,8 @@ interface ScoutMemo {
   leg: number;
   seen: Set<string>;
   futile: number;
+  dry: number; // свої ходи з вогнем загону, відколи загинув ворог
+  mute: number; // ADR-0381 п. 34 (а): свої ходи поспіль, коли ворога видно, а вогню й утрат немає (поки живий робот)
   lowest: Map<string, number>; // найменше здоров'я кожного ворога в цьому бою
   logAt: number; // докуди журнал бою вже полічено
 }
@@ -638,7 +689,7 @@ const scoutMemos = new WeakMap<GameState, ScoutMemo>();
 function scoutMemo(state: GameState): ScoutMemo {
   let m = scoutMemos.get(state);
   if (!m) {
-    m = { lastSeen: null, quiet: 0, contact: false, leg: 0, seen: new Set(), futile: 0, lowest: new Map(), logAt: 0 };
+    m = { lastSeen: null, quiet: 0, contact: false, leg: 0, seen: new Set(), futile: 0, dry: 0, mute: 0, lowest: new Map(), logAt: 0 };
     scoutMemos.set(state, m);
   }
   return m;
@@ -648,16 +699,17 @@ function scoutMemo(state: GameState): ScoutMemo {
 function scoutTurnEnd(state: GameState): void {
   const m = scoutMemos.get(state);
   if (!m) return;
-  m.quiet = m.contact ? 0 : m.quiet + 1;
+  const contact = m.contact;
+  m.quiet = contact ? 0 : m.quiet + 1;
   m.contact = false;
   addVisibleCells(state, 'player', m.seen);
-  futileTurnEnd(state, m);
+  futileTurnEnd(state, m, contact);
 }
 
 // Марний вогонь (ADR-0377 «Контекст» п. 7) — лічба наприкінці свого ходу за подіями від попередньої лічби: загинув ворог — 0;
 // інакше хтось із ворогів став слабшим, ніж будь-коли в цьому бою, — з нуля, і хід із вогнем загону (зокрема дозором у хід
 // ворогів) додає 1. Спрацювання міни, постріл по пастці чи Погляду Розриву — не вогонь по ворогу.
-function futileTurnEnd(state: GameState, m: ScoutMemo): void {
+function futileTurnEnd(state: GameState, m: ScoutMemo, contact: boolean): void {
   const of = (id: string, side: Unit['side']): boolean => state.units.some((x) => x.id === id && x.side === side);
   const events = state.log.slice(m.logAt);
   m.logAt = state.log.length;
@@ -673,6 +725,35 @@ function futileTurnEnd(state: GameState, m: ScoutMemo): void {
   const killed = events.some((e) => e.type === 'death' && of(e.unitId, 'alien'));
   if (killed || weaker) m.futile = 0;
   if (fired && !killed) m.futile++;
+  if (killed) m.dry = 0;
+  else if (fired) m.dry++;
+  const still = contact && !weaker && !events.some((e) => e.type === 'death' || JAM_ENDS.includes(e.type));
+  m.mute = still && state.units.some((x) => x.robot && x.alive) ? m.mute + 1 : 0;
+}
+// Вогонь марний: зближення, а без видимого ворога — пошук.
+const pressing = (m: ScoutMemo): boolean => m.futile > STUCK_TURNS || m.dry > DRY_TURNS;
+
+// ADR-0381 п. 34 (а), «німа тиша»: загін бачить ворога (хоч би й очима робота), а стріляти нікому, — до цілі справжнім шляхом:
+// робот — упритул (і звільняє прохід), бійці — на клітинку поруч чи в колі двох клітинок від неї. Хто дістає пострілом або вже
+// ходив, — null (звичайна логіка).
+function muteStep(state: GameState, u: Unit, target: Unit, spare: number): boolean | null {
+  if (movedThisTurn(state, u) || distance(u.pos, target.pos) <= (u.robot ? 1 : ESCORT_RANGE) || bestShootMode(state, u, target))
+    return null;
+  const budget = u.robot ? u.ap : Math.max(spare, 1);
+  const near = neighbors4(target.pos);
+  const path =
+    bestPathToNeighbors(state, u, [target.pos], budget, fog(state)) ??
+    bestPathToNeighbors(state, u, [target.pos, ...near, ...near.flatMap(neighbors4)], budget, fog(state));
+  return path !== null && botMove(state, u, path) ? true : null;
+}
+
+// ADR-0382 п. 3: бій стоїть, а до видимої цілі немає дороги (ворог у кишені за стіною, #1426), — до найближчої клітинки,
+// звідки її дістане постріл. false — дорога є, постріл можливий і звідси чи такої клітинки немає.
+function aimStep(state: GameState, u: Unit, target: Unit, seen: SeenCells): boolean {
+  const aims = (c: Vec2) => distance(c, target.pos) <= u.weapon.range && hasLineOfSight(state, c, target.pos, u.side, u.pos);
+  if (aims(u.pos) || bestPathToNeighbors(state, u, [target.pos], 1, seen) !== null) return false;
+  const spot = reachable(state, u.pos, state.map.width * state.map.height, undefined, seen).find((r) => aims(r.pos));
+  return spot !== undefined && botMove(state, u, spot.path.slice(0, u.ap));
 }
 
 // Обмін вогнем загону з ворогом: ворог і свій боєць (null — інша подія чи когось із них уже немає в бою).
@@ -1160,8 +1241,12 @@ function soldierStep(
     const r = shardStep(state, u, enemies.length > 0);
     if (r !== null) return r;
   }
-  if (enemies.length === 0 && !u.turret && !hunkered(state, u, tactics)) {
-    const r = relayStep(state, u);
+  if (robotLeaves(state, u)) {
+    const r = retreatStep(state, u);
+    if (r !== null) return r;
+  }
+  if (enemies.length === 0) {
+    const r = relayClear(state, u) ?? (u.turret || hunkered(state, u, tactics) ? null : relayStep(state, u));
     if (r !== null) return r;
   }
   const warded = wardTarget(state, u, enemies);
@@ -1209,11 +1294,13 @@ function soldierStep(
   if (enemies.length === 0) {
     // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
     if (hunkered(state, u, tactics)) return holdStep(state, u);
-    if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
+    if (immobile(u)) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
     const unjam = convoyUnjam(state, u); // #1151, #1360
     if (unjam !== null) return unjam;
     const standoff = rescueStandoff(state, u); // п37.2 (251 (б)): клітинки евакуації — цивільним
     if (standoff !== null) return standoff;
+    const aside = robotStandoff(state, u);
+    if (aside !== null) return aside;
     // п25.6 (ADR-0212; рішення власника «Тримати позицію в дозорі»): у штурмі бази (зона загону `homeZone`)
     // боєць без видимого ворога не йде до шахти ліфта, а стає в дозор на місці — як із `hold`.
     // п26.3 (ADR-0215): з розвідкою штурм тримає дозор лише з «Позицією» (вимкнена — «Авто» як у місії);
@@ -1228,7 +1315,7 @@ function soldierStep(
     const kind = state.objective?.kind;
     const role = kind === undefined ? 'seek' : QUIET_ROLE[kind]; // п53.10 (Т.512)
     // ADR-0377 п. 5–6: бій стоїть — шукати, і з «Позицією», і в штурмі бази; без видимого ворога й після марного вогню
-    if (memo && role === 'seek' && !hunt && !blind && Math.max(memo.quiet, memo.futile) > STUCK_TURNS) {
+    if (memo && role === 'seek' && !hunt && !blind && (memo.quiet > STUCK_TURNS || pressing(memo))) {
       const found = searchStep(state, u, memo, hold);
       if (found !== null) return found;
     }
@@ -1258,7 +1345,8 @@ function soldierStep(
   }
   // ADR-0377 п. 6: вогонь марний — зближення: спершу заклинач, що лікує, підхід до цілі перед пострілом, без дозору «Позиції».
   // Заклинач — ціль, лише коли по ньому є постріл чи до нього ще можна підійти цього ходу: інакше боєць мовчав би, хоч дістає голема
-  const press = memo !== null && memo.futile > STUCK_TURNS && !u.turret;
+  const mute = memo !== null && memo.mute > STUCK_TURNS;
+  const press = memo !== null && (pressing(memo) || mute) && !immobile(u);
   const walks = press && !movedThisTurn(state, u) && !hunkered(state, u, tactics);
   const spare = u.ap - bestModeAp(u.weapon);
   const casters = enemies.filter(
@@ -1272,8 +1360,10 @@ function soldierStep(
   if (wardenShielded(state, target)) {
     const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap, fog(state));
     if (step && botMove(state, u, step)) return true;
-    return u.turret ? false : (trapStep(state, u, beside(shieldNodes(state)), fog(state)) ?? holdStep(state, u));
+    return immobile(u) ? false : (trapStep(state, u, beside(shieldNodes(state)), fog(state)) ?? holdStep(state, u));
   }
+  const closer = mute ? muteStep(state, u, target, spare) : null;
+  if (closer !== null) return closer;
   if (walks && distance(u.pos, target.pos) > 1) {
     const path = beamCoverStep(state, u, target, enemies, fog(state), tactics, spare);
     if (path && botMove(state, u, path)) return true;
@@ -1313,7 +1403,7 @@ function soldierStep(
     resolveAttack(state, u.id, target.id, mode);
     return true;
   }
-  if (u.turret) return false; // п18.4: турель не підходить до цілі
+  if (immobile(u)) return false; // п18.4: турель не підходить до цілі
   if (hunkered(state, u, tactics)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
   if (!press && holdsPosition(state, u, target, hold, tactics)) return holdWithCover(state, u, enemies, hold, tactics);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
@@ -1321,6 +1411,7 @@ function soldierStep(
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
   const freed = step === null ? trapToTarget(state, u, target, seen) : null;
   if (freed !== null) return freed;
+  if (step === null && (press || stalled(state)) && !movedThisTurn(state, u) && aimStep(state, u, target, seen)) return true;
   if (step === null)
     return holdLifted(state, target, hold, tactics)
       ? holdWithCover(state, u, enemies, hold, tactics)
@@ -1343,12 +1434,12 @@ function courierFallback(state: GameState, u: Unit, target: Unit, enemies: Unit[
 
 // п16.3: ціль «Польової допомоги» для бота — медик із невикористаною дією,
 // поранений свій на відстані ≤1 (зокрема сам медик): найбільша нестача HP,
-// рівність — порядок масиву юнітів (детермінізм). null — допомога не потрібна.
+// рівність — порядок масиву юнітів (детермінізм). null — допомога не потрібна. Робота не лікує (ADR-0381 п. 28).
 function aidTarget(state: GameState, u: Unit): Unit | null {
   if (roleActionBlock(state, u.id, 'medic') !== null) return null;
   let best: Unit | null = null;
   for (const t of state.units) {
-    if (!t.alive || t.objective || t.side !== u.side || t.hp >= t.maxHp || distance(u.pos, t.pos) > 1) continue;
+    if (!t.alive || t.objective || t.robot || t.side !== u.side || t.hp >= t.maxHp || distance(u.pos, t.pos) > 1) continue;
     if (best === null || t.maxHp - t.hp > best.maxHp - best.hp) best = t;
   }
   return best;
@@ -1533,6 +1624,12 @@ export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 |
   return best;
 }
 
+// ADR-0381 п. 32: робот ходить першим — і йде попереду, і після виходу останнього бійця в тому самому півході вже не стріляє.
+function turnOrder(state: GameState): Unit[] {
+  const own = state.units.filter((x) => x.side === 'player' && x.alive);
+  return [...own.filter((x) => x.robot), ...own.filter((x) => !x.robot)];
+}
+
 // Хід гравця ботами: кожен живий солдат діє, доки є AP; потім кінець ходу.
 // Повертає кількість дій. Викликати лише в хід гравця.
 // Т.76: evac — політика евакуації (без неї бот не евакуює). Евакуйований
@@ -1543,7 +1640,7 @@ export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 |
 export function botTurn(state: GameState, evac?: EvacPolicy, hold: HoldMode = false, scout = false, tactics: BotTactics = {}): number {
   if (state.activeSide !== 'player') throw new Error('botTurn: зараз не хід гравця');
   let actions = 0;
-  for (const u of state.units.filter((x) => x.side === 'player' && x.alive)) {
+  for (const u of turnOrder(state)) {
     let guard = 0;
     while (u.alive && u.ap > 0 && guard++ < 60 && state.units.includes(u) && soldierStep(state, u, evac, hold, scout, tactics)) actions++;
   }
@@ -1665,7 +1762,7 @@ export class DemoSteps {
       this.logFrom = state.log.length;
       this.idx = 0;
       this.guard = 0;
-      this.snapshot = state.activeSide === 'player' ? state.units.filter((x) => x.side === 'player' && x.alive) : [];
+      this.snapshot = state.activeSide === 'player' ? turnOrder(state) : [];
     }
     if (state.activeSide === 'player') {
       while (this.idx < this.snapshot.length) {

@@ -680,12 +680,25 @@ describe('п18.6: дозор бота (hold)', () => {
       expect(turn(g).pos).toEqual(at(2, 2));
     });
 
-    it('ворога видно, а дороги до нього немає (навколо вода) — дозор, а не кінець дій', () => {
-      const g = still(STALL_TURNS, WEAPONS.shotgun, ['1,11', '3,11', '2,10', '2,12']);
+    it('ворога видно, а дороги до нього немає і вода навколо ширша за дальність — дозор, а не кінець дій', () => {
+      const lake = Array.from({ length: 20 * 17 }, (_, i) => (i % 20) + ',' + (3 + Math.floor(i / 20))).filter((k) => k !== '2,11');
+      const g = still(STALL_TURNS, WEAPONS.shotgun, lake);
       expect(visibleEnemies(g, 'player')).toHaveLength(1);
       const boxed = turn(g);
       expect(boxed.pos).toEqual(at(2, 2));
       expect(boxed.overwatch).toBe(true);
+    });
+
+    // ADR-0382 п. 3 (#1426): дороги до ворога немає, а постріл його дістане — до найближчої такої клітинки
+    it('навколо ворога вода, та дальності досить — іде туди, звідки його дістає; ходом менше за STALL_TURNS — ні', () => {
+      const moat = ['1,11', '3,11', '2,10', '2,12'];
+      const g = still(STALL_TURNS, WEAPONS.shotgun, moat);
+      expect(turn(g).pos).toEqual(at(2, 11 - WEAPONS.shotgun.range));
+      expect(g.log.some((e) => e.type === 'shot' && e.shooterId === 's1')).toBe(true);
+      expect(turn(still(STALL_TURNS - 1, WEAPONS.shotgun, moat)).pos).toEqual(at(2, 2));
+      const early = still(STALL_TURNS - 1, WEAPONS.shotgun, moat); // і без «Позиції»
+      botTurn(early, undefined, false, true);
+      expect(early.units[0].pos).toEqual(at(2, 2));
     });
   });
 
@@ -1758,8 +1771,9 @@ describe('Бот зі спорядженням: глушник, шашка, сн
         weapons: false,
         brew: undefined,
         base: undefined,
-        skylarks: undefined, // п82.5, п83.5: інакше порожню чергу займає «Жайвір» чи «Кріт»
+        skylarks: undefined, // п82.5, п83.5, п91.4: інакше в чергу стає «Жайвір», «Кріт» чи «Борсук»
         moles: undefined,
+        robot: undefined,
       };
       const party = ready();
       party.research.completed.push('jammer');
