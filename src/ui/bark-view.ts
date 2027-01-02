@@ -3,6 +3,7 @@
 // (localStorage поза сейвом, як «Анімація»). Вибір репліки — `src/ui/barks.ts`; ядро не змінюється, тумблер лише
 // ховає показ: межі дій, поява босів і кидки рахуються однаково (критерій 2а).
 
+import { leftField } from './squad-strip';
 import type { GameEvent, GameState, Unit } from '../core/combat';
 import { missionOutcome, type MissionOutcome } from '../core/mission';
 import { actionSpans, barkFor, logTurn, outcomeBark, speakingFoe, type Bark } from './barks';
@@ -159,8 +160,7 @@ export function createBarkView(deps: BarkViewDeps): BarkView {
     }
     const st = deps.state();
     if (st === null || from >= to) return out;
-    const sideOf = (id: string): Unit['side'] | undefined =>
-      (st.units.find((u) => u.id === id) ?? st.evacuated?.find((u) => u.id === id))?.side;
+    const sideOf = (id: string): Unit['side'] | undefined => [...st.units, ...leftField(st)].find((u) => u.id === id)?.side;
     const spans = actionSpans(log, from, to, sideOf);
     const spotted = st.units.filter((u) => u.alive && speakingFoe(u) !== null && !announced.has(u.id) && deps.seen(u.id)).map((u) => u.id);
     for (const id of spotted) announced.add(id);

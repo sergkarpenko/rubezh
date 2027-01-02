@@ -2375,6 +2375,22 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(document.querySelectorAll('#log button.j-go')).toHaveLength(0);
   });
 
+  // п91.3 (ADR-0381 п. 16): вибір у вікні перед вильотом доходить до бою
+  it.each([true, false])('«Борсук» зі складу, у вікні лишено в загоні — %s: стільки ж його в бою', (take) => {
+    startParty();
+    btn('btn-save-1').click();
+    const party = createParty(42);
+    party.workshop.store.robot = 1;
+    localStorage.setItem('rubezh.save.1', serializeParty(party, ''));
+    btn('btn-load-1').click();
+    for (let i = 0; i < 60 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    if (!take) btn('btn-lo-pick-robot').click();
+    deploy();
+    expect(document.querySelectorAll('#bsquad .sq-card').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('#bsquad .sq-robot')).toHaveLength(take ? 1 : 0);
+  });
+
   it('цілі журналу: перехоплювач — плитка у фокусі (не «Замовити»); погоня — лише зонд; кінець партії — жодної', () => {
     startParty();
     btn('btn-save-1').click();

@@ -274,7 +274,7 @@ export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): s
   // п67.2 (ADR-0329 п. 5): ефект модуля слота «система»
   if (id === 'sensor-mast') return t('fx.sensorMast', { n: MAST_SENSOR_RANGE, m: SENSOR_RANGE });
   if (id === 'afterburner') return t('fx.afterburner', { n: AFTERBURNER_STEPS_PER_TICK, m: FIGHTER_STEPS_PER_TICK });
-  if (id === 'robot') return ''; // ADR-0381 п. 37: плитки ще немає, її текст — з інтерфейсом робота
+  if (id === 'robot') return t('fx.robot'); // ADR-0381 п. 35
   return id === 'breach-charge' ? t('fx.breach') : projectEffect(id, soldier);
 }
 

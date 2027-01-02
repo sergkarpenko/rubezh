@@ -253,6 +253,10 @@
 #btoolbar button:disabled svg.tb-icon {
   filter: grayscale(1);
 }
+/* ADR-0381 п. 20: робот не лікує, не кидає й ролі не має — плиток бійця не видно, а решта стоїть на своїх місцях */
+#btoolbar.tb-robot > :is(#btn-medkit, #btn-grenade, #btn-stim, #btn-heavy, #btn-tactics, #btn-role, #btn-plant) {
+  visibility: hidden;
+}
 #btoolbar button[hidden] {
   display: none; /* Т.71 (аудит): display: flex вище перекриває атрибут hidden */
 }
@@ -475,6 +479,18 @@
 }
 #bsquad .sq-ap i.on {
   background: rgb(var(--accent));
+}
+/* ADR-0381: п'ятеро й «Борсук» — шість карток в один ряд і там, де ряд — 526 px (вікна 610 і 950 px) */
+@media (max-width: 950px) {
+  #bsquad:has(.sq-robot) .sq-card {
+    min-width: 80px;
+  }
+  #bsquad:has(.sq-robot) .sq-ap {
+    gap: 1px;
+  }
+  #bsquad:has(.sq-robot) .sq-ap i {
+    min-width: 1px;
+  }
 }
 /* п22.7 (ADR-0189): значки витратників казана — у правому нижньому куті картки, поверх рядка AP
    (висота картки без змін); витрачений — приглушений */

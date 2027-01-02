@@ -4,7 +4,7 @@
 // кожна функція віддає рівно той рядок, що й ядро (`itemName`, `projectName`, `missingTrophies` …).
 
 import { hasKey, pooled, t, type Pool } from './i18n';
-import type { ItemId, WorkshopOrder } from '../core/workshop';
+import { WORKSHOP_CATALOG, type ItemId, type WorkshopOrder } from '../core/workshop';
 import type { WeaponId, WeaponModId } from '../core/weapons';
 import { TROPHY_KINDS, ENEMY_KINDS, ENEMY_NAMES, type EnemyKind } from '../core/enemies';
 import { CHAMPION_BROOD_MULT, ENEMY_BROODS, broodCarrier, type BroodId } from '../core/broods';
@@ -120,6 +120,7 @@ function enemyNameOf(name: string): string | null {
 
 /** Ім'я юніта бою (оперативник, ворог, турель, цивільний, вузол, якір) мовою інтерфейсу; рядок не з ядра — як є. */
 export function unitNameText(name: string): string {
+  if (name === WORKSHOP_CATALOG.robot.name) return t('item.robot'); // ADR-0381 п. 14: ім'я в бою — назва виробу
   const fixed = FIXED.find(([uk]) => uk === name);
   if (fixed !== undefined) return t(fixed[1]);
   for (const [prefix, key] of NUMBERED)

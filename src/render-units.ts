@@ -233,6 +233,7 @@ export interface UnitSpriteView extends UnitSprite {
   breath?: number; // Т.132: «дихання» у спокої, 0..1 (ambient-шар; стискання по висоті від ніг)
   kind?: EnemyKind; // п17.5 (ADR-0152): тип ворога — ряд атласа; без поля — демон
   turret?: boolean; // п18.5 (ADR-0157): турель бази — власний силует кодом замість кадру атласа
+  robot?: boolean; // ADR-0381 п. 35: «Борсук» — та сама башта, менша, на колісній базі (поле разом із `turret`)
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
   aura?: string; // п22.6 (ADR-0188): колір виводку — аура під ногами ворога
   crown?: boolean; // п22.6: чемпіон — вінець кольору виводку над головою
@@ -702,9 +703,49 @@ export function turretMuzzle(flip: boolean, cx: number, cy: number, recoil = 0, 
   }
   return { x: cx + dir * (TURRET_BARREL - recoil), y: cy + TURRET_HEAD_DY };
 }
+// ADR-0381 п. 35: башта «Борсука» — кадр турелі, зменшений навколо точки над клітинкою, щоб знизу стала колісна база
+const ROBOT_TOP = { k: 0.8, dy: -34 };
+export const robotMuzzle = (m: { x: number; y: number }, cx: number, cy: number): { x: number; y: number } => ({
+  x: Math.round(cx + (m.x - cx) * ROBOT_TOP.k),
+  y: Math.round(cy + ROBOT_TOP.dy + (m.y - cy - ROBOT_TOP.dy) * ROBOT_TOP.k),
+});
 // Без атласа і без RNG; загибла турель (hp 0) — лише основа, темніша.
 const TURRET_BODY = '#5d6470';
 const TURRET_EDGE = '#c9ced6';
+function drawRobotSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  ctx.save();
+  ctx.translate(u.cx, u.cy + ROBOT_TOP.dy);
+  ctx.scale(ROBOT_TOP.k, ROBOT_TOP.k);
+  ctx.translate(-u.cx, -u.cy - ROBOT_TOP.dy);
+  drawTurretSprite(ctx, u);
+  ctx.restore();
+  const dead = u.hp <= 0;
+  const dir = u.flip === true ? -1 : 1;
+  const base = u.cy + 21; // низ коліс
+  ctx.fillStyle = dead ? '#30353c' : '#4a515c';
+  ctx.strokeStyle = dead ? '#6d737c' : TURRET_EDGE;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(u.cx - 20, base - 6);
+  ctx.lineTo(u.cx + 20, base - 6);
+  ctx.lineTo(u.cx + (dir > 0 ? 20 : 15), base - 15);
+  ctx.lineTo(u.cx - (dir > 0 ? 15 : 20), base - 15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  for (const dx of [-14, 0, 14]) {
+    ctx.fillStyle = '#1c2026';
+    ctx.beginPath();
+    ctx.arc(u.cx + dx, base - 5.5, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = dead ? '#555' : pal.turretSensor;
+    ctx.beginPath();
+    ctx.arc(u.cx + dx, base - 5.5, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
 function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const flip = u.flip === true;
   const recoil = u.recoil ?? 0;
@@ -1056,7 +1097,8 @@ export function drawEscortZone(ctx: CanvasRenderingContext2D, cells: readonly { 
 export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   drawFootRing(ctx, u);
   // П14.2 (ADR-0072): атлас готовий — кадр з нього; інакше матриці ADR-0031.
-  if (u.turret === true) drawTurretSprite(ctx, u);
+  if (u.robot === true) drawRobotSprite(ctx, u);
+  else if (u.turret === true) drawTurretSprite(ctx, u);
   else if (u.figure === 'civilian') {
     // п31.5 (Т.330): кадр з атласа (ряд цивільного), загиблий — кадр «лежить»; без атласа — кодом
     if (unitAtlasImg !== null) drawAtlasUnit(ctx, u.hp <= 0 ? { ...u, pose: 'death' } : u, CIVILIAN_ATLAS_ROW, unitAtlasImg);

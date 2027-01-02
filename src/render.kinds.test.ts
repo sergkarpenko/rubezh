@@ -51,6 +51,8 @@ import {
   initIncidentIcons,
   setCanvasTheme,
 } from './render';
+import { robotMuzzle } from './render-units';
+import { makeRobot } from './core/robot';
 import {
   DEATH_MS,
   MOVE_MS_PER_CELL,
@@ -257,6 +259,70 @@ describe('render.kinds: render.kinds', () => {
       const s = makeDeathAnim({ ...t, id: 's1', turret: undefined });
       expect('turret' in s).toBe(false);
       expect(atlasRows(frame(s, DEATH_MS / 2).calls)).toEqual([0]);
+    });
+
+    // ADR-0381 п. 35: «Борсук» — менша башта турелі на колісній базі
+    it('«Борсук»: корпус і три колеса з вогнями теми; знищений — без вогнів; дуло — ближче за дуло турелі', () => {
+      const wheels = (over: object): unknown[][] => {
+        const r = ctxRec();
+        drawUnitSprite(r.ctx, view({ robot: true, ...over }));
+        expect(atlasRows(r.calls)).toEqual([]);
+        return r.calls.filter((c) => c.m === 'arc' && c.args[1] === 100 + 21 - 5.5).map((c) => c.args);
+      };
+      const at = [86, 100, 114].flatMap((x) => [
+        [x, 115.5, 5.5, 0, Math.PI * 2],
+        [x, 115.5, 1.6, 0, Math.PI * 2],
+      ]);
+      expect(wheels({})).toEqual(at);
+      expect(wheels({ hp: 0 })).toEqual(at);
+      const lights = (hp: number): number => {
+        const r = ctxRec();
+        drawUnitSprite(r.ctx, view({ robot: true, hp }));
+        return r.sets.filter((s) => s.p === 'fillStyle' && s.v === '#00e5ff').length;
+      };
+      expect([lights(12), lights(0)]).toEqual([4, 0]); // три колеса й сенсор башти
+      const plain = ctxRec();
+      drawUnitSprite(plain.ctx, view({}));
+      expect(plain.calls.filter((c) => c.m === 'scale')).toEqual([]);
+      for (const flip of [false, true])
+        expect(robotMuzzle(turretMuzzle(flip, 100, 100, 0), 100, 100)).toEqual({ x: flip ? 79 : 121, y: 88 });
+    });
+
+    it('«Борсук» у русі, у загибелі й у пострілі — своєю фігурою', () => {
+      const r = makeRobot({ x: 3, y: 1 });
+      const path = [
+        { x: 3, y: 1 },
+        { x: 4, y: 1 },
+      ];
+      const move = makeMoveAnim(r, path, true);
+      const death = makeDeathAnim(r);
+      expect([move.robot, death.robot, death.turret]).toEqual([true, true, true]);
+      const wheels = (calls: { m: string; args: unknown[] }[]): number => calls.filter((c) => c.m === 'arc' && c.args[2] === 5.5).length;
+      for (const calm of [false, true]) {
+        for (const a of [
+          { ...move, calm },
+          { ...death, calm },
+        ]) {
+          const f = frame(a, a.dur / 2);
+          expect(atlasRows(f.calls)).toEqual([]);
+          expect(wheels(f.calls)).toBe(3);
+        }
+      }
+      for (const k of [0.1, 0.25, 0.4, 0.6, 0.75, 0.9]) {
+        const hubs = frame(move, move.dur * k).calls.filter((c) => c.m === 'arc' && c.args[2] === 5.5);
+        expect(hubs.map((c) => c.args[1])).toEqual(Array(3).fill(1 * 48 + 24 + 15.5)); // колеса не відриваються від підлоги
+      }
+      const fighter = makeMoveAnim(makeUnit({ id: 's1', side: 'player', pos: { x: 3, y: 1 } }), path, true);
+      expect('robot' in fighter).toBe(false);
+      const from = (robot: boolean): unknown[] =>
+        frame(makeTracerAnim('player', { x: 2, y: 2 }, { x: 8, y: 2 }, true), 1, {
+          side: 'player',
+          flip: false,
+          turret: true,
+          robot,
+        }).calls.find((c) => c.m === 'moveTo')!.args;
+      expect(from(true)[1]).toBe(2 * 48 + 24 - 12);
+      expect(from(true)[0] as number).toBeLessThan(from(false)[0] as number);
     });
 
     it('портал: два еліпси і шість іскор; закритий — приглушений', () => {

@@ -53,6 +53,7 @@ import {
   unitRing,
   drawUnitSprite,
   hasAimFrames,
+  robotMuzzle,
   turretMuzzle,
   muzzlePoint,
   drawWardFrame,
@@ -390,6 +391,7 @@ export interface MuzzleHint {
   flip: boolean;
   kind?: EnemyKind; // п17.5: тип стрільця-ворога — якір дула (без поля — демон)
   turret?: boolean; // п18.5 (ADR-0157): стрілець — турель, дуло — кінчик ствола (turretMuzzle)
+  robot?: boolean; // ADR-0381 п. 35: башта «Борсука» менша за турель — дуло ближче
 }
 
 // п27.6 (ADR-0225): кадр дії ролі — кольори наявних констант: зелений числа зцілення, колір трасера своїх (pal.tracer),
@@ -790,6 +792,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
       ring: unitRing(a.side, a.unitId, a.enemyKind),
       kind: a.enemyKind, // п17.5: ряд атласа за типом
       figure: a.figure, // п23.6: цивільний — свій силует і в русі
+      robot: a.robot,
       ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
       ...(a.shard === true ? { shard: true } : {}), // п63.3 (Т.616): кристал носія і в русі
       ward: a.ward, // п73.3: «Оберіг» бійця і в русі
@@ -823,6 +826,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     ring: unitRing(a.side, a.unitId, a.enemyKind), // Т.129: кільце їде разом із бійцем
     kind: a.enemyKind, // п17.5: ряд атласа за типом
     figure: a.figure, // п23.6: цивільний — свій силует і в русі
+    robot: a.robot,
     ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
     ...(a.shard === true ? { shard: true } : {}), // п63.3 (Т.616): кристал носія і в русі
     ward: a.ward, // п73.3: «Оберіг» бійця і в русі
@@ -870,10 +874,11 @@ function drawTracerFrame(
   const aim = aimStep(a.from, a.to); // Т.704 (ADR-0347): дуло — кадру, довернутого до цілі
   const fromCentre = muzzle !== undefined && muzzle.turret !== true && Math.abs(aim) >= 3 && !hasAimFrames(muzzle.side, muzzle.kind);
   if (muzzle !== undefined && !fromCentre) {
-    const m =
+    let m =
       muzzle.turret === true
         ? turretMuzzle(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), aim)
         : muzzlePoint(muzzle.side, muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), muzzle.kind, aim);
+    if (muzzle.robot === true) m = robotMuzzle(m, x0, y0);
     x0 = m.x;
     y0 = m.y;
   } else y0 -= torso; // з центру (крутий кут без своїх кадрів) — з корпусу стрільця
@@ -993,6 +998,7 @@ function drawCalmDeathFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { ki
     pose: 'death',
     kind: a.enemyKind, // п17.5: кадр смерті свого типу
     turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
+    robot: a.robot,
     figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
   });
   ctx.globalAlpha = 1;
@@ -1050,6 +1056,7 @@ function drawDeathFrame(
     pose: 'death', // П14.2 (ADR-0072): кадр смерті з атласа; фолбек — матриця
     kind: a.enemyKind, // п17.5: кадр смерті свого типу
     turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
+    robot: a.robot,
     figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
   });
   ctx.restore();

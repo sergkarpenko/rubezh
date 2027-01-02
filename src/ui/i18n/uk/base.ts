@@ -256,6 +256,7 @@ export const BASE_UK = {
   'forge.fighterMeta': '{ticks} · є {n} з {max}', // #1057: ціна — на кнопці «Замовити»
   'forge.fighterHave': 'є {n} з {max}',
   'forge.inStoreSquad': 'На складі: {n} · видача — перед вильотом',
+  'forge.inStoreRobot': 'На складі: {n} · на місії зонда й інциденти',
   'forge.inStoreFighter': 'На складі: {n} · ставиться в «Ангарі»',
   'forge.hangar': 'Ангар:',
   'forge.hangarTitle': 'Ангар «{region}»',
@@ -289,6 +290,10 @@ export const BASE_UK = {
   'loadout.sr.items': 'Предмети:',
   'loadout.sr.empty': ' на складі нічого',
   'loadout.pick': 'Загін {n} / {max} · торкніться, щоб замінити',
+  'loadout.robot.cap': ' + «Борсук»',
+  'loadout.robot.on': '«Борсук» їде в бій. Тап — лишити на складі.',
+  'loadout.robot.off': '«Борсук» лишається на складі. Тап — узяти в бій.',
+  'loadout.robot.no': '«Борсук» у цей бій не їде: лише місії зонда й інциденти.',
   'loadout.pickFull': 'загін повний — спершу приберіть когось',
   'loadout.prev': 'Попередній боєць',
   'loadout.next': 'Наступний боєць',

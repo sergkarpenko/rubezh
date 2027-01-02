@@ -1,6 +1,7 @@
 // Т.33 (огляд Т.30, знахідки 12 і 11): підсумок ходу демонів Розриву і картка результату бою — чисті функції
 // шару відображення (ADR-0037). Туман (ADR-0006): у підсумку лише те, що гравець бачить сам.
 
+import type { RobotFate } from '../core/robot';
 import { hiddenFrom, type GameEvent, type Unit } from '../core/combat';
 import { isFeminineName, isNeuterName } from './text';
 import { t } from './i18n';
@@ -90,12 +91,18 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
     if (u.alive) wounded.push({ id, hp, line: unitNameText(u.name) + ': −' + hp + ' HP', objective: u.objective === true });
   }
   // п29.4 (аудит PR #613): генератор «Оборони» — «знищено»
+  const deadKey = (u: Unit) =>
+    u.robot
+      ? 'fb.deadRobot'
+      : u.objective === true
+        ? 'fb.deadObj'
+        : isFeminineName(u.name) && !isNeuterName(u.name)
+          ? 'fb.deadF'
+          : 'fb.deadM';
   const dead = deadUnits.map((u) => ({
     id: u.id,
     objective: u.objective === true,
-    line: t(u.objective === true ? 'fb.deadObj' : isFeminineName(u.name) && !isNeuterName(u.name) ? 'fb.deadF' : 'fb.deadM', {
-      name: unitNameText(u.name),
-    }),
+    line: t(deadKey(u), { name: unitNameText(u.name) }),
   }));
   // п29.3 (ADR-0237 п. 4): невидимий привид у рахунок не йде
   const seen = units.filter(
@@ -165,6 +172,7 @@ export interface ResultCard {
   wounded: readonly string[]; // «Ім'я — лікарня: 8 тіків»
   lost: readonly string[]; // п16.4: «Втрата: рекрут «Крук» — 1 місія, 0 вбивств» (рядок втрати без «✝ »)
   squad?: readonly ResultBust[]; // п43.3: бюсти загону в порядку висадки
+  robot?: { fate: RobotFate; icon: string }; // ADR-0381 п. 31: «Борсук» був у бою; значок — рядком HTML, як бюсти (e2e бере цей модуль без картинок)
   bark?: string | null; // п61.3 (ADR-0318 п. 7): репліка живого бійця «Ім'я: «…»»; вимкнено чи загинули всі — немає
 }
 
@@ -202,6 +210,9 @@ export function resultCardHtml(c: ResultCard, portrait: (id: string) => string =
     best +
     (squad.length > 0 ? '<div class="rbusts" aria-hidden="true">' + squad.map((b) => resultBust(b, portrait)).join('') + '</div>' : '') +
     '</div>' +
+    (c.robot === undefined
+      ? ''
+      : `<div class="rrobot${c.robot.fate === 'lost' ? ' lose' : ''}">${c.robot.icon}<span>${t(`res.robot.${c.robot.fate}`)}</span></div>`) +
     (c.bark != null && c.bark !== '' ? '<div class="rbark">' + esc(c.bark) + '</div>' : '') +
     c.wounded.map((w) => '<div class="rwound r-sr">✚ ' + w + '</div>').join('') +
     c.lost.map((l) => '<div class="lose r-sr">✝ ' + l + '</div>').join('') +

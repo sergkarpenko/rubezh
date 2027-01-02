@@ -6,6 +6,7 @@
 // броня, здобич, зброя, модуль; під нею — пояс витратників і рядок назви; зона відкриває плитки вибору поверх картки.
 // п85.3 (ADR-0373): загін гортає і змах пальцем убік — `swipe` каже розпізнавачу (src/ui/swipe.ts), що їде й яку стрілку тиснути.
 // Без графіки (іконки зброї — п20.5). Дані ядра → HTML; DOM чіпає лише контролер нижче.
+import { robotIconHtml } from './robot-icon';
 import type { Unit } from '../core/combat';
 import { chosenSquad, careerOf, hospitalTicks, readySoldiers } from '../core/squad';
 import { squadSize } from '../core/research';
@@ -525,7 +526,26 @@ function issuedCount(party: Party, id: string): number {
 const faceId = (id: string): string => 'btn-lo-face-' + id;
 export const pickId = (id: string): string => 'btn-lo-pick-' + id;
 
-function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | undefined, plan: readonly EquipStep[]): string {
+// ADR-0381 п. 16–17: «Борсук» поруч із бійцями — їде в цей бій, лишається на складі чи в цей бій не їде зовсім
+type RobotSeat = 'on' | 'off' | 'no';
+const ROBOT_PICK = pickId('robot');
+const robotTile = (seat: RobotSeat): string =>
+  button(
+    ROBOT_PICK,
+    itemText('robot'),
+    t(`loadout.robot.${seat}`),
+    ' class="lo-pick lo-robot" aria-pressed="' + (seat === 'on') + '"' + (seat === 'no' ? ' disabled' : ''),
+    robotIconHtml(PICK_BUST),
+    seat === 'on' ? '<span class="itm-n lo-issued" aria-hidden="true">✓</span>' : ''
+  );
+
+function pickRowHtml(
+  party: Party,
+  squad: readonly Unit[],
+  shownId: string | undefined,
+  plan: readonly EquipStep[],
+  robot?: RobotSeat
+): string {
   const max = squadSize(party.research);
   const on = new Set(squad.map((s) => s.id));
   const busts = party.roster.soldiers.map((s) => {
@@ -559,9 +579,11 @@ function pickRowHtml(party: Party, squad: readonly Unit[], shownId: string | und
         (chosen ? gearStripHtml(party, s.id, plan) : '')
     );
   });
+  if (robot !== undefined)
+    busts.splice(Math.max(-1, ...party.roster.soldiers.map((s, i) => (on.has(s.id) ? i : -1))) + 1, 0, robotTile(robot));
   return (
     '<div class="lo-pickbox" role="group" aria-labelledby="lo-pick-cap"><div id="lo-pick-cap" class="lo-pick-cap">' +
-    t('loadout.pick', { n: squad.length, max }) +
+    t('loadout.pick', { n: squad.length, max: max + (robot === 'on' ? t('loadout.robot.cap') : '') }) +
     '</div><div class="lo-pickrow">' +
     busts.join('') +
     '</div></div>'
@@ -665,6 +687,7 @@ export interface LoadoutView {
   shown?: string;
   touched?: Touched;
   open?: PickZone;
+  robot?: RobotSeat;
 }
 
 // ADR-0362 п. 7: ромби небезпеки цієї місії для цього загону; сцени немає в таблиці — порожньо
@@ -678,7 +701,7 @@ export function loadoutHtml(
   party: Party,
   squad: readonly Unit[],
   brief: MissionBrief | null = null,
-  { shown = squad[0]?.id, touched, open }: LoadoutView = {}
+  { shown = squad[0]?.id, touched, open, robot }: LoadoutView = {}
 ): string {
   const at = squad.find((s) => s.id === shown);
   const plan = squadPlan(party, squad); // ADR-0362: один план на смужки, зони й обидві кнопки вікна
@@ -687,7 +710,7 @@ export function loadoutHtml(
     t('loadout.title') +
     '</h2>' +
     briefHtml(brief, dangerOf(party, squad, brief)) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
-    pickRowHtml(party, squad, shown, plan) + // п58.2 (ADR-0307 п. 1): хто летить
+    pickRowHtml(party, squad, shown, plan, robot) + // п58.2 (ADR-0307 п. 1): хто летить
     // п24.2 (ADR-0201; 220 (г)): картка прокручується, «Висадити загін» і «Скасувати» закріплені внизу вікна
     '<div class="lo-carousel">' +
     arrowHtml('btn-lo-prev', '‹', t('loadout.prev'), 'ArrowLeft', squad.length) +
@@ -765,13 +788,14 @@ export interface LoadoutDeps {
 }
 
 export interface Loadout {
-  open(go: () => void, target?: BriefTarget): void; // відкрити перед боєм; «Висадити загін» — go(); target — смуга брифінгу
+  open(go: (robot: boolean) => void, target?: BriefTarget): void; // відкрити перед боєм; «Висадити загін» — go(); target — смуга брифінгу
   close(): void;
   swipe(target: Element): SwipeSurface | null; // п85.3: поверхня змаху під пальцем; null — змаху тут немає
 }
 
 export function createLoadout(deps: LoadoutDeps): Loadout {
-  let go: (() => void) | null = null;
+  let go: ((robot: boolean) => void) | null = null;
+  let robotOn = true; // ADR-0381 п. 16: «Борсук» зі складу типово їде
   let target: BriefTarget | null = null;
   // п58.2 (ADR-0307 п. 1–2): обрані у вікні id; у ростер (roster.pick) — лише при висадці, якщо гравець міняв склад
   let picked: string[] = [];
@@ -983,11 +1007,20 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       if (z.state === 'empty') onTap(z.id, (ev) => toForge(ev, forgeItemFor(party, s, z.kind)));
   }
 
+  function seat(): RobotSeat | undefined {
+    if (deps.getParty().workshop.store.robot <= 0) return undefined;
+    return target?.kind !== 'probe' && target?.kind !== 'incident' ? 'no' : robotOn ? 'on' : 'off';
+  }
+
   function render(): void {
     if (go === null) return;
     const party = deps.getParty();
     const squad = squadNow();
-    paint(loadoutHtml(party, squad, target === null ? null : missionBrief(party, target), { shown, touched, open: sheet }));
+    paint(loadoutHtml(party, squad, target === null ? null : missionBrief(party, target), { shown, touched, open: sheet, robot: seat() }));
+    onTap(ROBOT_PICK, () => {
+      robotOn = !robotOn;
+      refresh();
+    });
     drawLines(shownCard());
     if (shown !== seen) revealBust();
     seen = shown;
@@ -1021,8 +1054,9 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       if (squad.length === 0) return; // EARS 3: без жодного обраного не висаджуємо
       if (changed) party.roster.pick = squad.map((s) => s.id); // п58.2: бій бере chosenSquad — саме цих
       const run = go;
+      const robot = seat() === 'on';
       close();
-      run?.();
+      run?.(robot);
     };
     (document.getElementById('btn-deploy-cancel') as HTMLButtonElement).onclick = () => {
       close();
@@ -1030,8 +1064,9 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     };
   }
 
-  function open(next: () => void, brief?: BriefTarget): void {
+  function open(next: (robot: boolean) => void, brief?: BriefTarget): void {
     go = next;
+    robotOn = true;
     target = brief ?? null;
     changed = false;
     try {

@@ -7,6 +7,8 @@
 // застосунок (замість глобальних let — мітигація плану рефакторингу);
 // обробники вводу (модуль input) працюють із тим самим об'єктом.
 
+import { settleRobot, takeRobot } from '../core/robot';
+import { robotIconHtml } from './robot-icon';
 import { healPct, rangeXp } from '../core/base';
 import {
   DARK_VISION,
@@ -405,10 +407,10 @@ export interface BattleUI {
   renderBattle(): void;
   previewShield(): boolean; // п24.5: на останньому кадрі в прев'ю ходу був щиток укриття
   binfo(text: string, idle?: boolean): void;
-  launch(probeId: string): void;
+  launch(probeId: string, robot?: boolean): void;
   launchAssault(): void; // п18.4 (ADR-0156): штурм бази — бій одразу (рішення власника «А. Мінімум»)
   launchGate(): void; // п18.4: фінал «Брама Розриву» — кнопкою панелі зондів
-  launchIncident(incidentId: string, reward?: IncidentReward): void; // п23.6 (ADR-0197): місія інциденту — кнопкою панелі «Інциденти»
+  launchIncident(incidentId: string, reward?: IncidentReward, robot?: boolean): void; // п23.6 (ADR-0197): місія інциденту — кнопкою панелі «Інциденти»
   launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
   launchSortie(): void; // п30.7 (ADR-0252): вилазка третьої мети «по той бік»
@@ -482,13 +484,15 @@ export function evacConfirmText(
   // п30.6 (ADR-0251, аудит PR #627): «Серце» — THREAT_HEART_LOST (+20)
   if (op === 'серце') return head + t('evac.heart', { n: threat(THREAT_HEART_LOST) });
   if (op === 'брама') return head + t('evac.gate', { n: threat(10) });
-  if (incident === undefined) return head + t('evac.probe');
+  // ADR-0381 п. 25: робот, що лишився сам, — утрачений (з перемогою нижче — ні)
+  const left = state.units.some((u) => u.robot && u.alive) ? t('evac.robot') : '';
+  if (incident === undefined) return head + t('evac.probe') + left;
   // п33.5 (Т.347; рішення власника): «Диверсія» — після третього заряду евакуація останнього = перемога
   if (objectiveOf(state, 'sabotage')?.armedAt !== undefined) return head + t('evac.sabotage');
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
   const rescue = objectiveOf(state, 'rescue');
   if (rescue !== undefined && saved >= rescue.need) return head + t('evac.rescued');
-  return head + t('evac.skipped', { n: -TRUST_INCIDENT_LOST });
+  return head + t('evac.skipped', { n: -TRUST_INCIDENT_LOST }) + left;
 }
 
 // п52.2 (ADR-0293): бюст у журналі (плитка бою, рядок підвищення), px
@@ -631,7 +635,7 @@ export const roleArmed = (mode: BattleUIState['itemMode']): boolean => mode === 
 export function validHealTargets(state: GameState, healer: Unit): Unit[] {
   const out: Unit[] = [];
   for (const ally of state.units) {
-    if (ally.side !== 'player' || !ally.alive || ally.objective === true) continue; // п29.4 (аудит PR #613): генератор не лікується
+    if (ally.side !== 'player' || !ally.alive || ally.objective === true || ally.robot) continue; // п29.4 (аудит PR #613): генератор не лікується; ADR-0381 п. 28: і робот
     if (distance(healer.pos, ally.pos) > 1) continue;
     if (ally.hp >= ally.maxHp) continue;
     out.push(ally);
@@ -1702,7 +1706,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.119: зона ходу і прев'ю шляху — лише коли гравець справді може ходити: не в авто-бої
     // і не під час анімації (рух, постріл)
     const calm = !deps.autoBusy() && activeAnim === null;
-    if (calm && sel && !sel.turret && playerTurnActive() && ui.fireMode === null && ui.itemMode === null) {
+    if (calm && sel && (!sel.turret || sel.robot) && playerTurnActive() && ui.fireMode === null && ui.itemMode === null) {
       drawReachZone(ctx, reachableCells(st, sel.pos, sel.ap, vis), sel.pos, BCELL, day);
     }
 
@@ -1890,6 +1894,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(u.champion ? { crown: true } : {}), // п22.6: вінець чемпіона
         kind: u.kind, // п17.5 (ADR-0152): ряд атласа за типом ворога
         turret: u.turret === true, // п18.5 (ADR-0157): турель бази — силует кодом
+        robot: u.robot, // ADR-0381 п. 35
         figure: unitFigure(u), // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
         flip: (facing.get(u.id) ?? native) !== native, // П14.3: дзеркало за напрямком
         ...fa.swayOf(u.id), // ADR-0363
@@ -1927,6 +1932,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       overwatch: false,
       kind: u.kind, // п17.5: ряд атласа за типом
       turret: u.turret === true, // п18.5: турель — силует кодом
+      robot: u.robot,
       figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
       pose: u.id === firingId || (held && toss === undefined) ? 'fire' : undefined, // #1226: свій постріл — як живий
       recoil: u.id === firingId ? fa.recoil : 0,
@@ -2012,12 +2018,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // #1297: снаряд «Грому» і струмінь «Гейзера» — теж з дула (стріляє лише загін)
     const side = activeAnim?.kind === 'tracer' ? activeAnim.side : 'player';
     const native = side === 'player' ? 1 : -1;
+    const shooter = firingId === null ? undefined : st.units.find((u) => u.id === firingId);
     const muzzleHint =
       firingId !== null
         ? {
             side,
             kind: activeAnim?.kind === 'tracer' ? activeAnim.enemyKind : undefined, // п17.5: якір дула свого типу
-            turret: st.units.find((u) => u.id === firingId)?.turret === true, // п18.5: дуло турелі — кінчик ствола
+            turret: shooter?.turret === true, // п18.5: дуло турелі — кінчик ствола
+            robot: shooter?.robot,
             flip: (facing.get(firingId) ?? native) !== native,
           }
         : undefined;
@@ -2235,7 +2243,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         Object.values(st.items ?? {}).some((it) => (item === 'web' || item === 'blink' ? it.loot === item : it[item] !== undefined));
       for (const item of TACTIC_IF_TAKEN) document.getElementById('btn-' + item)?.toggleAttribute('hidden', !taken(item));
       tb.hidden = !TACTIC_ITEMS.some(taken);
-      if (tb.hidden) ui.tacticsOpen = false;
+      if (tb.hidden || sel?.robot) ui.tacticsOpen = false;
       tb.disabled = busy || sel === undefined;
       tb.setAttribute('aria-expanded', String(ui.tacticsOpen === true));
       tb.classList.toggle(
@@ -2247,6 +2255,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // до розміщення картки «Тактика»: картку ставлять за розкладкою вже нового щабля (аудит PR п31.4)
       const toolbar = tb.parentElement;
       if (toolbar !== null) {
+        toolbar.classList.toggle('tb-robot', sel?.robot === true); // ADR-0381 п. 20: плиток бійця в робота немає, місця їх — порожні
         const tiles = toolbar.querySelectorAll(':scope > button:not([hidden])').length;
         toolbar.classList.toggle('tb-many', tiles >= 13);
         toolbar.classList.toggle('tb-14', tiles >= 14);
@@ -2351,16 +2360,20 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.renderAll();
   }
 
-  function launch(probeId: string): void {
+  // ADR-0381 п. 16: робот — лише на місії зонда й інциденти
+  function launch(probeId: string, robot = false): void {
     start(
       (party, opts) =>
         createMission(party.geo, probeId, {
           ...opts,
+          robot,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }), // п18.3: склад за загрозою; п26.6: фланг за пресетом
-      t('start.probe', { no: probeNo(probeId) }) // Т.218: «№N» (аудит PR #536)
+      t('start.probe', { no: probeNo(probeId) }), // Т.218: «№N» (аудит PR #536)
+      true,
+      robot
     );
   }
 
@@ -2462,7 +2475,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   // п30.4 (ADR-0249): reward — нагорода, обрана кнопкою старту; пара — другий інцидент пропущено, коли місію створено
-  function launchIncident(incidentId: string, reward: IncidentReward = 'премія'): void {
+  function launchIncident(incidentId: string, reward: IncidentReward = 'премія', robot = false): void {
     const inc = deps.getParty().campaign.incidents.list.find((i) => i.id === incidentId);
     if (inc === undefined) {
       deps.journal(t('start.noIncident', { id: incidentId }), 'lose'); // аудит PR #561
@@ -2472,6 +2485,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       (party, opts) => {
         const m = createIncidentMission(party.geo, party.campaign.incidents, incidentId, {
           ...opts,
+          robot,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
@@ -2480,11 +2494,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         startIncident(party.campaign.incidents, party.geo.log, incidentId, party.geo.minute);
         return m;
       },
-      t('start.incident', { region: regionName(inc.region), word: t(`incidentWord.${INCIDENT_SLUG[inc.type]}`) })
+      t('start.incident', { region: regionName(inc.region), word: t(`incidentWord.${INCIDENT_SLUG[inc.type]}`) }),
+      true,
+      robot
     );
   }
 
-  function start(make: (party: Party, opts: CampaignBattleOptions) => Mission, line: string, picked = true): void {
+  function start(make: (party: Party, opts: CampaignBattleOptions) => Mission, line: string, picked = true, robot = false): void {
     if (ui.mission) return;
     deps.anim.cancel(); // П6.8: новий бій — без залишків черги попереднього
     deps.cancelGeoAnim(); // П6.9: геосцену сховано — пульс радара скидаємо
@@ -2502,6 +2518,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const items = deployConsumables(party.workshop, squad);
       const doctrine = deployDoctrine(party.campaign, squad, roles, items); // п30.3 (ADR-0248): доктрина загону
       ui.mission = make(party, { squad, items, ...(roles !== null ? { roles } : {}), ...(doctrine ? { doctrine } : {}) });
+      if (robot) takeRobot(party.workshop); // після створення місії: її відмова складу не чіпає
     } catch (e) {
       deps.journal('✗ ' + errorText(e), 'lose');
       return;
@@ -2572,6 +2589,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     removeLostEquipment(party.workshop, aftermath.lost);
     // П11.4 (ADR-0058): витратники уцілілих — використані зникають, невикористані лишаються.
     settleConsumables(party.workshop, aftermath.survivors, mission.state.items);
+    const robotFate = settleRobot(party.workshop, mission.state, outcome); // ADR-0381 п. 25, 31
     // п18.4 (ADR-0156): штурм і брама — свої наслідки (зонда немає; штурм без евакуації)
     const op = mission.briefing.op;
     const incident = mission.briefing.incident; // п23.6 (ADR-0197): місія інциденту — свої наслідки
@@ -2652,6 +2670,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         lost: aftermath.losses.map((l) => lossLineText(l).replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
         // п43.3 (ADR-0282): бюсти загону в порядку висадки (як смуга загону); підказка — рядок картки Т.33
         squad: fighters.filter((f) => f !== best),
+        robot: robotFate && { fate: robotFate, icon: robotIconHtml(22) },
         bark: deps.resultBark?.(mission.state, outcome) ?? null, // п61.3 (ADR-0318 п. 7)
       },
       (id) => portraitHtml(id, RESULT_BUST, 'rb' + bustNo++ + '-'),
@@ -2711,6 +2730,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const escaped = courierEscapeLine(mission.state); // п51.3 (ADR-0291): кур'єр утік — причина поразки рядком
     if (escaped !== null) deps.journal(escaped, 'lose', 'battle');
     for (const l of aftermath.losses) deps.journal(lossLineText(l), 'lose', 'battle');
+    if (robotFate === 'lost') deps.journal(t('res.robot.lost'), 'lose', 'battle');
     // п16.4 (рішення власника «А»): рядок підвищення для кожного нового звання
     for (const s of aftermath.promoted) {
       const c = careerOf(party.roster, s.id);

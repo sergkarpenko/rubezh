@@ -248,6 +248,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.fighterMeta': '{ticks} · have {n} of {max}', // #1057: ціна — на кнопці «Замовити»
   'forge.fighterHave': 'have {n} of {max}',
   'forge.inStoreSquad': 'In storage: {n} · issued before a sortie',
+  'forge.inStoreRobot': 'In storage: {n} · probe missions and incidents',
   'forge.inStoreFighter': 'In storage: {n} · fitted in the Hangar',
   'forge.hangar': 'Hangar:',
   'forge.hangarTitle': '{region} hangar',
@@ -281,6 +282,10 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'loadout.sr.items': 'Items:',
   'loadout.sr.empty': ' nothing in storage',
   'loadout.pick': 'Squad {n} / {max} · tap to swap',
+  'loadout.robot.cap': ' + Badger',
+  'loadout.robot.on': 'The Badger rides out. Tap to leave it in storage.',
+  'loadout.robot.off': 'The Badger stays in storage. Tap to take it along.',
+  'loadout.robot.no': 'The Badger sits this one out: probe missions and incidents only.',
   'loadout.pickFull': 'squad full — remove someone first',
   'loadout.prev': 'Previous fighter',
   'loadout.next': 'Next fighter',

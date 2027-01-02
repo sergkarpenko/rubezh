@@ -7,6 +7,7 @@
 // автоматично; кнопка «?» у топбарі — будь-коли. Ядро src/core не
 // змінюється (ADR-0002) — модуль лише імпортує його константи.
 
+import { ROBOT_IN_PLAY } from '../core/robot';
 import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS, hirePrice, incidentBonus } from '../core/economy';
 import {
   BALCONY_ACCURACY,
@@ -664,6 +665,7 @@ function baseColHtml(): string {
       })
     ) +
     li(t('help.nodeAssault', { max: MAX_BASE_TURRETS })) +
+    (ROBOT_IN_PLAY ? li(t('help.robot')) : '') + // ADR-0381 п. 35
     '</ul></div>'
   );
 }

@@ -9,6 +9,7 @@
 // п53.12: стан шару застосунку — об'єкт app (src/ui/app-state.ts); ассети канви —
 // src/ui/canvas-assets.ts; вікна поверх гри — src/ui/overlays.ts.
 
+import { leftField } from './ui/squad-strip';
 import { baseTick, creditGenerators, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
 import { advanceTime, detectedProbes, geoDay } from './core/geo';
@@ -267,6 +268,7 @@ const journalUI = createJournal({
   workshopLog: () => activeParty().workshop.log, // П11.6: події цеху → журнал («База»)
   unitName,
   isMelee: (id) => ui.mission?.state.units.find((x) => x.id === id)?.kind === 'hound', // п17.5: «(кігті)»
+  robotAt: () => ui.mission?.state.units.find((u) => u.robot)?.pos,
   cellSeen: (p, at) => battle.cellSeen(p, at), // п26.5: поява з розриву в тумані — без імені
   unitSeen: (id, at) => battle.unitSeen(id, at), // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
   battleBarks: (log, from, to) => barks.lines(log, from, to), // п61.3: репліки — рядками плитки бою
@@ -292,7 +294,7 @@ const journalUI = createJournal({
   isEvacOperative: (id) => {
     const m = ui.mission;
     if (m === null || m.state.evacZone === undefined || m.state.evacZone.length === 0) return false;
-    return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
+    return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true && !u.robot); // п29.4: не генератор
   },
   onAdd: () => app.logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на значку журналу в шапці (Т.575) — одразу
   minute: () => app.party?.geo.minute ?? null, // п52.2 (аудит): стартовий екран без партії — запис без групи
@@ -657,10 +659,10 @@ const loadout = createLoadout({
   },
   openForge: (item) => openForge(item),
 });
-function openLoadout(go: () => void, target: BriefTarget): void {
+function openLoadout(go: (robot: boolean) => void, target: BriefTarget): void {
   if (ui.mission !== null) return;
   app.loadoutOpener = document.activeElement?.id || null;
-  loadout.open(() => sortieThen(target, go), target); // п35.3 (Т.360): смуга брифінгу — сцена типу місії
+  loadout.open((robot) => sortieThen(target, () => go(robot)), target); // п35.3 (Т.360): смуга брифінгу — сцена типу місії
 }
 // п59.4 (ADR-0314 п. 5, 20): виліт загону кадром — лише місії з мапи (зонд, інцидент, «Обряд», «Штурм району»); бій
 // після кадру чи тапу. Оборона бази, фінали й друга мета — одразу бій.
@@ -701,9 +703,9 @@ const panels = createPanels({
   journal,
   renderAll,
   openProfile: profile.open,
-  launchMission: (probeId) => openLoadout(() => battle.launch(probeId), { kind: 'probe', probeId }), // п20.4: спершу вікно спорядження
+  launchMission: (probeId) => openLoadout((robot) => battle.launch(probeId, robot), { kind: 'probe', probeId }), // п20.4: спершу вікно спорядження
   launchGate: () => openLoadout(battle.launchGate, { kind: 'gate' }), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
-  launchIncident: (id, reward) => openLoadout(() => battle.launchIncident(id, reward), { kind: 'incident', incidentId: id }), // п23.6 (ADR-0197): місія інциденту — теж через вікно
+  launchIncident: (id, reward) => openLoadout((robot) => battle.launchIncident(id, reward, robot), { kind: 'incident', incidentId: id }), // п23.6 (ADR-0197): місія інциденту — теж через вікно
   launchSeal: (region) => openLoadout(() => battle.launchSeal(region), { kind: 'seal', region }), // п27.4 (ADR-0223): друга мета — теж через вікно
   launchHeart: () => openLoadout(battle.launchHeart, { kind: 'heart' }),
   launchSortie: () => openLoadout(battle.launchSortie, { kind: 'sortie' }), // п30.7 (ADR-0252)
@@ -786,7 +788,7 @@ function newParty(seed: number, preset: DifficultyPreset = 'норма'): Party 
 function unitName(id: string): string {
   // Т.75: евакуйований уже поза units (evacuate спершу знімає його з поля) — ім'я шукаємо й у evacuated
   const st = ui.mission?.state;
-  const u = st?.units.find((x) => x.id === id) ?? st?.evacuated?.find((x) => x.id === id);
+  const u = st === undefined ? undefined : [...st.units, ...leftField(st)].find((x) => x.id === id);
   return u ? unitNameText(u.name) : id; // п55.4г: журнал бою — ім'я мовою інтерфейсу
 }
 

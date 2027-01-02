@@ -63,12 +63,17 @@ export function createFullBattle(deps: { onChange(): void; say(text: string): vo
   const bar = el('btoolbar');
   bar.addEventListener('click', (ev) => {
     if (ev.target !== bar) return;
-    const tile = [...bar.querySelectorAll<HTMLButtonElement>('button:disabled')].find((b) => {
+    const tile = [...bar.querySelectorAll('button')].find((b) => {
       const r = b.getBoundingClientRect();
       return ev.clientX >= r.left && ev.clientX < r.right && ev.clientY >= r.top && ev.clientY < r.bottom;
     });
+    // ADR-0381 п. 20: плитку бійця в «Борсука» сховано, крізь її місце видно поле — тап і йде в поле
+    if (tile !== undefined && getComputedStyle(tile).visibility === 'hidden') {
+      el('battle').dispatchEvent(new MouseEvent('click', { clientX: ev.clientX, clientY: ev.clientY }));
+      return;
+    }
     const why = tile?.querySelector('.tb-why')?.textContent;
-    if (tile !== undefined && why && !el<HTMLButtonElement>('btn-end').disabled) deps.say(`${tile.getAttribute('aria-label')}: ${why}`);
+    if (tile?.disabled && why && !el<HTMLButtonElement>('btn-end').disabled) deps.say(`${tile.getAttribute('aria-label')}: ${why}`);
   });
   /* eslint-disable @typescript-eslint/no-unnecessary-condition -- старий Safari (iOS < 14) не має addEventListener у MediaQueryList */
   portrait?.addEventListener?.('change', () => {
@@ -175,7 +180,7 @@ export function toggleWhole(cv: HTMLCanvasElement, ui: FullField): void {
 }
 
 function startPoint(st: GameState, selectedId: string | null): Vec2 {
-  const own = st.units.filter((u) => u.side === 'player' && u.alive && u.turret !== true);
+  const own = st.units.filter((u) => u.side === 'player' && u.alive && (u.turret !== true || u.robot));
   const at = own.filter((u) => u.id === selectedId);
   const of = at.length > 0 ? at : own;
   const mid = (k: 'x' | 'y'): number => (of.reduce((sum, u) => sum + u.pos[k] + 0.5, 0) / Math.max(1, of.length)) * BCELL;

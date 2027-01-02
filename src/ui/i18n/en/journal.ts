@@ -71,6 +71,8 @@ export const JOURNAL_EN: Dict<typeof JOURNAL_UK> = {
   'jl.wardBroken': '◈ {name}’s ‘Ward’ absorbed {n} — broken',
   'jl.charge': '⚡ {a}: ‘Breaching Charge’ — armor pierced ({b})',
   'jl.aid': '✚ {a}: ‘Field Aid’ → {b} +{n} HP',
+  'jl.robotDown': '⛭ The Badger is destroyed at ({x}, {y})',
+  'jl.robotOut': '⛭ The Badger leaves the field — back to storage',
   'jl.evac': '⇧ Evacuated: {name}',
   'jl.anchorCall': '✦ {name} summoned a demon',
   'jl.nestCall': '✦ {name} calls the swarm: drones: {n}',

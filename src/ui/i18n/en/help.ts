@@ -122,6 +122,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Rooms</b> (I–III; Radar Room, Firing Range and Generator — up to II; duplicates stack, except the Range; a second Alchemy Room — one more queue): {boiler} — Forge −{boilerCut} time per level; {alchemy} — alchemist brews, II — two doses, III — three; {infirmary} — recovery −{infirmaryCut}% per level; {barracks} — hiring −{hireCut}% per level (to −{hireCap}%) and a recruit per level; {sensor} — radar +1 per level (to {radarCap}); {post} — assault turret ({hp} HP); {range} — {xp} XP per mission to each survivor; {generator} — {income} cr. per day (next to the Boiler Room +{incomeNear}); Lab II — 4th slot after “Lab Extension”.',
   'help.near':
     '<b>Adjacency</b> (amber line): the Boiler Room next to the Forge — another −{boiler}, the Alchemy Room next to the Lab — brewing −{alchemy}%, the Infirmary next to the Barracks — recovery another −{infirmary}%, the Radar Room on the first floor — another +1 (up to +{sensorCap} in total).',
+  'help.robot':
+    '<b>Badger</b> (Forge) — a squad robot for probe missions and incidents, one per battle: moves, shoots, overwatches; does no objectives, gel won’t mend it; destroyed — lost.',
   'help.nodeAssault':
     '<b>Node assault</b> — on the base map: demons descend the lift shaft, the squad is deep on the lower floor, unbuilt places are rock; post turrets stand in doorways (a post by the shaft also covers it), after “Gate Key” — two more by the squad (up to {max}).',
   // City

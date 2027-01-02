@@ -4,7 +4,7 @@
 // Клік по картці — те саме, що тап по бійцю на полі (src/ui/input.ts).
 // Чисті функції: стан бою → дані карток → HTML; DOM чіпає лише src/ui/battle.ts.
 import { entryOf } from '../core/lookup';
-import { turnAp, type GameState } from '../core/combat';
+import { turnAp, type GameState, type Unit } from '../core/combat';
 import { rankOf, type SoldierCareer } from '../core/career';
 import { fighterLook } from '../core/render-core';
 import { PORTRAIT_INSET, portraitHtml } from './portrait';
@@ -41,6 +41,7 @@ export interface SquadCardView {
   civilian?: true;
   // п27.7 (ADR-0226, 246 (в)): турель штурму — на телефоні компактна картка (аватар і смуга HP), 9 карток вміщаються
   turret?: true;
+  robot?: true; // ADR-0381 п. 35: «Борсук» — картка бійця (ходить, тож AP видно) зі своїм значком
   // п31.3 (ADR-0261 п. 3): броня бійця (> 0) — щит із числом у куті портрета; номер турелі — на компактній картці
   armor?: number;
   turretNo?: number;
@@ -55,12 +56,18 @@ export const SQUAD_AVATAR = 32;
 // п23.6 (ADR-0197): колір картки цивільного — колір обличчя силуету
 export const CIVILIAN_CARD = '#d8b98a';
 
+// Хто вийшов сам: бійці й цивільні — у evacuated, «Борсук» — окремо (ADR-0381 п. 24)
+export const leftField = (state: Pick<GameState, 'evacuated' | 'robotOut'>): Unit[] => [
+  ...(state.evacuated ?? []),
+  ...(state.robotOut ? [state.robotOut] : []),
+];
+
 // Порядок карток — порядок висадки (перші id оперативників у стані бою);
 // загиблий лишається в units, евакуйований переходить у evacuated — картка
 // не міняє місця. Невідомі порядку id (не мали б з'являтись) — у кінці.
 export function squadOrder(state: GameState): string[] {
   const ids = state.units.filter((u) => u.side === 'player').map((u) => u.id);
-  for (const u of state.evacuated ?? []) if (!ids.includes(u.id)) ids.push(u.id);
+  for (const u of leftField(state)) if (!ids.includes(u.id)) ids.push(u.id);
   return ids;
 }
 
@@ -74,7 +81,7 @@ export function squadCards(
   const byId = new Map<string, { u: GameState['units'][number]; status: SquadCardStatus }>();
   // п29.4 (ADR-0238): генератор «Оборони» — не боєць, картки в смузі не має
   for (const u of state.units) if (u.side === 'player' && u.objective !== true) byId.set(u.id, { u, status: u.alive ? 'ready' : 'down' });
-  for (const u of state.evacuated ?? []) byId.set(u.id, { u, status: 'evac' });
+  for (const u of leftField(state)) byId.set(u.id, { u, status: 'evac' });
   const ids = [...order.filter((id) => byId.has(id)), ...[...byId.keys()].filter((id) => !order.includes(id))];
   return ids.map((id) => {
     const { u, status: core } = byId.get(id)!;
@@ -93,7 +100,8 @@ export function squadCards(
       ...(role ? { roleGlyph: ROLE_INFO[role].glyph } : {}),
       ...(weapon !== null ? { weapon } : {}),
       ...(u.civilian === true ? { civilian: true as const } : {}),
-      ...(u.turret === true ? { turret: true as const } : {}),
+      ...(u.turret === true && !u.robot ? { turret: true as const } : {}),
+      ...(u.robot ? { robot: true as const } : {}),
       ...(u.turret !== true && u.armor !== undefined && u.armor > 0 ? { armor: u.armor } : {}),
       ...(tNo !== null ? { turretNo: tNo } : {}),
       id,
@@ -143,6 +151,7 @@ export function squadCardLabel(c: SquadCardView): string {
   // п55.4а (Т.529): ім'я й позивний — мовою інтерфейсу; рід — за українським ім'ям ядра
   const name = unitNameText(c.name);
   const who = c.callsign === undefined ? name : name + ' ' + t('shell.quoted', { s: callsignText(c.callsign) });
+  if (c.status === 'down' && c.robot) return who + ': ' + t('sq.downRobot');
   if (c.status === 'down') return who + ': ' + byGender(c.name, t('sq.downM'), t('sq.downF'));
   if (c.status === 'evac') return who + ': ' + t('sq.evac');
   // п34.2 (Т.351, ADR-0267 Т6): броня числом — і в підказці картки та для диктора
@@ -224,7 +233,10 @@ function cardHtml(c: SquadCardView): string {
   let foot: string;
   // Т.130 (рішення власника): картка вибулого лишається приглушеною з підписом; на телефоні — лише значок
   if (c.status === 'down')
-    foot = '<span class="sq-state">✝<span class="sq-st-txt"> ' + byGender(c.name, t('sq.downMCap'), t('sq.downFCap')) + '</span></span>';
+    foot =
+      '<span class="sq-state">✝<span class="sq-st-txt"> ' +
+      (c.robot ? t('sq.downRobotCap') : byGender(c.name, t('sq.downMCap'), t('sq.downFCap'))) +
+      '</span></span>';
   else if (c.status === 'evac') foot = '<span class="sq-state">⇧<span class="sq-st-txt"> ' + t('sq.evacCap') + '</span></span>';
   else {
     foot = '<span class="sq-ap">';
@@ -235,6 +247,7 @@ function cardHtml(c: SquadCardView): string {
   return (
     '<button type="button" class="sq-card' +
     (c.turret === true ? ' sq-turret' : '') +
+    (c.robot ? ' sq-robot' : '') +
     (c.selected ? ' sel' : '') +
     (c.status !== 'ready' ? ' ' + c.status : '') +
     '" data-unit="' +
