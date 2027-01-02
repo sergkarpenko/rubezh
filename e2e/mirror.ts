@@ -61,6 +61,7 @@ import {
   readySoldiers,
 } from '../src/core/squad';
 import { deployConsumables } from '../src/core/workshop';
+import { settleRobot, takeRobot } from '../src/core/robot';
 import { TURN_PLATE_DONE } from '../src/ui/battle-feedback';
 import { byGender } from '../src/ui/text';
 
@@ -293,21 +294,25 @@ export class CoreMirror {
   }
 
   // п83.7 (Т.797): місія інциденту — як launchIncident у src/ui/battle.ts (без нагород і пари інцидентів)
-  launchIncident(incidentId: string): Mission {
+  launchIncident(incidentId: string, robot = false): Mission {
     this.mission = createIncidentMission(this.party.geo, this.party.campaign.incidents, incidentId, {
       ...this.deploy(),
+      robot,
       threat: this.party.campaign.threat,
       preset: this.party.campaign.preset,
     });
+    if (robot) takeRobot(this.party.workshop); // п91.6 (ADR-0381 п. 16): як start у src/ui/battle.ts
     return this.mission;
   }
 
-  launch(probeId: string): Mission {
+  launch(probeId: string, robot = false): Mission {
     this.mission = createMission(this.party.geo, probeId, {
       ...this.deploy(),
+      robot,
       threat: this.party.campaign.threat, // п18.3: як launch у src/ui/battle.ts
       preset: this.party.campaign.preset, // п26.6 (ADR-0218): як launch у src/ui/battle.ts
     });
+    if (robot) takeRobot(this.party.workshop);
     return this.mission;
   }
 
@@ -336,7 +341,8 @@ export class CoreMirror {
     for (const e of events)
       if (e.type === 'death' && snap.hp.has(e.unitId)) {
         const u = unit(e.unitId);
-        lines.push('✝ ' + u.name + ' ' + byGender(u.name, 'загинув', 'загинула'));
+        // ADR-0381 п. 35: «Борсук» не «загинув», а знищений
+        lines.push(u.robot ? '✝ «Борсука» знищено' : '✝ ' + u.name + ' ' + byGender(u.name, 'загинув', 'загинула'));
       }
     for (const e of events) {
       if (e.type !== 'shot' || unit(e.shooterId).side !== 'player') continue;
@@ -497,6 +503,7 @@ export class CoreMirror {
     const outcome = this.outcome();
     if (mission === null || outcome === 'триває') throw new Error('Дзеркало: бій ще триває');
     const aftermath = applyMissionResult(this.party.roster, mission.state, healPct(this.party.base), rangeXp(this.party.base));
+    settleRobot(this.party.workshop, mission.state, outcome); // п91.6 (ADR-0381 п. 25): як finish у battle.ts
     // п23.6 (ADR-0197): місія інциденту — completeIncident, як finish у battle.ts (сценарій її не запускає)
     if (mission.briefing.incident !== undefined)
       completeIncident(
