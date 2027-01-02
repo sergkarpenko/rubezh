@@ -1168,6 +1168,19 @@ describe('render.kinds: render.p39-5', () => {
       expect(pics(r.calls)).toHaveLength(2);
       expect(r.calls.filter((c) => c.m === 'rotate').map((c) => c.args[0])).toEqual([-Math.PI / 4]);
       const pivot = { x: at.x + 55 * K, y: at.y + 25.5 * K };
+      // той самий контур ствола — дірка в корпусі й сам ствол; віддача — вздовж повернутого ствола, корпус на місці
+      const gun = [[56, 20], [68, 20], [96, 21], [96, 30], [68, 30], [56, 33]].map(([x, y]) => [at.x + x! * K, at.y + y! * K]); // prettier-ignore
+      const line = (m: string): unknown[] => r.calls.filter((c) => c.m === m).map((c) => c.args);
+      expect(line('moveTo').slice(0, 2)).toEqual([gun[0], gun[0]]);
+      expect(line('lineTo').slice(0, 10)).toEqual([...gun.slice(1), ...gun.slice(1)]);
+      const kick = ctxRec();
+      drawUnitSprite(kick.ctx, robot({ aim: 2, recoil: 3 }));
+      const shift = kick.calls.filter((c) => c.m === 'translate').map((c) => c.args);
+      expect(shift).toEqual([
+        [pivot.x, pivot.y],
+        [-pivot.x - 3, -pivot.y],
+      ]);
+      expect(pics(kick.calls).map((c) => c[5])).toEqual([at.x, at.x]);
       const len = 40 * K;
       for (const aim of [-4, -2, 0, 2, 4] as const)
         for (const recoil of [0, 3]) {
