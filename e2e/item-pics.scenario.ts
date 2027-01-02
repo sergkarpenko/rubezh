@@ -135,8 +135,8 @@ for (const win of SIZES) {
             return {
               pics: pics.length,
               empty: pics.filter((p) => {
-                const r = (p.querySelector('.robot-ico') ?? p).getBoundingClientRect(); // «Борсука» до п91.5 малює код
-                return r.width < 8 || r.height < 8 || (!p.matches('.itm-code') && getComputedStyle(p).backgroundImage === 'none');
+                const r = p.getBoundingClientRect();
+                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
               }).length,
               big: (c.querySelector('.rc-detail .rc-big')?.getClientRects().length ?? 0) > 0,
               rows: new Set(tops).size,
@@ -474,10 +474,10 @@ test('п77.3: нові обличчя в ростері — аркуш 1152 × 1
 
 test('п44.5: вага assets — аркуші предметів і вся тека не ростуть непомітно', () => {
   const size = (f: string): number => statSync(new URL('../assets/' + f, import.meta.url)).size;
-  // ADR-0368 п. 46: межа 68 КБ (було 64) — спільна на всі файли значків предметів; EARS 25
-  const icons = ['item-icons.png', 'loot-icons.webp', 'skylark-icon.webp', 'mole-icon.webp'];
+  // ADR-0381 п. 36: межа 76 КБ (було 68) — спільна на всі файли значків предметів; EARS 22
+  const icons = ['item-icons.png', 'loot-icons.webp', 'skylark-icon.webp', 'mole-icon.webp', 'robot-icon.webp'];
   const weigh = icons.reduce((sum, f) => sum + size(f), 0);
-  expect(weigh, `${icons.join(' + ')} ≤ 68 КБ`).toBeLessThanOrEqual(69_632);
+  expect(weigh, `${icons.join(' + ')} ≤ 76 КБ`).toBeLessThanOrEqual(77_824);
   expect(size('project-icons.png'), 'project-icons.png ≤ 30 КБ (на п44.5 — 22 КБ)').toBeLessThanOrEqual(30 * 1024);
   const dir = new URL('../assets/', import.meta.url);
   let total = 0;

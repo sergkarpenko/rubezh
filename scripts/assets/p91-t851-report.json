@@ -1,0 +1,21 @@
+{
+  "quadrant": 2,
+  "figure": [
+    94,
+    70
+  ],
+  "icon": [
+    90,
+    79
+  ],
+  "bytes": {
+    "robot.webp": 6666,
+    "robot-icon.webp": 4014,
+    "robot-dawn.webp": 3592,
+    "robot-brass.webp": 3588,
+    "robot-noon.webp": 3592,
+    "robot-lagoon.webp": 3592,
+    "robot-garden.webp": 3590
+  },
+  "iconsBytes": 71516
+}

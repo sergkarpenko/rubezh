@@ -391,7 +391,7 @@ export interface MuzzleHint {
   flip: boolean;
   kind?: EnemyKind; // п17.5: тип стрільця-ворога — якір дула (без поля — демон)
   turret?: boolean; // п18.5 (ADR-0157): стрілець — турель, дуло — кінчик ствола (turretMuzzle)
-  robot?: boolean; // ADR-0381 п. 35: башта «Борсука» менша за турель — дуло ближче
+  robot?: boolean; // ADR-0381 п. 35: дуло — кадру «Борсука», не турелі
 }
 
 // п27.6 (ADR-0225): кадр дії ролі — кольори наявних констант: зелений числа зцілення, колір трасера своїх (pal.tracer),
@@ -874,11 +874,10 @@ function drawTracerFrame(
   const aim = aimStep(a.from, a.to); // Т.704 (ADR-0347): дуло — кадру, довернутого до цілі
   const fromCentre = muzzle !== undefined && muzzle.turret !== true && Math.abs(aim) >= 3 && !hasAimFrames(muzzle.side, muzzle.kind);
   if (muzzle !== undefined && !fromCentre) {
-    let m =
+    const m =
       muzzle.turret === true
-        ? turretMuzzle(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), aim)
+        ? (muzzle.robot === true ? robotMuzzle : turretMuzzle)(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), aim)
         : muzzlePoint(muzzle.side, muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), muzzle.kind, aim);
-    if (muzzle.robot === true) m = robotMuzzle(m, x0, y0);
     x0 = m.x;
     y0 = m.y;
   } else y0 -= torso; // з центру (крутий кут без своїх кадрів) — з корпусу стрільця

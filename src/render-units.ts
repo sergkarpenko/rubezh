@@ -35,6 +35,12 @@ import turretBrassUrl from '../assets/turret-brass.png';
 import turretNoonUrl from '../assets/turret-noon.png';
 import turretLagoonUrl from '../assets/turret-lagoon.png';
 import turretGardenUrl from '../assets/turret-garden.png';
+import robotUrl from '../assets/robot.webp';
+import robotDawnUrl from '../assets/robot-dawn.webp';
+import robotBrassUrl from '../assets/robot-brass.webp';
+import robotNoonUrl from '../assets/robot-noon.webp';
+import robotLagoonUrl from '../assets/robot-lagoon.webp';
+import robotGardenUrl from '../assets/robot-garden.webp';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
 import { AIM_FRAME, AIM_PAD, aimPose, crouchPose, throwPose, tossSide, type AimStep, type Toss } from './unit-aim';
@@ -233,7 +239,7 @@ export interface UnitSpriteView extends UnitSprite {
   breath?: number; // Т.132: «дихання» у спокої, 0..1 (ambient-шар; стискання по висоті від ніг)
   kind?: EnemyKind; // п17.5 (ADR-0152): тип ворога — ряд атласа; без поля — демон
   turret?: boolean; // п18.5 (ADR-0157): турель бази — власний силует кодом замість кадру атласа
-  robot?: boolean; // ADR-0381 п. 35: «Борсук» — та сама башта, менша, на колісній базі (поле разом із `turret`)
+  robot?: boolean; // ADR-0381 п. 35–36: «Борсук» — свій кадр і своє дуло (поле разом із `turret`)
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
   aura?: string; // п22.6 (ADR-0188): колір виводку — аура під ногами ворога
   crown?: boolean; // п22.6: чемпіон — вінець кольору виводку над головою
@@ -318,6 +324,17 @@ const TURRET_URLS: Readonly<Record<Exclude<ThemeId, 'neon'>, string>> = {
   garden: turretGardenUrl,
 };
 const turretThemeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
+// ADR-0381 п. 36 (Т.851): «Борсук» — малюнок Gemini (scripts/assets/convert_p91_t851.py): robot.webp — цілий і знищений,
+// robot-<тема>.webp — цілий з вогнями в акценті теми, як у турелі; поки не завантажено — кодом
+const ROBOT_URLS: Readonly<Record<Exclude<ThemeId, 'neon'>, string>> = {
+  dawn: robotDawnUrl,
+  brass: robotBrassUrl,
+  noon: robotNoonUrl,
+  lagoon: robotLagoonUrl,
+  garden: robotGardenUrl,
+};
+let robotImg: CanvasImageSource | null = null;
+const robotThemeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
 export function initMissionObjects(load: LoadMetroAsset): void {
   missionObjectsImg = null;
   for (const id of Object.keys(turretThemeImgs) as ThemeId[]) delete turretThemeImgs[id];
@@ -327,6 +344,15 @@ export function initMissionObjects(load: LoadMetroAsset): void {
   for (const [id, url] of Object.entries(TURRET_URLS) as [ThemeId, string][])
     load(url, (img) => {
       turretThemeImgs[id] = img;
+    });
+  robotImg = null;
+  for (const id of Object.keys(robotThemeImgs) as ThemeId[]) delete robotThemeImgs[id];
+  load(robotUrl, (img) => {
+    robotImg = img;
+  });
+  for (const [id, url] of Object.entries(ROBOT_URLS) as [ThemeId, string][])
+    load(url, (img) => {
+      robotThemeImgs[id] = img;
     });
 }
 // кадр фігури — та сама геометрія, що в бійця (unitFrameOrigin: ноги на UNIT_FEET_DY нижче центру клітинки)
@@ -686,33 +712,55 @@ function drawFootRing(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
 const TURRET_HEAD_DY = -6; // висота ствола — 6 px вище центру клітинки
 const TURRET_BARREL = 26; // кінчик ствола — 26 px від центру по горизонталі
 // Т.704 (ADR-0347): ствол повертається навколо кріплення до башти (точка кадру 96, натив) — кут той самий, що в бійців.
-// Кадр малює його нахиленим униз на TURRET_TILT; ціль рівно збоку — кадр без змін.
-const TURRET_PIVOT = { x: 55, y: 51 };
-const TURRET_TIP = { x: 85, y: 58 };
-const TURRET_TILT = Math.atan2(TURRET_TIP.y - TURRET_PIVOT.y, TURRET_TIP.x - TURRET_PIVOT.x);
-const TURRET_GUN: readonly (readonly [number, number])[] = [[57, 45], [64, 45], [90, 54], [90, 63], [79, 62], [57, 58]]; // prettier-ignore
+// Кадр турелі малює його нахиленим униз; ціль рівно збоку — кадр без змін.
+// Кадр зі стволом: кріплення, кінчик і контур ствола — точки кадру 96, натив
+interface GunFrame {
+  pivot: { x: number; y: number };
+  tip: { x: number; y: number };
+  gun: readonly (readonly [number, number])[];
+}
+const TURRET: GunFrame = { pivot: { x: 55, y: 51 }, tip: { x: 85, y: 58 }, gun: [[57, 45], [64, 45], [90, 54], [90, 63], [79, 62], [57, 58]] }; // prettier-ignore
+// кінчик ствола на полі, довернутого на rad над горизонталлю; o і size — кут і сторона кадру на полі
+function gunTip(
+  f: GunFrame,
+  o: { x: number; y: number },
+  size: number,
+  flip: boolean,
+  recoil: number,
+  rad: number
+): { x: number; y: number } {
+  const k = size / ATLAS_FRAME;
+  const len = Math.hypot(f.tip.x - f.pivot.x, f.tip.y - f.pivot.y) * k - recoil;
+  const px = o.x + (flip ? ATLAS_FRAME - f.pivot.x : f.pivot.x) * k;
+  return { x: Math.round(px + (flip ? -1 : 1) * len * Math.cos(rad)), y: Math.round(o.y + f.pivot.y * k - len * Math.sin(rad)) };
+}
 export function turretMuzzle(flip: boolean, cx: number, cy: number, recoil = 0, aim: AimStep = 0): { x: number; y: number } {
   const dir = flip ? -1 : 1;
-  if (aim !== 0) {
-    const o = unitFrameOrigin(cx, cy);
-    const k = UNIT_DRAW / ATLAS_FRAME;
-    const len = Math.hypot(TURRET_TIP.x - TURRET_PIVOT.x, TURRET_TIP.y - TURRET_PIVOT.y) * k - recoil;
-    const rad = (aim * Math.PI) / 8;
-    const px = o.x + (flip ? ATLAS_FRAME - TURRET_PIVOT.x : TURRET_PIVOT.x) * k;
-    return { x: Math.round(px + dir * len * Math.cos(rad)), y: Math.round(o.y + TURRET_PIVOT.y * k - len * Math.sin(rad)) };
-  }
+  if (aim !== 0) return gunTip(TURRET, unitFrameOrigin(cx, cy), UNIT_DRAW, flip, recoil, (aim * Math.PI) / 8);
   return { x: cx + dir * (TURRET_BARREL - recoil), y: cy + TURRET_HEAD_DY };
 }
-// ADR-0381 п. 35: башта «Борсука» — кадр турелі, зменшений навколо точки над клітинкою, щоб знизу стала колісна база
-const ROBOT_TOP = { k: 0.8, dy: -34 };
-export const robotMuzzle = (m: { x: number; y: number }, cx: number, cy: number): { x: number; y: number } => ({
-  x: Math.round(cx + (m.x - cx) * ROBOT_TOP.k),
-  y: Math.round(cy + ROBOT_TOP.dy + (m.y - cy - ROBOT_TOP.dy) * ROBOT_TOP.k),
+// ADR-0381 п. 36 (Т.851): кадр «Борсука» — корпус завдовжки з клітинку, низ коліс — на ROBOT_BASE_DY нижче її центру
+const ROBOT: GunFrame = { pivot: { x: 55, y: 25.5 }, tip: { x: 95, y: 25.5 }, gun: [[56, 20], [68, 20], [96, 21], [96, 30], [68, 30], [56, 33]] }; // prettier-ignore
+const ROBOT_DRAW = 51;
+const ROBOT_FEET = 84; // FEET конвертера
+const ROBOT_BASE_DY = 21;
+const robotOrigin = (cx: number, cy: number): { x: number; y: number } => ({
+  x: cx - ROBOT_DRAW / 2,
+  y: cy + ROBOT_BASE_DY - (ROBOT_FEET * ROBOT_DRAW) / ATLAS_FRAME,
 });
+export const robotMuzzle = (flip: boolean, cx: number, cy: number, recoil = 0, aim: AimStep = 0): { x: number; y: number } =>
+  gunTip(ROBOT, robotOrigin(cx, cy), ROBOT_DRAW, flip, recoil, (aim * Math.PI) / 8);
+// Доки малюнка не завантажено — кодом (п. 35): кадр турелі, зменшений навколо точки над клітинкою, на колісній базі
+const ROBOT_TOP = { k: 0.8, dy: -34 };
 // Без атласа і без RNG; загибла турель (hp 0) — лише основа, темніша.
 const TURRET_BODY = '#5d6470';
 const TURRET_EDGE = '#c9ced6';
 function drawRobotSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  if (robotImg !== null) {
+    const themed = u.hp > 0 ? robotThemeImgs[themeOf(pal)] : undefined;
+    drawGunFrame(ctx, u, ROBOT, themed ?? robotImg, u.hp > 0 ? 0 : 1, robotOrigin(u.cx, u.cy), ROBOT_DRAW);
+    return;
+  }
   ctx.save();
   ctx.translate(u.cx, u.cy + ROBOT_TOP.dy);
   ctx.scale(ROBOT_TOP.k, ROBOT_TOP.k);
@@ -721,7 +769,7 @@ function drawRobotSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
   ctx.restore();
   const dead = u.hp <= 0;
   const dir = u.flip === true ? -1 : 1;
-  const base = u.cy + 21; // низ коліс
+  const base = u.cy + ROBOT_BASE_DY; // низ коліс
   ctx.fillStyle = dead ? '#30353c' : '#4a515c';
   ctx.strokeStyle = dead ? '#6d737c' : TURRET_EDGE;
   ctx.lineWidth = 1.5;
@@ -746,51 +794,61 @@ function drawRobotSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
     ctx.fill();
   }
 }
+// Кадр col зі стволом f: віддача — назад від погляду (як у бійця), у знищеного (hp 0) ствола немає; дзеркало — навколо cx
+function drawGunFrame(
+  ctx: CanvasRenderingContext2D,
+  u: UnitSpriteView,
+  f: GunFrame,
+  src: CanvasImageSource,
+  col: number,
+  o: { x: number; y: number },
+  size: number
+): void {
+  const recoil = u.recoil ?? 0;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (u.flip === true) {
+    ctx.translate(u.cx, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-u.cx, 0);
+  }
+  const draw = (x: number): void => ctx.drawImage(src, col * ATLAS_FRAME, 0, ATLAS_FRAME, ATLAS_FRAME, x, o.y, size, size);
+  const aim = u.hp > 0 ? (u.aim ?? 0) : 0;
+  if (aim === 0) draw(o.x - (u.hp > 0 ? recoil : 0));
+  else {
+    // Т.704: башта без ствола — на місці, ствол — той самий кадр, вирізаний і повернутий; віддача — вздовж ствола
+    const k = size / ATLAS_FRAME;
+    const gun = (): void => {
+      f.gun.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(o.x + x * k, o.y + y * k) : ctx.lineTo(o.x + x * k, o.y + y * k)));
+      ctx.closePath();
+    };
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(o.x, o.y, size, size);
+    gun();
+    ctx.clip('evenodd');
+    draw(o.x);
+    ctx.restore();
+    const px = o.x + f.pivot.x * k;
+    const py = o.y + f.pivot.y * k;
+    ctx.translate(px, py);
+    ctx.rotate(-(aim * Math.PI) / 8 - Math.atan2(f.tip.y - f.pivot.y, f.tip.x - f.pivot.x));
+    ctx.translate(-px - recoil, -py);
+    ctx.beginPath();
+    gun();
+    ctx.clip();
+    draw(o.x);
+  }
+  ctx.restore();
+}
 function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const flip = u.flip === true;
   const recoil = u.recoil ?? 0;
   if (missionObjectsImg !== null) {
-    // кадр аркуша: віддача — назад від погляду (як у бійця), загибла — основа без башти; дзеркало — навколо cx
-    const o = unitFrameOrigin(u.cx, u.cy);
     const themed = u.hp > 0 ? turretThemeImgs[themeOf(pal)] : undefined; // вогні — в акценті теми (ADR-0275 п. 3)
-    const col = themed !== undefined ? 0 : MISSION_OBJECT_COL[u.hp > 0 ? 'turret' : 'turretDead'];
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    if (flip) {
-      ctx.translate(u.cx, 0);
-      ctx.scale(-1, 1);
-      ctx.translate(-u.cx, 0);
-    }
-    const src = themed ?? missionObjectsImg;
-    const draw = (x: number): void => ctx.drawImage(src, col * ATLAS_FRAME, 0, ATLAS_FRAME, ATLAS_FRAME, x, o.y, UNIT_DRAW, UNIT_DRAW);
-    const aim = u.hp > 0 ? (u.aim ?? 0) : 0;
-    if (aim === 0) draw(o.x - (u.hp > 0 ? recoil : 0));
-    else {
-      // Т.704: башта без ствола — на місці, ствол — той самий кадр, вирізаний і повернутий; віддача — вздовж ствола
-      const k = UNIT_DRAW / ATLAS_FRAME;
-      const gun = (): void => {
-        TURRET_GUN.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(o.x + x * k, o.y + y * k) : ctx.lineTo(o.x + x * k, o.y + y * k)));
-        ctx.closePath();
-      };
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(o.x, o.y, UNIT_DRAW, UNIT_DRAW);
-      gun();
-      ctx.clip('evenodd');
-      draw(o.x);
-      ctx.restore();
-      const px = o.x + TURRET_PIVOT.x * k;
-      const py = o.y + TURRET_PIVOT.y * k;
-      ctx.translate(px, py);
-      ctx.rotate(-(aim * Math.PI) / 8 - TURRET_TILT);
-      ctx.translate(-px - recoil, -py);
-      ctx.beginPath();
-      gun();
-      ctx.clip();
-      draw(o.x);
-    }
-    ctx.restore();
+    const col = themed !== undefined ? 0 : MISSION_OBJECT_COL[u.hp > 0 ? 'turret' : 'turretDead']; // загибла — основа без башти
+    drawGunFrame(ctx, u, TURRET, themed ?? missionObjectsImg, col, unitFrameOrigin(u.cx, u.cy), UNIT_DRAW);
     return;
   }
   const by = u.cy + 9; // центр основи — над кільцем (нижня дуга кільця лишається видимою)
