@@ -218,6 +218,12 @@ describe('«Ескорт» і затор (п. 32, 34 (б))', () => {
     expect(unit(run([own('s1', at(17, 11))]), 's1').pos).not.toEqual(at(17, 11));
   });
 
+  it('робот, що вже за 4 клітинки від виходу, стереже звідти — і коли техномант далеко позаду', () => {
+    const st = escort(0, [makeRobot(at(16, 10)), own('s1', at(1, 1))]);
+    turn(st);
+    expect([robotOf(st).pos, robotOf(st).overwatch]).toEqual([at(16, 10), true]);
+  });
+
   it.each([
     ['«Ескорт»', 'escort', 'cover'],
     ['«Уламок», дорогою розвідки', 'shard', false],
