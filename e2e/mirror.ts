@@ -341,7 +341,8 @@ export class CoreMirror {
     for (const e of events)
       if (e.type === 'death' && snap.hp.has(e.unitId)) {
         const u = unit(e.unitId);
-        lines.push('✝ ' + u.name + ' ' + byGender(u.name, 'загинув', 'загинула'));
+        // ADR-0381 п. 35: «Борсук» не «загинув», а знищений
+        lines.push(u.robot ? '✝ «Борсука» знищено' : '✝ ' + u.name + ' ' + byGender(u.name, 'загинув', 'загинула'));
       }
     for (const e of events) {
       if (e.type !== 'shot' || unit(e.shooterId).side !== 'player') continue;

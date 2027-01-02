@@ -3,13 +3,13 @@
 // тексту валить гейт. Кожен EARS ADR-0381 — гейт тут чи названа причина, чому його тут немає:
 // - 1, 2 (детермінізм, перемикач вимкнено) — battle.property і party-bot: на екрані не видно; перемикач з п91.4 увімкнено;
 // - 3, 4 (ціна, 24 тіки, склад; сейв без поля) — ««Кузня»: збереження без «Борсука»»; множники ціни — forgePrice ядра;
-// - 5 (плитка ввімкнена, тап лишає) — «вікно перед вильотом» трьома мовами й «лишений на складі»;
+// - 5 (плитка ввімкнена, тап лишає) — «вікно перед вильотом» трьома мовами, «лишений на складі», «інцидент»;
 // - 6 (бій кампанії) — «сіра плитка перед «Брамою»»; решта боїв кампанії й бази — robot.test;
 // - 7 (старт) — «поле»: клітинки тапами з дзеркала; число ворогів — robot.test;
-// - 8 (числа, рух, постріл, дозор; відмови) — «поле», «рух, постріл і дозор», «Гель»; відмови гранати й стимулятора —
-//   robot.test: плиток у робота на сторінці немає («поле»);
-// - 9, 24 (бій без бійців) — «останній боєць»; 10, 13, 14, 16 (мети, вибух, тенета, огляд, пастки, вибір цілі, Око,
-//   заклинач) — robot.test: окремого вигляду на екрані немає;
+// - 8 (числа, рух, постріл, дозор; відмови) — «поле», «рух, постріл і дозор»; плиток гранати, стимулятора й «Тактики»
+//   в робота немає — «інцидент»;
+// - 9 (бій без бійців) — «останній боєць»; 10, 13, 14, 16 (мети, вибух, тенета, огляд, пастки, вибір ціллю, Око,
+//   заклинач), 24 (клітинка, огляд і вогонь за ним) — robot.test: окремого вигляду на екрані немає;
 // - 11, 12 (вихід, склад після бою) — «вихід робота й загону», «останній боєць», ««Авто»»;
 // - 15 (гель) — «Гель»; «Польова допомога», «Оберіг», досвід — robot.test;
 // - 17 (рядок підсумку) — «вихід робота й загону», «останній боєць», ««Авто»»;
@@ -17,14 +17,18 @@
 // - 21 (назва трьома мовами) — «вікно перед вильотом» і «поле»; рядки журналу, підсумку — i18n-тести; висота «Як грати» —
 //   acceptance (uk), german.scenario (en, de);
 // - 22 (вага) — item-pics; малюнок «Борсука» дійшов до поля — «поле» і «знищений»; 23 — вимір п91.4, не гейт.
+// EARS ADR-0382 (замкнений робот у «Ретрансляторі», виходи з бою, що стоїть; вимір) — ai-robot.test, ai-bot.test і п91.4.
 // Поза EARS: #1432 — «шість карток загону в один ряд».
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { calculateHitChance, shotCover, type GameState, type Unit, type Vec2 } from '../src/core/combat';
 import { forgeTicks } from '../src/core/base';
 import { forgePrice } from '../src/core/campaign';
+import { WORLD_H, WORLD_W } from '../src/core/geo';
+import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
 import { MISSION_MAP_H, MISSION_MAP_W } from '../src/core/mission';
+import { regionOf } from '../src/core/regions';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
 import { scenarioParty } from '../src/core/scenarios';
 import { equipItem, type ItemId } from '../src/core/workshop';
@@ -171,6 +175,16 @@ async function evacuate(page: Page, sc: Scene, id: string): Promise<void> {
   await page.locator('#btn-evac').click();
 }
 
+// Бій до кінця — евакуацією всіх бійців: «auto» пишеться лише після бою, тож склад перевіряється тут
+async function evacuateAll(page: Page, sc: Scene): Promise<void> {
+  for (const u of sc.mirror.state.units.filter((u) => u.side === 'player' && !u.robot && u.objective !== true)) {
+    await evacuate(page, sc, u.id);
+  }
+  await page.locator('#btn-evac-yes').click();
+  await expect(page.locator('#bresult .banner')).toBeVisible();
+  await leaveBattle(page);
+}
+
 // Усі рядки журналу, які коли-небудь були на сторінці: сам журнал короткий і витісняє старі
 async function watchLog(page: Page): Promise<() => Promise<string[]>> {
   await page.addInitScript(() => {
@@ -244,8 +258,8 @@ test('«Борсук», лишений на складі, в бій не їде 
   launch(sc, false);
   await expect(card(page, 's1')).toBeVisible();
   await expect(card(page, 'robot')).toHaveCount(0);
-  await endTurn(page, sc);
-  await expect.poll(() => stock(page)).toBe(1);
+  await evacuateAll(page, sc);
+  await expect.poll(() => stock(page), 'на складі, як і був').toBe(1);
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
@@ -256,6 +270,7 @@ test('сіра плитка перед «Брамою»: «Борсук» у б�
   const save = serializeParty(p);
   const mirror = new CoreMirror(0, 'норма', deserializeParty(save));
   mirror.launchGate();
+  const sc: Scene = { save, button: '#btn-gate', mirror };
   await openGeo(page, save);
   const map = page.locator('#geo-tab-map');
   if (await map.isVisible()) await map.click();
@@ -267,8 +282,7 @@ test('сіра плитка перед «Брамою»: «Борсук» у б�
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#battle-panel')).toBeVisible();
   await expect(card(page, 'robot')).toHaveCount(0);
-  await page.locator('#btn-end').click();
-  await expect(page.locator('#bctx-turn')).toContainText('2 ·', { timeout: 60_000 });
+  await evacuateAll(page, sc);
   await expect.poll(() => stock(page), 'на складі, як і був').toBe(1);
   expect(errors, errors.join(' | ')).toEqual([]);
 });
@@ -324,8 +338,6 @@ test('поле: «Борсук» стоїть, де в ядрі, малюнок 
   await select(page, 's1');
   await firstTap(page, robotOf(s).pos, 'кнопку пострілу');
   await expect(card(page, 'robot')).toHaveAttribute('aria-pressed', 'true');
-  for (const id of ['medkit', 'grenade', 'stim', 'heavy', 'tactics', 'role', 'plant'])
-    await expect(page.locator(`#btn-${id}`), `плитки «${id}» в робота немає`).toBeHidden();
   for (const id of ['ow', 'evac', 'end', 'auto-battle', 'snap']) await expect(page.locator(`#btn-${id}`)).toBeVisible();
   // рух: той самий тап-тап, що й у бійця, AP — як у ядрі
   const near = [-2, -1, 1, 2]
@@ -336,6 +348,40 @@ test('поле: «Борсук» стоїть, де в ядрі, малюнок 
     })!;
   await walk(page, sc, 'robot', near);
   expect(robotOf(s).ap).toBeLessThan(10);
+  expect(errors, errors.join(' | ')).toEqual([]);
+});
+
+test('інцидент «Диверсія»: «Борсук» їде й туди, плиток бійця в нього немає (EARS 5, 8)', async ({ page }) => {
+  const errors = watchErrors(page);
+  const p = createParty(4, 'норма');
+  p.workshop.store.robot = 1;
+  // стимулятор, гранатомет і «Жайвір» — щоб у бійця були всі плитки, яких у робота немає
+  for (const id of ['medkit', 'grenade', 'stim', 'launcher', 'skylark'] as const) {
+    p.workshop.store[id] += 1;
+    equipItem(p.workshop, p.roster.soldiers[0]!, id);
+  }
+  p.geo.minute += 5;
+  const cells = Array.from({ length: WORLD_W * WORLD_H }, (_, i) => ({ x: i % WORLD_W, y: Math.floor(i / WORLD_W) }));
+  const pos = cells.find((c) => regionOf(c) === 'west')!;
+  const spawnedAt = p.geo.minute;
+  p.campaign.incidents.list = [
+    { id: 'incident1', type: 'диверсія', region: 'west', pos, spawnedAt, expiresAt: spawnedAt + INCIDENT_WINDOW_MINUTES },
+  ];
+  p.campaign.incidents.nextId = 2;
+  const save = serializeParty(p);
+  const mirror = new CoreMirror(0, 'норма', deserializeParty(save));
+  await openGeo(page, save);
+  await openLoadout(page, '#btn-incident-incident1');
+  await expect(page.locator('#btn-lo-pick-robot')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  mirror.launchIncident('incident1', true);
+  await expectCard(page, mirror.state, 'robot');
+  const tiles = ['medkit', 'grenade', 'stim', 'heavy', 'tactics', 'role', 'plant'];
+  await select(page, 's1');
+  for (const id of tiles) await expect(page.locator(`#btn-${id}`), `плитка «${id}» у бійця є`).toBeVisible();
+  await select(page, 'robot');
+  for (const id of tiles) await expect(page.locator(`#btn-${id}`), `плитки «${id}» в робота немає`).toBeHidden();
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
@@ -359,7 +405,7 @@ test('Гель «Борсука» не лагодить: відмова в пі�
   expect(errors, errors.join(' | ')).toEqual([]);
 });
 
-test('рух, постріл і дозор «Борсука» — як у ядрі (EARS 8, 16)', async ({ page }) => {
+test('рух, постріл і дозор «Борсука» — як у ядрі (EARS 8)', async ({ page }) => {
   const errors = watchErrors(page);
   // сід 1: робот їде в (18, 12), після ходу демонів бачить ворога (перебір по ядру)
   const sc = probeScene(1);
@@ -465,19 +511,19 @@ test('останній боєць виходить, «Борсук» лишає�
 // --- смуга загону (#1432) ---------------------------------------------------------------------------------------------
 
 // П'ятеро бійців (обидві «Тактичні мережі») і «Борсук»: у вузькому вікні, де п'ять карток ще в один ряд, шість — теж
-test("п'ятеро й «Борсук» — шість карток загону в один ряд у вікнах 490–550 px (#1432)", async ({ page }) => {
+test("п'ятеро й «Борсук» — шість карток загону в один ряд у вікнах 488–550 px (#1432)", async ({ page }) => {
   const errors = watchErrors(page);
   const p = createParty(4, 'норма');
   p.research.completed.push('tac-net-1', 'tac-net-2');
   p.workshop.store.robot = 1;
   const mirror = new CoreMirror(0, 'норма', p);
   for (let i = 0; i < 200 && mirror.targets().length === 0; i++) mirror.tick();
-  await page.setViewportSize({ width: 490, height: 900 });
+  await page.setViewportSize({ width: 488, height: 900 });
   await openGeo(page, serializeParty(mirror.party));
   await openLoadout(page, `#op-probe-${mirror.targets()[0]!.id} button.mission`);
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#bsquad .sq-card')).toHaveCount(6);
-  for (const width of [490, 520, 550]) {
+  for (const width of [488, 490, 520, 550]) {
     await page.setViewportSize({ width, height: 900 });
     await expect
       .poll(() => page.locator('#bsquad .sq-card').evaluateAll((c) => new Set(c.map((x) => x.getBoundingClientRect().top)).size), {
@@ -517,8 +563,10 @@ test.describe('«Авто» з «Борсуком»', () => {
         const { x, y } = robotOf(s).pos;
         await expect.poll(async () => (await lines()).includes(`⛭ «Борсука» знищено в (${x}, ${y})`)).toBe(true);
       }
+      sc.mirror.finish();
+      expect(sc.mirror.party.workshop.store.robot).toBe(fate === 'stock' ? 1 : 0);
       await leaveBattle(page);
-      await expect.poll(() => stock(page)).toBe(fate === 'stock' ? 1 : 0);
+      await expect.poll(() => stock(page)).toBe(sc.mirror.party.workshop.store.robot);
       expect(errors, errors.join(' | ')).toEqual([]);
     });
   }
