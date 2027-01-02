@@ -1774,7 +1774,7 @@ body #base-view .bv-card.wide > .rc-forge .rc-tiles.pics:has(> .rc-tile:nth-chil
       vertical-align: top;
     }
     body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > .wpn-icon {
-      zoom: 0.8;
+      zoom: 0.7; /* п91.4: з «Борсуком» — теж п'ять рядків */
     }
     body #base-view .bv-card.wide > .rc-forge .rc-store.sm > .rc-chip > .itm-icon {
       zoom: 0.7; /* п83.4: сім у ряд — і з «Кротом» п'ять рядків, не шість */

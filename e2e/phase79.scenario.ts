@@ -917,6 +917,7 @@ const WHO: Readonly<Record<string, readonly number[]>> = {
   jammer: [1],
   skylark: [1, 2, 3, 4, 5, 6],
   mole: [1], // п84.3 (#1354): один на загін, як глушник
+  robot: [], // ADR-0381 п. 14: «Борсук» — не річ бійця, слота не займає
   shotgun: [],
   sniper: [],
   mg: [],

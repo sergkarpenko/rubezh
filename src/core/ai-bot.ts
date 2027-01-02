@@ -542,12 +542,12 @@ function convoyUnjam(state: GameState, u: Unit): boolean | null {
   const lane = civilianLane(state, vips, zone, seen);
   // дороги немає й без бійців: помічену пастку на ній чи на дорозі до того, кого ведуть, знімають; не пастка — звичайна логіка
   if (lane.size === 0) return trapStep(state, u, zone, seen) ?? trapStep(state, u, beside(vips.map((v) => v.pos)), seen);
-  // скільки клітинок від шляху звільнити: 1 — лише сам шлях. ADR-0381 п. 32, 34 (б): у бою, куди взято робота, — і сусідні
-  // (затиснутому на шляху бійцеві нікуди було зійти), а сам робот відходить на 3
+  // скільки клітинок від шляху звільнити: 1 — лише сам шлях. ADR-0381 п. 32, 34 (б): в «Ескорті» й «Порятунку», куди взято
+  // робота, — і сусідні (затиснутому на шляху бійцеві нікуди було зійти), а сам робот відходить на 3; нікуди — хоч би з шляху
   const road = [...lane].map((k) => k.split(',').map(Number));
   const clear = (p: Vec2, gap: number) => road.every(([x, y]) => Math.abs(x - p.x) + Math.abs(y - p.y) >= gap);
-  const withRobot = state.robotOut !== undefined || state.units.some((x) => x.robot);
-  for (const gap of u.robot ? [3, 2] : [withRobot ? 2 : 1]) {
+  const wide = !objectiveOf(state, 'shard') && (state.robotOut !== undefined || state.units.some((x) => x.robot));
+  for (const gap of wide ? (u.robot ? [3, 2, 1] : [2, 1]) : [1]) {
     if (clear(u.pos, gap)) return holdStep(state, u);
     // найближча клітинка поза шляхом; далі, ніж за хід (довгий прохід), — у її бік
     for (const r of reachable(state, u.pos, state.map.width * state.map.height, undefined, seen)) {
@@ -558,11 +558,20 @@ function convoyUnjam(state: GameState, u: Unit): boolean | null {
 }
 
 // ADR-0381 п. 32: в «Ескорті» й «Уламку» без видимого ворога робот не підходить до зони виходу ближче за ESCORT_RANGE — стереже
-// звідти, щоб не зайняти її тому, кого ведуть.
-function robotStandoff(state: GameState, u: Unit): boolean | null {
-  if (!u.robot || objectiveOf(state, 'rescue')) return null;
+// звідти, щоб не зайняти її тому, кого ведуть. Зона, від якої робот тримається; порожня — в інших боях і поки нікого не ведуть.
+function keepOff(state: GameState, u: Unit): Vec2[] {
+  if (!u.robot || objectiveOf(state, 'rescue')) return [];
   const { vips, zone } = convoyOf(state);
-  return vips.length > 0 && zone.some((z) => distance(z, u.pos) <= ESCORT_RANGE) ? holdStep(state, u) : null;
+  return vips.length > 0 ? zone : [];
+}
+const robotStandoff = (state: GameState, u: Unit): boolean | null =>
+  keepOff(state, u).some((z) => distance(z, u.pos) <= ESCORT_RANGE) ? holdStep(state, u) : null;
+
+// Хід без видимого ворога; робот спиняється перед клітинкою, ближчою до зони виходу за ESCORT_RANGE.
+function seekMove(state: GameState, u: Unit, path: Vec2[]): boolean {
+  const zone = keepOff(state, u);
+  const end = path.findIndex((c) => zone.some((z) => distance(z, c) < ESCORT_RANGE));
+  return botMove(state, u, end < 0 ? path : path.slice(0, end));
 }
 
 // п37.2 (ADR-0273, 251 (б)): «Порятунок» без видимого ворога — супровід веде бійця до сусідів точки евакуації, а
@@ -796,7 +805,7 @@ function searchStep(state: GameState, u: Unit, m: ScoutMemo, hold: HoldMode): bo
     m.seen = sideVisibleCells(state, 'player');
     goal = unseen();
   }
-  return goal ? botMove(state, u, goal.path.slice(0, budget)) || holdStep(state, u) : null;
+  return goal ? seekMove(state, u, goal.path.slice(0, budget)) || holdStep(state, u) : null;
 }
 
 // п37.2 (ADR-0273, 251 (в)): хід ворогів теж контакт — обмін вогнем дозору чи постріл ворога по загону (події
@@ -1325,7 +1334,7 @@ function soldierStep(
       if (memo && !state.homeZone && role !== 'guard' && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
         const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL);
         const { to, step } = scoutLeg(state, u, memo, true, budget);
-        if (step && botMove(state, u, step)) return true;
+        if (step && seekMove(state, u, step)) return true;
         const freed = step ? null : trapStep(state, u, beside(to), fog(state));
         if (freed !== null) return freed;
       }
@@ -1341,7 +1350,7 @@ function soldierStep(
     };
     const { to, step } = route && role !== 'convoy' && !hunt ? scoutLeg(state, u, route, false, u.ap) : seek();
     if (step === null) return trapStep(state, u, beside(to), fog(state)) ?? false;
-    return botMove(state, u, step) || holdStep(state, u);
+    return seekMove(state, u, step) || holdStep(state, u);
   }
   // ADR-0377 п. 6: вогонь марний — зближення: спершу заклинач, що лікує, підхід до цілі перед пострілом, без дозору «Позиції».
   // Заклинач — ціль, лише коли по ньому є постріл чи до нього ще можна підійти цього ходу: інакше боєць мовчав би, хоч дістає голема

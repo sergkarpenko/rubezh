@@ -1,4 +1,4 @@
-// src/core/party-bot-robot.test.ts — п91.4 (Т.850; ADR-0381 п. 33, EARS 20): бот партії кує «Борсука», бере його в місії зонда
+// src/core/party-bot-robot.test.ts — п91.4 (Т.850; ADR-0381 п. 33, EARS 19): бот партії кує «Борсука», бере його в місії зонда
 // й інциденти, а після бою складає на склад. У самому бою — ai-robot.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgePrice } from './campaign';
