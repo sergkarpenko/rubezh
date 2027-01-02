@@ -10,6 +10,7 @@ import { objectiveOf } from '../core/objective';
 import { ROBOT_ID, makeRobot } from '../core/robot';
 import { createParty, type Party } from '../core/save';
 import { initPixelSprites } from '../render';
+import { robotMuzzle } from '../render-units';
 import { makeDeathAnim, makeTracerAnim, type Anim } from '../core/render-core';
 import { createBattleUI, evacConfirmText, validHealTargets, type BattleDeps, type BattleUIState } from './battle';
 import { alienTurnSummary, resultCardHtml, type ResultCard } from './battle-feedback';
@@ -341,7 +342,7 @@ describe('«Борсук» у кадрі бою (п. 35)', () => {
     f.anims.push(shot);
     const from = (): boolean => {
       frame(f);
-      return drawn.some((c) => c[0] === 'moveTo' && c[2] === f.robot.pos.y * 48 + 24 - 12);
+      return drawn.some((c) => c[0] === 'moveTo' && c[2] === robotMuzzle(true, 0, f.robot.pos.y * 48 + 24).y);
     };
     expect(from()).toBe(true);
     delete f.robot.robot;
@@ -612,7 +613,7 @@ describe('«Кузня», «Як грати», значок (п. 35, 37; EARS 2)
     party.workshop.store.robot = 2;
     const html = forgeCardHtml(party, { ...newForgeCardState(), pick: 'robot' }, false, '');
     expect(dom(html).querySelector('.rc-stock')!.textContent).toBe('На складі: 2 · на місії зонда й інциденти');
-    expect(dom(html).querySelector('[data-item="robot"] .robot-ico')).not.toBeNull();
+    expect(dom(html).querySelector<HTMLElement>('[data-item="robot"]')!.style.backgroundImage).toContain('robot-icon');
   });
 
   it('ефект — трьома мовами; портрет — значок у кільці, не обличчя', () => {
@@ -620,7 +621,7 @@ describe('«Кузня», «Як грати», значок (п. 35, 37; EARS 2)
     expect(fx[0]).toBe('їде на місії зонда й інциденти, один на бій');
     expect(new Set(fx).size).toBe(3);
     const face = dom(portraitHtml(ROBOT_ID, 32));
-    expect(face.querySelector('.robot-ico')).not.toBeNull();
+    expect(face.querySelector('.robot-ico image')!.getAttribute('href')).toContain('robot-icon');
     expect(face.querySelector('.pt')).toBeNull();
     expect(dom(portraitHtml('s1', 32)).querySelector('.robot-ico')).toBeNull();
   });

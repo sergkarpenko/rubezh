@@ -54,6 +54,8 @@ import {
 import { robotMuzzle } from './render-units';
 import { makeRobot } from './core/robot';
 import {
+  recoilPx,
+  tracerShare,
   DEATH_MS,
   MOVE_MS_PER_CELL,
   TRACER_MS,
@@ -261,8 +263,8 @@ describe('render.kinds: render.kinds', () => {
       expect(atlasRows(frame(s, DEATH_MS / 2).calls)).toEqual([0]);
     });
 
-    // ADR-0381 п. 35: «Борсук» — менша башта турелі на колісній базі
-    it('«Борсук»: корпус і три колеса з вогнями теми; знищений — без вогнів; дуло — ближче за дуло турелі', () => {
+    // ADR-0381 п. 35: «Борсук» кодом — менша башта турелі на колісній базі
+    it('«Борсук», доки малюнка немає: корпус і три колеса з вогнями теми; знищений — без вогнів', () => {
       const wheels = (over: object): unknown[][] => {
         const r = ctxRec();
         drawUnitSprite(r.ctx, view({ robot: true, ...over }));
@@ -284,8 +286,6 @@ describe('render.kinds: render.kinds', () => {
       const plain = ctxRec();
       drawUnitSprite(plain.ctx, view({}));
       expect(plain.calls.filter((c) => c.m === 'scale')).toEqual([]);
-      for (const flip of [false, true])
-        expect(robotMuzzle(turretMuzzle(flip, 100, 100, 0), 100, 100)).toEqual({ x: flip ? 79 : 121, y: 88 });
     });
 
     it('«Борсук» у русі, у загибелі й у пострілі — своєю фігурою', () => {
@@ -314,15 +314,18 @@ describe('render.kinds: render.kinds', () => {
       }
       const fighter = makeMoveAnim(makeUnit({ id: 's1', side: 'player', pos: { x: 3, y: 1 } }), path, true);
       expect('robot' in fighter).toBe(false);
+      const shot = makeTracerAnim('player', { x: 2, y: 2 }, { x: 8, y: 2 }, true);
       const from = (robot: boolean): unknown[] =>
-        frame(makeTracerAnim('player', { x: 2, y: 2 }, { x: 8, y: 2 }, true), 1, {
+        frame(shot, 1, {
           side: 'player',
           flip: false,
           turret: true,
           robot,
         }).calls.find((c) => c.m === 'moveTo')!.args;
-      expect(from(true)[1]).toBe(2 * 48 + 24 - 12);
-      expect(from(true)[0] as number).toBeLessThan(from(false)[0] as number);
+      expect(from(true).slice(0, 2)).toEqual(
+        Object.values(robotMuzzle(false, 2 * 48 + 24, 2 * 48 + 24, recoilPx(1 / shot.dur, tracerShare(shot))))
+      );
+      expect(from(true)[1]).not.toBe(from(false)[1]);
     });
 
     it('портал: два еліпси і шість іскор; закритий — приглушений', () => {
@@ -1108,6 +1111,73 @@ describe('render.kinds: render.p39-5', () => {
           theme
         ).toEqual([7 * 96]);
       }
+    });
+  });
+
+  // ADR-0381 п. 36 (Т.851): малюнок Gemini — robot.webp (цілий, знищений) і robot-<тема>.webp
+  describe('п91.5: «Борсук» з малюнка', () => {
+    const ART = { tag: 'robot' } as unknown as CanvasImageSource;
+    const pics = (calls: { m: string; args: unknown[] }[]): unknown[][] => calls.filter((c) => c.m === 'drawImage').map((c) => c.args);
+    const K = 51 / 96;
+    const at = { x: 100 - 51 / 2, y: 100 + 21 - 84 * K };
+    const robot = (over: object): ReturnType<typeof view> => view({ robot: true, ...over });
+    const art = (onLoad: (url: string) => CanvasImageSource): void => initMissionObjects((url, load) => load(onLoad(url)));
+
+    it('цілий і знищений — клітинки свого файла, низ коліс на місці; без коліс кодом; знищений — без віддачі й повороту', () => {
+      art((url) => (url.includes('/robot.') ? ART : OBJ));
+      setCanvasTheme('neon');
+      for (const [over, col] of [
+        [{}, 0],
+        [{ hp: 0, recoil: 3, aim: 2 }, 1],
+      ] as const) {
+        const r = ctxRec();
+        drawUnitSprite(r.ctx, robot(over));
+        expect(pics(r.calls)).toEqual([[ART, col * 96, 0, 96, 96, at.x, at.y, 51, 51]]);
+        expect(r.calls.filter((c) => c.m === 'arc')).toEqual([]);
+      }
+      const back = ctxRec();
+      drawUnitSprite(back.ctx, robot({ recoil: 3, flip: true }));
+      expect(pics(back.calls)[0]![5]).toBe(at.x - 3);
+      expect(back.calls.find((c) => c.m === 'scale')?.args).toEqual([-1, 1]);
+    });
+
+    it('цілий кожної теми — свій файл, неон і знищений — robot.webp', () => {
+      const own = Object.fromEntries(
+        ['dawn', 'brass', 'noon', 'lagoon', 'garden'].map((id) => [id, { tag: id } as unknown as CanvasImageSource])
+      );
+      art((url) => Object.entries(own).find(([id]) => url.includes('/robot-' + id))?.[1] ?? (url.includes('/robot.') ? ART : OBJ));
+      for (const [theme, img] of [['neon', ART], ...Object.entries(own)] as [ThemeId, CanvasImageSource][]) {
+        setCanvasTheme(theme);
+        const pic = (hp: number): unknown[] => {
+          const r = ctxRec();
+          drawUnitSprite(r.ctx, robot({ hp }));
+          return pics(r.calls)[0]!.slice(0, 2);
+        };
+        expect([pic(12), pic(0)], theme).toEqual([
+          [img, 0],
+          [ART, 96],
+        ]);
+      }
+    });
+
+    it('ствол повертається до цілі: корпус без ствола, ствол — окремо; дуло — на кінчику, дзеркально, з віддачею', () => {
+      art((url) => (url.includes('/robot.') ? ART : OBJ));
+      setCanvasTheme('neon');
+      const r = ctxRec();
+      drawUnitSprite(r.ctx, robot({ aim: 2 }));
+      expect(pics(r.calls)).toHaveLength(2);
+      expect(r.calls.filter((c) => c.m === 'rotate').map((c) => c.args[0])).toEqual([-Math.PI / 4]);
+      const pivot = { x: at.x + 55 * K, y: at.y + 25.5 * K };
+      const len = 40 * K;
+      for (const aim of [-4, -2, 0, 2, 4] as const)
+        for (const recoil of [0, 3]) {
+          const m = robotMuzzle(false, 100, 100, recoil, aim);
+          expect(m).toEqual({
+            x: Math.round(pivot.x + (len - recoil) * Math.cos((aim * Math.PI) / 8)),
+            y: Math.round(pivot.y - (len - recoil) * Math.sin((aim * Math.PI) / 8)),
+          });
+          expect(Math.abs(robotMuzzle(true, 100, 100, recoil, aim).x - (200 - m.x))).toBeLessThanOrEqual(1);
+        }
     });
   });
 });
